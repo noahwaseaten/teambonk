@@ -1,4 +1,4 @@
-﻿using TeamBonk.Configuration;
+using TeamBonk.Configuration;
 using Actors.Enemies;
 using Assets.Scripts._Data.Hats;
 using Assets.Scripts._Data.Tomes;
@@ -1211,7 +1211,7 @@ namespace TeamBonk.Services
 
         public bool HasNetplaySessionInitialized()
         {
-            return Plugin.Instance.NetworkHandler.HasFoundMatch.HasValue && Plugin.Instance.NetworkHandler.HasFoundMatch.Value;
+            return Plugin.Instance.NetworkHandler.HasSession;
         }
 
         public void OnSpawnedEnemy(Enemy enemy, EEnemy enemyName, Vector3 position, int waveNumber, bool forceSpawn, EEnemyFlag flag, bool canBeElite, float extraSizeMultiplier)

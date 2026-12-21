@@ -2,6 +2,8 @@ using TeamBonk.Common.Messages;
 using TeamBonk.Common.Messages.GameNetworkMessages;
 using TeamBonk.Common.Net;
 using TeamBonk.Configuration;
+using Assets.Scripts.Managers;
+using Assets.Scripts.Game.Other;
 using MemoryPack;
 using Microsoft.Extensions.DependencyInjection;
 using System;
@@ -20,9 +22,6 @@ namespace TeamBonk.Services
         private INetMessageRouter router;
 
         public SessionTransport Session { get; }
-
-        /// <summary>Client: true from the moment the host's link drops until it is back.</summary>
-        public bool IsReconnecting => Session.State == SessionState.Reconnecting;
 
         public NetTransportService(IPlayerManagerService playerManagerService)
         {
@@ -59,10 +58,29 @@ namespace TeamBonk.Services
         public bool Join(string target)
         {
             var name = ModConfig.PlayerName.Value;
-            return SessionTransport.TryParseAddress(target, out var host, out var port)
-                ? Session.Join(name, host, port)
-                : Session.JoinRoom(name, target, ModConfig.ServerAddress.Value, ModConfig.ServerPort.Value);
+            Session.RelayOnly = ModConfig.RelayOnly.Value;
+
+            // A copied invite names its own server.
+            var server = ModConfig.ServerAddress.Value;
+            var port = ModConfig.ServerPort.Value;
+            var at = target.IndexOf('@');
+            if (at > 0 && SessionTransport.TryParseAddress(target[(at + 1)..], out var inviteServer, out var invitePort, Common.Net.RelayServer.DefaultPort))
+            {
+                (server, port) = (inviteServer, invitePort);
+                target = target[..at];
+            }
+            else if (SessionTransport.TryParseAddress(target, out var host, out var hostPort))
+            {
+                return Session.Join(name, host, hostPort);
+            }
+
+            return Session.JoinRoom(name, target, server, port);
         }
+
+        /// <summary>What the host gives to friends: the code with its server, or an address on this network.</summary>
+        public string Invite => Session.RoomCode.Length > 0
+            ? $"{Session.RoomCode}@{ModConfig.ServerAddress.Value}:{ModConfig.ServerPort.Value}"
+            : Session.IsHost ? $"{Session.LocalAddress}:{Session.Port}" : "";
 
         /// <summary>Host: the run is starting; from here only returning players get in.</summary>
         public void Lock() => Session.Locked = true;
@@ -90,7 +108,7 @@ namespace TeamBonk.Services
         {
             playerManagerService.AddPlayer(id, isHost: false, isSelf: false, name);
             SendRoster();
-            Plugin.StartNotification(("TeamBonk", "FriendliesClientJoinSuccess"), ("TeamBonk", "FriendliesClientJoinSuccessDesc"), [name]);
+            Plugin.StartNotification(("TeamBonk", "PlayerJoined"), ("TeamBonk", "PlayerJoined_Description"), [name]);
         }
 
         private void OnPeerLeft(uint id, string reason)
@@ -117,18 +135,14 @@ namespace TeamBonk.Services
         private void OnStateChanged()
         {
             var previous = lastState;
-            lastState = Session.State == SessionState.Idle ? lastState : Session.State;
-
-            // The lobby panel reports a failed join; losing a session that was running is announced here.
-            if (Session.State == SessionState.Failed && previous is SessionState.Connected or SessionState.Reconnecting)
+            lastState = Session.State;
+            if (Session.State == SessionState.Reconnecting)
             {
-                Plugin.StartNotification(
-                    ("TeamBonk", "HostDisconnected"),
-                    ("TeamBonk", "SessionEnded_Description"),
-                    [Session.Error],
-                    AudioManager.Instance?.uiAbort,
-                    item: Assets.Scripts.Inventory__Items__Pickups.Items.EItem.BobDead);
-                Plugin.GoToMainMenu();
+                Plugin.StartNotification(("TeamBonk", "Reconnecting"), ("TeamBonk", "Reconnecting_Description"), []);
+            }
+            else if (Session.State == SessionState.Connected && previous == SessionState.Reconnecting)
+            {
+                Plugin.StartNotification(("TeamBonk", "Reconnected"), ("TeamBonk", "Reconnected_Description"), []);
             }
         }
 
@@ -198,6 +212,16 @@ namespace TeamBonk.Services
             playerManagerService.UpdatePlayer(player);
 
             SendToAllClientsExcept(selected.ConnectionId, selected);
+
+            // The host pressed Start before the last player was ready.
+            if (Plugin.Instance.IS_HOST_READY && AreAllPeersReady() && playerManagerService.HasSelectedCharacter())
+            {
+                var map = WindowManager.activeWindow?.GetComponentInChildren<MapSelectionUi>();
+                if (map != null)
+                {
+                    MapController.StartNewMap(map.runConfig);
+                }
+            }
         }
 
         // ---------------------------------------------------------------- INetTransport

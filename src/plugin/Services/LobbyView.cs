@@ -5,21 +5,15 @@ using System.Linq;
 
 namespace TeamBonk.Services
 {
-    public readonly struct LobbyMemberView(uint connectionId, string name, bool isHost, bool isLocal, bool isReady, ulong steamId = 0UL, bool isIncompatible = false)
+    public readonly struct LobbyMemberView(uint connectionId, string name, bool isHost, bool isLocal, bool isReady)
     {
         public uint ConnectionId { get; } = connectionId;
         public string Name { get; } = name;
         public bool IsHost { get; } = isHost;
         public bool IsLocal { get; } = isLocal;
 
-        /// <summary>0 when unknown (always on the matchmaker transport).</summary>
-        public ulong SteamId { get; } = steamId;
-
         /// <summary>Lobby readiness; not <c>Player.IsReady</c>, which means level-load readiness.</summary>
         public bool IsReady { get; } = isReady;
-
-        /// <summary>Different wire protocol, or silent past <c>ProtocolHelloGraceMs</c>. Blocks Start.</summary>
-        public bool IsIncompatible { get; } = isIncompatible;
     }
 
     /// <summary>Lets the membership source (roster or Steam lobby) change without touching the panel.</summary>
@@ -36,17 +30,14 @@ namespace TeamBonk.Services
 
         bool IsLocalPlayerReady { get; }
 
-        /// <summary>On the host, also every client on the same protocol.</summary>
         bool AreAllMembersReady { get; }
 
         void ToggleLocalReady();
 
         void ResetReadyState();
 
-        bool CanInvite { get; }
-
-        /// <summary>A closed game returns via <c>+connect_lobby</c>.</summary>
-        void InviteFriends();
+        /// <summary>What to give to friends: a code with its server, or an address. Empty for guests.</summary>
+        string Invite { get; }
 
         void RequestStart();
 
@@ -55,26 +46,8 @@ namespace TeamBonk.Services
 
     internal class LobbyViewService(
         IPlayerManagerService playerManagerService,
-        INetTransport netTransport,
-        ISteamLobbyService steamLobbyService,
-        ISteamService steamService,
-        SteamPersonaService steamPersonaService) : ILobbyViewService
+        NetTransportService netTransport) : ILobbyViewService
     {
-        // Readiness stays on messages, not Steam member data: ends choosing separately lost ready presses.
-
-        public bool CanInvite =>
-            IsLocalPlayerHost && steamLobbyService.State == SteamLobbyState.InLobby;
-
-        public void InviteFriends()
-        {
-            if (!CanInvite)
-            {
-                return;
-            }
-
-            steamLobbyService.OpenInviteOverlay();
-        }
-
         /// <summary>Not on <c>Player</c>: serialized positionally in <c>LobbyUpdates</c>, so a new field breaks the wire.</summary>
         private readonly ConcurrentDictionary<uint, bool> readyByConnectionId = [];
 
@@ -92,7 +65,6 @@ namespace TeamBonk.Services
             EventManager.SubscribeLobbyReadyChangedEvents(OnLobbyReadyChanged);
             EventManager.SubscribeLobbyReadyStateEvents(OnLobbyReadyState);
             EventManager.SubscribeLobbyRosterEvents(OnLobbyRoster);
-            EventManager.SubscribeProtocolHelloEvents(OnProtocolHello);
         }
 
         private void OnLobbyReadyChanged(Common.Messages.GameNetworkMessages.LobbyReadyChanged changed) =>
@@ -101,277 +73,38 @@ namespace TeamBonk.Services
         private void OnLobbyReadyState(Common.Messages.GameNetworkMessages.LobbyReadyState state) =>
             ApplyHostState(state.Entries);
 
-        /// <summary>Our own name stays ours.</summary>
+        /// <summary>Client: who is here, from the host. Leavers arrive as <c>PlayerDisconnected</c>.</summary>
         private void OnLobbyRoster(Common.Messages.GameNetworkMessages.LobbyRoster roster)
         {
-            var localId = playerManagerService.GetLocalPlayer()?.ConnectionId;
             foreach (var entry in roster.Entries)
             {
-                if (entry.ConnectionId == localId || string.IsNullOrWhiteSpace(entry.Name))
+                var isHost = entry.ConnectionId == Common.Net.SessionTransport.HostId;
+                if (!playerManagerService.AddPlayer(entry.ConnectionId, isHost, isSelf: false, entry.Name))
                 {
-                    continue;
-                }
-
-                var player = playerManagerService.GetPlayer(entry.ConnectionId);
-                if (player != null)
-                {
-                    player.Name = entry.Name;
+                    playerManagerService.GetPlayer(entry.ConnectionId).Name = entry.Name;
                 }
             }
         }
 
-        private const long RosterResendMs = 3000;
-        private string lastRosterSignature;
-        private long lastRosterSentTicks;
+        public bool IsInLobby => netTransport.HasAllPeersConnected();
 
-        /// <summary>Also resent every few seconds for late joiners.</summary>
-        private void BroadcastRosterIfDue(IEnumerable<Common.Models.Player> players)
-        {
-            if (netTransport.IsHost() != true)
-            {
-                return;
-            }
+        public string LobbyCode => netTransport.Session.RoomCode;
 
-            var entries = players
-                .Select(p => new Common.Messages.GameNetworkMessages.LobbyRosterEntry { ConnectionId = p.ConnectionId, Name = p.Name })
-                .ToList();
-            var signature = string.Join("|", entries.Select(e => $"{e.ConnectionId}:{e.Name}"));
-            var now = Environment.TickCount64;
-
-            if (signature == lastRosterSignature && now - lastRosterSentTicks < RosterResendMs)
-            {
-                return;
-            }
-
-            lastRosterSignature = signature;
-            lastRosterSentTicks = now;
-            netTransport.SendToAllClients(new Common.Messages.GameNetworkMessages.LobbyRoster { Entries = entries }, NetDelivery.ReliableOrdered);
-        }
-
-        /// <summary>Silence before a member counts as incompatible (older builds never answer). Generous for slow peers.</summary>
-        private const long ProtocolHelloGraceMs = 10000;
-
-        private const long ProtocolHelloResendMs = 3000;
-
-        private readonly ConcurrentDictionary<uint, Common.Messages.GameNetworkMessages.ProtocolHello> helloByConnectionId = [];
-
-        /// <summary>Client only. Not keyed: the host's id in its hello can be 0.</summary>
-        private volatile Common.Messages.GameNetworkMessages.ProtocolHello hostHello;
-
-        private readonly ConcurrentDictionary<uint, long> firstSeenTicksByConnectionId = [];
-
-        private readonly ConcurrentDictionary<uint, bool> reportedIncompatible = [];
-
-        private long firstHelloSentTicks;
-        private long lastHelloSentTicks;
-
-        private Common.Messages.GameNetworkMessages.ProtocolHello OwnHello(uint connectionId) => new()
-        {
-            ConnectionId = connectionId,
-            ProtocolVersion = Common.Protocol.Version,
-            ModVersion = MyPluginInfo.PLUGIN_VERSION,
-        };
-
-        /// <summary>Resends until answered: the host may not have registered us yet.</summary>
-        private void SendProtocolHelloIfDue(uint? localId)
-        {
-            if (netTransport.IsHost() != false || !localId.HasValue)
-            {
-                return;
-            }
-
-            if (hostHello != null)
-            {
-                return;
-            }
-
-            var host = playerManagerService.GetHost();
-
-            var now = Environment.TickCount64;
-            if (firstHelloSentTicks == 0)
-            {
-                firstHelloSentTicks = now;
-            }
-            else if (now - lastHelloSentTicks < ProtocolHelloResendMs)
-            {
-                return;
-            }
-
-            lastHelloSentTicks = now;
-            netTransport.SendToHost(OwnHello(localId.Value), NetDelivery.ReliableOrdered);
-
-            if (now - firstHelloSentTicks >= ProtocolHelloGraceMs)
-            {
-                ReportIncompatible(host?.ConnectionId ?? 0u, host?.Name ?? "The host", null);
-            }
-        }
-
-        private void OnProtocolHello(Common.Messages.GameNetworkMessages.ProtocolHello hello)
-        {
-            var isHost = netTransport.IsHost() == true;
-            if (isHost)
-            {
-                helloByConnectionId[hello.ConnectionId] = hello;
-                var local = playerManagerService.GetLocalPlayer();
-                netTransport.SendToClient(hello.ConnectionId, OwnHello(local?.ConnectionId ?? 0u));
-            }
-            else
-            {
-                hostHello = hello;
-            }
-
-            // A client reports under the host's id from its own roster, matching the silent case.
-            var reportId = isHost ? hello.ConnectionId : playerManagerService.GetHost()?.ConnectionId ?? 0u;
-
-            if (Common.Protocol.IsCompatible(hello.ProtocolVersion.ToString()))
-            {
-                if (reportedIncompatible.TryRemove(reportId, out _))
-                {
-                    Plugin.Log.LogInfo($"[protocol] {reportId} answered late with a matching protocol {hello.ProtocolVersion}.");
-                }
-
-                return;
-            }
-
-            var name = playerManagerService.GetPlayer(reportId)?.Name ?? (isHost ? "A player" : "The host");
-            ReportIncompatible(reportId, name, hello);
-        }
-
-        private void ReportIncompatible(uint connectionId, string name, Common.Messages.GameNetworkMessages.ProtocolHello hello)
-        {
-            if (!reportedIncompatible.TryAdd(connectionId, true))
-            {
-                return;
-            }
-
-            var theirs = hello == null ? "an older mod build (no answer)" : $"version {hello.ModVersion}, protocol {hello.ProtocolVersion}";
-            Plugin.Log.LogWarning(
-                $"[protocol] {name} ({connectionId}) is on {theirs}; this build is {MyPluginInfo.PLUGIN_VERSION}, " +
-                $"protocol {Common.Protocol.Version}. The run cannot start until everyone has the same version.");
-
-            Plugin.StartNotification(
-                ("TeamBonk", "VersionMismatch"),
-                ("TeamBonk", "VersionMismatch_Description"),
-                [string.IsNullOrWhiteSpace(name) ? "Player" : name]);
-        }
-
-        private bool IsIncompatible(uint connectionId, long now, bool isHost)
-        {
-            var hello = isHost
-                ? helloByConnectionId.TryGetValue(connectionId, out var clientHello) ? clientHello : null
-                : hostHello;
-
-            if (hello != null)
-            {
-                return !Common.Protocol.IsCompatible(hello.ProtocolVersion.ToString());
-            }
-
-            // A client times the host from its first hello, not from the roster.
-            if (!isHost)
-            {
-                return firstHelloSentTicks != 0 && now - firstHelloSentTicks >= ProtocolHelloGraceMs;
-            }
-
-            if (now - firstSeenTicksByConnectionId.GetOrAdd(connectionId, now) < ProtocolHelloGraceMs)
-            {
-                return false;
-            }
-
-            ReportIncompatible(connectionId, playerManagerService.GetPlayer(connectionId)?.Name ?? "A player", null);
-            return true;
-        }
-
-        /// <summary>Requires an actual hello; older builds never send one.</summary>
-        private bool AreAllClientsCompatible() =>
-            playerManagerService.GetAllPlayersExceptLocal()
-                .Where(p => !p.IsHost)
-                .All(p => helloByConnectionId.TryGetValue(p.ConnectionId, out var hello)
-                          && Common.Protocol.IsCompatible(hello.ProtocolVersion.ToString()));
-
-        public bool IsInLobby =>
-            Plugin.Instance?.Mode != null
-            && !string.IsNullOrEmpty(Plugin.Instance.Mode.RoomCode);
-
-        public string LobbyCode => Plugin.Instance?.Mode?.RoomCode ?? string.Empty;
+        public string Invite => netTransport.Invite;
 
         public bool IsLocalPlayerHost =>
             Plugin.Instance?.Mode?.Role == Common.Models.Role.Host;
 
-        /// <summary>From config: the roster entry may not exist yet.</summary>
-        private static string LocalPlayerName =>
-            string.IsNullOrWhiteSpace(Configuration.ModConfig.PlayerName?.Value)
-                ? "Player"
-                : Configuration.ModConfig.PlayerName.Value;
-
         public IReadOnlyList<LobbyMemberView> GetMembers()
         {
-            var local = playerManagerService.GetLocalPlayer();
-            var localId = local?.ConnectionId;
-
-            var steamIdsByConnectionId = ResolveSteamIds();
-
-            var roster = playerManagerService.GetAllPlayers().ToList();
-            BroadcastRosterIfDue(roster);
-            SendProtocolHelloIfDue(localId);
-
-            var now = Environment.TickCount64;
-            var isHost = netTransport.IsHost() == true;
+            var localId = playerManagerService.GetLocalPlayer()?.ConnectionId;
 
             // Stable order so rows don't swap between refreshes.
-            var members = roster
+            return playerManagerService.GetAllPlayers()
                 .OrderByDescending(p => p.IsHost)
                 .ThenBy(p => p.ConnectionId)
-                .Select(p => new LobbyMemberView(
-                    p.ConnectionId,
-                    string.IsNullOrWhiteSpace(p.Name) ? "Player" : p.Name,
-                    p.IsHost,
-                    localId.HasValue && p.ConnectionId == localId.Value,
-                    IsReady(p.ConnectionId),
-                    steamIdsByConnectionId.TryGetValue(p.ConnectionId, out var steamId) ? steamId : 0UL,
-
-                    // Host judges clients; a client judges only the host.
-                    isIncompatible: !(localId.HasValue && p.ConnectionId == localId.Value)
-                        && (isHost ? !p.IsHost : p.IsHost)
-                        && IsIncompatible(p.ConnectionId, now, isHost)))
+                .Select(p => new LobbyMemberView(p.ConnectionId, p.Name, p.IsHost, p.ConnectionId == localId, IsReady(p.ConnectionId)))
                 .ToList();
-
-            // A host alone is not in the roster (filled from the peer list), so synthesize its row.
-            if (IsInLobby && !members.Any(m => m.IsLocal))
-            {
-                members.Insert(0, new LobbyMemberView(
-                    localId ?? 0u,
-                    LocalPlayerName,
-                    IsLocalPlayerHost,
-                    isLocal: true,
-                    IsLocalPlayerReady,
-
-                    steamService.IsAvailable ? steamService.LocalSteamId : 0UL));
-            }
-
-            return members;
-        }
-
-        /// <summary>Steam calls read a local cache, so a per-refresh rebuild is cheap.</summary>
-        private Dictionary<uint, ulong> ResolveSteamIds()
-        {
-            var map = new Dictionary<uint, ulong>();
-
-            if (!Configuration.ModConfig.UseSteamTransport.Value
-                || steamLobbyService.State != SteamLobbyState.InLobby)
-            {
-                return map;
-            }
-
-            foreach (var steamId in steamLobbyService.GetMembers())
-            {
-                var raw = steamLobbyService.GetMemberData(steamId, SteamLobbyKeys.MemberConnectionId);
-                if (!string.IsNullOrEmpty(raw) && uint.TryParse(raw, out var connectionId))
-                {
-                    map[connectionId] = steamId;
-                }
-            }
-
-            return map;
         }
 
         public bool IsLocalPlayerReady
@@ -390,9 +123,7 @@ namespace TeamBonk.Services
                 var members = playerManagerService.GetAllPlayers().ToList();
 
                 // Empty is not ready (unlike ReadinessService's barrier).
-                return members.Count > 0
-                    && members.All(p => IsReady(p.ConnectionId))
-                    && (netTransport.IsHost() != true || AreAllClientsCompatible());
+                return members.Count > 0 && members.All(p => IsReady(p.ConnectionId));
             }
         }
 
@@ -430,14 +161,6 @@ namespace TeamBonk.Services
         {
             readyByConnectionId.Clear();
             pendingLocalReady = null;
-
-            // Connection ids can be reused by the next session.
-            helloByConnectionId.Clear();
-            hostHello = null;
-            firstSeenTicksByConnectionId.Clear();
-            reportedIncompatible.Clear();
-            firstHelloSentTicks = 0;
-            lastHelloSentTicks = 0;
         }
 
         public void RequestStart()
@@ -451,12 +174,14 @@ namespace TeamBonk.Services
             // Re-check: the button state can be half a second stale.
             if (!AreAllMembersReady)
             {
-                Plugin.Log.LogInfo("[lobby] Start ignored: not every member is ready, or a client has not confirmed the same mod version.");
+                Plugin.Log.LogInfo("[lobby] Start ignored: not every member is ready.");
                 return;
             }
 
             Plugin.Log.LogInfo("[lobby] Host started the lobby; advancing every peer to character selection.");
 
+            // From here the character screens are open; a newcomer would be left behind.
+            netTransport.Lock();
             netTransport.SendToAllClients(
                 new Common.Messages.GameNetworkMessages.LobbyStartRequested(),
                 NetDelivery.ReliableOrdered);

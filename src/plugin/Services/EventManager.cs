@@ -87,7 +87,7 @@ namespace TeamBonk.Services
         private static event Action<LobbyReadyChanged> LobbyReadyChangedEvents;
         private static event Action<LobbyReadyState> LobbyReadyStateEvents;
         private static event Action<LobbyRoster> LobbyRosterEvents;
-        private static event Action<ProtocolHello> ProtocolHelloEvents;
+        private static event Action<uint, bool> PlayerSuspendedEvents;
         private static event Action<GoldChanged> GoldChangedEvents;
 
         public static void OnSpawnedObject(SpawnedObject spawnedObject)
@@ -1089,16 +1089,17 @@ namespace TeamBonk.Services
             });
         }
 
-        public static void SubscribeProtocolHelloEvents(Action<ProtocolHello> action)
+        public static void SubscribePlayerSuspendedEvents(Action<uint, bool> action)
         {
-            ProtocolHelloEvents += action;
+            PlayerSuspendedEvents += action;
         }
 
-        public static void OnProtocolHello(ProtocolHello hello)
+        /// <summary>Host: a player's link dropped (true) or came back (false).</summary>
+        public static void OnPlayerSuspended(uint connectionId, bool suspended)
         {
             MainThreadDispatcher.Enqueue(() =>
             {
-                ProtocolHelloEvents?.Invoke(hello);
+                PlayerSuspendedEvents?.Invoke(connectionId, suspended);
             });
         }
 

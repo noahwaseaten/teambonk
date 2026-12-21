@@ -7,8 +7,11 @@ namespace TeamBonk.Configuration
         private static ConfigFile configFile;
 
         public static ConfigEntry<string> PlayerName { get; private set; }
-        public static ConfigEntry<string> ServerUrl { get; private set; }
-        public static ConfigEntry<uint> RDVServerPort { get; private set; }
+        public static ConfigEntry<string> ServerAddress { get; private set; }
+        public static ConfigEntry<int> ServerPort { get; private set; }
+        public static ConfigEntry<int> HostPort { get; private set; }
+        public static ConfigEntry<bool> RelayOnly { get; private set; }
+        public static ConfigEntry<int> VoteSeconds { get; private set; }
         public static ConfigEntry<bool> ShowChangelog { get; private set; }
         public static ConfigEntry<string> PreviousVersion { get; private set; }
         public static ConfigEntry<bool> AllowSavesDuringNetplay { get; private set; }
@@ -44,10 +47,6 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<bool> LogEncounterPause { get; private set; }
         public static ConfigEntry<bool> LogBandwidth { get; private set; }
         public static ConfigEntry<bool> LogDesync { get; private set; }
-        public static ConfigEntry<bool> LogSteamStatus { get; private set; }
-        public static ConfigEntry<bool> SteamLobbySelfTest { get; private set; }
-        public static ConfigEntry<bool> SteamNetSelfTest { get; private set; }
-        public static ConfigEntry<bool> UseSteamTransport { get; private set; }
         public static ConfigEntry<bool> LogUnityStackTraces { get; private set; }
         public static ConfigEntry<bool> LogUnityMessageStackTraces { get; private set; }
 
@@ -61,17 +60,32 @@ namespace TeamBonk.Configuration
                 "Player",
                 "Your display name shown to other players. Please be respectful!"
             );
-            ServerUrl = config.Bind(
+            ServerAddress = config.Bind(
                 "Network",
-                "ServerUrl",
-                "ws://127.0.0.1:5000",
-                "The URL of the matchmaking server, used only when UseSteamTransport is false. The default is a server on this PC (see docs/Setup-Own-Server.md); set it to your own server's address to play over the internet"
+                "ServerAddress",
+                "",
+                "Address of a TeamBonk server (see docs/SERVER.md). It gives your lobby a room code and helps players behind " +
+                "routers reach each other. Leave empty to play over LAN or by IP address only. Guests do not need to set it: " +
+                "the invite you copy from the lobby contains it."
             );
-            RDVServerPort = config.Bind(
+            ServerPort = config.Bind(
                 "Network",
-                "RDVServerPort",
-                (uint)5678,
-                "The port of the relay server. Do not change this unless you know what you're doing"
+                "ServerPort",
+                Common.Net.RelayServer.DefaultPort,
+                "UDP port of that server."
+            );
+            HostPort = config.Bind(
+                "Network",
+                "HostPort",
+                Common.Net.SessionTransport.DefaultPort,
+                "UDP port used when you host. The next free port is used if it is taken. Forward this port on your router to let " +
+                "friends join by your public IP address without a server."
+            );
+            RelayOnly = config.Bind(
+                "Network",
+                "RelayOnly",
+                false,
+                "Always go through the server when joining with a room code, so the host never learns your IP address. Adds latency."
             );
             ShowChangelog = config.Bind(
                 "Updates",
@@ -262,51 +276,11 @@ namespace TeamBonk.Configuration
             LogBandwidth = config.Bind(
                 "Diagnostics",
                 "LogBandwidth",
-                true,
+                false,
                 "Log outgoing bandwidth per message type every 10 seconds, plus the state of the " +
-                "link to each peer. On by default. Use it to find which stream is responsible " +
+                "link to each peer. Off by default. Use it to find which stream is responsible " +
                 "for a bandwidth problem, or to see how a session is holding up on a poor " +
-                "connection - on the Steam transport this reports the measured delivery ratio and " +
-                "the backlog of unacknowledged data, not just round-trip time."
-            );
-            LogSteamStatus = config.Bind(
-                "Diagnostics",
-                "LogSteamStatus",
-                false,
-                "Log the local SteamID and the state of Steam's relay network and authentication " +
-                "every 10 seconds. Off by default. Turn it on when a Steam connection problem " +
-                "needs to be told apart from a network one. Note that an instance launched " +
-                "outside Steam has no Steam at all, which this will say."
-            );
-            SteamLobbySelfTest = config.Bind(
-                "Diagnostics",
-                "SteamLobbySelfTest",
-                false,
-                "Once per launch, create a private Steam lobby, write and read back lobby and " +
-                "member data, then leave it, and log what happened. Off by default. This exists " +
-                "to prove the Steamworks migration's lobby primitives on a real install; it " +
-                "changes nothing about how you play and needs only one player."
-            );
-            SteamNetSelfTest = config.Bind(
-                "Diagnostics",
-                "SteamNetSelfTest",
-                false,
-                "Once per launch, open a Steam peer-to-peer listen socket, hold it for a couple of " +
-                "seconds, then close it, and log what happened. Off by default. Steam has no " +
-                "loopback so this cannot test an actual connection - it tests everything that has " +
-                "to work before one is attempted, and needs only one player."
-            );
-            UseSteamTransport = config.Bind(
-                "Network",
-                "UseSteamTransport",
-                true,
-                "Carry netplay over Steam's peer-to-peer sockets instead of the matchmaking " +
-                "server, using the Steam lobby as the session. On by default. Both players must " +
-                "set this the same way - a Steam host and a matchmaker client cannot see each " +
-                "other at all, and there is no in-game warning when they differ. Read at startup, " +
-                "so changing it mid-session does nothing. If you played before this default " +
-                "changed, your config file already has the old value and keeps it: set it to true " +
-                "by hand, on both machines."
+                "connection."
             );
             LogUnityStackTraces = config.Bind(
                 "Diagnostics",
@@ -346,9 +320,17 @@ namespace TeamBonk.Configuration
             );
             EnabledSharedExperience = config.Bind(
                 "Gameplay",
-                "EnabledSharedExperience",
-                false,
-                "Shared Experience: same XP for everyone, and the game pauses while anyone has a reward window open. Off for separate XP and no pause. Only the host's setting counts: it applies to everyone in the session."
+                "SharedBuild",
+                true,
+                "One team, one build: everyone earns the same XP and gold, and every level-up, chest, shrine and shop is a single " +
+                "team vote applied to all players while the game is paused. Off gives each player their own XP and their own choices " +
+                "with no pause. Only the host's setting counts."
+            );
+            VoteSeconds = config.Bind(
+                "Gameplay",
+                "VoteSeconds",
+                30,
+                "Shared build: how long the team has to vote on a reward before the leading choice is taken. Only the host's setting counts."
             );
             NoProjectileCap = config.Bind(
                 "Lobby",

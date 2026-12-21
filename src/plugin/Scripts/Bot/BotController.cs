@@ -162,7 +162,6 @@ namespace TeamBonk.Scripts.Bot
                 return;
             }
 
-            // Via JoinLobby so a lobby panel (with its Ready button) exists; it no-ops while a panel is up.
             var playTogether = Plugin.Instance.PlayTogetherButton;
             if (playTogether == null || Modal.LobbyPanel.Current != null)
             {
@@ -178,8 +177,9 @@ namespace TeamBonk.Scripts.Bot
             // The file is kept until the bot reaches the lobby, so a failed join can retry.
             State = BotState.Joining;
             joinStartTime = Time.unscaledTime;
-            Plugin.Log.LogInfo($"[bot] joining room {code}.");
-            playTogether.JoinLobby(code);
+            Plugin.Log.LogInfo($"[bot] joining {code}.");
+            playTogether.OnClick();
+            netplaySessionService.Join(code);
         }
 
         /// <summary>Gives up on a join that has not reached the lobby, so the bot can try again.</summary>

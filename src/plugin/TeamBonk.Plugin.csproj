@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
@@ -142,6 +142,10 @@
 			<HintPath>$(AssemblyPath)/Rewired_Core.dll</HintPath>
 			<Private>false</Private>
 		</Reference>
+		<Reference Include="UnityEngine.InputLegacyModule">
+			<HintPath>$(AssemblyPath)/UnityEngine.InputLegacyModule.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
 		<Reference Include="UnityEngine.Localization">
 			<HintPath>$(AssemblyPath)/Unity.Localization.dll</HintPath>
 			<Private>false</Private>
@@ -150,13 +154,7 @@
 			<HintPath>$(AssemblyPath)/Coffee.UIParticle.dll</HintPath>
 			<Private>false</Private>
 		</Reference>
-		<!--
-			Steamworks.NET, as the game already ships it. Not our own managed copy: the game pumps
-			Steamworks.NET's CallbackDispatcher every frame over the process's single manual-dispatch
-			pipe, and manual dispatch consumes each callback, so a second managed wrapper would take
-			the game's own callbacks off the queue rather than merely duplicating them. Reasoning and
-			evidence: docs/steamworks/00-migration-plan.md, Gotcha 1.
-		-->
+		<!-- Only to block the game's own leaderboard and stats uploads during a co-op run. -->
 		<Reference Include="com.rlabrecque.steamworks.net">
 			<HintPath>$(AssemblyPath)/com.rlabrecque.steamworks.net.dll</HintPath>
 			<Private>false</Private>

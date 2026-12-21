@@ -94,14 +94,26 @@ namespace TeamBonk.Scripts.Bot
 
             State = BotState.Joining;
             joinStartTime = Time.unscaledTime;
+            wroteInvite = false;
             Plugin.Log.LogInfo($"[bot] hosting a lobby for {ModConfig.AutoHostPlayers.Value} player(s).");
-            playTogether.OpenLobby();
+            playTogether.OnClick();
+            netplaySessionService.Host();
         }
+
+        private bool wroteInvite;
 
         /// <summary>Start and the map confirm. True when it acted, so the shared ready and character steps wait.</summary>
         private bool TickHostLobby()
         {
             var now = Time.unscaledTime;
+
+            // With a server configured, wait for the code so the bots join through it.
+            if (!wroteInvite && Modal.LobbyPanel.Current != null && lobbyViewService.IsInLobby
+                && (ModConfig.ServerAddress.Value.Length == 0 || lobbyViewService.LobbyCode.Length > 0))
+            {
+                wroteInvite = true;
+                Helpers.BotRoomCodeFile.Write(lobbyViewService.Invite);
+            }
 
             if (Modal.LobbyPanel.Current != null
                 && lobbyViewService.IsLocalPlayerReady

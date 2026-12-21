@@ -1,8 +1,8 @@
-﻿namespace TeamBonk.Common.Models
+namespace TeamBonk.Common.Models
 {
     public enum NetworkModeType
     {
-        Random,
+        Solo,
         Friendlies
     }
 
@@ -16,7 +16,7 @@
     {
         public NetworkModeType Mode { get; set; }
         public Role Role { get; set; }
-        public string RoomCode { get; set; } = "";
+        /// <summary>The host's setting; null until a session exists.</summary>
         public bool? EnabledSharedExperience { get; set; } = null;
     }
 }

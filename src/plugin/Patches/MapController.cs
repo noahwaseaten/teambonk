@@ -1,13 +1,8 @@
-﻿using Assets.Scripts.Game.Other;
+using Assets.Scripts.Game.Other;
 using Assets.Scripts.Managers;
 using HarmonyLib;
-using TeamBonk.Common.Models;
-using TeamBonk.Extensions;
-using TeamBonk.Helpers;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
-using System.Collections;
-using System.Linq;
 using UnityEngine;
 
 namespace TeamBonk.Patches
@@ -18,10 +13,7 @@ namespace TeamBonk.Patches
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
         // Must be INetTransport: the inactive transport answers "all ready" from an empty peer set.
         private static readonly INetTransport udpClientService = Plugin.Services.GetService<INetTransport>();
-        private static readonly IWebsocketClientService websocketClientService = Plugin.Services.GetService<IWebsocketClientService>();
         private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
-
-        private static bool isWaitingForServerResponse = false;
 
         [HarmonyPrefix]
         [HarmonyPatch(nameof(MapController.StartNewMap))]
@@ -53,55 +45,10 @@ namespace TeamBonk.Patches
                 return false;
             }
 
-            var isFriendlyMode = Plugin.Instance.Mode.Mode == NetworkModeType.Friendlies;
-
-            if (isFriendlyMode && !isWaitingForServerResponse)
-            {
-                isWaitingForServerResponse = true;
-                CoroutineRunner.Instance.Run(NotifyServerAndStartGame(newRunConfig));
-                return false;
-            }
-
             Plugin.Instance.IS_HOST_READY = false;
             Plugin.Instance.HideModal();
 
             return true;
-        }
-
-        private static IEnumerator NotifyServerAndStartGame(RunConfig runConfig)
-        {
-            // No matchmaker on the Steam path. Known gap: SetLobbyJoinable(false) is not exposed yet.
-            if (Configuration.ModConfig.UseSteamTransport.Value)
-            {
-                Plugin.Instance.IS_HOST_READY = false;
-                MapController.StartNewMap(runConfig);
-                isWaitingForServerResponse = false;
-                yield break;
-            }
-
-            Plugin.Instance.ShowModal("Locking lobby...");
-
-            var task = websocketClientService.SendGameStarting();
-
-            while (!task.IsCompleted)
-            {
-                yield return new WaitForSeconds(0.17f);
-            }
-
-            if (task.Result)
-            {
-                Plugin.Instance.IS_HOST_READY = false;
-                Plugin.Instance.HideModal();
-
-                MapController.StartNewMap(runConfig);
-                isWaitingForServerResponse = false;
-            }
-            else
-            {
-                Plugin.Log.LogError("Failed to get server response for game starting");
-                Plugin.Instance.HideModal();
-                Plugin.Instance.ShowModal("Failed to lock lobby. Please try again.");
-            }
         }
 
         [HarmonyPostfix]
@@ -132,19 +79,6 @@ namespace TeamBonk.Patches
 
             UnityEngine.Random.InitState(playerManagerService.GetSeed());
             synchronizationService.OnRunStarted(newRunConfig);
-
-            var allPlayers = playerManagerService.GetAllPlayers().ToList();
-            var playerCount = allPlayers.Count;
-            var mapName = newRunConfig.mapData.eMap.GetMapName();
-            var stageName = newRunConfig.stageData.name;
-            var stageIndex = newRunConfig.mapData.stages.IndexOf(newRunConfig.stageData);
-            var characters = allPlayers.Select(p => ((ECharacter)p.Character).ToString()).ToList();
-
-            // Matchmaker telemetry; skipped on Steam to avoid an unobserved Task exception.
-            if (!Configuration.ModConfig.UseSteamTransport.Value)
-            {
-                _ = websocketClientService.SendRunStatistics(playerCount, mapName, stageIndex + 1, characters);
-            }
         }
 
         [HarmonyPrefix]

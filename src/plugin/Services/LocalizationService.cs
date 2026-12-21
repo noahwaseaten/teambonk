@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace TeamBonk.Services
@@ -14,24 +14,20 @@ namespace TeamBonk.Services
     {
         public readonly Dictionary<(string, string), string> LocalizationOverrides = new()
         {
-            { ("TeamBonk", "MatchSuccess"), "Match" },
-            { ("TeamBonk", "MatchSuccessDesc"), "Joined as {0} a lobby of {1} players successfully!" },
-            { ("TeamBonk", "PlayerDisconnected"), "Disconnected" },
-            { ("TeamBonk", "PlayerDisconnected_Description"), "Player {0} disconnected" },
-            { ("TeamBonk", "AllPlayerDisconnected"), "Disconnected" },
-            { ("TeamBonk", "AllPlayerDisconnected_Description"), "All players left!" },
-            { ("TeamBonk", "HostDisconnected"), "Disconnected" },
-            { ("TeamBonk", "HostDisconnected_Description"), "Host left!" },
-            { ("TeamBonk", "ClientDisconnected"), "Disconnected" },
-            { ("TeamBonk", "ClientDisconnected_Description"), "Client disconnected" },
-            { ("TeamBonk", "FriendliesHostSuccess"), "Friendlies" },
-            { ("TeamBonk", "FriendliesHostSuccessDesc"), "Hosting a friendly lobby" },
-            { ("TeamBonk", "FriendliesClientSuccess"), "Friendlies" },
-            { ("TeamBonk", "FriendliesClientSuccessDesc"), "Joined {0} lobby" },
-            { ("TeamBonk", "FriendliesClientJoinSuccess"), "Friendlies" },
-            { ("TeamBonk", "FriendliesClientJoinSuccessDesc"), "{0} joined " },
-            { ("TeamBonk", "VersionMismatch"), "Different version" },
-            { ("TeamBonk", "VersionMismatch_Description"), "{0} has a different mod version. Everyone needs the same version to start." }
+            { ("TeamBonk", "PlayerDisconnected"), "Player left" },
+            { ("TeamBonk", "PlayerDisconnected_Description"), "{0} left the game" },
+            { ("TeamBonk", "PlayerLinkLost"), "Connection lost" },
+            { ("TeamBonk", "PlayerLinkLost_Description"), "{0} lost connection. Holding their place..." },
+            { ("TeamBonk", "PlayerLinkBack"), "Reconnected" },
+            { ("TeamBonk", "PlayerLinkBack_Description"), "{0} is back" },
+            { ("TeamBonk", "Reconnecting"), "Connection lost" },
+            { ("TeamBonk", "Reconnecting_Description"), "Trying to get back to the host..." },
+            { ("TeamBonk", "Reconnected"), "Reconnected" },
+            { ("TeamBonk", "Reconnected_Description"), "You are back in the game" },
+            { ("TeamBonk", "SessionEnded"), "Session ended" },
+            { ("TeamBonk", "SessionEnded_Description"), "{0}" },
+            { ("TeamBonk", "PlayerJoined"), "Player joined" },
+            { ("TeamBonk", "PlayerJoined_Description"), "{0} joined" },
         };
 
         private readonly Queue<IEnumerable<string>> NextLocalizedDescription = new();

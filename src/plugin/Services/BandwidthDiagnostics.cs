@@ -1,4 +1,4 @@
-﻿using TeamBonk.Configuration;
+using TeamBonk.Configuration;
 using System;
 using System.Collections.Concurrent;
 using System.Linq;
@@ -59,7 +59,6 @@ namespace TeamBonk.Services
             Interlocked.Increment(ref aggregatedMessages);
         }
 
-        /// <summary>Takes <see cref="INetTransport"/>, never the LiteNetLib type, so Steam sessions work.</summary>
         internal static void Sample(bool configEnabled, INetTransport udpClientService, IPlayerManagerService playerManagerService)
         {
             if (!configEnabled)

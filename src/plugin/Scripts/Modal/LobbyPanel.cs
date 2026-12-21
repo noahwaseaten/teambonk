@@ -1,3 +1,4 @@
+using Assets.Scripts.Managers;
 using TeamBonk.Configuration;
 using TeamBonk.Helpers;
 using TeamBonk.Scripts.Button;
@@ -24,18 +25,19 @@ namespace TeamBonk.Scripts.Modal
 
         private INetplaySessionService sessionService;
 
-        /// <summary>Null when Steam is unavailable.</summary>
-        private ISteamAvatarService avatarService;
+        private NetTransportService transport;
+
+        private enum View { Home, Entry, Working, Lobby, Options }
+
+        /// <summary>What the text entry is for.</summary>
+        private enum Entry { Join, Name, Server }
+
+        private View view = View.Home;
+        private Entry entry;
+        private string entryText = "";
 
         /// <summary>So a status repeated every refresh does not reset its own hold timer.</summary>
         private string shownSessionMessage = "";
-
-        /// <summary>Not LoadingModal: that parents to the game's canvas, which sorts below this one.</summary>
-        private GameObject busyOverlay;
-
-        private TextMeshProUGUI busyText;
-
-        private string shownBusyMessage = "";
 
         /// <summary>Rebuilt on a timer, not per frame: each rebuild allocates and touches TMP.</summary>
         private const float RefreshIntervalSeconds = 0.5f;
@@ -74,12 +76,33 @@ namespace TeamBonk.Scripts.Modal
 
         private bool warnedAboutButtonOverflow;
 
-        private CustomButton inviteButton;
-        private CustomButton copyCodeButton;
-        private CustomButton joinFromClipboardButton;
+        private readonly List<CustomButton> buttons = [];
+
+        // Home
+        private CustomButton hostButton;
+        private CustomButton joinButton;
+        private readonly CustomButton[] lanButtons = new CustomButton[3];
+        private IReadOnlyList<Common.Net.LanGame> lanGames = [];
+        private CustomButton nameButton;
+        private CustomButton serverButton;
+        private CustomButton backToMenuButton;
+
+        // Text entry
+        private CustomButton confirmButton;
+        private CustomButton pasteButton;
+        private CustomButton cancelEntryButton;
+
+        // Working
         private CustomButton stopButton;
 
+        // Lobby
+        private CustomButton copyInviteButton;
+        private CustomButton readyButton;
+        private CustomButton startButton;
         private CustomButton optionsButton;
+        private CustomButton leaveLobbyButton;
+
+        // Options
         private CustomButton saveToggleButton;
         private CustomButton sharedExpToggleButton;
         private CustomButton projectileCapToggleButton;
@@ -89,7 +112,7 @@ namespace TeamBonk.Scripts.Modal
         private CustomButton endlessToggleButton;
         private CustomButton optionsBackButton;
 
-        /// <summary>The options view replaces the member list and button column.</summary>
+        /// <summary>The options view replaces the lobby view until Back.</summary>
         private bool showingOptions;
 
         // Prefab column offsets, saved so the lobby view can restore them exactly.
@@ -97,9 +120,6 @@ namespace TeamBonk.Scripts.Modal
         private bool columnInOptionsLayout;
         private Vector2 columnOffsetMin;
         private Vector2 columnOffsetMax;
-        private CustomButton leaveLobbyButton;
-        private CustomButton readyButton;
-        private CustomButton startButton;
 
         /// <summary>Added <b>after</b> the buttons exist; see <see cref="Build"/>.</summary>
         private Window lobbyWindow;
@@ -107,13 +127,6 @@ namespace TeamBonk.Scripts.Modal
         internal Action OnClosed { get; set; }
 
         internal Action OnContinueRequested { get; set; }
-
-        internal Action OnLeaveRequested { get; set; }
-
-        /// <summary>Receives the trimmed clipboard text.</summary>
-        internal Action<string> OnJoinRequested { get; set; }
-
-        internal Action OnCancelRequested { get; set; }
 
         /// <summary>Unity null on purpose: a destroyed panel reads as null.</summary>
         internal static LobbyPanel Current { get; private set; }
@@ -133,24 +146,7 @@ namespace TeamBonk.Scripts.Modal
             panel.Initialize(menu);
 
             panel.OnContinueRequested = () => GoToCharacterSelection(menu);
-            panel.OnLeaveRequested = () => Plugin.Instance.NetworkHandler.ResetNetworking();
-
-            panel.OnJoinRequested = code => SwitchSession(service => service.Join(code));
-
-            panel.OnCancelRequested = () =>
-                Plugin.Services.GetRequiredService<INetplaySessionService>().Cancel();
-
             return panel;
-        }
-
-        /// <summary>Cancel first: this peer already hosts, and a second start would orphan its Steam lobby.
-        /// <b>UNVERIFIED:</b> whether Steam has released the first lobby before the join searches.</summary>
-        private static void SwitchSession(Action<INetplaySessionService> start)
-        {
-            var service = Plugin.Services.GetRequiredService<INetplaySessionService>();
-
-            service.Cancel();
-            start(service);
         }
 
         private static void GoToCharacterSelection(MainMenu menu)
@@ -187,7 +183,7 @@ namespace TeamBonk.Scripts.Modal
             lobbyViewService = Plugin.Services.GetService<ILobbyViewService>();
             uiAssetService = Plugin.Services.GetService<IUiAssetService>();
             sessionService = Plugin.Services.GetService<INetplaySessionService>();
-            avatarService = Plugin.Services.GetService<ISteamAvatarService>();
+            transport = Plugin.Services.GetService<NetTransportService>();
 
             // Unconditional on purpose: tells "never ran" from "ran but invisible".
             Plugin.Log.LogInfo(
@@ -244,9 +240,6 @@ namespace TeamBonk.Scripts.Modal
             CreateButtons();
 
             lobbyWindow = root.AddComponent<Window>();
-
-            // Last sibling, so it draws over the panel.
-            CreateBusyOverlay();
 
             Refresh();
 
@@ -335,19 +328,6 @@ namespace TeamBonk.Scripts.Modal
             return source == null || source.font == null ? null : source;
         }
 
-        /// <summary>For labels outside <see cref="root"/>, such as the busy overlay.</summary>
-        private void ApplyGameFontTo(TextMeshProUGUI label)
-        {
-            var source = GameFontSource();
-            if (source == null || label == null)
-            {
-                return;
-            }
-
-            label.font = source.font;
-            label.fontSharedMaterial = source.fontSharedMaterial;
-        }
-
         /// <summary>CanvasGroup, never SetActive(false): disabling a Window makes the game hide the cursor.</summary>
         private void HideMainMenuChrome()
         {
@@ -394,30 +374,43 @@ namespace TeamBonk.Scripts.Modal
                 DestroyImmediate(buttonContainer.GetChild(i).gameObject);
             }
 
-            inviteButton = CreateButton("InviteButton", "Invite", OnInviteClicked);
+            hostButton = CreateButton("HostButton", "Host Game", () => sessionService.Host());
+            joinButton = CreateButton("JoinButton", "Join by Code or IP", () => OpenEntry(Entry.Join, ""));
+            for (var i = 0; i < lanButtons.Length; i++)
+            {
+                var slot = i;
+                lanButtons[i] = CreateButton($"LanGame{i}", "", () => JoinLan(slot));
+            }
 
-            copyCodeButton = CreateButton("CopyCodeButton", "Copy Code", OnCopyCodeClicked);
-            joinFromClipboardButton = CreateButton("JoinClipboardButton", "Join Code", OnJoinFromClipboardClicked);
+            nameButton = CreateButton("NameButton", "", () => OpenEntry(Entry.Name, ModConfig.PlayerName.Value));
+            serverButton = CreateButton("ServerButton", "", () => OpenEntry(Entry.Server, ServerSetting()));
+            backToMenuButton = CreateButton("BackToMenuButton", "Back", Leave);
 
-            // No Quickplay button on purpose: docs/ui/05-drop-the-netplay-menu.md.
+            confirmButton = CreateButton("EntryConfirmButton", "OK", ConfirmEntry);
+            pasteButton = CreateButton("EntryPasteButton", "Paste", PasteEntry);
+            cancelEntryButton = CreateButton("EntryCancelButton", "Cancel", () => SetView(View.Home));
+
+            stopButton = CreateButton("LobbyStopButton", "Stop", () => sessionService.Cancel());
+
+            copyInviteButton = CreateButton("CopyInviteButton", "Copy Invite", OnCopyInviteClicked);
             readyButton = CreateButton("LobbyReadyButton", "Ready", OnReadyClicked);
             startButton = CreateButton("LobbyStartButton", "Start", OnStartClicked);
+            optionsButton = CreateButton("NetplayOptionsButton", "Options", () => SetShowingOptions(true));
+            leaveLobbyButton = CreateButton("LeaveLobbyButton", "Leave Lobby", () => sessionService.Cancel());
 
-            leaveLobbyButton = CreateButton("LeaveLobbyButton", "Leave Lobby", OnLeaveLobbyClicked);
-
-            // Options view buttons share the column; only one view's set is visible at a time.
-            optionsButton = CreateButton("NetplayOptionsButton", "Options", OnOptionsClicked);
-            saveToggleButton = CreateButton("SaveToggleButton", "Saves: OFF", OnSaveToggleClicked);
-            sharedExpToggleButton = CreateButton("SharedExpToggleButton", "Shared XP: OFF", OnSharedExpToggleClicked);
-            projectileCapToggleButton = CreateButton("ProjectileCapToggleButton", "No Proj. Cap: OFF", OnProjectileCapToggleClicked);
-            enemyCapToggleButton = CreateButton("EnemyCapToggleButton", "No Enemy Cap: OFF", OnEnemyCapToggleClicked);
-            chestSkipToggleButton = CreateButton("ChestSkipToggleButton", "Skip Chest Anim: OFF", OnChestSkipToggleClicked);
-            duoShrineToggleButton = CreateButton("DuoShrineToggleButton", "Duo Shrines: OFF", OnDuoShrineToggleClicked);
-            endlessToggleButton = CreateButton("EndlessToggleButton", "Endless: OFF", OnEndlessToggleClicked);
-            optionsBackButton = CreateButton("OptionsBackButton", "Back", OnOptionsBackClicked);
+            saveToggleButton = CreateToggle("SaveToggleButton", ModConfig.AllowSavesDuringNetplay);
+            sharedExpToggleButton = CreateToggle("SharedExpToggleButton", ModConfig.EnabledSharedExperience);
+            projectileCapToggleButton = CreateToggle("ProjectileCapToggleButton", ModConfig.NoProjectileCap);
+            enemyCapToggleButton = CreateToggle("EnemyCapToggleButton", ModConfig.NoEnemyCap);
+            chestSkipToggleButton = CreateToggle("ChestSkipToggleButton", ModConfig.SkipChestAnimation);
+            duoShrineToggleButton = CreateToggle("DuoShrineToggleButton", ModConfig.ShrineDuoBoost);
+            endlessToggleButton = CreateToggle("EndlessToggleButton", ModConfig.EndlessRun);
+            optionsBackButton = CreateButton("OptionsBackButton", "Back", () => SetShowingOptions(false));
         }
 
-        /// <summary>Recreates rows rather than diffing: at most six, twice a second.</summary>
+        // ---------------------------------------------------------------- views
+
+        /// <summary>The session decides the view, except for the text entry and the options the player opened.</summary>
         private void Refresh()
         {
             if (lobbyViewService == null || memberListRoot == null)
@@ -425,84 +418,58 @@ namespace TeamBonk.Scripts.Modal
                 return;
             }
 
-            var isHost = lobbyViewService.IsLocalPlayerHost;
-            var code = lobbyViewService.LobbyCode;
+            var next = sessionService.IsBusy ? View.Working
+                : lobbyViewService.IsInLobby ? showingOptions ? View.Options : View.Lobby
+                : view == View.Entry ? View.Entry
+                : View.Home;
 
-            if (showingOptions)
+            if (next != view)
             {
-                RefreshOptionsView();
+                SetView(next);
                 return;
             }
 
-            if (titleText != null)
+            RefreshView();
+        }
+
+        private void SetView(View next)
+        {
+            view = next;
+            warnedAboutButtonOverflow = false;
+            RefreshView();
+
+            // Controllers and keyboards need a selected button on every screen.
+            foreach (var button in buttons)
             {
-                titleText.text = isHost ? "Your Lobby" : "Lobby";
-            }
-
-            if (codeText != null)
-            {
-                codeText.text = string.IsNullOrEmpty(code) ? "" : $"Code: {code}";
-            }
-
-            SetButtonVisible(saveToggleButton, false);
-            SetButtonVisible(sharedExpToggleButton, false);
-            SetButtonVisible(projectileCapToggleButton, false);
-            SetButtonVisible(enemyCapToggleButton, false);
-            SetButtonVisible(chestSkipToggleButton, false);
-            SetButtonVisible(duoShrineToggleButton, false);
-            SetButtonVisible(endlessToggleButton, false);
-            SetButtonVisible(optionsBackButton, false);
-
-            if (memberListRoot != null && !memberListRoot.gameObject.activeSelf)
-            {
-                memberListRoot.gameObject.SetActive(true);
-            }
-
-            SetOptionsColumnLayout(false);
-
-            var inLobby = lobbyViewService.IsInLobby;
-
-            // Still connecting or failed: show why.
-            if (!inLobby)
-            {
-                ShowSessionStatus();
-            }
-
-            var members = lobbyViewService.GetMembers();
-
-            // Joining elsewhere is offered while alone: the panel hosts immediately, so !inLobby is rare.
-            var alone = !inLobby || members.Count <= 1;
-
-            SetButtonVisible(inviteButton, inLobby && lobbyViewService.CanInvite);
-            SetButtonVisible(copyCodeButton, inLobby && !string.IsNullOrEmpty(code));
-            SetButtonVisible(joinFromClipboardButton, alone);
-
-            // Always shown: after a failed host it is the only way back to the menu.
-            SetButtonVisible(leaveLobbyButton, true);
-            SetButtonLabel(leaveLobbyButton, inLobby ? "Leave Lobby" : "Back");
-
-            SetButtonVisible(readyButton, inLobby);
-            SetButtonVisible(optionsButton, true);
-
-            // Host only; greyed until everyone is ready.
-            SetButtonVisible(startButton, inLobby && isHost);
-            SetButtonInteractable(startButton, lobbyViewService.AreAllMembersReady);
-
-            SetButtonLabel(readyButton, lobbyViewService.IsLocalPlayerReady ? "Not Ready" : "Ready");
-
-            foreach (var row in memberRows)
-            {
-                if (row != null)
+                if (button != null && button.gameObject.activeSelf && button.state == MyButton.EButtonState.Active)
                 {
-                    Destroy(row);
+                    ButtonManager.ForceHoverButton(button);
+                    break;
                 }
             }
-            memberRows.Clear();
+        }
 
-            // Reuse the list above: GetMembers allocates.
-            for (var i = 0; i < members.Count; i++)
+        private void RefreshView()
+        {
+            var inLobby = view == View.Lobby;
+            if (memberListRoot.gameObject.activeSelf != inLobby)
             {
-                memberRows.Add(CreateMemberRow(members[i]));
+                memberListRoot.gameObject.SetActive(inLobby);
+            }
+
+            // Home and the options need the full height for their buttons.
+            SetOptionsColumnLayout(view is View.Home or View.Options);
+
+            switch (view)
+            {
+                case View.Home: RefreshHome(); break;
+                case View.Entry: RefreshEntry(); break;
+                case View.Lobby: RefreshLobby(); break;
+                case View.Options: RefreshOptions(); break;
+                case View.Working:
+                    SetTexts("Play Together", sessionService.StatusMessage);
+                    ShowOnly(stopButton);
+                    break;
             }
 
             // Last: the registry is a snapshot, so hidden buttons would stay focusable.
@@ -511,54 +478,216 @@ namespace TeamBonk.Scripts.Modal
             WarnIfButtonColumnOverflows();
         }
 
-        /// <summary>Netplay settings as label-carrying toggle buttons, replacing the member list.</summary>
-        private void RefreshOptionsView()
+        private void RefreshHome()
         {
-            if (titleText != null)
+            transport.Session.SearchLan();
+            lanGames = transport.Session.LanGames;
+
+            SetTexts("Play Together", lanGames.Count > 0 ? "Games on your network are listed below" : "Looking for games on your network...");
+            ShowSessionStatus();
+
+            for (var i = 0; i < lanButtons.Length; i++)
             {
-                titleText.text = "Netplay Options";
+                if (i < lanGames.Count)
+                {
+                    var game = lanGames[i];
+                    SetButtonLabel(lanButtons[i], !game.SameVersion ? $"{game.HostName} (other version)"
+                        : !game.Joinable ? $"{game.HostName} (in a run or full)"
+                        : $"Join {game.HostName} ({game.Players}/{game.MaxPlayers})");
+                    SetButtonInteractable(lanButtons[i], game.SameVersion && game.Joinable);
+                }
             }
 
-            if (codeText != null)
+            SetButtonLabel(nameButton, $"Name: {ModConfig.PlayerName.Value}");
+            SetButtonLabel(serverButton, $"Server: {(ServerSetting().Length == 0 ? "none" : ServerSetting())}");
+
+            ShowOnly(
+                hostButton, joinButton,
+                lanGames.Count > 0 ? lanButtons[0] : null, lanGames.Count > 1 ? lanButtons[1] : null, lanGames.Count > 2 ? lanButtons[2] : null,
+                nameButton, serverButton, backToMenuButton);
+        }
+
+        private void RefreshLobby()
+        {
+            var isHost = lobbyViewService.IsLocalPlayerHost;
+            var code = lobbyViewService.LobbyCode;
+            var members = lobbyViewService.GetMembers();
+
+            SetTexts(isHost ? "Your Lobby" : "Lobby", !isHost ? $"{members.Count} players"
+                : code.Length > 0 ? $"Code: {code}"
+                : $"Address: {lobbyViewService.Invite}");
+
+            // Why there is no room code, when a server is configured but not answering.
+            if (isHost && code.Length == 0 && ServerSetting().Length > 0)
             {
-                codeText.text = "";
+                SetStatusText(transport.Session.ServerStatus);
             }
 
-            if (memberListRoot != null && memberListRoot.gameObject.activeSelf)
+            SetButtonInteractable(startButton, lobbyViewService.AreAllMembersReady && members.Count > 1);
+            SetButtonLabel(readyButton, lobbyViewService.IsLocalPlayerReady ? "Not Ready" : "Ready");
+            ShowOnly(readyButton, isHost ? startButton : null, isHost ? copyInviteButton : null, isHost ? optionsButton : null, leaveLobbyButton);
+
+            foreach (var row in memberRows)
             {
-                memberListRoot.gameObject.SetActive(false);
+                if (row != null)
+                {
+                    Destroy(row);
+                }
             }
 
-            SetOptionsColumnLayout(true);
+            memberRows.Clear();
+            foreach (var member in members)
+            {
+                memberRows.Add(CreateMemberRow(member));
+            }
+        }
 
-            SetButtonVisible(inviteButton, false);
-            SetButtonVisible(copyCodeButton, false);
-            SetButtonVisible(joinFromClipboardButton, false);
-            SetButtonVisible(leaveLobbyButton, false);
-            SetButtonVisible(readyButton, false);
-            SetButtonVisible(startButton, false);
-            SetButtonVisible(optionsButton, false);
+        /// <summary>Settings of the lobby as label-carrying toggle buttons. Host only: nobody else's count.</summary>
+        private void RefreshOptions()
+        {
+            SetTexts("Lobby Options", "");
+            static string Label(string name, bool on) => $"{name}: {(on ? "ON" : "OFF")}";
+            SetButtonLabel(sharedExpToggleButton, Label("Shared Build", ModConfig.EnabledSharedExperience.Value));
+            SetButtonLabel(saveToggleButton, Label("Saves", ModConfig.AllowSavesDuringNetplay.Value));
+            SetButtonLabel(projectileCapToggleButton, Label("No Proj. Cap", ModConfig.NoProjectileCap.Value));
+            SetButtonLabel(enemyCapToggleButton, Label("No Enemy Cap", ModConfig.NoEnemyCap.Value));
+            SetButtonLabel(chestSkipToggleButton, Label("Skip Chest Anim", ModConfig.SkipChestAnimation.Value));
+            SetButtonLabel(duoShrineToggleButton, Label("Duo Shrines", ModConfig.ShrineDuoBoost.Value));
+            SetButtonLabel(endlessToggleButton, Label("Endless", ModConfig.EndlessRun.Value));
+            ShowOnly(sharedExpToggleButton, saveToggleButton, projectileCapToggleButton, enemyCapToggleButton,
+                chestSkipToggleButton, duoShrineToggleButton, endlessToggleButton, optionsBackButton);
+        }
 
-            SetButtonVisible(saveToggleButton, true);
-            SetButtonVisible(sharedExpToggleButton, true);
-            SetButtonVisible(projectileCapToggleButton, true);
-            SetButtonVisible(enemyCapToggleButton, true);
-            SetButtonVisible(chestSkipToggleButton, true);
-            SetButtonVisible(duoShrineToggleButton, true);
-            SetButtonVisible(endlessToggleButton, true);
-            SetButtonVisible(optionsBackButton, true);
+        private void SetTexts(string title, string subtitle)
+        {
+            if (titleText != null && titleText.text != title)
+            {
+                titleText.text = title;
+            }
 
-            SetButtonLabel(saveToggleButton, ModConfig.AllowSavesDuringNetplay.Value ? "Saves: ON" : "Saves: OFF");
-            SetButtonLabel(sharedExpToggleButton, ModConfig.EnabledSharedExperience.Value ? "Shared XP: ON" : "Shared XP: OFF");
-            SetButtonLabel(projectileCapToggleButton, ModConfig.NoProjectileCap.Value ? "No Proj. Cap: ON" : "No Proj. Cap: OFF");
-            SetButtonLabel(enemyCapToggleButton, ModConfig.NoEnemyCap.Value ? "No Enemy Cap: ON" : "No Enemy Cap: OFF");
-            SetButtonLabel(chestSkipToggleButton, ModConfig.SkipChestAnimation.Value ? "Skip Chest Anim: ON" : "Skip Chest Anim: OFF");
-            SetButtonLabel(duoShrineToggleButton, ModConfig.ShrineDuoBoost.Value ? "Duo Shrines: ON" : "Duo Shrines: OFF");
-            SetButtonLabel(endlessToggleButton, ModConfig.EndlessRun.Value ? "Endless: ON" : "Endless: OFF");
+            if (codeText != null && codeText.text != subtitle)
+            {
+                codeText.text = subtitle;
+            }
+        }
 
-            lobbyWindow?.FindAllButtonsInWindow();
+        private void ShowOnly(params CustomButton[] visible)
+        {
+            foreach (var button in buttons)
+            {
+                SetButtonVisible(button, Array.IndexOf(visible, button) >= 0);
+            }
+        }
 
-            WarnIfButtonColumnOverflows();
+        // ---------------------------------------------------------------- text entry
+
+        private const int MaxEntryLength = 64;
+
+        private void OpenEntry(Entry kind, string text)
+        {
+            entry = kind;
+            entryText = text;
+            SetView(View.Entry);
+        }
+
+        private void RefreshEntry()
+        {
+            SetTexts(
+                entry switch { Entry.Join => "Room code or IP", Entry.Name => "Your name", _ => "Server address" },
+                entryText + (Time.unscaledTime % 1f < 0.5f ? "_" : " "));
+            SetButtonLabel(confirmButton, entry == Entry.Join ? "Join" : "Save");
+            ShowOnly(confirmButton, pasteButton, cancelEntryButton);
+        }
+
+        /// <summary>Per frame, or fast typing loses characters.</summary>
+        private void ReadTyping()
+        {
+            if ((Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) && Input.GetKeyDown(KeyCode.V))
+            {
+                PasteEntry();
+                return;
+            }
+
+            var typed = Input.inputString;
+            if (string.IsNullOrEmpty(typed))
+            {
+                return;
+            }
+
+            foreach (var c in typed)
+            {
+                if (c == '\b')
+                {
+                    entryText = entryText.Length > 0 ? entryText[..^1] : "";
+                }
+                else if (!char.IsControl(c) && entryText.Length < MaxEntryLength)
+                {
+                    // Codes are upper case; addresses do not care.
+                    entryText += entry == Entry.Join ? char.ToUpperInvariant(c) : c;
+                }
+            }
+
+            RefreshEntry();
+        }
+
+        private void PasteEntry()
+        {
+            var text = ReadClipboard()?.Trim() ?? "";
+            if (text.Length == 0)
+            {
+                SetStatusText("The clipboard is empty");
+                return;
+            }
+
+            entryText = text.Length > MaxEntryLength ? text[..MaxEntryLength] : text;
+            RefreshEntry();
+        }
+
+        private void ConfirmEntry()
+        {
+            var text = entryText.Trim();
+            switch (entry)
+            {
+                case Entry.Join:
+                    view = View.Home;
+                    sessionService.Join(text);
+                    Refresh();
+                    return;
+
+                case Entry.Name:
+                    ModConfig.PlayerName.Value = Common.Net.SessionTransport.CleanName(text);
+                    break;
+
+                case Entry.Server when text.Length == 0:
+                    ModConfig.ServerAddress.Value = "";
+                    break;
+
+                case Entry.Server:
+                    if (!Common.Net.SessionTransport.TryParseAddress(text, out var host, out var port, Common.Net.RelayServer.DefaultPort))
+                    {
+                        SetStatusText("That is not an address. Example: play.example.org:27100");
+                        return;
+                    }
+
+                    ModConfig.ServerAddress.Value = host;
+                    ModConfig.ServerPort.Value = port;
+                    break;
+            }
+
+            ModConfig.Save();
+            SetView(View.Home);
+        }
+
+        private static string ServerSetting() =>
+            ModConfig.ServerAddress.Value.Length == 0 ? "" : $"{ModConfig.ServerAddress.Value}:{ModConfig.ServerPort.Value}";
+
+        private void JoinLan(int slot)
+        {
+            if (slot < lanGames.Count)
+            {
+                sessionService.Join($"{lanGames[slot].Address}:{lanGames[slot].Port}");
+                Refresh();
+            }
         }
 
         /// <summary>Moved, not re-aligned: that needs <c>TextAnchor</c> from an unreferenced Unity module.</summary>
@@ -620,23 +749,10 @@ namespace TeamBonk.Scripts.Modal
             }
         }
 
-        private void OnOptionsClicked()
-        {
-            PlaySelectSfx();
-            SetShowingOptions(true);
-        }
-
-        private void OnOptionsBackClicked()
-        {
-            PlaySelectSfx();
-            SetShowingOptions(false);
-        }
-
         /// <summary>Re-arms the column measurement: the two views hold different buttons.</summary>
         private void SetShowingOptions(bool show)
         {
             showingOptions = show;
-            warnedAboutButtonOverflow = false;
             Refresh();
         }
 
@@ -646,72 +762,13 @@ namespace TeamBonk.Scripts.Modal
 #endif
 
         /// <summary>Saved on every press, or quitting before a run would revert it.</summary>
-        private void OnSaveToggleClicked()
-        {
-            PlaySelectSfx();
-
-            ModConfig.AllowSavesDuringNetplay.Value = !ModConfig.AllowSavesDuringNetplay.Value;
-            ModConfig.Save();
-
-            Refresh();
-        }
-
-        private void OnSharedExpToggleClicked()
-        {
-            PlaySelectSfx();
-
-            ModConfig.EnabledSharedExperience.Value = !ModConfig.EnabledSharedExperience.Value;
-            ModConfig.Save();
-
-            Refresh();
-        }
-
-        /// <summary>Lobby setting: only the host's value applies (sent by LobbySettingsService).</summary>
-        private void OnProjectileCapToggleClicked()
-        {
-            PlaySelectSfx();
-
-            ModConfig.NoProjectileCap.Value = !ModConfig.NoProjectileCap.Value;
-            ModConfig.Save();
-
-            Refresh();
-        }
-        private void OnEnemyCapToggleClicked()
-        {
-            PlaySelectSfx();
-
-            ModConfig.NoEnemyCap.Value = !ModConfig.NoEnemyCap.Value;
-            ModConfig.Save();
-
-            Refresh();
-        }
-        private void OnChestSkipToggleClicked()
-        {
-            PlaySelectSfx();
-
-            ModConfig.SkipChestAnimation.Value = !ModConfig.SkipChestAnimation.Value;
-            ModConfig.Save();
-
-            Refresh();
-        }
-        private void OnDuoShrineToggleClicked()
-        {
-            PlaySelectSfx();
-
-            ModConfig.ShrineDuoBoost.Value = !ModConfig.ShrineDuoBoost.Value;
-            ModConfig.Save();
-
-            Refresh();
-        }
-        private void OnEndlessToggleClicked()
-        {
-            PlaySelectSfx();
-
-            ModConfig.EndlessRun.Value = !ModConfig.EndlessRun.Value;
-            ModConfig.Save();
-
-            Refresh();
-        }
+        private CustomButton CreateToggle(string name, BepInEx.Configuration.ConfigEntry<bool> setting) =>
+            CreateButton(name, "", () =>
+            {
+                setting.Value = !setting.Value;
+                ModConfig.Save();
+                Refresh();
+            });
 
         /// <summary>Nothing clips a layout group, so overflow otherwise only shows in screenshots.</summary>
         private void WarnIfButtonColumnOverflows()
@@ -792,7 +849,8 @@ namespace TeamBonk.Scripts.Modal
             var role = member.IsHost ? " (host)" : "";
             var you = member.IsLocal ? " (you)" : "";
 
-            BindAvatar(row, member);
+            // The prefab's avatar slot has nothing to show without Steam.
+            row.transform.Find("Avatar")?.gameObject.SetActive(false);
 
             var nameLabel = row.transform.Find("Name")?.GetComponent<TextMeshProUGUI>();
             if (nameLabel != null)
@@ -804,42 +862,25 @@ namespace TeamBonk.Scripts.Modal
             var readyLabel = row.transform.Find("Ready")?.GetComponent<TextMeshProUGUI>();
             if (readyLabel != null)
             {
-                // The version warning replaces the ready state.
-                readyLabel.text = member.IsIncompatible ? "WRONG VERSION" : member.IsReady ? "READY" : "";
-                readyLabel.color = member.IsIncompatible ? new Color(1f, 0.45f, 0.45f) : new Color(0.55f, 0.95f, 0.55f);
+                var suspended = transport.Session.IsSuspended(member.ConnectionId);
+                readyLabel.text = suspended ? "RECONNECTING" : member.IsReady ? "READY" : "";
+                readyLabel.color = suspended ? new Color(1f, 0.75f, 0.35f) : new Color(0.55f, 0.95f, 0.55f);
             }
 
             return row;
         }
 
-        /// <summary>A missing avatar is normal (not yet downloaded) and appears on a later refresh.</summary>
-        private void BindAvatar(GameObject row, LobbyMemberView member)
-        {
-            var slot = row.transform.Find("Avatar")?.GetComponent<RawImage>();
-            if (slot == null)
-            {
-                return;
-            }
-
-            var avatar = avatarService?.TryGetAvatar(member.SteamId);
-            if (avatar == null)
-            {
-                slot.gameObject.SetActive(false);
-                return;
-            }
-
-            slot.texture = avatar;
-
-            // Clear the prefab's placeholder tint.
-            slot.color = Color.white;
-
-            slot.gameObject.SetActive(true);
-        }
-
         public void Update()
         {
-            // Per frame: it gates input.
-            UpdateBusyOverlay();
+            if (root == null)
+            {
+                return;
+            }
+
+            if (view == View.Entry)
+            {
+                ReadTyping();
+            }
 
             if (statusClearAt > 0f && Time.unscaledTime >= statusClearAt)
             {
@@ -857,128 +898,8 @@ namespace TeamBonk.Scripts.Modal
             Refresh();
         }
 
-        /// <summary>The full-canvas dim blocks clicks, so the buttons underneath never need disabling.</summary>
-        private void CreateBusyOverlay()
-        {
-            busyOverlay = new GameObject("BusyOverlay");
-            busyOverlay.transform.SetParent(canvasObject.transform, false);
-
-            var overlayRect = busyOverlay.AddComponent<RectTransform>();
-            overlayRect.anchorMin = Vector2.zero;
-            overlayRect.anchorMax = Vector2.one;
-            overlayRect.sizeDelta = Vector2.zero;
-            overlayRect.anchoredPosition = Vector2.zero;
-
-            var dim = busyOverlay.AddComponent<Image>();
-            dim.color = new Color(0f, 0f, 0f, 0.75f);
-            dim.raycastTarget = true;
-
-            var card = new GameObject("BusyCard");
-            card.transform.SetParent(busyOverlay.transform, false);
-
-            var cardRect = card.AddComponent<RectTransform>();
-            cardRect.anchorMin = new Vector2(0.5f, 0.5f);
-            cardRect.anchorMax = new Vector2(0.5f, 0.5f);
-            cardRect.pivot = new Vector2(0.5f, 0.5f);
-            cardRect.sizeDelta = new Vector2(620f, 260f);
-            cardRect.anchoredPosition = Vector2.zero;
-
-            var cardImage = card.AddComponent<Image>();
-            cardImage.color = new Color(0.10f, 0.08f, 0.07f, 0.98f);
-            cardImage.raycastTarget = true;
-
-            var textObj = new GameObject("BusyText");
-            textObj.transform.SetParent(card.transform, false);
-
-            var textRect = textObj.AddComponent<RectTransform>();
-            textRect.anchorMin = new Vector2(0f, 0.45f);
-            textRect.anchorMax = Vector2.one;
-            textRect.sizeDelta = Vector2.zero;
-            textRect.anchoredPosition = Vector2.zero;
-
-            busyText = textObj.AddComponent<TextMeshProUGUI>();
-            busyText.text = "";
-            busyText.fontSize = 40f;
-            busyText.alignment = TextAlignmentOptions.Center;
-            busyText.enableWordWrapping = true;
-            busyText.raycastTarget = false;
-
-            ApplyGameFontTo(busyText);
-
-            CreateStopButton(card.transform);
-
-            busyOverlay.SetActive(false);
-        }
-
-        /// <summary>Mouse only (known gap): the overlay is outside the panel's <c>Window</c>.</summary>
-        private void CreateStopButton(Transform card)
-        {
-            stopButton = CreateButton("LobbyStopButton", "Stop", OnStopClicked, card);
-            if (stopButton == null)
-            {
-                return;
-            }
-
-            var rect = stopButton.GetComponent<RectTransform>();
-            if (rect == null)
-            {
-                return;
-            }
-
-            rect.anchorMin = new Vector2(0.5f, 0f);
-            rect.anchorMax = new Vector2(0.5f, 0f);
-            rect.pivot = new Vector2(0.5f, 0f);
-            rect.anchoredPosition = new Vector2(0f, 28f);
-        }
-
-        /// <summary>Per frame, not on the refresh timer, so a double-click cannot slip through.</summary>
-        private void UpdateBusyOverlay()
-        {
-            if (busyOverlay == null)
-            {
-                return;
-            }
-
-            var busy = sessionService != null && sessionService.IsBusy;
-
-            if (busyOverlay.activeSelf != busy)
-            {
-                busyOverlay.SetActive(busy);
-
-                // Re-snapshot focus so controllers cannot reach buttons behind the dim.
-                lobbyWindow?.FindAllButtonsInWindow();
-            }
-
-            if (!busy)
-            {
-                return;
-            }
-
-            var message = sessionService.StatusMessage;
-            if (string.IsNullOrEmpty(message))
-            {
-                message = "Working...";
-            }
-
-            if (message != shownBusyMessage)
-            {
-                shownBusyMessage = message;
-
-                if (busyText != null)
-                {
-                    busyText.text = message;
-                }
-            }
-        }
-
         private void ShowSessionStatus()
         {
-            // While busy the overlay already shows it; this line is for failures.
-            if (sessionService != null && sessionService.IsBusy)
-            {
-                return;
-            }
-
             var message = sessionService?.StatusMessage ?? "";
             if (message == shownSessionMessage)
             {
@@ -1004,35 +925,31 @@ namespace TeamBonk.Scripts.Modal
             statusClearAt = string.IsNullOrEmpty(text) ? 0f : Time.unscaledTime + StatusHoldSeconds;
         }
 
-        private void OnInviteClicked()
+        private void OnCopyInviteClicked()
         {
-            PlaySelectSfx();
-
-            // No status message: Steam's overlay is the feedback.
-            lobbyViewService?.InviteFriends();
-        }
-
-        private void OnCopyCodeClicked()
-        {
-            PlaySelectSfx();
-
-            var code = lobbyViewService?.LobbyCode;
-            if (string.IsNullOrEmpty(code))
-            {
-                SetStatusText("No lobby code to copy");
-                return;
-            }
-
             try
             {
-                GUIUtility.systemCopyBuffer = code;
-                SetStatusText("Lobby code copied");
+                GUIUtility.systemCopyBuffer = lobbyViewService.Invite;
+                SetStatusText("Invite copied. Send it to your friends.");
             }
             catch (Exception ex)
             {
                 // Another process can hold the clipboard.
-                Plugin.Log.LogWarning($"[lobby] Could not copy the lobby code: {ex.GetType().Name}: {ex.Message}");
+                Plugin.Log.LogWarning($"[lobby] Could not copy the invite: {ex.GetType().Name}: {ex.Message}");
                 SetStatusText("Could not access the clipboard");
+            }
+        }
+
+        private static string ReadClipboard()
+        {
+            try
+            {
+                return GUIUtility.systemCopyBuffer;
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning($"[lobby] Could not read the clipboard: {ex.GetType().Name}: {ex.Message}");
+                return null;
             }
         }
 
@@ -1041,9 +958,9 @@ namespace TeamBonk.Scripts.Modal
         internal void TestClipboardRoundTrip()
         {
             var before = GUIUtility.systemCopyBuffer;
-            OnCopyCodeClicked();
+            OnCopyInviteClicked();
             var read = GUIUtility.systemCopyBuffer;
-            var code = lobbyViewService?.LobbyCode;
+            var code = lobbyViewService?.Invite;
             GUIUtility.systemCopyBuffer = before ?? string.Empty;
 
             if (!string.IsNullOrEmpty(code) && read == code)
@@ -1057,54 +974,14 @@ namespace TeamBonk.Scripts.Modal
         }
 #endif
 
-        private void OnJoinFromClipboardClicked()
+        private void Leave()
         {
-            PlaySelectSfx();
-
-            string clipboard;
-            try
-            {
-                clipboard = GUIUtility.systemCopyBuffer;
-            }
-            catch (Exception ex)
-            {
-                Plugin.Log.LogWarning($"[lobby] Could not read the clipboard: {ex.GetType().Name}: {ex.Message}");
-                SetStatusText("Could not access the clipboard");
-                return;
-            }
-
-            var code = clipboard?.Trim().ToUpperInvariant();
-            if (string.IsNullOrWhiteSpace(code))
-            {
-                SetStatusText("Clipboard is empty");
-                return;
-            }
-
-            OnJoinRequested?.Invoke(code);
-        }
-
-        private void OnStopClicked()
-        {
-            PlaySelectSfx();
-
-            OnCancelRequested?.Invoke();
-            Close();
-        }
-
-        private void OnLeaveLobbyClicked()
-        {
-            PlaySelectSfx();
-
-            // Also on teardown: a stale ready set would carry into the next lobby.
-            lobbyViewService?.ResetReadyState();
-
-            OnLeaveRequested?.Invoke();
+            sessionService.Cancel();
             Close();
         }
 
         private void OnReadyClicked()
         {
-            PlaySelectSfx();
             lobbyViewService?.ToggleLocalReady();
 
             Refresh();
@@ -1112,8 +989,6 @@ namespace TeamBonk.Scripts.Modal
 
         private void OnStartClicked()
         {
-            PlaySelectSfx();
-
             // Host-gated inside the service too.
             lobbyViewService?.RequestStart();
         }
@@ -1172,7 +1047,7 @@ namespace TeamBonk.Scripts.Modal
         #region Button helpers
 
         /// <summary>No position or size: the layout group owns both.</summary>
-        private CustomButton CreateButton(string name, string label, Action onClick, Transform parent = null)
+        private CustomButton CreateButton(string name, string label, Action onClick)
         {
             if (mainMenu == null || mainMenu.btnPlay == null)
             {
@@ -1182,7 +1057,7 @@ namespace TeamBonk.Scripts.Modal
 
             var buttonObj = Instantiate(mainMenu.btnPlay.gameObject);
             buttonObj.name = name;
-            buttonObj.transform.SetParent(parent ?? buttonContainer, false);
+            buttonObj.transform.SetParent(buttonContainer, false);
 
             var unityButton = buttonObj.GetComponentInChildren<UnityEngine.UI.Button>();
             if (unityButton != null)
@@ -1204,8 +1079,13 @@ namespace TeamBonk.Scripts.Modal
                 return null;
             }
 
-            button.SetOnClickAction(onClick);
+            button.SetOnClickAction(() =>
+            {
+                PlaySelectSfx();
+                onClick();
+            });
             SetButtonLabel(button, label);
+            buttons.Add(button);
             return button;
         }
 

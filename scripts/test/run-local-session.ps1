@@ -6,9 +6,8 @@
     Debug builds only (the bot and auto-host are compiled out of Release). The script:
       1. builds the plugin in Debug (skip with -NoBuild) and copies it into both installs,
       2. backs up each copy's TeamBonk.cfg and BepInEx.cfg and writes the test settings,
-      3. starts the local matchmaking server if nothing is listening on port 5000,
-      4. launches both copies windowed, straight from their exe (no Steam needed:
-         UseSteamTransport is off), host first,
+      3. with -Server, starts the relay server; the bots then join by room code. Without it they join by address,
+      4. launches both copies windowed, straight from their exe (no Steam needed), host first,
       5. waits -Minutes, closes both, restores the configs, and copies both logs into
          -OutDir with a short summary.
     The host opens a lobby, the bot joins through the room-code file, both ready up, the host
@@ -16,7 +15,7 @@
     docs/netplay/05-local-testing.md, "Hands-off session".
 
 .EXAMPLE
-    pwsh scripts/test/run-local-session.ps1 -Minutes 12 -StageMinutes 4 -ClientItems "SoulHarvester, EnergyCore"
+    powershell -File scripts/test/run-local-session.ps1 -Minutes 12 -StageMinutes 4 -ClientItems "SoulHarvester, EnergyCore"
 #>
 [CmdletBinding()]
 param(
@@ -42,7 +41,13 @@ param(
     [switch] $SeekBurgers,
     # Lobby: No Enemy Cap on the host. TestSpawnEnemies: extra skeletons the host requests, to test a cap.
     [switch] $NoEnemyCap,
-    [switch] $SharedXp,
+    # Every player gets their own XP and choices (the shared build is the default).
+    [switch] $SeparateBuilds,
+    # Join by room code through the local relay server; -RelayOnly also forbids a direct link.
+    [switch] $Server,
+    [switch] $RelayOnly,
+    # Seconds between screenshots of every copy; 0 for none.
+    [int] $CaptureEvery = 20,
     [switch] $SkipChestAnimation,
     [switch] $DuoShrines,
     [switch] $ShareShrines,
@@ -111,7 +116,7 @@ foreach ($copy in Get-Copies) {
 # 1. Build and deploy.
 if (-not $NoBuild) {
     Write-Host "Building Debug..."
-    dotnet build (Join-Path $repo "src\plugin\TeamBonk.Plugin.csproj") -c Debug -nologo -v quiet
+    dotnet build (Join-Path $repo "TeamBonk.sln") -c Debug -nologo -v quiet "-p:MegabonkPath=$HostPath" -p:CI=true
     if ($LASTEXITCODE -ne 0) { throw "Build failed." }
 }
 $buildOut = Join-Path $repo "src\plugin\bin\Debug\net6.0"
@@ -127,6 +132,7 @@ foreach ($copy in Get-Copies) {
     $old = Get-ChildItem (Join-Path $copy.Path "BepInEx\plugins") -Recurse -Filter "MegabonkTogether.dll" -ErrorAction SilentlyContinue
     if ($old) { throw "Old MegabonkTogether plugin at $($old[0].DirectoryName): TeamBonk will not load beside it. Move it out of plugins." }
     $plugins = Join-Path $copy.Path "BepInEx\plugins\TeamBonk"
+    if (Test-Path $plugins) { Remove-Item $plugins -Recurse -Force }
     New-Item -ItemType Directory -Force $plugins | Out-Null
     Get-ChildItem $buildOut -File | Copy-Item -Destination $plugins -Force
     if ((Get-FileHash (Join-Path $plugins "TeamBonk.dll")).Hash -ne $builtHash) { throw "Copy to $plugins did not take." }
@@ -156,7 +162,7 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Lobby" "ShrineDuoBoost" $(if ($DuoShrines) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestShareShrines" $(if ($ShareShrines) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestShowLobbyOptions" $(if ($ShowLobbyOptions -and $copy.AutoHost -eq "true") { "true" } else { "false" })
-    Set-CfgValue $cfg "Gameplay" "EnabledSharedExperience" $(if ($SharedXp) { "true" } else { "false" })
+    Set-CfgValue $cfg "Gameplay" "SharedBuild" $(if ($SeparateBuilds) { "false" } else { "true" })
     Set-CfgValue $cfg "Testing" "TestSeekShadyGuy" $(if ($SeekShadyGuy) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestOpenPauseMenu" $(if ($OpenPauseMenu -and $copy.AutoHost -ne "true") { "true" } else { "false" })
     Set-CfgValue $cfg "Bot" "AutoHostStageMinutes" ([string]$StageMinutes)
@@ -165,8 +171,11 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Testing" "TestWeapons" $copy.Weapons
     Set-CfgValue $cfg "Testing" "TestCharacter" $copy.Character
     Set-CfgValue $cfg "Player" "PlayerName" $copy.Player
-    Set-CfgValue $cfg "Network" "ServerUrl" "ws://127.0.0.1:5000"
-    Set-CfgValue $cfg "Network" "UseSteamTransport" "false"
+    Set-CfgValue $cfg "Network" "ServerAddress" $(if ($Server) { "127.0.0.1" } else { "" })
+    Set-CfgValue $cfg "Network" "RelayOnly" $(if ($RelayOnly) { "true" } else { "false" })
+    Set-CfgValue $cfg "Diagnostics" "LogBandwidth" "true"
+    Set-CfgValue $cfg "Diagnostics" "LogDesync" "true"
+    Set-CfgValue $cfg "Diagnostics" "LogFrameTiming" "true"
     Set-CfgValue $cfg "Updates" "ShowChangelog" "false"
     # Endless starts in crypt rooms, which have no boss portal for the auto-host to take.
     Set-CfgValue $cfg "Lobby" "EndlessRun" "false"
@@ -175,21 +184,13 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue (Join-Path $copy.Path "BepInEx\config\BepInEx.cfg") "Logging.Disk" "WriteUnityLog" "true"
 }
 
-$server = $null
+$relay = $null
 $processes = @()
 try {
-    # 3. Matchmaking server.
-    $listening = Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue
-    if (-not $listening) {
-        Write-Host "Starting the matchmaking server..."
-        # Quoted: Start-Process joins the arguments with spaces, and the repo path may contain one.
-        $server = Start-Process dotnet -ArgumentList "run", "--no-build", "--project", ('"' + (Join-Path $repo "src\server\TeamBonk.Server.csproj") + '"') `
+    # 3. Relay server.
+    if ($Server) {
+        $relay = Start-Process dotnet -ArgumentList ('"' + (Join-Path $repo "src\server\bin\Debug\net8.0\TeamBonk.Server.dll") + '"') `
             -PassThru -WindowStyle Minimized -RedirectStandardOutput (Join-Path $OutDir "server.log") -RedirectStandardError (Join-Path $OutDir "server.err.log")
-        $deadline = (Get-Date).AddSeconds(90)
-        while (-not (Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue)) {
-            if ((Get-Date) -gt $deadline) { throw "The matchmaking server did not start listening on 5000." }
-            Start-Sleep 2
-        }
     }
 
     # 4. Launch, host first so its room code is written before the bot looks for it.
@@ -206,7 +207,10 @@ try {
     Write-Host "Session running until $($end.ToString('HH:mm:ss'))."
     while ((Get-Date) -lt $end) {
         if ($processes | Where-Object { $_.HasExited }) { Write-Warning "A copy exited early."; break }
-        Start-Sleep 10
+        if ($CaptureEvery -gt 0) {
+            & (Join-Path $PSScriptRoot "capture-game-windows.ps1") -OutDir (Join-Path $OutDir "captures") -HostPath "$HostPath\" | Out-Null
+            Start-Sleep $CaptureEvery
+        } else { Start-Sleep 10 }
     }
 }
 finally {
@@ -217,7 +221,7 @@ finally {
     foreach ($p in $processes) {
         if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
     }
-    if ($server) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
+    if ($relay) { Stop-Process -Id $relay.Id -Force -ErrorAction SilentlyContinue }
 
     if (-not $KeepConfigs) {
         foreach ($b in $backups) { Move-Item $b.Backup $b.Path -Force }
@@ -229,7 +233,7 @@ finally {
         if (Test-Path $log) { Copy-Item $log (Join-Path $OutDir "$($copy.Name).LogOutput.log") -Force }
     }
 
-    $pattern = '\[bot\]|\[item-fx\]|\[rocket\]|\[report\]|\[endless\]|Lobby is ready|Exception|\[Error'
+    $pattern = '\[bot\]|\[net\]|\[session\]|\[team\]|\[item-fx\]|\[rocket\]|\[report\]|\[endless\]|Lobby is ready|Exception|\[Error'
     $summary = foreach ($copy in Get-Copies) {
         "=== $($copy.Name)"
         $log = Join-Path $OutDir "$($copy.Name).LogOutput.log"

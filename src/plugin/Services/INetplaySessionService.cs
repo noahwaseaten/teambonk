@@ -5,14 +5,8 @@ namespace TeamBonk.Services
     public enum NetplayConnectState
     {
         Idle,
-
         Connecting,
-
-        /// <summary>Quickplay only.</summary>
-        WaitingForMatch,
-
         Ready,
-
         Failed,
     }
 
@@ -20,21 +14,17 @@ namespace TeamBonk.Services
     {
         NetplayConnectState State { get; }
 
+        /// <summary>For the player: what is happening, or why it failed.</summary>
         string StatusMessage { get; }
 
         bool IsBusy { get; }
 
-        /// <summary>The room code arrives on <c>Plugin.Instance.Mode</c>.</summary>
         void Host();
 
-        void Join(string code);
-
-        void Quickplay();
+        /// <summary>A room code, a copied invite (<c>CODE@server:port</c>), or an address with an optional port.</summary>
+        void Join(string target);
 
         /// <summary>Safe when idle.</summary>
         void Cancel();
-
-        /// <summary>Raised on the main thread.</summary>
-        event Action StateChanged;
     }
 }

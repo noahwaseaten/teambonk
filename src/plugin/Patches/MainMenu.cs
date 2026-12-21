@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using TeamBonk.Common;
 using TeamBonk.Configuration;
 using TeamBonk.Scripts.Button;
@@ -154,7 +154,7 @@ namespace TeamBonk.Patches
         [HarmonyPatch(nameof(MainMenu.GoToMapSelection))]
         public static bool GoToMapSelection_Prefix()
         {
-            if (!Plugin.Instance.NetworkHandler.HasFoundMatch.HasValue || !Plugin.Instance.NetworkHandler.HasFoundMatch.Value)
+            if (!Plugin.Instance.NetworkHandler.HasSession)
             {
                 return true;
             }

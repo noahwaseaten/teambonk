@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Managers;
+using Assets.Scripts.Managers;
 using HarmonyLib;
 using TeamBonk.Common;
 using TeamBonk.Common.Models;
@@ -62,7 +62,7 @@ namespace TeamBonk.Patches
                 if (Plugin.Instance.Mode.Mode == NetworkModeType.Friendlies)
                 {
                     var mainMenu = Plugin.Instance.GetMainMenu();
-                    CreateFriendliesInfoDisplay(mainMenu.tabCharacters.transform, newWindow);
+                    CreateFriendliesInfoDisplay(mainMenu.tabCharacters.transform);
                 }
             }
             else
@@ -159,13 +159,9 @@ namespace TeamBonk.Patches
             }
         }
 
-        private static void CreateFriendliesInfoDisplay(Transform parent, Window newWindow)
+        private static void CreateFriendliesInfoDisplay(Transform parent)
         {
-            var menu = WindowCast.AsCharacterMenu(newWindow);
-            var btn = menu?.b_confirm;
             DestroyFriendliesInfoDisplay();
-
-            var mainMenu = Plugin.Instance.GetMainMenu();
 
             friendliesInfoDisplay = new GameObject("FriendliesInfoDisplay");
             friendliesInfoDisplay.transform.SetParent(parent, false);
@@ -179,9 +175,6 @@ namespace TeamBonk.Patches
 
             friendliesInfoDisplay.transform.SetAsLastSibling();
 
-            var mode = Plugin.Instance.Mode;
-            var roleText = mode.Role.ToString();
-
             var textObj = new GameObject("InfoText");
             textObj.transform.SetParent(friendliesInfoDisplay.transform, false);
 
@@ -193,88 +186,12 @@ namespace TeamBonk.Patches
             textRectTransform.sizeDelta = new Vector2(0f, 250f);
 
             var text = textObj.AddComponent<TextMeshProUGUI>();
-            text.text = $"Role: {roleText}\nCode: ******";
-            var sharedExpValue = Plugin.Instance.Mode.Role == Role.Host ? ModConfig.EnabledSharedExperience.Value : Plugin.Instance.Mode.EnabledSharedExperience;
-            if (sharedExpValue.HasValue)
-            {
-                var sharedExpStatus = sharedExpValue.Value
-                ? "<color=green>ON</color>"
-                : "<color=red>OFF</color>";
-
-                text.text += $"\nShared Experience: {sharedExpStatus}";
-            }
+            var shared = Plugin.Instance.Mode.Role == Role.Host ? ModConfig.EnabledSharedExperience.Value : Plugin.Instance.Mode.EnabledSharedExperience ?? false;
+            text.text = $"Team of {playerManagerService.GetAllPlayers().Count()}\n{(shared ? "Shared build: every reward is a team vote" : "Separate builds")}";
             text.enableWordWrapping = false;
             text.alignment = TextAlignmentOptions.TopLeft;
             text.fontSize = 36;
             text.color = Color.white;
-
-            if (Plugin.Instance.Mode.Role != Role.Host || btn == null)
-            {
-                return;
-            }
-
-            var copyButtonObj = GameObject.Instantiate(btn.gameObject);
-            copyButtonObj.name = "CopyCodeButton";
-            copyButtonObj.transform.SetParent(friendliesInfoDisplay.transform, false);
-            copyButtonObj.SetActive(true);
-
-            var style = ButtonStyle.CaptureAndRemove(copyButtonObj);
-
-            UnityEngine.UI.Button button = copyButtonObj.GetComponentInChildren<UnityEngine.UI.Button>();
-            if (button != null)
-            {
-                button.onClick = new();
-            }
-
-            var localizeStringEvent = copyButtonObj.GetComponentInChildren<LocalizeStringEvent>();
-            if (localizeStringEvent != null)
-            {
-                UnityEngine.Object.DestroyImmediate(localizeStringEvent);
-            }
-
-            var copyButton = copyButtonObj.AddComponent<CustomButton>();
-            style.ApplyTo(copyButton);
-            copyButton.SetOnClickAction(OnCopyCodeClicked);
-            copyButton.OverrideStartHoverAction(() =>
-            {
-                previousSelectedButton = ButtonManager.selectedButton2;
-            });
-            copyButton.OverrideEndHoverAction(() =>
-            {
-                ButtonManager.selectedButton2 = previousSelectedButton;
-                previousSelectedButton = null;
-            });
-
-            var textWrapper = copyButtonObj.GetComponent<ButtonTextWrapper>();
-            textWrapper.t_text.text = "Copy Code";
-            textWrapper.t_text.fontSize = 25;
-
-            var copyButtonRect = copyButtonObj.GetComponent<RectTransform>();
-            copyButtonRect.anchorMin = new Vector2(1f, 0f);
-            copyButtonRect.anchorMax = new Vector2(1f, 0f);
-            copyButtonRect.pivot = new Vector2(1f, 0f);
-            copyButtonRect.anchoredPosition = new Vector2(0f, 10f);
-            copyButtonRect.sizeDelta = new Vector2(200f, 40f);
-
-            copyButtonObj.transform.SetAsLastSibling();
-
-            copyButton.state = MyButton.EButtonState.Active;
-            copyButton.RefreshState();
-        }
-
-        private static void OnCopyCodeClicked()
-        {
-            AudioManager.Instance.PlaySfx(AudioManager.Instance.uiSelect.sounds[0]);
-
-            try
-            {
-                GUIUtility.systemCopyBuffer = Plugin.Instance.Mode.RoomCode;
-                Plugin.Log.LogInfo("Room code copied to clipboard");
-            }
-            catch (System.Exception ex)
-            {
-                Plugin.Log.LogError($"Failed to copy to clipboard: {ex.Message}");
-            }
         }
 
         private static void DestroyFriendliesInfoDisplay()

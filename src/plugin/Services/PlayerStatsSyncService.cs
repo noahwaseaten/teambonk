@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Inventory.Stats;
+using Assets.Scripts.Inventory.Stats;
 using Assets.Scripts.Menu.Shop;
 using TeamBonk.Common.Messages;
 using TeamBonk.Common.Messages.GameNetworkMessages;
@@ -58,7 +58,6 @@ namespace TeamBonk.Services
         /// <summary>OB-38: <c>MyPlayer.baseDamage</c>, a raw field not an EStat, under a key no EStat uses.</summary>
         internal const int BaseDamageKey = 1000;
 
-        // INetTransport, NOT IUdpClientService, which sends nowhere under the Steam transport.
         private readonly INetTransport transport;
         private readonly IPlayerManagerService playerManagerService;
 

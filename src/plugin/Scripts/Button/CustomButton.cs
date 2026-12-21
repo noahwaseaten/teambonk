@@ -31,12 +31,27 @@ namespace TeamBonk.Scripts.Button
 
         public override void StartHover()
         {
-            onStartHover?.Invoke();
+            if (onStartHover != null)
+            {
+                onStartHover();
+                return;
+            }
+
+            // Not base.StartHover(): a base call on an injected type comes straight back here.
+            isHovering = true;
+            SetColor(hoverColor);
         }
 
         public override void StopHover()
         {
-            onEndHover?.Invoke();
+            if (onEndHover != null)
+            {
+                onEndHover();
+                return;
+            }
+
+            isHovering = false;
+            SetColor(defaultColor);
         }
 
     }

@@ -42,8 +42,9 @@ namespace TeamBonk
     }
 
     [BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
-    // Pre-1.0 GUID: both builds installed would run every patch twice.
+    // The projects TeamBonk is based on: with either one installed too, every patch would run twice.
     [BepInIncompatibility("MegabonkTogether")]
+    [BepInIncompatibility("OmniBonk")]
     public class Plugin : BasePlugin
     {
         public static Plugin Instance = null!;
@@ -179,26 +180,14 @@ namespace TeamBonk
             ClassInjector.RegisterTypeInIl2Cpp<TargetSwitcher>();
             ClassInjector.RegisterTypeInIl2Cpp<TargetSwitcherManager>();
             ClassInjector.RegisterTypeInIl2Cpp<EnemyInterpolatorManager>();
-            ClassInjector.RegisterTypeInIl2Cpp<SteamTicker>();
-
-            // Not MonoBehaviours, but Steamworks callback subclasses; still need IL2CPP registration.
-            ClassInjector.RegisterTypeInIl2Cpp<Services.SteamCallResult>();
-            ClassInjector.RegisterTypeInIl2Cpp<Services.SteamCallback>();
             ClassInjector.RegisterTypeInIl2Cpp<InteractableReviver>();
             ClassInjector.RegisterTypeInIl2Cpp<NotificationQueueManager>();
 
             var services = new ServiceCollection();
 
             services.AddSingleton(Log);
-            services.AddSingleton<IWebsocketClientService, WebsocketClientService>();
-
-            services.AddSingleton<IUdpClientService, UdpClientService>();
-
-            // Forwards to the existing singleton (never a second socket); chosen once so it cannot change mid-session.
-            services.AddSingleton<INetTransport>(sp =>
-                Configuration.ModConfig.UseSteamTransport.Value
-                    ? sp.GetRequiredService<ISteamNetTransport>()
-                    : sp.GetRequiredService<IUdpClientService>());
+            services.AddSingleton<NetTransportService>();
+            services.AddSingleton<INetTransport>(sp => sp.GetRequiredService<NetTransportService>());
 
             services.AddSingleton<INetMessageRouter, NetMessageRouter>();
 
@@ -224,17 +213,6 @@ namespace TeamBonk
             services.AddSingleton<ILobbySettingsService, LobbySettingsService>();
             services.AddSingleton<IItemProjectileVisualService, ItemProjectileVisualService>();
             services.AddSingleton<IEndlessRunService, EndlessRunService>();
-            services.AddSingleton<ISteamService, SteamService>();
-            services.AddSingleton<ISteamLobbyService, SteamLobbyService>();
-            services.AddSingleton<ISteamAvatarService, SteamAvatarService>();
-
-            services.AddSingleton<ISteamNetTransport, SteamNetTransport>();
-            services.AddSingleton<ISteamNetSessionService, SteamNetSessionService>();
-            services.AddSingleton<SteamNetSelfTest>();
-            services.AddSingleton<SteamLobbySelfTest>();
-            services.AddSingleton<SteamLobbyPresenceService>();
-            services.AddSingleton<SteamInviteService>();
-            services.AddSingleton<SteamPersonaService>();
             services.AddSingleton<INetplaySessionService, NetplaySessionService>();
 
             Services = services.BuildServiceProvider();
@@ -293,11 +271,6 @@ namespace TeamBonk
             var goEnemyInterpolatorManager = new GameObject("EnemyInterpolatorManager");
             GameObject.DontDestroyOnLoad(goEnemyInterpolatorManager);
             goEnemyInterpolatorManager.AddComponent<EnemyInterpolatorManager>();
-
-            // SteamManager initialises after plugin load, so a ticker retries at 1 Hz until it exists.
-            var goSteamTicker = new GameObject("SteamTicker");
-            GameObject.DontDestroyOnLoad(goSteamTicker);
-            goSteamTicker.AddComponent<SteamTicker>();
         }
 
         public void AddPrefab(GameObject prefab)
@@ -531,7 +504,7 @@ namespace TeamBonk
                     menu.b_back.button.onClick.Invoke();
                 }
 
-                if (WindowManager.activeWindow.name.Contains("Maps And Stats"))
+                if (WindowManager.activeWindow?.name.Contains("Maps And Stats") == true)
                 {
                     WindowManager.activeWindow.allButtons.ToArray().FirstOrDefault(b => b.name == "B_Back")?.button.onClick.Invoke();
                     Helpers.WindowCast.AsCharacterMenu(WindowManager.activeWindow)?.b_back.button.onClick.Invoke();

@@ -29,7 +29,6 @@ namespace TeamBonk.Services
         private const int COUNT_TOLERANCE_ABSOLUTE = 3;
         private const float COUNT_TOLERANCE_RATIO = 0.10f;
 
-        // INetTransport, NOT IUdpClientService: only INetTransport follows UseSteamTransport.
         private readonly INetTransport transport;
         private readonly ISynchronizationService synchronizationService;
         private readonly IEnemyManagerService enemyManagerService;

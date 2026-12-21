@@ -52,12 +52,6 @@ namespace TeamBonk.Configuration
         /// <summary>Keep below MTU: LiteNetLib fragments reliable only, so larger unreliable sends are lost.</summary>
         internal const int MAX_PACKET_SIZE_BYTES = 1000;
 
-        /// <summary>Steam transport promotes unreliable sends above this to reliable, bytes. Backstop; logs when it fires.</summary>
-        internal const int MAX_UNRELIABLE_BYTES = 1200;
-
-        /// <summary>Both SendRateMin and Max: Steam's 256 KB/s default was too low for large swarms. <b>UNVERIFIED</b> in play.</summary>
-        internal const int STEAM_SEND_RATE_BYTES_PER_SECOND = 512 * 1024;
-
         #endregion
 
         #region Distance throttling

@@ -2,7 +2,7 @@ namespace TeamBonk.Services
 {
     /// <summary>
     /// Policy: <c>docs/netplay/02-delivery-method-reference.md</c>. <see cref="Unreliable"/> only if a later message supersedes this one.
-    /// Steam has only Reliable (ordered) and Unreliable: <see cref="ReliableUnordered"/> degrades to ordered; <see cref="ReliableSequenced"/> has no equivalent.
+    /// The session layer has two lanes: everything but <see cref="Unreliable"/> is ordered, and replayed after a reconnect.
     /// </summary>
     public enum NetDelivery
     {

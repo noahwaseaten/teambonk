@@ -126,6 +126,8 @@ namespace TeamBonk.Common.Net
         /// <summary>Why there is no room code, when there is none.</summary>
         public string ServerStatus { get; private set; } = "";
         public int Port => net?.LocalPort ?? 0;
+        /// <summary>This PC on its own network.</summary>
+        public string LocalAddress => NetUtils.GetLocalIp(LocalAddrType.IPv4);
         public int MaxPlayers { get; set; } = 6;
         /// <summary>Host: set once the run starts. Only returning players are let in afterwards.</summary>
         public bool Locked { get; set; }
@@ -1225,10 +1227,10 @@ namespace TeamBonk.Common.Net
         }
 
         /// <summary>Splits "host", "host:port" into its parts. False for something that is not an address, such as a room code.</summary>
-        public static bool TryParseAddress(string text, out string host, out int port)
+        public static bool TryParseAddress(string text, out string host, out int port, int defaultPort = DefaultPort)
         {
             host = text.Trim();
-            port = DefaultPort;
+            port = defaultPort;
             var colon = host.LastIndexOf(':');
             if (colon >= 0)
             {

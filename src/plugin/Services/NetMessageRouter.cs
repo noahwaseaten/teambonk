@@ -234,9 +234,6 @@ namespace TeamBonk.Services
                 case LobbyRoster lobbyRoster:
                     EventManager.OnLobbyRoster(lobbyRoster);
                     break;
-                case ProtocolHello protocolHello:
-                    EventManager.OnProtocolHello(protocolHello);
-                    break;
                 case LobbyStartRequested:
                     EventManager.OnLobbyStartRequested();
                     break;
@@ -266,9 +263,6 @@ namespace TeamBonk.Services
                     break;
                 case ItemVisualEffects itemVisualEffects:
                     EventManager.OnItemVisualEffects(itemVisualEffects);
-                    break;
-                case ProtocolHello protocolHello:
-                    EventManager.OnProtocolHello(protocolHello);
                     break;
                 case ClientReadyStamped clientReadyStamped:
                     OnClientReadyStamped(clientReadyStamped);
