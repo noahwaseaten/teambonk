@@ -304,10 +304,12 @@ namespace TeamBonk.Services
             EventManager.SubscribeWantToStartFollowingPickupEvents(OnReceivedWantToStartFollowingPickup);
             EventManager.SubscribeItemAddedEvents(OnReceivedItemAdded);
             EventManager.SubscribeItemRemovedEvents(OnReceivedItemRemoved);
+            EventManager.SubscribeAttackAimedEvents(Patches.ConstantAttacks.AimSync.OnReceived);
             EventManager.SubscribeWeaponToggledEvents(OnReceivedWeaponToggled);
             EventManager.SubscribeSpawnedObjectInCryptEvents(OnReceivedSpawnedObjectInCrypt);
             EventManager.SubscribeStartingChargingLampEvents(OnReceivedStartingToChargingLamp);
             EventManager.SubscribeStoppingChargingLampEvents(OnReceivedStoppingChargingLamp);
+            EventManager.SubscribeRunClockEvents(OnReceivedRunClock);
             EventManager.SubscribeTimerStartedEvents(OnReceivedTimerStarted);
             EventManager.SubscribeHatChangedEvents(OnReceivedHatChanged);
             EventManager.SubscribeSpawnedReviverEvents(OnReceivedSpawnedReviver);
@@ -318,6 +320,7 @@ namespace TeamBonk.Services
             EventManager.SubscribeReadinessRoundStartedEvents(OnReceivedReadinessRoundStarted);
             EventManager.SubscribeReadinessRoundReAskEvents(BroadcastReadinessRound);
             EventManager.SubscribeReleaseBarrierEvents(ReleaseBarrier);
+            EventManager.SubscribePlayerSuspendedEvents((_, _) => ReleaseIfEveryoneChose());
             EventManager.SubscribeGoldChangedEvents(OnReceivedChangeGold);
             EventManager.SubscribeChargeShrineCompletedEvents(OnReceivedChargeShrineCompleted);
             EventManager.SubscribeShrineChargersChangedEvents(OnReceivedShrineChargersChanged);
@@ -410,6 +413,7 @@ namespace TeamBonk.Services
             // SE-5: round state is per run; teardown is the only place it is dropped.
             encounterService.ResetSession();
             EncounterWindowPatches.Reset();
+            Patches.ConstantAttacks.AimSync.Reset();
 
             cancellationTokenSource.Cancel();
             cancellationTokenSource = new CancellationTokenSource();
@@ -1510,6 +1514,13 @@ namespace TeamBonk.Services
             }
         }
 
+        /// <summary>A gun has no muzzle yet on its first shot; the bullet's own place is close enough, and losing the shot is not.</summary>
+        private static Transform MuzzleOf(ProjectileBase projectile)
+        {
+            var attack = projectile.weaponAttack;
+            return attack != null && attack.muzzle != null ? attack.muzzle.transform : projectile.transform;
+        }
+
         public void OnSpawnedProjectile(Il2CppObjectBase proj, uint? owner = null)
         {
             var instance = IL2CPP.PointerToValueGeneric<ProjectileBase>(proj.Pointer, false, false);
@@ -1517,6 +1528,7 @@ namespace TeamBonk.Services
             // FIX P2-5: the manager needs the owner.
             var ownerId = owner ?? playerManagerService.GetLocalPlayer().ConnectionId;
             var netplayId = projectileManagerService.AddSpawnedProjectile(instance, ownerId);
+            ReceivedProjectileDiagnostics.Count(ownerId, (int)instance.weaponBase.weaponData.eWeapon);
 
             IGameNetworkMessage message;
 
@@ -1524,7 +1536,7 @@ namespace TeamBonk.Services
             {
                 case EWeapon.Shotgun:
                     var shotgun = IL2CPP.PointerToValueGeneric<ProjectileShotgun>(proj.Pointer, false, false);
-                    var muzzle = shotgun.weaponAttack.muzzle;
+                    var muzzle = MuzzleOf(shotgun);
                     message = new SpawnedShotgunProjectile
                     {
                         Id = netplayId,
@@ -1532,8 +1544,8 @@ namespace TeamBonk.Services
                         Rotation = Quantizer.Quantize(instance.transform.eulerAngles),
                         Position = Quantizer.Quantize(instance.transform.position),
                         Weapon = (int)instance.weaponBase.weaponData.eWeapon,
-                        MuzzlePosition = Quantizer.Quantize(muzzle.transform.position),
-                        MuzzleRotation = Quantizer.Quantize(muzzle.transform.eulerAngles)
+                        MuzzlePosition = Quantizer.Quantize(muzzle.position),
+                        MuzzleRotation = Quantizer.Quantize(muzzle.eulerAngles)
                     };
                     break;
                 case EWeapon.Revolver:
@@ -1545,8 +1557,8 @@ namespace TeamBonk.Services
                         Rotation = Quantizer.Quantize(instance.transform.eulerAngles),
                         Position = Quantizer.Quantize(instance.transform.position),
                         Weapon = (int)instance.weaponBase.weaponData.eWeapon,
-                        MuzzlePosition = Quantizer.Quantize(revolver.weaponAttack.muzzle.transform.position),
-                        MuzzleRotation = Quantizer.Quantize(revolver.weaponAttack.muzzle.transform.eulerAngles)
+                        MuzzlePosition = Quantizer.Quantize(MuzzleOf(revolver).position),
+                        MuzzleRotation = Quantizer.Quantize(MuzzleOf(revolver).eulerAngles)
                     };
                     break;
                 case EWeapon.Axe:
@@ -1647,10 +1659,7 @@ namespace TeamBonk.Services
                 case EWeapon.Sniper:
                     var sniperProj = IL2CPP.PointerToValueGeneric<ProjectileSniper>(proj.Pointer, false, false);
 
-                    // The muzzle can be missing at spawn; fall back rather than lose the shot.
-                    var sniperMuzzle = sniperProj.weaponAttack != null && sniperProj.weaponAttack.muzzle != null
-                        ? sniperProj.weaponAttack.muzzle.transform
-                        : instance.transform;
+                    var sniperMuzzle = MuzzleOf(sniperProj);
                     message = new SpawnedSniperProjectile
                     {
                         Id = netplayId,
@@ -1958,6 +1967,7 @@ namespace TeamBonk.Services
                     }
 
                     ReceivedProjectileDiagnostics.Describe(projectile.Weapon, projectile.Id, proj);
+                    ReceivedProjectileDiagnostics.Count(projectile.OwnerId, projectile.Weapon);
 
                     // FIX P2-5: owner registered so these are dropped when that peer leaves.
                     projectileManagerService.RegisterProjectileForInterpolation(projectile.Id, proj, projectile.OwnerId);
@@ -2034,6 +2044,8 @@ namespace TeamBonk.Services
                     continue;
                 }
 
+                EnemyDebuffMirror.Apply(enemy, enemyModel.Debuffs);
+
                 var interpolator = enemy.GetComponent<EnemyInterpolator>();
                 if (interpolator == null)
                 {
@@ -2061,6 +2073,8 @@ namespace TeamBonk.Services
             var isHost = IsServerMode() ?? false;
             if (isHost)
             {
+                ReceivedProjectileDiagnostics.Hit(attackerId, damageSource, damageContainer.damage);
+                ReceivedProjectileDiagnostics.Hit(attackerId, damageSource + " hits", 1);
                 // OB-34: summed per enemy tick; flushed by FlushEnemyDamage and OnEnemyDied.
                 enemyDamageAggregator.Add(
                     enemySpawned.Key,
@@ -4836,14 +4850,19 @@ namespace TeamBonk.Services
             }
         }
 
+        /// <summary>Host only: the player everybody was waiting for has left or lost their link.</summary>
+        private void ReleaseIfEveryoneChose()
+        {
+            if ((IsServerMode() ?? false) && IsSharedExperienceEnabled() && encounterService.IsWaiting && encounterService.IsClosable())
+            {
+                ReleaseBarrier();
+            }
+        }
+
         /// <summary>Host: release a closable encounter, then retarget enemies off the departed player.</summary>
         private void RetargetAfterDisconnect(uint disconnectedConnectionId)
         {
-            if (IsSharedExperienceEnabled() && encounterService.IsClosable()) //Making sure to unblock people if somemone leave and we can close
-            {
-                // Must go through ReleaseBarrier so it names the current round, or peers drop it as stale.
-                ReleaseBarrier();
-            }
+            ReleaseIfEveryoneChose();
 
             var allPlayersAliveIdWithout = playerManagerService.GetAllPlayersAlive().Where(p => p.ConnectionId != disconnectedConnectionId).Select(p => p.ConnectionId).ToList();
             var updated = enemyManagerService.ReTargetEnemies(disconnectedConnectionId, allPlayersAliveIdWithout);
@@ -5278,6 +5297,25 @@ namespace TeamBonk.Services
             {
                 udpClientService.SendToHost(message, NetDelivery.ReliableOrdered);
             }
+        }
+
+        /// <summary>Less than this is latency, not drift.</summary>
+        private const float CLOCK_TOLERANCE_SECONDS = 0.25f;
+
+        private void OnReceivedRunClock(RunClock clock)
+        {
+            // Around a stage change the two machines are briefly on different stages.
+            if (currentState != State.Started || clock.Stage != MapController.index
+                || Mathf.Abs(clock.RunTimer - MyTime.runTimer) < CLOCK_TOLERANCE_SECONDS)
+            {
+                return;
+            }
+
+            MyTime.stageTimer = clock.StageTimer;
+            MyTime.runTimer = clock.RunTimer;
+            MyTime.difficultyTimer = clock.DifficultyTimer;
+            MyTime.finalSwarmTimer = clock.FinalSwarmTimer;
+            MyTime.cryptTimer = clock.CryptTimer;
         }
 
         private void OnReceivedTimerStarted(TimerStarted started)

@@ -1,4 +1,4 @@
-﻿using Assets.Scripts._Data.Tomes;
+using Assets.Scripts._Data.Tomes;
 using TeamBonk.Common.Models;
 using TeamBonk.Helpers;
 using TeamBonk.Services;
@@ -31,7 +31,7 @@ namespace TeamBonk.Scripts.NetPlayer
         private float currentCardHeight = 0f;
 
         private const float HEALTH_BAR_WIDTH_RATIO = 3.5f;
-        private const float INVENTORY_ICON_SIZE_RATIO = 0.65f;
+        private const float INVENTORY_ICON_SIZE_RATIO = 0.5f; // two rows beside the portrait
         private const float ICON_SIZE_RATIO = 0.40f;
         private const float HEALTH_BAR_HEIGHT_RATIO = 0.15f;
         private const float NAME_TEXT_HEIGHT_RATIO = 0.15f;
@@ -73,7 +73,7 @@ namespace TeamBonk.Scripts.NetPlayer
             borderRect.anchorMin = new Vector2(0, 1f);
             borderRect.anchorMax = new Vector2(0, 1f);
             borderRect.pivot = new Vector2(0, 1f);
-            borderRect.anchoredPosition = Vector2.zero;
+            borderRect.anchoredPosition = new Vector2(0, -nameTextHeight - spacing);
             borderRect.sizeDelta = new Vector2(iconSize, iconSize);
 
             var borderImage = iconBorder.AddComponent<Image>();
@@ -97,7 +97,7 @@ namespace TeamBonk.Scripts.NetPlayer
             nameTextRect.anchorMin = new Vector2(0, 1f);
             nameTextRect.anchorMax = new Vector2(0, 1f);
             nameTextRect.pivot = new Vector2(0, 1f);
-            nameTextRect.anchoredPosition = new Vector2(0, -iconSize - spacing);
+            nameTextRect.anchoredPosition = Vector2.zero;
             nameTextRect.sizeDelta = new Vector2(iconSize, nameTextHeight);
 
             playerNameText = nameTextObj.AddComponent<TextMeshProUGUI>();
@@ -157,7 +157,7 @@ namespace TeamBonk.Scripts.NetPlayer
             weaponParentRect.anchorMin = new Vector2(0, 1f);
             weaponParentRect.anchorMax = new Vector2(0, 1f);
             weaponParentRect.pivot = new Vector2(0, 1f);
-            weaponParentRect.anchoredPosition = new Vector2(iconSize + spacing, 0);
+            weaponParentRect.anchoredPosition = new Vector2(iconSize + spacing, -nameTextHeight - spacing);
             weaponParentRect.sizeDelta = new Vector2(healthBarWidth, inventoryIconSize);
 
             var tomeParentObj = new GameObject("TomeParent");
@@ -166,7 +166,7 @@ namespace TeamBonk.Scripts.NetPlayer
             tomeParentRect.anchorMin = new Vector2(0, 1f);
             tomeParentRect.anchorMax = new Vector2(0, 1f);
             tomeParentRect.pivot = new Vector2(0, 1f);
-            tomeParentRect.anchoredPosition = new Vector2(iconSize + spacing, -(inventoryIconSize + spacing));
+            tomeParentRect.anchoredPosition = new Vector2(iconSize + spacing, -nameTextHeight - spacing - inventoryIconSize);
             tomeParentRect.sizeDelta = new Vector2(healthBarWidth, inventoryIconSize);
 
             var originalInventoryHud = Il2CppFindHelper.FindAllGameObjects()
@@ -228,6 +228,7 @@ namespace TeamBonk.Scripts.NetPlayer
             if (iconBorder != null)
             {
                 var borderRect = iconBorder.GetComponent<RectTransform>();
+                borderRect.anchoredPosition = new Vector2(0, -nameTextHeight - spacing);
                 borderRect.sizeDelta = new Vector2(iconSize, iconSize);
             }
 
@@ -237,7 +238,7 @@ namespace TeamBonk.Scripts.NetPlayer
             if (playerNameText != null)
             {
                 var nameRect = playerNameText.GetComponent<RectTransform>();
-                nameRect.anchoredPosition = new Vector2(0, -iconSize - spacing);
+                nameRect.anchoredPosition = Vector2.zero;
                 nameRect.sizeDelta = new Vector2(iconSize, nameTextHeight);
                 playerNameText.fontSize = nameTextHeight * 0.8f;
             }
@@ -283,7 +284,7 @@ namespace TeamBonk.Scripts.NetPlayer
                 if (weaponParent != null)
                 {
                     var weaponRect = weaponParent.GetComponent<RectTransform>();
-                    weaponRect.anchoredPosition = new Vector2(iconSize + spacing, 0);
+                    weaponRect.anchoredPosition = new Vector2(iconSize + spacing, -nameTextHeight - spacing);
                     weaponRect.sizeDelta = new Vector2(healthBarWidth, inventoryIconSize);
                 }
 
@@ -291,7 +292,7 @@ namespace TeamBonk.Scripts.NetPlayer
                 if (tomeParent != null)
                 {
                     var tomeRect = tomeParent.GetComponent<RectTransform>();
-                    tomeRect.anchoredPosition = new Vector2(iconSize + spacing, -(inventoryIconSize + spacing));
+                    tomeRect.anchoredPosition = new Vector2(iconSize + spacing, -nameTextHeight - spacing - inventoryIconSize);
                     tomeRect.sizeDelta = new Vector2(healthBarWidth, inventoryIconSize);
                 }
             }

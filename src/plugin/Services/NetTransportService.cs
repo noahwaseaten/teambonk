@@ -177,13 +177,13 @@ namespace TeamBonk.Services
                 return;
             }
 
-            if (Session.IsHost && message is IFromPlayer claimed)
-            {
-                claimed.Sender = from;
-            }
-
             try
             {
+                if (Session.IsHost && message is IFromPlayer claimed)
+                {
+                    claimed.Sender = from;
+                }
+
                 if (message is SelectedCharacter selected && Session.IsHost)
                 {
                     OnSelectedCharacter(selected);
@@ -242,6 +242,8 @@ namespace TeamBonk.Services
 
         /// <summary>A suspended player does not hold up the others: their messages are replayed when they return.</summary>
         public bool HasAllPeersConnected() => Session.State is SessionState.Connected or SessionState.Reconnecting;
+
+        public bool IsSuspended(uint connectionId) => Session.IsHost && Session.IsSuspended(connectionId);
 
         public int GetLatency(uint connectionId) => Session.RttMs(connectionId);
 

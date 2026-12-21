@@ -309,8 +309,8 @@ namespace TeamBonk.Services
             return playerXp == null ? -1 : playerXp.level;
         }
 
-        /// <summary>OB-29. Counters that are per player by design (Shady Guy counts per own shop close).</summary>
-        private static bool IsPerPlayerCounter(string key) => key == "Shady Guy";
+        /// <summary>OB-29. Counters that are per player by design (personal shops).</summary>
+        private static bool IsPerPlayerCounter(string key) => key is "Shady Guy" or "Microwave";
 
         /// <summary>Copies interactable numUsed rows; a native collection must not be held across frames.</summary>
         private static void ReadInteractables(Dictionary<string, int> into)

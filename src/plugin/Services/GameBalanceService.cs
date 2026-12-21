@@ -32,7 +32,6 @@ namespace TeamBonk.Services
 
     internal class GameBalanceService(IPlayerManagerService playerManagerService, IEndlessRunService endlessRunService) : IGameBalanceService
     {
-        private const float hpScalingPerAdditionalPlayer = Tunables.HP_SCALING_PER_ADDITIONAL_PLAYER;
         // FIX P1-4: non-allocating count; read by six multiplier getters.
         private int PlayersCount => playerManagerService.GetAlivePlayerCount();
         private const float baseBossLampInitialChargeTimeSeconds = 3.0f;
@@ -127,7 +126,10 @@ namespace TeamBonk.Services
                 _ => 1f
             };
 
-            float playerScaling = 1f + (PlayersCount - 1) * hpScalingPerAdditionalPlayer;
+            var perPlayer = (enemyFlag & EEnemyFlag.AnyBoss) != 0
+                ? Tunables.BOSS_HP_SCALING_PER_ADDITIONAL_PLAYER
+                : Tunables.HP_SCALING_PER_ADDITIONAL_PLAYER;
+            float playerScaling = 1f + (PlayersCount - 1) * perPlayer;
 
             float stageMultiplier = BalanceStageIndex switch
             {
@@ -142,6 +144,12 @@ namespace TeamBonk.Services
 
         public float GetFreeChestSpawnRateMultiplier()
         {
+            // Every chest already rewards every player there; extra ones are for when only the opener gets the item.
+            if (Plugin.Instance.Mode.EnabledSharedExperience ?? false)
+            {
+                return 1f;
+            }
+
             float baseMultiplier = GetDifficultyLevelByPlayers() switch
             {
                 DifficultyLevel.Duo => 1.5f,
@@ -169,7 +177,7 @@ namespace TeamBonk.Services
             {
                 1 => 1,
                 >= 2 and <= 4 => 2,
-                5 => 3,
+                >= 5 => 3,
                 _ => 1
             };
         }

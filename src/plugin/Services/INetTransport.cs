@@ -1,4 +1,4 @@
-﻿using TeamBonk.Common.Messages;
+using TeamBonk.Common.Messages;
 
 namespace TeamBonk.Services
 {
@@ -39,5 +39,8 @@ namespace TeamBonk.Services
 
         /// <summary>On the contract because readiness gates on it; asking the wrong transport fails silently.</summary>
         bool HasAllPeersConnected();
+
+        /// <summary>Host only: a remote player whose link is down for now, and who may come back.</summary>
+        bool IsSuspended(uint connectionId);
     }
 }

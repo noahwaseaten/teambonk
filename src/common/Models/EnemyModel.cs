@@ -1,4 +1,4 @@
-﻿using MemoryPack;
+using MemoryPack;
 
 namespace TeamBonk.Common.Models
 {
@@ -12,6 +12,9 @@ namespace TeamBonk.Common.Models
         public QuantizedVector3 Position { get; set; } = new();
 
         public QuantizedRotation Yaw { get; set; } = new();
+
+        /// <summary>The game's EDebuff flags (poisoned, frozen, burning...), so clients see them too.</summary>
+        public byte Debuffs { get; set; }
     }
 
 }

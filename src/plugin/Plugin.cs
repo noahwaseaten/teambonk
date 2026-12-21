@@ -310,6 +310,9 @@ namespace TeamBonk
             {
                 var iconObj = UnityEngine.Object.Instantiate(button.i_icon);
                 UnityEngine.Object.DontDestroyOnLoad(iconObj);
+                // Characters this player has not unlocked are black shapes in the menu; a teammate may well play one.
+                iconObj.texture = button.characterData.icon;
+                iconObj.color = UnityEngine.Color.white;
                 CharactersIcon.Add(button.characterData.eCharacter, iconObj);
             }
 

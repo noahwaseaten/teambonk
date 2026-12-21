@@ -98,6 +98,7 @@ namespace TeamBonk.Scripts.Bot
                 Plugin.Log.LogInfo($"[bot] BotMode on{(IsAutoHost ? " as auto-host" : "")}: runInBackground, 30 FPS cap.");
             }
 
+            BotFirstLaunch.Confirm();
             UpdateSessionState();
 
             switch (State)

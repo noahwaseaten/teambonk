@@ -57,6 +57,8 @@ namespace TeamBonk.Services
         private static event Action<IEnumerable<Projectile>> ProjectilesUpdateEvents;
         private static event Action<TomeAdded> TomeAddedEvents;
         private static event Action<LightningStrike> LightningStrikeEvents;
+        private static event Action<AttackAimed> AttackAimedEvents;
+        private static event Action<RunClock> RunClockEvents;
         private static event Action<TornadoesSpawned> TornadoesSpawnedEvents;
         private static event Action<StormStarted> StormStartedEvents;
         private static event Action<StormStopped> StormStoppedEvents;
@@ -703,6 +705,32 @@ namespace TeamBonk.Services
             MainThreadDispatcher.Enqueue(() =>
             {
                 LightningStrikeEvents?.Invoke(lightningStrike);
+            });
+        }
+
+        public static void SubscribeAttackAimedEvents(Action<AttackAimed> action)
+        {
+            AttackAimedEvents += action;
+        }
+
+        public static void OnAttackAimed(AttackAimed attackAimed)
+        {
+            MainThreadDispatcher.Enqueue(() =>
+            {
+                AttackAimedEvents?.Invoke(attackAimed);
+            });
+        }
+
+        public static void SubscribeRunClockEvents(Action<RunClock> action)
+        {
+            RunClockEvents += action;
+        }
+
+        public static void OnRunClock(RunClock runClock)
+        {
+            MainThreadDispatcher.Enqueue(() =>
+            {
+                RunClockEvents?.Invoke(runClock);
             });
         }
 

@@ -32,6 +32,9 @@ namespace TeamBonk.Common.Messages
         public bool IsGrinding { get; set; }
 
         public bool IsJumping { get; set; }
+
+        /// <summary>Aegis shields left, so teammates see them being used up and coming back.</summary>
+        public byte AegisShields { get; set; }
     }
 
     [MemoryPackable]

@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Actors.Enemies;
+using Assets.Scripts.Actors.Enemies;
 using TeamBonk.Common.Models;
 using TeamBonk.Helpers;
 using TeamBonk.Scripts.Snapshot;
@@ -17,7 +17,8 @@ namespace TeamBonk.Extensions
                 Id = enemyId,
                 Position = Quantizer.Quantize(transform.position),
                 Yaw = Quantizer.QuantizeYaw(transform.eulerAngles.y),
-                Hp = enemy.hp
+                Hp = enemy.hp,
+                Debuffs = EnemyDebuffMirror.Read(enemy)
             };
         }
 

@@ -1,3 +1,4 @@
+using TeamBonk.Common.Net;
 using System;
 using System.Collections.Concurrent;
 using System.Linq;
@@ -57,44 +58,30 @@ namespace TeamBonk.Services
         #endregion
     }
 
-    /// <summary>Host counts reports and broadcasts the release. See docs/netplay/07-shared-experience-audit.md.</summary>
-    internal class EncounterService(IPlayerManagerService playerManagerService, ILobbySettingsService lobbySettingsService) : IEncounterService
+    /// <summary><see cref="ChoiceRound"/> plus the clock and the players of the running game. See docs/netplay/07-shared-experience-audit.md.</summary>
+    internal class EncounterService(IPlayerManagerService playerManagerService, ILobbySettingsService lobbySettingsService, INetTransport transport) : IEncounterService
     {
-        private readonly ConcurrentDictionary<uint, byte> closedEncounterPerPlayer = new();
-        private bool forceClose = false;
+        private readonly ChoiceRound round = new();
 
         // Unscaled: the game is paused while the barrier is up.
         private float waitingSince = -1f;
 
         public float WaitFailsafeSeconds => lobbySettingsService.ChoiceSeconds + 30f;
 
-        public void AddClosedEncounterForPlayer(uint playerId)
-        {
-            closedEncounterPerPlayer.TryAdd(playerId, 0);
-        }
+        public void AddClosedEncounterForPlayer(uint playerId) => round.Report(playerId);
 
         public void ClearClosedEncounters()
         {
-            closedEncounterPerPlayer.Clear();
-            forceClose = false;
+            round.Clear();
             waitingSince = -1f;
         }
 
-        public bool IsClosable()
-        {
-            var allPlayerCount = playerManagerService.GetAllPlayers().Count();
-            return closedEncounterPerPlayer.Count >= allPlayerCount || forceClose;
-        }
+        public bool IsClosable() =>
+            round.IsClosable(playerManagerService.GetAllPlayers().Select(p => p.ConnectionId), transport.IsSuspended);
 
-        public void Close()
-        {
-            forceClose = true;
-        }
+        public void Close() => round.ForceClose = true;
 
-        public void Unclose()
-        {
-            forceClose = false;
-        }
+        public void Unclose() => round.ForceClose = false;
 
         public void BeginWaiting()
         {
@@ -112,81 +99,22 @@ namespace TeamBonk.Services
 
         public bool IsSharedRound => !IsPersonal && (Plugin.Instance.Mode.EnabledSharedExperience ?? false);
 
-        public bool HasWaitedTooLong()
-        {
-            return IsWaiting && WaitedSeconds >= WaitFailsafeSeconds;
-        }
+        public bool HasWaitedTooLong() => IsWaiting && WaitedSeconds >= WaitFailsafeSeconds;
 
-        #region Round identity (SE-5)
+        public uint SessionId => round.SessionId;
 
-        /// <remarks>SE-5 / OB-4: stamps stop stale releases and late reports crossing rounds; every peer
-        /// derives the round id the same way, so no handshake. <b>UNVERIFIED</b> in-game.</remarks>
-        public uint SessionId { get; private set; }
+        public uint RoundId => round.RoundId;
 
-        public uint RoundId { get; private set; }
-
-        /// <summary>-1 when none yet.</summary>
-        private long lastAppliedRoundId = -1;
-
-        /// <summary>Lazy: minting at RewardFinished is early enough on every run-start path.</summary>
-        public void EnsureSession()
-        {
-            if (SessionId != 0)
-            {
-                return;
-            }
-
-            // Non-zero: 0 means "not learned" on the wire.
-            var candidate = (uint)Environment.TickCount;
-            SessionId = candidate == 0 ? 1u : candidate;
-            RoundId = 0;
-            lastAppliedRoundId = -1;
-        }
+        public void EnsureSession() => round.EnsureSession();
 
         public void ResetSession()
         {
             IsPersonal = false;
-            SessionId = 0;
-            RoundId = 0;
-            lastAppliedRoundId = -1;
+            round.ResetSession();
         }
 
-        public bool IsCurrentStamp(uint sessionId, uint roundId)
-        {
-            if (sessionId != 0 && SessionId != 0 && sessionId != SessionId)
-            {
-                return false;
-            }
+        public bool IsCurrentStamp(uint sessionId, uint roundId) => round.IsCurrent(sessionId, roundId);
 
-            return roundId == RoundId;
-        }
-
-        public bool TryApplyRelease(uint sessionId, uint roundId)
-        {
-            if (sessionId != 0 && SessionId != 0 && sessionId != SessionId)
-            {
-                return false;
-            }
-
-            // A client adopts the host's session here.
-            if (SessionId == 0 && sessionId != 0)
-            {
-                SessionId = sessionId;
-            }
-
-            if (lastAppliedRoundId >= 0 && roundId <= lastAppliedRoundId)
-            {
-                return false;
-            }
-
-            lastAppliedRoundId = roundId;
-
-            // Assigned, not incremented, so a peer that missed a release resyncs.
-            RoundId = roundId + 1;
-
-            return true;
-        }
-
-        #endregion
+        public bool TryApplyRelease(uint sessionId, uint roundId) => round.TryRelease(sessionId, roundId);
     }
 }

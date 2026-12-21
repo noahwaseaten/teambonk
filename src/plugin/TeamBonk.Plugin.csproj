@@ -48,18 +48,15 @@
 	<PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="6.0.0" ExcludeAssets="runtime" />
 	</ItemGroup>
 
-	<!-- Set default paths -->
+	<!-- Compiles against the files BepInEx generates from your own copy of the game; none of them are in this repository. -->
 	<PropertyGroup>
-		<AssemblyPath>$(MSBuildProjectDirectory)/stripped-libs/interop</AssemblyPath>
-		<UnityLibPath>$(MSBuildProjectDirectory)/stripped-libs/unity-libs</UnityLibPath>
-	</PropertyGroup>
-
-	<!-- Use MegabonkPath if BepInEx exists there -->
-	<PropertyGroup Condition="'$(MegabonkPath)' != '' And Exists('$(MegabonkPath)/BepInEx/interop')">
 		<AssemblyPath>$(MegabonkPath)/BepInEx/interop</AssemblyPath>
 		<UnityLibPath>$(MegabonkPath)/BepInEx/unity-libs</UnityLibPath>
 		<PluginPath>$(MegabonkPath)/BepInEx/plugins</PluginPath>
 	</PropertyGroup>
+	<Target Name="CheckGamePath" BeforeTargets="ResolveAssemblyReferences">
+		<Error Condition="!Exists('$(AssemblyPath)')" Text="Pass -p:MegabonkPath=(your Megabonk folder), with BepInEx installed and the game started once." />
+	</Target>
 
 	<ItemGroup>
 	  <ProjectReference Include="..\common\TeamBonk.Common.csproj" />

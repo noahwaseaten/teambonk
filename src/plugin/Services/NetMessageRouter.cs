@@ -165,6 +165,12 @@ namespace TeamBonk.Services
                 case TomeAdded tomeAdded:
                     EventManager.OnTomeAdded(tomeAdded);
                     break;
+                case AttackAimed attackAimed:
+                    EventManager.OnAttackAimed(attackAimed);
+                    break;
+                case RunClock runClock:
+                    EventManager.OnRunClock(runClock);
+                    break;
                 case LightningStrike lightningStrike:
                     EventManager.OnLightningStrike(lightningStrike);
                     break;
@@ -276,6 +282,10 @@ namespace TeamBonk.Services
                 case AbstractSpawnedProjectile spawnedProjectile:
                     EventManager.OnSpawnedProjectile(spawnedProjectile);
                     Transport.SendToAllClientsExcept(spawnedProjectile.OwnerId, spawnedProjectile);
+                    break;
+                case AttackAimed attackAimed:
+                    EventManager.OnAttackAimed(attackAimed);
+                    Transport.SendToAllClientsExcept(attackAimed.OwnerId, attackAimed);
                     break;
                 case ProjectileDone projectileDone:
                     EventManager.OnProjectileDone(projectileDone);

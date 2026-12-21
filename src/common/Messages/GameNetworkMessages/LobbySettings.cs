@@ -41,11 +41,31 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
         public HashSet<int> Tomes { get; set; } = new();
         public HashSet<int> Items { get; set; } = new();
 
+        /// <summary>Far above what the game has; keeps a broken or hostile peer from flooding the pool.</summary>
+        private const int MaxIds = 500;
+
+        /// <summary>Safe on a set that came off the wire: missing lists and nonsense ids are dropped.</summary>
         public void Add(UnlockSet other)
         {
-            Weapons.UnionWith(other.Weapons);
-            Tomes.UnionWith(other.Tomes);
-            Items.UnionWith(other.Items);
+            Merge(Weapons, other?.Weapons);
+            Merge(Tomes, other?.Tomes);
+            Merge(Items, other?.Items);
+        }
+
+        private static void Merge(HashSet<int> mine, HashSet<int> theirs)
+        {
+            if (theirs == null)
+            {
+                return;
+            }
+
+            foreach (var id in theirs)
+            {
+                if (id >= 0 && id < MaxIds)
+                {
+                    mine.Add(id);
+                }
+            }
         }
     }
 }

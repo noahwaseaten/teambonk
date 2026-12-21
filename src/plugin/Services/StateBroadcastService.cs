@@ -1,3 +1,5 @@
+using Assets.Scripts.Managers;
+using Assets.Scripts.Utility;
 using TeamBonk.Common.Messages;
 using TeamBonk.Common.Messages.GameNetworkMessages;
 using TeamBonk.Common.Models;
@@ -89,6 +91,7 @@ namespace TeamBonk.Services
                 }
 
                 SendPlayerStreams();
+                SendClock();
             }
             else
             {
@@ -100,6 +103,27 @@ namespace TeamBonk.Services
                 }
                 Transport.SendToHost(playerUpdate, NetDelivery.Unreliable);
             }
+        }
+
+        private float nextClockAt;
+
+        private void SendClock()
+        {
+            if (UnityEngine.Time.unscaledTime < nextClockAt)
+            {
+                return;
+            }
+
+            nextClockAt = UnityEngine.Time.unscaledTime + 1f;
+            Transport.SendToAllClients(new RunClock
+            {
+                Stage = MapController.index,
+                StageTimer = MyTime.stageTimer,
+                RunTimer = MyTime.runTimer,
+                DifficultyTimer = MyTime.difficultyTimer,
+                FinalSwarmTimer = MyTime.finalSwarmTimer,
+                CryptTimer = MyTime.cryptTimer
+            }, NetDelivery.Unreliable);
         }
 
         public void UpdateEnemies()

@@ -11,6 +11,10 @@ namespace TeamBonk.Patches.ConstantAttacks
     internal static class AegisAttackPatches
     {
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
+
+        /// <summary>What teammates are told; 0 until the local player owns an Aegis.</summary>
+        internal static int LocalShields { get; private set; }
+
         /// <summary>Blocks FixedUpdate for remote players' Aegis.</summary>
 
         [HarmonyPrefix]
@@ -25,6 +29,7 @@ namespace TeamBonk.Patches.ConstantAttacks
             var ownerId = DynamicData.For(__instance).Get<uint?>("ownerId");
             if (!ownerId.HasValue)
             {
+                LocalShields = __instance.currentAmount;
                 return true;
             }
 
@@ -33,9 +38,13 @@ namespace TeamBonk.Patches.ConstantAttacks
             var localPlayer = playerManagerService.GetLocalPlayer();
             var isLocal = ownerPlayer.ConnectionId == localPlayer.ConnectionId;
 
-            if (!isLocal)
+            if (isLocal)
             {
-                ShowRemoteShieldCount(__instance);
+                LocalShields = __instance.currentAmount;
+            }
+            else
+            {
+                ShowRemoteShieldCount(__instance, ownerPlayer.AnimatorState.AegisShields);
             }
 
             return isLocal;
@@ -43,9 +52,9 @@ namespace TeamBonk.Patches.ConstantAttacks
 
         /// <summary>
         /// OB-1: FixedUpdate stays blocked: AmplifyShield (VA 0x1804A43D0) raises the static A_Regen on the local player.
-        /// Shield use is not replicated.
+        /// The count comes from the owner.
         /// </summary>
-        private static void ShowRemoteShieldCount(AegisAttack aegis)
+        private static void ShowRemoteShieldCount(AegisAttack aegis, int shields)
         {
             var weaponBase = aegis.weaponBase;
             var renderer = aegis.aegisRenderer;
@@ -54,14 +63,13 @@ namespace TeamBonk.Patches.ConstantAttacks
                 return;
             }
 
-            var max = WeaponUtility.GetAttackQuantity(weaponBase);
-            if (max < 1 || aegis.currentAmount == max)
+            if (aegis.currentAmount == shields)
             {
                 return;
             }
 
-            aegis.currentAmount = max;
-            renderer.SetAmount(max);
+            aegis.currentAmount = shields;
+            renderer.SetAmount(shields);
         }
     }
 }

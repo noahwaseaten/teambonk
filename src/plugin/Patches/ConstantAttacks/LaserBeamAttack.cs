@@ -1,11 +1,10 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using MonoMod.Utils;
 
 namespace TeamBonk.Patches.ConstantAttacks
 {
-    //TODO: Synchronize laser beam attacks properly
     [HarmonyPatch(typeof(LaserBeamAttack))]
     internal static class LaserBeamAttackPatches
     {
@@ -50,24 +49,21 @@ namespace TeamBonk.Patches.ConstantAttacks
             playerManagerService.UnqueueNetplayerPositionRequest();
         }
 
-        /// <summary>Remote players' beams do not hit enemies locally.</summary>
+        /// <summary>
+        /// The host's copy of a teammate's beam does the damage, credited to them by <c>RemoteAttackAttribution</c>: hits a
+        /// client deals itself are refused, so without this a client's laser did nothing. Elsewhere a copy is only for show.
+        /// </summary>
         [HarmonyPrefix]
         [HarmonyPatch(nameof(LaserBeamAttack.HitEnemy))]
         public static bool HitEnemy_Prefix(LaserBeamAttack __instance)
         {
-            if (!synchronizationService.HasNetplaySessionStarted())
+            if (!synchronizationService.HasNetplaySessionStarted() || (synchronizationService.IsServerMode() ?? false))
             {
                 return true;
             }
+
             var ownerId = DynamicData.For(__instance).Get<uint?>("ownerId");
-            if (!ownerId.HasValue)
-            {
-                return true;
-            }
-            var playerManagerService = Plugin.Services.GetService<Services.IPlayerManagerService>();
-            var ownerPlayer = playerManagerService.GetPlayer(ownerId.Value);
-            var localPlayer = playerManagerService.GetLocalPlayer();
-            return ownerPlayer.ConnectionId == localPlayer.ConnectionId;
+            return !ownerId.HasValue || playerManagerService.IsLocalConnectionId(ownerId.Value);
         }
     }
 }

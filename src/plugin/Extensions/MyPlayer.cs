@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Actors.Player;
+using Assets.Scripts.Actors.Player;
 using TeamBonk.Common.Messages;
 
 namespace TeamBonk.Extensions
@@ -19,6 +19,7 @@ namespace TeamBonk.Extensions
 
             return new AnimatorState
             {
+                AegisShields = (byte)System.Math.Clamp(Patches.ConstantAttacks.AegisAttackPatches.LocalShields, 0, 255),
                 IsGrounded = animator.GetBool("grounded"),
                 IsMoving = animator.GetBool("moving"),
                 IsIdle = animator.GetBool("idle"),

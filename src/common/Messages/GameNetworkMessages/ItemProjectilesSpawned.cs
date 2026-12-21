@@ -17,6 +17,8 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
         {
             set
             {
+                // Anything can come off the wire, a missing list included.
+                Spawns = Spawns?.FindAll(s => s != null) ?? new();
                 foreach (var spawn in Spawns)
                 {
                     spawn.OwnerId = value;

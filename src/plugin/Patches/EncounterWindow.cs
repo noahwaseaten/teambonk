@@ -25,6 +25,9 @@ namespace TeamBonk.Patches
         /// <summary>Rewards at the head of the queue that were earned while dead; their round is long over for the others.</summary>
         private static int owed;
 
+        /// <summary>The open window is a shop: leaving it buys nothing.</summary>
+        private static bool isShop;
+
         /// <summary>Later windows of a round that has used up its time.</summary>
         private const float LastChanceSeconds = 6f;
 
@@ -52,7 +55,8 @@ namespace TeamBonk.Patches
                 return false;
             }
 
-            encounterService.IsPersonal = owed > 0 || __instance.rewardQueue.Peek() is EEncounter.ShadyGuy or EEncounter.Microwave;
+            isShop = __instance.rewardQueue.Peek() is EEncounter.ShadyGuy or EEncounter.Microwave;
+            encounterService.IsPersonal = owed > 0 || isShop;
             owed = Mathf.Max(0, owed - 1);
 
             ClosePauseMenu();
@@ -114,6 +118,10 @@ namespace TeamBonk.Patches
 
             windowOpenedAt = Time.unscaledTime;
 
+            // The last round's wait may have hidden this window (RewardFinished_Prefix). A personal one too: left hidden, it
+            // counts as open forever and no reward ever comes again.
+            UiManager.Instance.encounterWindows?.activeEncounterWindow?.gameObject.SetActive(true);
+
             if (encounterService.IsSharedRound)
             {
                 if (roundStartedAt < 0f)
@@ -121,12 +129,14 @@ namespace TeamBonk.Patches
                     roundStartedAt = windowOpenedAt;
                 }
 
-                // The last round's wait may have hidden this window (RewardFinished_Prefix).
-                UiManager.Instance.encounterWindows?.activeEncounterWindow?.gameObject.SetActive(true);
                 return;
             }
 
-            MyTime.Unpause();
+            // Paused only if the team is already waiting for this player.
+            if (roundStartedAt < 0f)
+            {
+                MyTime.Unpause();
+            }
         }
 
         /// <summary>Pops a reward deferred by PopReward_Prefix once the player can move, and keeps a round from dragging on.</summary>
@@ -152,7 +162,15 @@ namespace TeamBonk.Patches
 
             if (__instance.encounterInProgress)
             {
-                if (encounterService.IsSharedRound && !encounterService.IsWaiting && roundStartedAt >= 0f)
+                // The team levelled up while this player was in a shop: from now on the others wait for them.
+                if (encounterService.IsPersonal && roundStartedAt < 0f && __instance.rewardQueue.Count > owed
+                    && synchronizationService.IsSharedExperienceEnabled())
+                {
+                    roundStartedAt = Time.unscaledTime;
+                    MyTime.Pause();
+                }
+
+                if (!encounterService.IsWaiting && roundStartedAt >= 0f)
                 {
                     LimitChoiceTime(__instance);
                 }
@@ -179,14 +197,22 @@ namespace TeamBonk.Patches
 
             if (left > 0f)
             {
-                ScreenTextHelper.Show($"Choosing for you in {Mathf.CeilToInt(left)}", MessagePosition, fade: false);
+                var what = isShop ? "Your team is waiting. The shop closes in" : "Choosing for you in";
+                ScreenTextHelper.Show($"{what} {Mathf.CeilToInt(left)}", MessagePosition, fade: false);
                 return;
             }
 
             if (now >= nextAutoPickTime)
             {
                 nextAutoPickTime = now + 0.5f;
-                AutoPick.Take(windows.activeEncounterWindow);
+                if (isShop)
+                {
+                    windows.RewardFinished();
+                }
+                else
+                {
+                    AutoPick.Take(windows.activeEncounterWindow);
+                }
             }
         }
 
@@ -199,12 +225,17 @@ namespace TeamBonk.Patches
         [HarmonyPatch(nameof(EncounterWindows.RewardFinished))]
         public static bool RewardFinished_Prefix(EncounterWindows __instance)
         {
-            if (!synchronizationService.HasNetplaySessionStarted() || !encounterService.IsSharedRound)
+            if (!synchronizationService.HasNetplaySessionStarted())
             {
                 return true;
             }
 
             ScreenTextHelper.Clear();
+
+            if (!encounterService.IsSharedRound)
+            {
+                return true;
+            }
 
             if (__instance.rewardQueue.Count > 0) //Keep popping reward until queue is empty
             {

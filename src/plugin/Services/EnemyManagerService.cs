@@ -320,7 +320,8 @@ namespace TeamBonk.Services
 
             float hpDelta = Mathf.Abs(previous.Hp - current.Hp);
 
-            return positionDelta > Tunables.ENEMY_POSITION_THRESHOLD ||
+            return previous.Debuffs != current.Debuffs ||
+                   positionDelta > Tunables.ENEMY_POSITION_THRESHOLD ||
                    yawDelta > Tunables.ENEMY_YAW_THRESHOLD ||
                    hpDelta > Tunables.ENEMY_HP_THRESHOLD;
         }

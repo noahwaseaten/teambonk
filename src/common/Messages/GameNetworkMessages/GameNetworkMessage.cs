@@ -94,6 +94,8 @@ namespace TeamBonk.Common.Messages
     [MemoryPackUnion(88, typeof(EnemyHitEffects))]
     [MemoryPackUnion(89, typeof(ItemVisualEffects))]
     [MemoryPackUnion(90, typeof(ShrineChargersChanged))]
+    [MemoryPackUnion(91, typeof(AttackAimed))]
+    [MemoryPackUnion(92, typeof(RunClock))]
     public partial interface IGameNetworkMessage
     {
 

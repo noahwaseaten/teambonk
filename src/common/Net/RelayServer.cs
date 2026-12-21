@@ -73,7 +73,7 @@ namespace TeamBonk.Common.Net
         public RelayServer(Action<string> log)
         {
             this.log = log;
-            net = new NetManager(listener) { NatPunchEnabled = true, DisconnectTimeout = 10_000, IPv6Enabled = false };
+            net = new NetManager(listener) { NatPunchEnabled = true, UpdateTime = 2, DisconnectTimeout = 10_000, IPv6Enabled = false };
 
             listener.ConnectionRequestEvent += OnConnectionRequest;
             listener.NetworkReceiveEvent += OnReceive;

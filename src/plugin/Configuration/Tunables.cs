@@ -31,12 +31,12 @@ namespace TeamBonk.Configuration
         internal const ushort ENEMY_HP_THRESHOLD = 1;
 
         /// <summary>Measured serialized size of one <c>EnemyModel</c>, bytes. Re-measure if its shape changes.</summary>
-        internal const int ENEMY_MODEL_WIRE_BYTES = 19;
+        internal const int ENEMY_MODEL_WIRE_BYTES = 20;
 
         /// <summary>Byte budget for one enemy tick, before splitting.</summary>
         internal const int MAX_ENEMY_TICK_BYTES = 3600;
 
-        /// <summary>Derived enemy cap per tick (currently 189), regardless of how many are alive.</summary>
+        /// <summary>Derived enemy cap per tick (currently 180), regardless of how many are alive.</summary>
         internal const int MAX_ENEMIES_PER_TICK = MAX_ENEMY_TICK_BYTES / ENEMY_MODEL_WIRE_BYTES;
 
         /// <summary>Ticks before an unchanged enemy is re-sent. Correctness bound for lost unreliable packets.</summary>
@@ -98,7 +98,10 @@ namespace TeamBonk.Configuration
         #region Balance
 
         /// <summary>Extra enemy HP per additional player, fraction. Read on both peers, so builds must match.</summary>
-        internal const float HP_SCALING_PER_ADDITIONAL_PLAYER = 0.1f;
+        internal const float HP_SCALING_PER_ADDITIONAL_PLAYER = 0.25f;
+
+        /// <summary>Higher for bosses: the whole team shoots at the one target, while ordinary enemies split up between players. Untuned.</summary>
+        internal const float BOSS_HP_SCALING_PER_ADDITIONAL_PLAYER = 0.5f;
 
         /// <summary>Capped at two players so stacking never beats splitting up. Host only. Untuned.</summary>
         internal const float SHRINE_DUO_CHARGE_SPEED = 1.5f;

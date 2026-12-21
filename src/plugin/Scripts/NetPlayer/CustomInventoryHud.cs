@@ -32,7 +32,6 @@ namespace TeamBonk.Scripts.NetPlayer
         {
             if (weaponContainers.Count >= MAX_WEAPONS)
             {
-                Plugin.Log.LogWarning($"Cannot add more weapons. Maximum of {MAX_WEAPONS} reached.");
                 return;
             }
 
@@ -68,7 +67,6 @@ namespace TeamBonk.Scripts.NetPlayer
         {
             if (tomeContainers.Count >= MAX_TOMES)
             {
-                Plugin.Log.LogWarning($"Cannot add more tomes. Maximum of {MAX_TOMES} reached.");
                 return;
             }
 

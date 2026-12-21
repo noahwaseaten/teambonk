@@ -19,6 +19,12 @@ using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 AppDomain.CurrentDomain.ProcessExit += (_, _) => stop.Cancel();
 
+// Windows rounds every sleep up to about 15 ms, which each relayed packet would wait out twice per round trip.
+if (OperatingSystem.IsWindows())
+{
+    _ = TimeBeginPeriod(1);
+}
+
 var nextReport = DateTime.UtcNow.AddMinutes(10);
 while (!stop.IsCancellationRequested)
 {
@@ -34,3 +40,6 @@ while (!stop.IsCancellationRequested)
 
 Log("stopped");
 return 0;
+
+[System.Runtime.InteropServices.DllImport("winmm.dll", EntryPoint = "timeBeginPeriod")]
+static extern uint TimeBeginPeriod(uint milliseconds);

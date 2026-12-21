@@ -47,4 +47,23 @@ public class MessageTests
         ((IFromPlayer)message).Sender = 2;
         Assert.Equal(2u, ((SelectedCharacter)message).ConnectionId);
     }
+
+    [Fact]
+    public void Missing_or_nonsense_content_does_not_break_the_host()
+    {
+        var spawns = new ItemProjectilesSpawned { Spawns = null! };
+        ((IFromPlayer)spawns).Sender = 2;
+        Assert.Empty(spawns.Spawns);
+
+        spawns.Spawns = [null!, new ItemProjectileSpawn { OwnerId = 9 }];
+        ((IFromPlayer)spawns).Sender = 2;
+        Assert.Equal(2u, Assert.Single(spawns.Spawns).OwnerId);
+
+        var team = new UnlockSet { Weapons = [1] };
+        team.Add(null!);
+        team.Add(new UnlockSet { Weapons = null!, Tomes = [2], Items = [3, -1, int.MaxValue] });
+        Assert.Equal([1], team.Weapons);
+        Assert.Equal([2], team.Tomes);
+        Assert.Equal([3], team.Items);
+    }
 }

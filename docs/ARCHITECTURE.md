@@ -1,0 +1,60 @@
+# How TeamBonk works
+
+## Who decides what
+
+One player hosts and their game is the truth. Everyone else sends what they do and shows what the host reports.
+
+| Decided by | What |
+|---|---|
+| Host | enemies, bosses, damage, kills, most weapon projectiles, pickups, map seed, stage changes, the run's clock, run end |
+| Each player's own game | their movement, health, build (weapons, tomes, items), their shop, where their laser and Dragon's Breath aim |
+| Host, over everyone's input | who is in the session, the sender of every message, when a shared choice is over, the lobby options |
+
+The host overwrites the sender id in every message a client sends (`IFromPlayer`), so nobody can act as somebody else.
+
+## Parts
+
+| Where | What |
+|---|---|
+| `src/common/Net/SessionTransport.cs` | One session: hosting, joining, LAN search, room codes, direct links, relay fallback, reconnecting. Knows nothing about the game, so the tests run it without one |
+| `src/common/Net/ReliableChannel.cs` | Numbers, confirms and replays important messages, so a reconnect neither loses nor repeats one |
+| `src/common/Net/RelayServer.cs`, `src/server` | The optional server: room codes, help with routers, relaying |
+| `src/common/Messages` | Everything that is sent. MemoryPack is positional: any change raises `Protocol.Version` |
+| `src/plugin/Services` | Game state. `SynchronizationService` applies messages, `StateBroadcastService` sends the steady streams, `EncounterService` runs shared choices |
+| `src/plugin/Patches` | Harmony hooks into the game. Each starts by checking that a co-op run is on, so single player is untouched |
+
+## Connecting
+
+1. A player on the same network is found by a LAN broadcast. An IP address works directly.
+2. With a server configured the host gets a room code. The guest asks the server for that room, and both sides try a direct
+   link through their routers.
+3. If that fails, the server passes the traffic along.
+4. If a link drops, the player keeps their place for a while and picks up where they were.
+
+A different mod version is refused with a message that says so.
+
+## Shared progress, separate builds
+
+- XP and gold are shared, so everyone levels up at the same moment. The game pauses for all, each player chooses from their own
+  offers, and the host releases everyone once all have reported.
+- Choosing has a time limit (30 seconds by default). When it runs out the first offer is taken, so nobody loses a reward and
+  nobody is held up. A lost connection stops counting at once.
+- A dead player's rewards wait until they are revived.
+- Opening a chest gives every player their own item without a window. Shops and microwaves are personal and pause nobody.
+- **Unlocks are pooled for the run.** Each player's game tells the host which weapons, tomes and items they have unlocked; the
+  union is what all are offered. Nothing is written to anyone's save.
+
+## Seeing each other's attacks
+
+- Projectiles are created by the host for every player and sent to all, with the owner's size and lifetime.
+- Auras, shields and beams run on every machine as a copy on the teammate's model, using the teammate's stats.
+- A laser or fire breath picks its target anew on each machine, so the owner sends what it is aimed at (`AttackAimed`).
+- Burning, frozen, poisoned... enemies are part of the enemy stream. A client gives its enemy the same status for show.
+- Item effects are sent by whichever machine runs the item (`ItemVisualEffects`, `ItemProjectilesSpawned`).
+
+## Traffic
+
+Positions go out unreliably at 60 (players), 40 (enemies that changed) and 20 (projectiles) times a second; events are reliable.
+Settings under `[Diagnostics]` log bandwidth, frame times and a comparison of host and client state.
+
+More detail, much of it from the projects this one is based on, is in `docs/netplay` and `docs/reverse-engineering`.

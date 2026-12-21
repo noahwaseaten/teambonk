@@ -89,6 +89,7 @@ namespace TeamBonk.Scripts.Modal
 
         // Text entry
         private CustomButton confirmButton;
+        private CustomButton addLetterButton, nextLetterButton, previousLetterButton, deleteLetterButton;
         private CustomButton pasteButton;
         private CustomButton cancelEntryButton;
 
@@ -386,6 +387,10 @@ namespace TeamBonk.Scripts.Modal
             serverButton = CreateButton("ServerButton", "", () => OpenEntry(Entry.Server, ServerSetting()));
             backToMenuButton = CreateButton("BackToMenuButton", "Back", Leave);
 
+            addLetterButton = CreateButton("EntryAddLetterButton", "", AddLetter);
+            nextLetterButton = CreateButton("EntryNextLetterButton", "", () => StepLetter(1));
+            previousLetterButton = CreateButton("EntryPreviousLetterButton", "", () => StepLetter(-1));
+            deleteLetterButton = CreateButton("EntryDeleteLetterButton", "Delete", DeleteLetter);
             confirmButton = CreateButton("EntryConfirmButton", "OK", ConfirmEntry);
             pasteButton = CreateButton("EntryPasteButton", "Paste", PasteEntry);
             cancelEntryButton = CreateButton("EntryCancelButton", "Cancel", () => SetView(View.Home));
@@ -457,8 +462,8 @@ namespace TeamBonk.Scripts.Modal
                 memberListRoot.gameObject.SetActive(inLobby);
             }
 
-            // Home and the options need the full height for their buttons.
-            SetOptionsColumnLayout(view is View.Home or View.Options);
+            // These need the full height for their buttons.
+            SetOptionsColumnLayout(view is View.Home or View.Options or View.Entry);
 
             switch (view)
             {
@@ -596,7 +601,45 @@ namespace TeamBonk.Scripts.Modal
                 entry switch { Entry.Join => "Room code or IP", Entry.Name => "Your name", _ => "Server address" },
                 entryText + (Time.unscaledTime % 1f < 0.5f ? "_" : " "));
             SetButtonLabel(confirmButton, entry == Entry.Join ? "Join" : "Save");
-            ShowOnly(confirmButton, pasteButton, cancelEntryButton);
+
+            if (!MyInputManager.IsUsingController())
+            {
+                ShowOnly(confirmButton, pasteButton, cancelEntryButton);
+                return;
+            }
+
+            SetButtonLabel(addLetterButton, $"Add {LetterAt(0)}");
+            SetButtonLabel(nextLetterButton, $"Next: {LetterAt(1)}");
+            SetButtonLabel(previousLetterButton, $"Previous: {LetterAt(-1)}");
+            ShowOnly(addLetterButton, nextLetterButton, previousLetterButton, deleteLetterButton, confirmButton, pasteButton, cancelEntryButton);
+        }
+
+        /// <summary>For players without a keyboard: pick one character at a time.</summary>
+        private const string Letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:-";
+
+        private int letter;
+
+        private char LetterAt(int step) => Letters[(letter + step + Letters.Length) % Letters.Length];
+
+        private void StepLetter(int step)
+        {
+            letter = (letter + step + Letters.Length) % Letters.Length;
+            RefreshEntry();
+        }
+
+        private void AddLetter()
+        {
+            if (entryText.Length < MaxEntryLength)
+            {
+                entryText += LetterAt(0);
+                RefreshEntry();
+            }
+        }
+
+        private void DeleteLetter()
+        {
+            entryText = entryText.Length > 0 ? entryText[..^1] : "";
+            RefreshEntry();
         }
 
         /// <summary>Per frame, or fast typing loses characters.</summary>
@@ -618,7 +661,7 @@ namespace TeamBonk.Scripts.Modal
             {
                 if (c == '\b')
                 {
-                    entryText = entryText.Length > 0 ? entryText[..^1] : "";
+                    DeleteLetter();
                 }
                 else if (!char.IsControl(c) && entryText.Length < MaxEntryLength)
                 {
