@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using Assets.Scripts.Game.Combat.EnemyDebuffs;
+using Assets.Scripts.Camera;
 using Assets.Scripts.Actors;
 using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Managers;
@@ -23,6 +26,29 @@ namespace TeamBonk.Scripts.Interactables
         private IEnemyManagerService enemyManagerService;
         private uint reviverId;
         private uint ownerId;
+        private bool finished;
+        private float usedAt;
+
+        /// <summary>The ghost can fall out of the world or be cleared away without dying.</summary>
+        private const float GhostMissingSeconds = 5f;
+
+        /// <summary>The coffins on this map, by the player they belong to.</summary>
+        private static readonly System.Collections.Generic.Dictionary<uint, InteractableReviver> byOwner = new();
+
+        internal static InteractableReviver Of(uint owner) => byOwner.TryGetValue(owner, out var found) && found != null ? found : null;
+
+        /// <summary>Their ghost is out, and beating it brings them back.</summary>
+        internal bool IsFightRunning => hasInteracted;
+
+        /// <summary>The player left for good; nobody would come back from this coffin.</summary>
+        internal static void RemoveOf(uint owner)
+        {
+            var coffin = Of(owner);
+            if (coffin != null)
+            {
+                GameObject.Destroy(coffin.gameObject);
+            }
+        }
 
         /// <summary>Read by the test bot.</summary>
         internal uint OwnerId => ownerId;
@@ -67,6 +93,8 @@ namespace TeamBonk.Scripts.Interactables
             explodeFx.SetActive(false);
 
             customMaterial = mat;
+            byOwner[ownerId] = this;
+            AddMinimapArrow();
 
             enemyDiedDelegate = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<Enemy, DamageContainer>>(OnEnemyDied);
             Enemy.A_EnemyDied += enemyDiedDelegate;
@@ -86,30 +114,139 @@ namespace TeamBonk.Scripts.Interactables
 
         public override string GetInteractString()
         {
-            return "REVIVE!";
+            var owner = playerManagerService.GetPlayer(ownerId);
+            return owner != null ? $"Revive {owner.Name}" : "Revive";
         }
 
         private void OnEnemyDied(Enemy enemy, DamageContainer dc)
         {
-            if (spawned == null || enemy != spawned)
+            if (spawned != null && enemy == spawned)
+            {
+                Finish();
+            }
+        }
+
+        protected void Update()
+        {
+            var ghostIsOut = spawned != null && spawned.gameObject.activeInHierarchy;
+            if (!hasInteracted || finished || ghostIsOut)
+            {
+                usedAt = Time.time;
+                return;
+            }
+
+            // Without a ghost nobody could ever finish the revive, so its loss counts as a win.
+            if (Time.time - usedAt > GhostMissingSeconds)
+            {
+                Plugin.Log.LogWarning($"[revive] the ghost of {ownerId} is gone without being beaten; reviving them anyway.");
+                Finish();
+            }
+        }
+
+        protected void OnDestroy()
+        {
+            if (enemyDiedDelegate != null)
+            {
+                Enemy.A_EnemyDied -= enemyDiedDelegate;
+            }
+
+            if (byOwner.TryGetValue(ownerId, out var current) && current == this)
+            {
+                byOwner.Remove(ownerId);
+            }
+
+            // The scene may be going down with us.
+            try
+            {
+                Minimap()?.RemoveArrow(transform);
+            }
+            catch (System.Exception)
+            {
+                // PruneDeadArrows gets it.
+            }
+        }
+
+        /// <summary>The grave has its own icon on the minimap; this points the way while it is off the edge.</summary>
+        private void AddMinimapArrow()
+        {
+            try
+            {
+                Minimap()?.AddArrow(transform, new Color(1f, 0.25f, 0.2f));
+            }
+            catch (System.Exception ex)
+            {
+                Plugin.Log.LogWarning($"[revive] no minimap arrow for the coffin of {ownerId}: {ex.Message}");
+            }
+        }
+
+        private static MinimapCamera Minimap()
+        {
+            var player = GameManager.Instance == null ? null : GameManager.Instance.player;
+            return player == null || player.minimapCamera == null ? null : player.minimapCamera.GetComponent<MinimapCamera>();
+        }
+
+        /// <summary>The player is back: the grave bursts open. Runs on every machine.</summary>
+        internal static void Open(uint owner)
+        {
+            var coffin = Of(owner);
+            if (coffin == null)
             {
                 return;
             }
 
+            if (coffin.explodeFx != null)
+            {
+                coffin.explodeFx.transform.SetParent(null, true);
+                coffin.explodeFx.SetActive(true);
+                GameObject.Destroy(coffin.explodeFx, 5f);
+            }
+
+            GameObject.Destroy(coffin.gameObject);
+        }
+
+        private const float BurstRadius = 14f;
+        private const float BurstFreezeSeconds = 3f;
+
+        /// <summary>Host: a moment to breathe for the revived player and whoever fought for them. Clients see it as any other debuff.</summary>
+        private void FreezeNearbyEnemies()
+        {
+            var frozen = 0;
+            foreach (var (_, enemy) in enemyManagerService.GetAllRegisteredEnemies())
+            {
+                if (enemy == null || enemy.hp <= 0f || (enemy.enemyFlag & EEnemyFlag.AnyBoss) != 0
+                    || Vector3.Distance(enemy.transform.position, transform.position) > BurstRadius)
+                {
+                    continue;
+                }
+
+                enemy.AddDebuff(EDebuff.Freeze, new DamageContainer(0f, "Revive"), BurstFreezeSeconds);
+                frozen++;
+            }
+
+            Plugin.Log.LogInfo($"[revive] {ownerId} is back; {frozen} enemies nearby frozen.");
+        }
+
+        private void Finish()
+        {
             var isServer = synchronizationService.IsServerMode() ?? false;
 
-            if (!isServer)
+            if (!isServer || finished)
             {
                 return;
             }
+
+            finished = true;
 
             var respawnPosition = this.gameObject.transform.position + new Vector3(0, 2f, 0);
 
             synchronizationService.OnRespawn(ownerId, respawnPosition);
-            enemyManagerService.RemoveReviverEnemy_Name(spawned);
+            if (spawned != null)
+            {
+                enemyManagerService.RemoveReviverEnemy_Name(spawned);
+            }
 
-            Enemy.A_EnemyDied -= enemyDiedDelegate;
-            GameObject.Destroy(this.gameObject);
+            FreezeNearbyEnemies();
+            Open(ownerId);
         }
 
         public override bool Interact()

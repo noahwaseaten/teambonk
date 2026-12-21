@@ -1,5 +1,6 @@
 using Assets.Scripts.Actors.Enemies;
 using TeamBonk.Helpers;
+using TeamBonk.Scripts.Interactables;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Linq;
@@ -26,7 +27,6 @@ namespace TeamBonk.Scripts
 
         private Transform targetTransform = null;
         private string targetPlayerName = "";
-        private int targetIndex = -1;
         private bool isFollowingTarget = false;
 
         private float yaw = 0f;
@@ -39,6 +39,7 @@ namespace TeamBonk.Scripts
         private GameObject deathMessageUI;
         private GameObject spectatorInfoUI;
         private TextMeshProUGUI deathMessageText;
+        private TextMeshProUGUI deathDetailText;
         private TextMeshProUGUI spectatorNameText;
         private TextMeshProUGUI spectatorHintText;
 
@@ -47,9 +48,6 @@ namespace TeamBonk.Scripts
         private IPlayerManagerService playerManager;
         private bool isUIInitialized = false;
 
-        private bool wasLeftClickPressed = false;
-        private bool wasRightClickPressed = false;
-
         private void Awake()
         {
             playerManager = Plugin.Services.GetService<IPlayerManagerService>();
@@ -57,69 +55,45 @@ namespace TeamBonk.Scripts
 
         private void CreateUI()
         {
-            var canvasParent = UiManager.Instance.encounterWindows.transform;
+            var parent = UiManager.Instance.encounterWindows.transform;
 
             deathMessageUI = new GameObject("DeathMessage");
-            deathMessageUI.transform.SetParent(canvasParent, false);
-
-            var deathRect = deathMessageUI.AddComponent<RectTransform>();
-            deathRect.anchorMin = new Vector2(0.5f, 1f);
-            deathRect.anchorMax = new Vector2(0.5f, 1f);
-            deathRect.pivot = new Vector2(0.5f, 1f);
-            deathRect.anchoredPosition = new Vector2(0, -50);
-            deathRect.sizeDelta = new Vector2(800, 100);
-
-            deathMessageText = deathMessageUI.AddComponent<TextMeshProUGUI>();
-            deathMessageText.text = "You are dead!";
-            deathMessageText.fontSize = 72;
-            deathMessageText.fontStyle = FontStyles.Bold;
-            deathMessageText.color = Color.red;
-            deathMessageText.alignment = TextAlignmentOptions.Center;
-            deathMessageUI.SetActive(false);
+            AddRect(deathMessageUI, parent, new Vector2(0.5f, 1f), new Vector2(0, -170), new Vector2(1000, 130));
+            deathMessageText = AddLabel(deathMessageUI.transform, 0f, 60f, 46f, new Color(1f, 0.3f, 0.25f));
+            deathMessageText.text = "You are down!";
+            deathDetailText = AddLabel(deathMessageUI.transform, -60f, 40f, 24f, Color.white);
 
             spectatorInfoUI = new GameObject("SpectatorInfo");
-            spectatorInfoUI.transform.SetParent(canvasParent, false);
+            AddRect(spectatorInfoUI, parent, new Vector2(0.5f, 0f), new Vector2(0, 110), new Vector2(1000, 90));
+            spectatorNameText = AddLabel(spectatorInfoUI.transform, 0f, 45f, 32f, Color.white);
+            spectatorHintText = AddLabel(spectatorInfoUI.transform, -45f, 30f, 20f, new Color(1f, 1f, 1f, 0.75f));
+            spectatorHintText.text = "Move left or right to watch someone else";
+        }
 
-            var spectatorRect = spectatorInfoUI.AddComponent<RectTransform>();
-            spectatorRect.anchorMin = new Vector2(0.5f, 0f);
-            spectatorRect.anchorMax = new Vector2(0.5f, 0f);
-            spectatorRect.pivot = new Vector2(0.5f, 0f);
-            spectatorRect.anchoredPosition = Vector2.zero;
-            spectatorRect.sizeDelta = new Vector2(800, 120);
+        private static RectTransform AddRect(GameObject go, Transform parent, Vector2 anchor, Vector2 position, Vector2 size)
+        {
+            go.transform.SetParent(parent, false);
+            var rect = go.GetComponent<RectTransform>() ?? go.AddComponent<RectTransform>();
+            rect.anchorMin = anchor;
+            rect.anchorMax = anchor;
+            rect.pivot = anchor;
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+            return rect;
+        }
 
-            GameObject nameTextObj = new GameObject("PlayerName");
-            nameTextObj.transform.SetParent(spectatorInfoUI.transform, false);
-
-            var nameRect = nameTextObj.AddComponent<RectTransform>();
-            nameRect.anchorMin = new Vector2(0, 1f);
-            nameRect.anchorMax = new Vector2(1f, 1f);
-            nameRect.pivot = new Vector2(0.5f, 1f);
-            nameRect.anchoredPosition = new Vector2(0, -20);
-            nameRect.sizeDelta = new Vector2(0, 50);
-
-            spectatorNameText = nameTextObj.AddComponent<TextMeshProUGUI>();
-            spectatorNameText.fontSize = 36;
-            spectatorNameText.fontStyle = FontStyles.Bold;
-            spectatorNameText.color = Color.white;
-            spectatorNameText.alignment = TextAlignmentOptions.Center;
-
-            GameObject hintTextObj = new GameObject("Hint");
-            hintTextObj.transform.SetParent(spectatorInfoUI.transform, false);
-
-            var hintRect = hintTextObj.AddComponent<RectTransform>();
-            hintRect.anchorMin = new Vector2(0, 1f);
-            hintRect.anchorMax = new Vector2(1f, 1f);
-            hintRect.pivot = new Vector2(0.5f, 1f);
-            hintRect.anchoredPosition = new Vector2(0, -75);
-            hintRect.sizeDelta = new Vector2(0, 30);
-
-            spectatorHintText = hintTextObj.AddComponent<TextMeshProUGUI>();
-            spectatorHintText.text = "Left Click: Previous | Right Click: Next";
-            spectatorHintText.fontSize = 24;
-            spectatorHintText.color = new Color(1f, 1f, 1f, 0.7f);
-            spectatorHintText.alignment = TextAlignmentOptions.Center;
-
-            spectatorInfoUI.SetActive(false);
+        private static TextMeshProUGUI AddLabel(Transform parent, float y, float height, float fontSize, Color color)
+        {
+            var go = new GameObject("Label");
+            var label = go.AddComponent<TextMeshProUGUI>();
+            AddRect(go, parent, new Vector2(0.5f, 1f), new Vector2(0, y), new Vector2(1000, height));
+            label.fontSize = fontSize;
+            label.color = color;
+            label.alignment = TextAlignmentOptions.Center;
+            label.enableWordWrapping = false;
+            label.outlineColor = Color.black;
+            label.outlineWidth = 0.2f;
+            return label;
         }
 
         private void UpdateUI()
@@ -130,19 +104,31 @@ namespace TeamBonk.Scripts
                 isUIInitialized = true;
             }
 
-            if (isFollowingTarget)
+            // A window (the last seconds of a shop, the pause menu) has the screen to itself.
+            var show = isFollowingTarget && !UiManager.Instance.pause.IsPaused();
+            deathMessageUI.SetActive(show);
+            spectatorInfoUI.SetActive(show);
+            if (!show)
             {
-                deathMessageUI.SetActive(true);
-                spectatorInfoUI.SetActive(true);
+                return;
+            }
 
-                int totalPlayers = playerManager.GetAllSpawnedNetPlayers().Count();
-                spectatorNameText.text = $"Spectating: {targetPlayerName} ({targetIndex + 1}/{totalPlayers})";
-            }
-            else
-            {
-                deathMessageUI.SetActive(false);
-                spectatorInfoUI.SetActive(false);
-            }
+            spectatorNameText.text = $"Watching {targetPlayerName}";
+            spectatorHintText.enabled = Watchable().Count > 1;
+            deathDetailText.text = DeathDetail();
+        }
+
+        /// <summary>What has to happen before this player is back.</summary>
+        private string DeathDetail()
+        {
+            var me = playerManager.GetLocalPlayer();
+            var coffin = me == null ? null : InteractableReviver.Of(me.ConnectionId);
+            var how = coffin != null && coffin.IsFightRunning
+                ? "Your ghost is out! You are back when your team beats it"
+                : "A teammate can bring you back at your coffin";
+
+            var waiting = UiManager.Instance.encounterWindows.rewardQueue?.Count ?? 0;
+            return waiting == 0 ? how : $"{how}\n{waiting} {(waiting == 1 ? "reward waits" : "rewards wait")} for you";
         }
 
         private void AddRotation(float deltaYaw, float deltaPitch)
@@ -167,32 +153,27 @@ namespace TeamBonk.Scripts
             lastPlayerRotation = playerRotation;
         }
 
-        private void NextPlayer()
-        {
-            var allNetPlayers = playerManager.GetAllSpawnedNetPlayers().ToList();
-            if (allNetPlayers.Count == 0) return;
+        /// <summary>Everyone else who is alive. A dead player's model is switched off.</summary>
+        private System.Collections.Generic.List<NetPlayer.NetPlayer> Watchable() =>
+            playerManager.GetAllSpawnedNetPlayers().Where(p => p != null && p.Model != null && p.Model.activeSelf).ToList();
 
-            targetIndex++;
-            if (targetIndex >= allNetPlayers.Count)
+        /// <summary>Goes to the next (1) or previous (-1) living teammate; false when there is none.</summary>
+        public bool Step(int direction)
+        {
+            var watchable = Watchable();
+            if (watchable.Count == 0)
             {
-                targetIndex = 0;
+                return false;
             }
 
-            SwitchToTarget(allNetPlayers[targetIndex].ConnectionId);
-        }
-
-        private void PreviousPlayer()
-        {
-            var allNetPlayers = playerManager.GetAllSpawnedNetPlayers().ToList();
-            if (allNetPlayers.Count == 0) return;
-
-            targetIndex--;
-            if (targetIndex < 0)
+            var current = watchable.FindIndex(p => p.Model.transform == targetTransform);
+            var next = current < 0 ? 0 : (current + direction + watchable.Count) % watchable.Count;
+            if (next != current)
             {
-                targetIndex = allNetPlayers.Count - 1;
+                SwitchToTarget(watchable[next].ConnectionId);
             }
 
-            SwitchToTarget(allNetPlayers[targetIndex].ConnectionId);
+            return true;
         }
 
         public void SwitchToTarget(uint targetId)
@@ -214,8 +195,6 @@ namespace TeamBonk.Scripts
             {
                 playerCam.enabled = false;
             }
-
-            targetIndex = allNetPlayers.IndexOf(target);
 
             var playerModel = playerManager.GetAllPlayersExceptLocal().FirstOrDefault(p => p.ConnectionId == target.ConnectionId);
             if (playerModel != null)
@@ -248,6 +227,7 @@ namespace TeamBonk.Scripts
         public void ResetToLocalPlayer()
         {
             RestoreOriginalCamera();
+            RestoreMinimap();
 
             var playerCam = GameManager.Instance?.playerCamera;
             if (playerCam != null)
@@ -258,7 +238,6 @@ namespace TeamBonk.Scripts
             isFollowingTarget = false;
             targetTransform = null;
             targetPlayerName = "";
-            targetIndex = -1;
 
             lastPlayerRotation = Vector3.zero;
 
@@ -275,11 +254,11 @@ namespace TeamBonk.Scripts
             isFollowingTarget = false;
             targetTransform = null;
             targetPlayerName = "";
-            targetIndex = -1;
             lastPlayerRotation = Vector3.zero;
             smoothedTargetPosition = Vector3.zero;
             currentZ = cameraDistance;
             deathMessageText = null;
+            deathDetailText = null;
             spectatorNameText = null;
             spectatorHintText = null;
             isUIInitialized = false;
@@ -292,7 +271,6 @@ namespace TeamBonk.Scripts
             isFollowingTarget = false;
             targetTransform = null;
             targetPlayerName = "";
-            targetIndex = -1;
             lastPlayerRotation = Vector3.zero;
 
             UpdateUI();
@@ -343,54 +321,64 @@ namespace TeamBonk.Scripts
             return closestDistance;
         }
 
-        private void RecoverFromDestroyedTarget()
-        {
-            var remaining = playerManager.GetAllSpawnedNetPlayers()
-                .Where(p => p != null && p.Model != null)
-                .ToList();
+        /// <summary>Long enough to see how the watched player went down.</summary>
+        private const float DeadTargetSeconds = 1.5f;
 
-            if (remaining.Count == 0)
-            {
-                Plugin.Log.LogWarning("Spectated player is gone and no other player is left to follow; returning the camera to the local player.");
-                ResetToLocalPlayer();
-                return;
-            }
-
-            Plugin.Log.LogWarning("Spectated player is gone; switching the spectator camera to another player.");
-            SwitchToTarget(remaining[0].ConnectionId);
-
-            // SwitchToTarget may bail too; avoid re-warning every frame.
-            if (targetTransform == null)
-            {
-                ResetToLocalPlayer();
-            }
-        }
+        private float targetLostAt = -1f;
+        private float nextUiUpdate;
+        private int heldDirection;
 
         public void Update()
         {
-            if (!isFollowingTarget) return;
-
-            // FIX P2-1: the spectated peer can be destroyed with no notification (two racing disconnect paths).
-            if (targetTransform == null) // Unity's overloaded == also catches a destroyed object
+            if (!isFollowingTarget)
             {
-                RecoverFromDestroyedTarget();
                 return;
             }
 
-            bool isLeftClickPressed = BepInEx.Unity.IL2CPP.UnityEngine.Input.GetKeyInt((BepInEx.Unity.IL2CPP.UnityEngine.KeyCode)KeyCode.Mouse0);
-            bool isRightClickPressed = BepInEx.Unity.IL2CPP.UnityEngine.Input.GetKeyInt((BepInEx.Unity.IL2CPP.UnityEngine.KeyCode)KeyCode.Mouse1);
-
-            if (isLeftClickPressed && !wasLeftClickPressed)
+            // Unity's overloaded == also catches a teammate who has left and was destroyed.
+            var gone = targetTransform == null;
+            if (gone || !targetTransform.gameObject.activeSelf)
             {
-                PreviousPlayer();
+                if (targetLostAt < 0f)
+                {
+                    targetLostAt = Time.time;
+                }
+
+                if ((gone || Time.time - targetLostAt > DeadTargetSeconds) && !Step(1) && gone)
+                {
+                    Plugin.Log.LogWarning("Nobody is left to watch; returning the camera to the local player.");
+                    ResetToLocalPlayer();
+                    return;
+                }
             }
-            else if (isRightClickPressed && !wasRightClickPressed)
+            else
             {
-                NextPlayer();
+                targetLostAt = -1f;
             }
 
-            wasLeftClickPressed = isLeftClickPressed;
-            wasRightClickPressed = isRightClickPressed;
+            if (!UiManager.Instance.pause.IsPaused())
+            {
+                ReadSwitching();
+            }
+
+            if (Time.unscaledTime >= nextUiUpdate)
+            {
+                nextUiUpdate = Time.unscaledTime + 0.25f;
+                UpdateUI();
+            }
+        }
+
+        /// <summary>The game's own movement axis, so it follows rebinding and works on a controller; and the mouse buttons.</summary>
+        private void ReadSwitching()
+        {
+            var axis = MyInputManager.GetAxis(MyInputManager.MoveHorizontal);
+            var direction = axis > 0.5f || Input.GetKey(KeyCode.Mouse1) ? 1 : axis < -0.5f || Input.GetKey(KeyCode.Mouse0) ? -1 : 0;
+            if (direction != 0 && heldDirection == 0)
+            {
+                Step(direction);
+            }
+
+            heldDirection = direction;
         }
 
         public void LateUpdate()
@@ -430,9 +418,37 @@ namespace TeamBonk.Scripts
 
             Vector3 finalPosition = smoothedTargetPosition + cameraDirection * currentZ;
 
-            cameraTransform.position = finalPosition;
+            // The rig too: damage numbers and health bars turn towards it.
+            var look = Quaternion.LookRotation(smoothedTargetPosition - finalPosition);
+            GameManager.Instance.playerCamera.transform.SetPositionAndRotation(finalPosition, look);
+            cameraTransform.SetPositionAndRotation(finalPosition, look);
+            CentreMinimap(targetTransform.position);
+        }
 
-            cameraTransform.LookAt(smoothedTargetPosition);
+        private Vector3? minimapHome;
+
+        /// <summary>Otherwise it keeps showing the place where this player went down.</summary>
+        private void CentreMinimap(Vector3 position)
+        {
+            var minimap = GameManager.Instance.player.minimapCamera;
+            if (minimap == null)
+            {
+                return;
+            }
+
+            minimapHome ??= minimap.transform.localPosition;
+            minimap.transform.position = new Vector3(position.x, minimap.transform.position.y, position.z);
+        }
+
+        private void RestoreMinimap()
+        {
+            var player = GameManager.Instance == null ? null : GameManager.Instance.player;
+            if (minimapHome.HasValue && player != null && player.minimapCamera != null)
+            {
+                player.minimapCamera.transform.localPosition = minimapHome.Value;
+            }
+
+            minimapHome = null;
         }
 
         private void SaveOriginalCamera()
@@ -444,8 +460,8 @@ namespace TeamBonk.Scripts
 
             originalCameraState = new CameraState
             {
-                position = cam.camera.transform.position,
-                rotation = cam.camera.transform.rotation,
+                position = cam.camera.transform.localPosition,
+                rotation = cam.camera.transform.localRotation,
             };
         }
 
@@ -458,8 +474,8 @@ namespace TeamBonk.Scripts
 
             var state = originalCameraState;
 
-            cam.camera.transform.position = state.position;
-            cam.camera.transform.rotation = state.rotation;
+            cam.camera.transform.localPosition = state.position;
+            cam.camera.transform.localRotation = state.rotation;
 
             cam.UpdateZoom();
 

@@ -338,13 +338,7 @@ namespace TeamBonk
                 return;
             }
 
-            var playerManager = Services.GetService<IPlayerManagerService>();
-            var netPlayer = playerManager.GetRandomNetPlayer();
-
-            if (netPlayer != null)
-            {
-                CameraSwitcher.SwitchToTarget(netPlayer.ConnectionId);
-            }
+            CameraSwitcher.Step(1);
         }
 
         public void RestoreDeath(bool invokeDeathEvent)

@@ -412,6 +412,7 @@ namespace TeamBonk.Services
 
             // SE-5: round state is per run; teardown is the only place it is dropped.
             encounterService.ResetSession();
+            Patches.PlayerHealthPatches.IsLocalPlayerDown = false;
             EncounterWindowPatches.Reset();
             Patches.ConstantAttacks.AimSync.Reset();
 
@@ -4485,7 +4486,9 @@ namespace TeamBonk.Services
 
             localPlayer.Hp = 0;
             playerManagerService.UpdatePlayer(localPlayer);
+            Patches.PlayerHealthPatches.IsLocalPlayerDown = true;
             GameManager.Instance.player.playerRenderer.gameObject.SetActive(false);
+            Patches.EncounterWindowPatches.LeavePersonalWindow();
 
             var isHost = IsServerMode() ?? false;
             var playerId = localPlayer.ConnectionId;
@@ -4535,6 +4538,7 @@ namespace TeamBonk.Services
 
                 diedPlayer.Hp = 0;
                 playerManagerService.UpdatePlayer(diedPlayer);
+                NotifyAbout("PlayerDown", died.PlayerId, EItem.BobDead);
                 var netPlayer = playerManagerService.GetNetPlayerByNetplayId(died.PlayerId);
                 if (netPlayer == null)
                 {
@@ -4577,6 +4581,16 @@ namespace TeamBonk.Services
                 }
 
                 diedNetPlayer.OnDied();
+                NotifyAbout("PlayerDown", died.PlayerId, EItem.BobDead);
+            }
+        }
+
+        private void NotifyAbout(string what, uint playerId, EItem item)
+        {
+            var player = playerManagerService.GetPlayer(playerId);
+            if (player != null)
+            {
+                Plugin.StartNotification(("TeamBonk", what), ("TeamBonk", what + "_Description"), [player.Name], item: item);
             }
         }
 
@@ -4818,6 +4832,7 @@ namespace TeamBonk.Services
             readinessService.RemoveParticipant(disconnected.ConnectionId);
 
             RemoveShrineCharger(disconnected.ConnectionId);
+            InteractableReviver.RemoveOf(disconnected.ConnectionId);
 
             var isHost = IsServerMode() ?? false;
             var canRetarget = isHost && GameManager.Instance != null && GameManager.Instance.player != null;
@@ -5400,10 +5415,16 @@ namespace TeamBonk.Services
                 var player = playerManagerService.GetPlayer(ownerId);
                 player.Hp = player.MaxHp;
                 playerManagerService.UpdatePlayer(player);
+                NotifyAbout("PlayerRevived", ownerId, EItem.Medkit);
+            }
+            else if (ownerId == playerManagerService.GetLocalPlayer()?.ConnectionId)
+            {
+                ReviveLocalPlayer(position);
             }
             else
             {
-                ReviveLocalPlayer(position);
+                logger.LogWarning($"[revive] {ownerId} is no longer here; nobody to bring back.");
+                return;
             }
 
             IGameNetworkMessage message = new PlayerRespawned
@@ -5422,10 +5443,15 @@ namespace TeamBonk.Services
             if (netplayer != null)
             {
                 netplayer.Respawn(Quantizer.Dequantize(respawned.Position));
+                NotifyAbout("PlayerRevived", respawned.OwnerId, EItem.Medkit);
+
+                // Only the host's coffin sees the ghost die.
+                InteractableReviver.Open(respawned.OwnerId);
             }
-            else
+            else if (respawned.OwnerId == playerManagerService.GetLocalPlayer()?.ConnectionId)
             {
                 ReviveLocalPlayer(Quantizer.Dequantize(respawned.Position));
+                InteractableReviver.Open(respawned.OwnerId);
             }
         }
 
@@ -5447,8 +5473,10 @@ namespace TeamBonk.Services
                 }
 
                 logger.LogInfo($"[revive] OB-49: respawned the local player at {position.Value}.");
+                CoroutineRunner.Instance.Run(ProtectAfterRevive(player));
             }
 
+            Patches.PlayerHealthPatches.IsLocalPlayerDown = false;
             player.inventory.playerHealth.hp = player.inventory.playerHealth.maxHp;
 
             var localPlayer = playerManagerService.GetLocalPlayer();
@@ -5461,6 +5489,21 @@ namespace TeamBonk.Services
             Plugin.Instance.CameraSwitcher.ResetToLocalPlayer();
 
             player.playerRenderer.gameObject.SetActive(true);
+        }
+
+        private const float ReviveProtectionSeconds = 3f;
+
+        /// <summary>The ghost fight draws a crowd, and it stands exactly where the player comes back.</summary>
+        private static IEnumerator ProtectAfterRevive(Assets.Scripts.Actors.Player.MyPlayer player)
+        {
+            player.isTeleporting = true;
+            yield return new WaitForSeconds(ReviveProtectionSeconds);
+
+            // Unity's == also catches a player that is gone with its stage.
+            if (player != null)
+            {
+                player.isTeleporting = false;
+            }
         }
 
         /// <summary>OB-20: no message needed; HP reaches others via PlayerUpdate.</summary>

@@ -351,6 +351,8 @@ namespace TeamBonk.Scripts.NetPlayer
 
             if (Inventory == null) return;
 
+            ShowDown(Inventory.playerHealth.hp <= 0);
+
             if (previousHp < Inventory.playerHealth.hp)
             {
                 healthBar.PulseColor(Color.green, 0.3f);
@@ -370,6 +372,24 @@ namespace TeamBonk.Scripts.NetPlayer
 
             previousHp = Inventory.playerHealth.hp;
             previousShield = Inventory.playerHealth.shield;
+        }
+
+        private bool isDown;
+
+        private void ShowDown(bool down)
+        {
+            if (isDown == down)
+            {
+                return;
+            }
+
+            isDown = down;
+            if (Icon != null)
+            {
+                Icon.color = down ? new Color(0.3f, 0.3f, 0.3f, 1f) : Color.white;
+            }
+
+            UpdatePlayerName(Player.Name);
         }
 
         private void UpdateLatency()
@@ -449,7 +469,8 @@ namespace TeamBonk.Scripts.NetPlayer
         {
             if (playerNameText != null)
             {
-                playerNameText.text = newName;
+                playerNameText.text = isDown ? $"{newName} - DOWN" : newName;
+                playerNameText.color = isDown ? new Color(1f, 0.35f, 0.3f) : Color.white;
             }
         }
 

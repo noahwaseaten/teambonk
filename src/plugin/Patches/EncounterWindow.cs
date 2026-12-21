@@ -39,6 +39,28 @@ namespace TeamBonk.Patches
             owed = 0;
         }
 
+        /// <summary>A shop does not pause, so its customer can die in it. Left open it would block every later reward.</summary>
+        internal static void LeavePersonalWindow()
+        {
+            var windows = UiManager.Instance == null ? null : UiManager.Instance.encounterWindows;
+            if (windows == null || !windows.encounterInProgress || !encounterService.IsPersonal)
+            {
+                return;
+            }
+
+            // With rewards waiting the game would open the next one, which the dead cannot; they get them once revived.
+            var waiting = windows.rewardQueue;
+            windows.rewardQueue = new Il2CppSystem.Collections.Generic.Queue<EEncounter>();
+            try
+            {
+                windows.RewardFinished();
+            }
+            finally
+            {
+                windows.rewardQueue = waiting;
+            }
+        }
+
         /// <summary>Only once the player can move: popping mid level change modifies the queue while iterating.</summary>
         [HarmonyPrefix]
         [HarmonyPatch(nameof(EncounterWindows.PopReward))]
@@ -232,7 +254,8 @@ namespace TeamBonk.Patches
 
             ScreenTextHelper.Clear();
 
-            if (!encounterService.IsSharedRound)
+            // A shop can come last in a round, and the team is still waiting for the report.
+            if (!encounterService.IsSharedRound && roundStartedAt < 0f)
             {
                 return true;
             }

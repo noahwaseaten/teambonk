@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Inventory__Items__Pickups;
+using Assets.Scripts.Inventory__Items__Pickups;
 using HarmonyLib;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +21,22 @@ namespace TeamBonk.Patches
             }
 
             synchronizationService.OnPlayerDied();
+        }
+
+        /// <summary>From the local player's death until they are revived.</summary>
+        internal static bool IsLocalPlayerDown;
+
+        /// <summary>A team level-up also reaches the dead. Any health would make the game take them for alive, with no way back.</summary>
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(PlayerHealth.OnLevelUp))]
+        [HarmonyPatch(nameof(PlayerHealth.UpdateMaxValues))]
+        [HarmonyPatch(nameof(PlayerHealth.Heal))]
+        public static void StayDown_Postfix(PlayerHealth __instance)
+        {
+            if (IsLocalPlayerDown && !playerManagerService.IsRemotePlayerHealth(__instance))
+            {
+                __instance.hp = 0;
+            }
         }
 
         [HarmonyPrefix]

@@ -37,6 +37,7 @@ param(
     [string] $ThirdCharacter = "",
     [string] $OutDir = "",
     [switch] $ClientVulnerable,
+    [switch] $HostVulnerable,
     # Following bots walk into burger copies (Borgor), so the eaten path runs.
     [switch] $SeekBurgers,
     # Lobby: No Enemy Cap on the host. TestSpawnEnemies: extra skeletons the host requests, to test a cap.
@@ -152,7 +153,7 @@ foreach ($copy in Get-Copies) {
     }
     $cfg = Join-Path $copy.Path "BepInEx\config\TeamBonk.cfg"
     Set-CfgValue $cfg "Bot" "BotMode" "true"
-    Set-CfgValue $cfg "Bot" "BotInvincible" $(if ($ClientVulnerable -and $copy.Name -like "client*") { "false" } else { "true" })
+    Set-CfgValue $cfg "Bot" "BotInvincible" $(if (($ClientVulnerable -and $copy.Name -like "client*") -or ($HostVulnerable -and $copy.Name -notlike "client*")) { "false" } else { "true" })
     Set-CfgValue $cfg "Bot" "AutoHost" $copy.AutoHost
     Set-CfgValue $cfg "Bot" "AutoHostPlayers" ([string]@(Get-Copies).Count)
     Set-CfgValue $cfg "Testing" "TestSeekBurgers" $(if ($SeekBurgers) { "true" } else { "false" })

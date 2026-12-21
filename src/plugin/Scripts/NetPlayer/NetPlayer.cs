@@ -568,10 +568,26 @@ namespace TeamBonk.Scripts.NetPlayer
                 Plugin.Log.LogWarning($"Cannot update nameplate text: Player not found for connectionId {connectionId}");
                 return;
             }
-            if (nameplateText.text != player.Name)
+
+            var text = player.Name;
+            if (isDead)
             {
-                nameplateText.text = player.Name;
+                var metres = Vector3.Distance(GameManager.Instance.player.transform.position, NameplateAnchor());
+                text = $"{player.Name} is down\n{metres:F0} m";
             }
+
+            if (nameplateText.text != text)
+            {
+                nameplateText.text = text;
+                nameplateText.color = isDead ? new Color(1f, 0.35f, 0.3f) : Color.white;
+            }
+        }
+
+        /// <summary>Down players are marked at their coffin.</summary>
+        private Vector3 NameplateAnchor()
+        {
+            var coffin = isDead ? Interactables.InteractableReviver.Of(connectionId) : null;
+            return coffin != null ? coffin.transform.position : Model.transform.position;
         }
 
         private void UpdateNameplateRotation()
@@ -591,16 +607,17 @@ namespace TeamBonk.Scripts.NetPlayer
                 if (camera == null) return;
 
                 var localPlayerPos = GameManager.Instance.player.transform.position;
-                var netPlayerPos = Model.transform.position;
+                var netPlayerPos = NameplateAnchor();
                 var distance = Vector3.Distance(localPlayerPos, netPlayerPos);
 
-                if (distance > NAMEPLATE_MAX_DISTANCE)
+                // A coffin has to be found, so its tag shows from anywhere.
+                if (distance > NAMEPLATE_MAX_DISTANCE && !isDead)
                 {
                     nameplate.SetActive(false);
                     return;
                 }
 
-                var worldPos = Model.transform.position + new Vector3(0, NAMEPLATE_Y_OFFSET, 0);
+                var worldPos = netPlayerPos + new Vector3(0, NAMEPLATE_Y_OFFSET, 0);
                 var screenPos = camera.WorldToScreenPoint(worldPos);
 
                 if (screenPos.z > 0)
@@ -763,6 +780,7 @@ namespace TeamBonk.Scripts.NetPlayer
         {
             Model.SetActive(false);
             isDead = true;
+            ShowConstantAttacks(false);
         }
 
         public void Respawn(Vector3 position)
@@ -770,6 +788,19 @@ namespace TeamBonk.Scripts.NetPlayer
             isDead = false;
             Model.SetActive(true);
             Model.transform.position = position;
+            ShowConstantAttacks(true);
+        }
+
+        /// <summary>Auras, shields and beams are not part of the model.</summary>
+        private void ShowConstantAttacks(bool show)
+        {
+            foreach (var attack in constantAttacks.Values)
+            {
+                if (attack != null)
+                {
+                    attack.gameObject.SetActive(show);
+                }
+            }
         }
     }
 }

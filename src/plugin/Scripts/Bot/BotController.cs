@@ -1,5 +1,6 @@
 // Debug-only test tooling. See docs/netplay/05-local-testing.md.
 #if DEBUG
+using System.Linq;
 using TeamBonk.Helpers;
 using Assets.Scripts.Utility;
 using Assets.Scripts.Inventory__Items__Pickups.Interactables;
@@ -63,6 +64,7 @@ namespace TeamBonk.Scripts.Bot
         private Interactables.InteractableReviver coffin;
         private Vector3 coffinPosition;
         private bool pressedCoffin;
+        private uint revivingId;
         private float nextCoffinLookupTime;
         private bool detoursDisabled;
 
@@ -575,37 +577,38 @@ namespace TeamBonk.Scripts.Bot
             DropTarget();
         }
 
-        /// <summary>Switches to Reviving when the host is dead and their coffin can be used.</summary>
+        /// <summary>Switches to Reviving when a teammate is dead and their coffin can be used.</summary>
         private bool TryStartRevive()
         {
-            var host = playerManagerService.GetHost();
-            if (host == null || host.Hp > 0 || Time.unscaledTime < nextCoffinLookupTime)
+            if (Time.unscaledTime < nextCoffinLookupTime)
             {
                 return false;
             }
 
             nextCoffinLookupTime = Time.unscaledTime + 1f;
-            var found = BotTargets.FindOwnerCoffin(host.ConnectionId, spawnedObjectManagerService);
+            var downed = playerManagerService.GetAllPlayersExceptLocal().FirstOrDefault(p => p.Hp <= 0);
+            var found = downed == null ? null : BotTargets.FindOwnerCoffin(downed.ConnectionId, spawnedObjectManagerService);
             if (found == null)
             {
                 return false;
             }
 
             detourTarget = null;
+            revivingId = downed.ConnectionId;
             coffin = found;
             coffinPosition = found.transform.position;
             pressedCoffin = false;
             State = BotState.Reviving;
-            Plugin.Log.LogInfo("[bot] owner is down, heading to their coffin.");
+            Plugin.Log.LogInfo($"[bot] {downed.Name} is down, heading to their coffin.");
             DropTarget();
             return true;
         }
 
-        /// <summary>Uses the coffin, then fights the revive ghost until the host is alive.</summary>
+        /// <summary>Uses the coffin, then fights the revive ghost until they are alive.</summary>
         private void TickRevive(MyPlayer me)
         {
             RefreshOwner();
-            var host = playerManagerService.GetHost();
+            var host = playerManagerService.GetPlayer(revivingId);
             if (host == null)
             {
                 EndRevive();
@@ -617,7 +620,7 @@ namespace TeamBonk.Scripts.Bot
                 if (pressedCoffin)
                 {
                     Revives++;
-                    Plugin.Log.LogInfo("[bot] revived owner.");
+                    Plugin.Log.LogInfo("[bot] revived a teammate.");
                 }
 
                 EndRevive();
@@ -629,7 +632,7 @@ namespace TeamBonk.Scripts.Bot
                 BotInput.PressInteract(coffin.GetInstanceID());
                 BotInput.Move = Vector2.zero;
                 pressedCoffin = true;
-                Plugin.Log.LogInfo("[bot] used the owner's coffin; waiting for the revive fight.");
+                Plugin.Log.LogInfo("[bot] used the coffin; waiting for the revive fight.");
             }
 
             if (!pressedCoffin && (coffin == null || !coffin.CanInteract()))
