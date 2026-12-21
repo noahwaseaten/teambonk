@@ -28,12 +28,12 @@ namespace TeamBonk.Services
 
         public float WaitFailsafeSeconds { get; }
 
-        /// <summary>OB-67: a window only this peer has; not part of any round (no pause, no report).</summary>
-        bool IsSoloShop { get; }
+        /// <summary>The open window is this player's alone (a shop, or a reward owed from while they were dead): it neither
+        /// pauses the game nor holds up the others.</summary>
+        bool IsPersonal { get; set; }
 
-        void BeginSoloShop();
-
-        void EndSoloShop();
+        /// <summary>Everyone is choosing at the same time, with the game paused.</summary>
+        bool IsSharedRound { get; }
 
         #region Round identity (SE-5)
 
@@ -58,7 +58,7 @@ namespace TeamBonk.Services
     }
 
     /// <summary>Host counts reports and broadcasts the release. See docs/netplay/07-shared-experience-audit.md.</summary>
-    internal class EncounterService(IPlayerManagerService playerManagerService) : IEncounterService
+    internal class EncounterService(IPlayerManagerService playerManagerService, ILobbySettingsService lobbySettingsService) : IEncounterService
     {
         private readonly ConcurrentDictionary<uint, byte> closedEncounterPerPlayer = new();
         private bool forceClose = false;
@@ -66,7 +66,7 @@ namespace TeamBonk.Services
         // Unscaled: the game is paused while the barrier is up.
         private float waitingSince = -1f;
 
-        public float WaitFailsafeSeconds => 20f;
+        public float WaitFailsafeSeconds => lobbySettingsService.ChoiceSeconds + 30f;
 
         public void AddClosedEncounterForPlayer(uint playerId)
         {
@@ -108,11 +108,9 @@ namespace TeamBonk.Services
 
         public float WaitedSeconds => waitingSince < 0f ? 0f : Time.unscaledTime - waitingSince;
 
-        public bool IsSoloShop { get; private set; }
+        public bool IsPersonal { get; set; }
 
-        public void BeginSoloShop() => IsSoloShop = true;
-
-        public void EndSoloShop() => IsSoloShop = false;
+        public bool IsSharedRound => !IsPersonal && (Plugin.Instance.Mode.EnabledSharedExperience ?? false);
 
         public bool HasWaitedTooLong()
         {
@@ -147,7 +145,7 @@ namespace TeamBonk.Services
 
         public void ResetSession()
         {
-            IsSoloShop = false;
+            IsPersonal = false;
             SessionId = 0;
             RoundId = 0;
             lastAppliedRoundId = -1;

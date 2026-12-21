@@ -1,5 +1,6 @@
 // Debug-only test tooling. See docs/netplay/05-local-testing.md.
 #if DEBUG
+using TeamBonk.Helpers;
 using Assets.Scripts.UI.InGame.Rewards;
 using UnityEngine;
 
@@ -44,7 +45,7 @@ namespace TeamBonk.Scripts.Bot
             var chest = window.GetComponent<ChestWindowUi>();
             if (chest != null)
             {
-                return Click(chest.b_open) || Click(chest.b_take);
+                return AutoPick.Click(chest.b_open) || AutoPick.Click(chest.b_take);
             }
 
             var encounter = window.GetComponent<EncounterUi>();
@@ -81,48 +82,6 @@ namespace TeamBonk.Scripts.Bot
             return false;
         }
 
-        /// <summary>Last resort when <see cref="TryPick"/> fails; an unclosed window stalls the shared barrier.</summary>
-        internal static void Fallback(BaseEncounterWindow window)
-        {
-            if (window == null || Time.unscaledTime < nextActionTime)
-            {
-                return;
-            }
-
-            nextActionTime = Time.unscaledTime + 2f;
-
-            var chest = window.GetComponent<ChestWindowUi>();
-            if (chest != null)
-            {
-                Click(chest.b_take);
-                return;
-            }
-
-            var levelup = window.GetComponent<LevelupScreen>();
-            if (levelup != null)
-            {
-                if (!Click(levelup.b_skip))
-                {
-                    Click(levelup.b_leave);
-                }
-
-                return;
-            }
-
-            var microwave = window.GetComponent<MicrowaveUi>();
-            if (microwave != null)
-            {
-                microwave.CloseScreen();
-                return;
-            }
-
-            var encounter = window.GetComponent<EncounterUi>();
-            if (encounter != null && encounter.offers != null && encounter.offers.Length > 0)
-            {
-                encounter.ChooseOffer(0);
-            }
-        }
-
         private static bool ClickRandomUpgrade(UpgradePicker picker)
         {
             var buttons = picker != null ? picker.buttons : null;
@@ -140,39 +99,7 @@ namespace TeamBonk.Scripts.Bot
                 }
             }
 
-            return active.Count > 0 && Click(active[Random.Range(0, active.Count)]);
-        }
-
-        /// <summary>Test only (OB-67): the shop shares the level-up screen with level-ups and Moai (decompiled <c>PopReward</c>).</summary>
-        internal static InteractableShadyGuy ShadyGuyShop(BaseEncounterWindow window)
-        {
-            var levelup = window != null ? window.GetComponent<LevelupScreen>() : null;
-            return levelup != null && levelup.encounterType == EEncounter.ShadyGuy ? InteractableShadyGuy.currentlyInteracting : null;
-        }
-
-        /// <summary>Test only (OB-67): leaves a level-up-style window without picking, as a player with no gold.</summary>
-        internal static bool Leave(BaseEncounterWindow window)
-        {
-            var levelup = window != null ? window.GetComponent<LevelupScreen>() : null;
-            if (levelup == null || Time.unscaledTime < nextActionTime)
-            {
-                return false;
-            }
-
-            nextActionTime = Time.unscaledTime + ACTION_INTERVAL_SECONDS;
-            return Click(levelup.b_leave) || Click(levelup.b_skip);
-        }
-
-        /// <summary>Presses a game button the way a click does; false when it is not showing.</summary>
-        private static bool Click(MyButton button)
-        {
-            if (button == null || button.button == null || !button.gameObject.activeInHierarchy)
-            {
-                return false;
-            }
-
-            button.button.onClick.Invoke();
-            return true;
+            return active.Count > 0 && AutoPick.Click(active[Random.Range(0, active.Count)]);
         }
     }
 }

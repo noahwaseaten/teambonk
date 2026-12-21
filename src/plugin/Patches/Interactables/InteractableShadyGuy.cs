@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Inventory__Items__Pickups.Items;
+using Assets.Scripts.Inventory__Items__Pickups.Items;
 using HarmonyLib;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -50,28 +50,6 @@ namespace TeamBonk.Patches.Interactables
             if (isServer)
             {
                 synchronizationService.OnSpawnedObject(__instance.gameObject);
-            }
-        }
-
-        /// <summary>OB-67: <c>OnShadyGuyDone</c> (0x1804CD5F0) runs on every Shady Guy; send only on the real transition.</summary>
-        [HarmonyPrefix]
-        [HarmonyPatch("OnShadyGuyDone")]
-        public static void OnShadyGuyDone_Prefix(InteractableShadyGuy __instance, out bool __state)
-            => __state = synchronizationService.HasNetplaySessionStarted() && __instance.done;
-
-        /// <summary>Local purchase only: a replicated one never calls this method.</summary>
-        [HarmonyPostfix]
-        [HarmonyPatch("OnShadyGuyDone")]
-        public static void OnShadyGuyDone_Postfix(InteractableShadyGuy __instance, bool __state)
-        {
-            if (!synchronizationService.HasNetplaySessionStarted() || !Plugin.CAN_SEND_MESSAGES)
-            {
-                return;
-            }
-
-            if (!__state && __instance.done)
-            {
-                synchronizationService.OnShadyGuyDone(__instance);
             }
         }
     }

@@ -1,4 +1,4 @@
-﻿using TeamBonk.Common.Messages;
+using TeamBonk.Common.Messages;
 using MemoryPack;
 
 namespace TeamBonk.Common.Models
@@ -25,6 +25,10 @@ namespace TeamBonk.Common.Models
 
         /// <summary><c>EHat</c>, on the record so avatars built later (late join, rebuild) get it.</summary>
         public uint Hat = 0;
+
+        /// <summary>Host only; never part of the frequent player updates.</summary>
+        [MemoryPackIgnore]
+        public Messages.GameNetworkMessages.UnlockSet Unlocks = new();
 
     }
 }

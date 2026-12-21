@@ -547,7 +547,7 @@ namespace TeamBonk.Scripts.Modal
         {
             SetTexts("Lobby Options", "");
             static string Label(string name, bool on) => $"{name}: {(on ? "ON" : "OFF")}";
-            SetButtonLabel(sharedExpToggleButton, Label("Shared Build", ModConfig.EnabledSharedExperience.Value));
+            SetButtonLabel(sharedExpToggleButton, Label("Shared XP", ModConfig.EnabledSharedExperience.Value));
             SetButtonLabel(saveToggleButton, Label("Saves", ModConfig.AllowSavesDuringNetplay.Value));
             SetButtonLabel(projectileCapToggleButton, Label("No Proj. Cap", ModConfig.NoProjectileCap.Value));
             SetButtonLabel(enemyCapToggleButton, Label("No Enemy Cap", ModConfig.NoEnemyCap.Value));

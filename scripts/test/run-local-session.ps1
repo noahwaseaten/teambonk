@@ -41,14 +41,14 @@ param(
     [switch] $SeekBurgers,
     # Lobby: No Enemy Cap on the host. TestSpawnEnemies: extra skeletons the host requests, to test a cap.
     [switch] $NoEnemyCap,
-    # Every player gets their own XP and choices (the shared build is the default).
-    [switch] $SeparateBuilds,
+    # Every player gets their own XP and choices (the shared XP is the default).
+    [switch] $OwnXp,
     # Join by room code through the local relay server; -RelayOnly also forbids a direct link.
     [switch] $Server,
     [switch] $RelayOnly,
     # Seconds between screenshots of every copy; 0 for none.
     [int] $CaptureEvery = 20,
-    [switch] $SkipChestAnimation,
+    [switch] $ChestWindows,
     [switch] $DuoShrines,
     [switch] $ShareShrines,
     [switch] $ShowLobbyOptions,
@@ -158,11 +158,11 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Testing" "TestSeekBurgers" $(if ($SeekBurgers) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestSpawnEnemies" $(if ($copy.AutoHost -eq "true") { [string]$TestSpawnEnemies } else { "0" })
     Set-CfgValue $cfg "Lobby" "NoEnemyCap" $(if ($NoEnemyCap) { "true" } else { "false" })
-    Set-CfgValue $cfg "Lobby" "SkipChestAnimation" $(if ($SkipChestAnimation) { "true" } else { "false" })
+    Set-CfgValue $cfg "Lobby" "SkipChestAnimation" $(if ($ChestWindows) { "false" } else { "true" })
     Set-CfgValue $cfg "Lobby" "ShrineDuoBoost" $(if ($DuoShrines) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestShareShrines" $(if ($ShareShrines) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestShowLobbyOptions" $(if ($ShowLobbyOptions -and $copy.AutoHost -eq "true") { "true" } else { "false" })
-    Set-CfgValue $cfg "Gameplay" "SharedBuild" $(if ($SeparateBuilds) { "false" } else { "true" })
+    Set-CfgValue $cfg "Gameplay" "SharedExperience" $(if ($OwnXp) { "false" } else { "true" })
     Set-CfgValue $cfg "Testing" "TestSeekShadyGuy" $(if ($SeekShadyGuy) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestOpenPauseMenu" $(if ($OpenPauseMenu -and $copy.AutoHost -ne "true") { "true" } else { "false" })
     Set-CfgValue $cfg "Bot" "AutoHostStageMinutes" ([string]$StageMinutes)
@@ -176,7 +176,6 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Diagnostics" "LogBandwidth" "true"
     Set-CfgValue $cfg "Diagnostics" "LogDesync" "true"
     Set-CfgValue $cfg "Diagnostics" "LogFrameTiming" "true"
-    Set-CfgValue $cfg "Updates" "ShowChangelog" "false"
     # Endless starts in crypt rooms, which have no boss portal for the auto-host to take.
     Set-CfgValue $cfg "Lobby" "EndlessRun" "false"
     # Both copies share one Megabonk save folder; a test session must not write it.

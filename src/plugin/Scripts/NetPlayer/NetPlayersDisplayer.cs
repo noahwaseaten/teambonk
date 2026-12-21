@@ -1,4 +1,4 @@
-﻿using Assets.Scripts._Data.Tomes;
+using Assets.Scripts._Data.Tomes;
 using TeamBonk.Common.Messages;
 using TeamBonk.Common.Models;
 using TeamBonk.Services;
@@ -29,6 +29,29 @@ namespace TeamBonk.Scripts.NetPlayer
             playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
         }
 
+        private bool isHidden;
+
+        /// <summary>The cards share the left edge with the inventory panel of every reward window.</summary>
+        private void LateUpdate()
+        {
+            var windows = UiManager.Instance == null ? null : UiManager.Instance.encounterWindows;
+            var hide = windows != null && windows.encounterInProgress;
+            if (hide == isHidden)
+            {
+                return;
+            }
+
+            isHidden = hide;
+            if (hide)
+            {
+                Hide();
+            }
+            else
+            {
+                Show();
+            }
+        }
+
         public void ResetCards()
         {
             ClearAllPlayers();
@@ -49,7 +72,7 @@ namespace TeamBonk.Scripts.NetPlayer
             RescaleAndRepositionAllCards();
         }
 
-        public void Hide()
+        private void Hide()
         {
             foreach (var playerCard in playerCards)
             {
@@ -57,7 +80,7 @@ namespace TeamBonk.Scripts.NetPlayer
             }
         }
 
-        public void Show()
+        private void Show()
         {
             foreach (var playerCard in playerCards)
             {

@@ -177,6 +177,11 @@ namespace TeamBonk.Services
                 return;
             }
 
+            if (Session.IsHost && message is IFromPlayer claimed)
+            {
+                claimed.Sender = from;
+            }
+
             try
             {
                 if (message is SelectedCharacter selected && Session.IsHost)
@@ -209,6 +214,7 @@ namespace TeamBonk.Services
             selectedCharacter.Add(selected.ConnectionId);
             player.Character = selected.Character;
             player.Skin = selected.Skin;
+            player.Unlocks = selected.Unlocks;
             playerManagerService.UpdatePlayer(player);
 
             SendToAllClientsExcept(selected.ConnectionId, selected);

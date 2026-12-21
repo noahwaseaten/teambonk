@@ -5,7 +5,6 @@ using TeamBonk.Scripts.Button;
 using TeamBonk.Scripts.Modal;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
-using System.Threading.Tasks;
 
 namespace TeamBonk.Patches
 {
@@ -14,9 +13,6 @@ namespace TeamBonk.Patches
     {
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetRequiredService<ISynchronizationService>();
         private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetRequiredService<IPlayerManagerService>();
-        private static readonly IChangelogService changelogService = Plugin.Services.GetRequiredService<IChangelogService>();
-
-        private static bool hasCheckedChangelog = false;
 
         [HarmonyPostfix]
         [HarmonyPatch(nameof(MainMenu.Start))]
@@ -61,27 +57,6 @@ namespace TeamBonk.Patches
 
             Plugin.Instance.PlayTogetherButton = customButton;
             Plugin.Instance.SetMainMenu(__instance);
-
-            if (!hasCheckedChangelog)
-            {
-                hasCheckedChangelog = true;
-
-                // Fresh install (empty PreviousVersion: newest entry only) or a new version since the
-                // changelog was last closed, which records the version.
-                if (ModConfig.PreviousVersion.Value != MyPluginInfo.PLUGIN_VERSION)
-                {
-                    Plugin.Log.LogInfo($"Showing the changelog (last seen: {(string.IsNullOrEmpty(ModConfig.PreviousVersion.Value) ? "none" : ModConfig.PreviousVersion.Value)}).");
-                    ModConfig.ShowChangelog.Value = true;
-                    ModConfig.Save();
-                }
-
-                bool shouldShow = changelogService.ShouldShowChangelog();
-
-                if (shouldShow)
-                {
-                    ShowChangelogModal();
-                }
-            }
         }
 
         /// <summary><c>SetParent</c> keeps world scale, so the clone is ~1.5x its rect (kept on purpose); the spacer absorbs the overhang.</summary>
@@ -109,45 +84,6 @@ namespace TeamBonk.Patches
             element.minHeight = overhang;
             element.preferredHeight = overhang;
             element.flexibleHeight = 0f;
-        }
-
-        private static void ShowChangelogModal()
-        {
-            Task.Run(async () =>
-            {
-                try
-                {
-                    var previousVersion = Configuration.ModConfig.PreviousVersion.Value;
-                    var currentVersion = MyPluginInfo.PLUGIN_VERSION;
-
-                    Plugin.Log.LogInfo($"Fetching changelog for versions: {previousVersion} -> {currentVersion}");
-
-                    var changelog = await changelogService.LoadChangelogAsync();
-                    if (changelog == null || changelog.Count == 0)
-                    {
-                        Plugin.Log.LogInfo("No changelog data available");
-                        changelogService.MarkChangelogAsShown();
-                        return;
-                    }
-
-                    var changes = changelogService.GetChangesBetweenVersions(changelog, previousVersion, currentVersion);
-                    if (changes == null || changes.Count == 0)
-                    {
-                        Plugin.Log.LogInfo("No changes found between versions");
-                        changelogService.MarkChangelogAsShown();
-                        return;
-                    }
-
-                    Plugin.Log.LogInfo($"Found {changes.Count} version(s) with changes to display");
-
-                    ChangelogModal.Show(changes);
-                }
-                catch (System.Exception ex)
-                {
-                    Plugin.Log.LogError($"Error showing changelog: {ex.Message}");
-                    changelogService.MarkChangelogAsShown();
-                }
-            });
         }
 
         [HarmonyPrefix]

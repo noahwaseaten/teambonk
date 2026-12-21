@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.UI.InGame.Levelup;
+using Assets.Scripts.UI.InGame.Levelup;
 using Assets.Scripts.UI.InGame.Rewards;
 using Assets.Scripts.Utility;
 using Coffee.UIExtensions;
@@ -14,33 +14,46 @@ namespace TeamBonk.Patches
     internal static class EncounterWindowPatches
     {
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
+        private static readonly ILobbySettingsService lobbySettingsService = Plugin.Services.GetService<ILobbySettingsService>();
         private static readonly IEncounterService encounterService = Plugin.Services.GetService<IEncounterService>();
+
+        /// <summary>When everyone started choosing, and when this window opened. Unscaled: the game is paused.</summary>
+        private static float roundStartedAt = -1f;
+        private static float windowOpenedAt;
+        private static float nextAutoPickTime;
+
+        /// <summary>Rewards at the head of the queue that were earned while dead; their round is long over for the others.</summary>
+        private static int owed;
+
+        /// <summary>Later windows of a round that has used up its time.</summary>
+        private const float LastChanceSeconds = 6f;
+
+        private const float WarnSeconds = 10f;
+
+        internal static void Reset()
+        {
+            roundStartedAt = -1f;
+            owed = 0;
+        }
 
         /// <summary>Only once the player can move: popping mid level change modifies the queue while iterating.</summary>
         [HarmonyPrefix]
         [HarmonyPatch(nameof(EncounterWindows.PopReward))]
-        public static bool PopReward_Prefix()
+        public static bool PopReward_Prefix(EncounterWindows __instance)
         {
             if (!synchronizationService.HasNetplaySessionStarted())
             {
                 return true;
             }
 
-            if (!GameManager.Instance.player.playerInput.CanInput())
+            var player = GameManager.Instance.player;
+            if (!player.playerInput.CanInput() || player.IsDead() || __instance.rewardQueue.Count == 0)
             {
                 return false;
             }
 
-            if (GameManager.Instance.player.IsDead())
-            {
-                if (synchronizationService.IsSharedExperienceEnabled())
-                {
-                    MyTime.Pause();
-                    ScreenTextHelper.Show("Waiting for other player(s) choices...", new Vector2(0, -350));
-                    synchronizationService.RewardFinished();
-                }
-                return false;
-            }
+            encounterService.IsPersonal = owed > 0 || __instance.rewardQueue.Peek() is EEncounter.ShadyGuy or EEncounter.Microwave;
+            owed = Mathf.Max(0, owed - 1);
 
             ClosePauseMenu();
 
@@ -66,58 +79,57 @@ namespace TeamBonk.Patches
         [HarmonyPatch(nameof(EncounterWindows.AddEncounter))]
         public static bool AddEncounter_Prefix(EncounterWindows __instance, EEncounter rewardWindowType)
         {
-
             if (!synchronizationService.HasNetplaySessionStarted())
             {
                 return true;
             }
 
-            if (__instance.encounterInProgress)
+            var isDead = GameManager.Instance.player.IsDead();
+            if (__instance.encounterInProgress || isDead)
             {
                 __instance.rewardQueue.Enqueue(rewardWindowType);
-                return false;
-            }
 
-            if (GameManager.Instance.player.IsDead())
-            {
-                if (synchronizationService.IsSharedExperienceEnabled())
+                // The others are choosing now; this player chooses once revived.
+                if (isDead && synchronizationService.IsSharedExperienceEnabled())
                 {
                     MyTime.Pause();
                     synchronizationService.RewardFinished();
-                    ScreenTextHelper.Show("Waiting for other player(s) choices...", new Vector2(0, -350));
+                    ShowWaiting();
                 }
+
                 return false;
             }
 
             return true;
         }
 
-        /// <summary>No pause on a reward pop without Shared XP.</summary>
         [HarmonyPostfix]
         [HarmonyPatch(nameof(EncounterWindows.PopReward))]
-        public static void PopReward_Postfix()
+        public static void PopReward_Postfix(bool __runOriginal)
         {
-            if (!synchronizationService.HasNetplaySessionStarted())
+            if (!__runOriginal || !synchronizationService.HasNetplaySessionStarted())
             {
                 return;
             }
 
-            if (synchronizationService.IsSharedExperienceEnabled())
-            {
-                // Re-shown first: the last round's wait may have hidden this window (RewardFinished_Prefix).
-                UiManager.Instance.encounterWindows?.activeEncounterWindow?.gameObject.SetActive(true);
+            windowOpenedAt = Time.unscaledTime;
 
-                // OB-67: a solo shop is played as without Shared XP: a host pausing here would freeze everyone.
-                if (!encounterService.IsSoloShop)
+            if (encounterService.IsSharedRound)
+            {
+                if (roundStartedAt < 0f)
                 {
-                    return;
+                    roundStartedAt = windowOpenedAt;
                 }
+
+                // The last round's wait may have hidden this window (RewardFinished_Prefix).
+                UiManager.Instance.encounterWindows?.activeEncounterWindow?.gameObject.SetActive(true);
+                return;
             }
 
             MyTime.Unpause();
         }
 
-        /// <summary>Pops a reward deferred by PopReward_Prefix once the player can move.</summary>
+        /// <summary>Pops a reward deferred by PopReward_Prefix once the player can move, and keeps a round from dragging on.</summary>
         [HarmonyPrefix]
         [HarmonyPatch(nameof(EncounterWindows.LateUpdate))]
         public static void LateUpdate_Prefix(EncounterWindows __instance)
@@ -127,7 +139,7 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            // Failsafe first: a stuck peer is paused or dead, so the early returns below would skip it.
+            // First: a stuck peer is paused or dead, so the early returns below would skip it.
             if (synchronizationService.IsSharedExperienceEnabled() && encounterService.HasWaitedTooLong())
             {
                 synchronizationService.ForceCloseEncounter(
@@ -135,56 +147,74 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            if (!GameManager.Instance.player.playerInput.CanInput())
+            var isDead = GameManager.Instance.player.IsDead();
+            owed = isDead ? __instance.rewardQueue.Count : Mathf.Min(owed, __instance.rewardQueue.Count);
+
+            if (__instance.encounterInProgress)
             {
+                if (encounterService.IsSharedRound && !encounterService.IsWaiting && roundStartedAt >= 0f)
+                {
+                    LimitChoiceTime(__instance);
+                }
+
                 return;
             }
 
-            if (GameManager.Instance.player.IsDead())
-            {
-                return;
-            }
-
-            var currentQueue = __instance.rewardQueue;
-            if (currentQueue.Count > 0 && !__instance.encounterInProgress)
+            if (!isDead && __instance.rewardQueue.Count > 0 && GameManager.Instance.player.playerInput.CanInput())
             {
                 __instance.PopReward();
             }
         }
 
+        /// <summary>One slow player must not stop everyone: when the time is up, the first option is taken, so no reward is lost.</summary>
+        private static void LimitChoiceTime(EncounterWindows windows)
+        {
+            var now = Time.unscaledTime;
+            var deadline = Mathf.Max(roundStartedAt + lobbySettingsService.ChoiceSeconds, windowOpenedAt + LastChanceSeconds);
+            var left = deadline - now;
+            if (left > WarnSeconds)
+            {
+                return;
+            }
+
+            if (left > 0f)
+            {
+                ScreenTextHelper.Show($"Choosing for you in {Mathf.CeilToInt(left)}", MessagePosition, fade: false);
+                return;
+            }
+
+            if (now >= nextAutoPickTime)
+            {
+                nextAutoPickTime = now + 0.5f;
+                AutoPick.Take(windows.activeEncounterWindow);
+            }
+        }
+
+        private static readonly Vector2 MessagePosition = new(0, -350);
+
+        private static void ShowWaiting() => ScreenTextHelper.Show("Waiting for the others to choose...", MessagePosition);
 
         /// <summary>Reports the end of a reward to the shared-experience barrier.</summary>
         [HarmonyPrefix]
         [HarmonyPatch(nameof(EncounterWindows.RewardFinished))]
         public static bool RewardFinished_Prefix(EncounterWindows __instance)
         {
-            if (!synchronizationService.HasNetplaySessionStarted())
+            if (!synchronizationService.HasNetplaySessionStarted() || !encounterService.IsSharedRound)
             {
                 return true;
             }
 
-            if (!synchronizationService.IsSharedExperienceEnabled())
-            {
-                return true;
-            }
+            ScreenTextHelper.Clear();
 
-            // OB-67: a solo shop belongs to no round, so it reports nothing.
-            if (encounterService.IsSoloShop)
-            {
-                encounterService.EndSoloShop();
-                return true;
-            }
-
-            var currentQueue = __instance.rewardQueue;
-            if (currentQueue.Count > 0) //Keep popping reward until queue is empty
+            if (__instance.rewardQueue.Count > 0) //Keep popping reward until queue is empty
             {
                 return true;
             }
 
             if (encounterService.IsClosable())
             {
-                ScreenTextHelper.Clear();
                 encounterService.ClearClosedEncounters();
+                roundStartedAt = -1f;
                 return true;
             }
 
@@ -204,7 +234,7 @@ namespace TeamBonk.Patches
                 particles.enabled = false;
             }
 
-            ScreenTextHelper.Show("Waiting for other player(s) choices...", new Vector2(0, -350));
+            ShowWaiting();
 
             return false;
         }

@@ -21,11 +21,8 @@ namespace TeamBonk.Scripts.Bot
         private static float nextShadyGuyScanTime;
         private static BaseInteractable cachedShadyGuy;
 
-        private static readonly HashSet<int> revisited = [];
-
-        /// <summary>Test only (OB-67): from 3 min in, so the bot has gold. One a teammate bought from comes first (the revisit case).</summary>
-        internal static BaseInteractable FindShadyGuy(ISpawnedObjectManagerService spawnedObjects,
-            System.Func<InteractableShadyGuy, bool> boughtElsewhere, bool revisitOnly)
+        /// <summary>Test only: from 3 min in, so the bot has gold.</summary>
+        internal static BaseInteractable FindShadyGuy(ISpawnedObjectManagerService spawnedObjects)
         {
             if (Time.unscaledTime - stageStartTime < 180f)
             {
@@ -51,14 +48,7 @@ namespace TeamBonk.Scripts.Bot
                 }
 
                 var id = shadyGuy.GetInstanceID();
-                if (boughtElsewhere(shadyGuy) && revisited.Add(id))
-                {
-                    blacklist.Remove(id);
-                    cachedShadyGuy = shadyGuy;
-                    return shadyGuy;
-                }
-
-                if (fresh == null && !revisitOnly && !blacklist.Contains(id) && !boughtElsewhere(shadyGuy))
+                if (fresh == null && !blacklist.Contains(id))
                 {
                     fresh = shadyGuy;
                 }
@@ -87,7 +77,6 @@ namespace TeamBonk.Scripts.Bot
         {
             stageStartTime = Time.unscaledTime;
             cachedShadyGuy = null;
-            revisited.Clear();
             blacklist.Clear();
             cachedDetour = null;
             nextScanTime = 0f;

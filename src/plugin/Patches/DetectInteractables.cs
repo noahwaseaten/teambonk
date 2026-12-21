@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Inventory__Items__Pickups.Chests;
+using Assets.Scripts.Inventory__Items__Pickups.Chests;
 using Assets.Scripts.Inventory__Items__Pickups.Interactables;
 using HarmonyLib;
 using TeamBonk.Helpers;
@@ -34,11 +34,6 @@ namespace TeamBonk.Patches
             }
 
             if (!CanSynchronize(__instance))
-            {
-                return true;
-            }
-
-            if (synchronizationService.TryStartSoloShop(__instance.currentInteractable))
             {
                 return true;
             }

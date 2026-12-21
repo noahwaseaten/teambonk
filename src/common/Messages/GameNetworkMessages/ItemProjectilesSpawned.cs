@@ -9,9 +9,20 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
     /// ReliableUnordered: carries a list, and each entry is an independent one-shot.
     /// </summary>
     [MemoryPackable]
-    public partial class ItemProjectilesSpawned : IGameNetworkMessage
+    public partial class ItemProjectilesSpawned : IGameNetworkMessage, IFromPlayer
     {
         public List<ItemProjectileSpawn> Spawns { get; set; } = new();
+
+        uint IFromPlayer.Sender
+        {
+            set
+            {
+                foreach (var spawn in Spawns)
+                {
+                    spawn.OwnerId = value;
+                }
+            }
+        }
     }
 
     /// <summary>The values <c>ItemProjectile.Set</c> computed on the sender.</summary>

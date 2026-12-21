@@ -7,9 +7,10 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
     /// New type, not new fields on tag 1: MemoryPack is positional.
     /// </summary>
     [MemoryPackable]
-    public partial class ClientReadyStamped : IGameNetworkMessage
+    public partial class ClientReadyStamped : IGameNetworkMessage, IFromPlayer
     {
         public uint ConnectionId { get; set; }
+        uint IFromPlayer.Sender { set => ConnectionId = value; }
 
         public uint SessionId { get; set; }
 

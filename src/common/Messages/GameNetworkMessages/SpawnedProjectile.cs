@@ -1,4 +1,4 @@
-﻿using TeamBonk.Common.Models;
+using TeamBonk.Common.Models;
 using MemoryPack;
 
 namespace TeamBonk.Common.Messages
@@ -15,12 +15,13 @@ namespace TeamBonk.Common.Messages
     [MemoryPackUnion(8, typeof(SpawnedDexecutionerProjectile))]
     [MemoryPackUnion(9, typeof(SpawnedRevolverProjectile))]
     [MemoryPackUnion(10, typeof(SpawnedSniperProjectile))]
-    public abstract partial class AbstractSpawnedProjectile : IGameNetworkMessage
+    public abstract partial class AbstractSpawnedProjectile : IGameNetworkMessage, IFromPlayer
     {
         public QuantizedVector3 Position { get; set; } = new();
         public uint Id { get; set; }
 
         public uint OwnerId { get; set; }
+        uint IFromPlayer.Sender { set => OwnerId = value; }
         public int Weapon { get; set; }
         public QuantizedVector3 Rotation { get; set; } = new();
     }

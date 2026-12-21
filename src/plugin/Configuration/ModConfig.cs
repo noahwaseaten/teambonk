@@ -11,13 +11,12 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<int> ServerPort { get; private set; }
         public static ConfigEntry<int> HostPort { get; private set; }
         public static ConfigEntry<bool> RelayOnly { get; private set; }
-        public static ConfigEntry<int> VoteSeconds { get; private set; }
-        public static ConfigEntry<bool> ShowChangelog { get; private set; }
-        public static ConfigEntry<string> PreviousVersion { get; private set; }
+        public static ConfigEntry<int> ChoiceSeconds { get; private set; }
         public static ConfigEntry<bool> AllowSavesDuringNetplay { get; private set; }
         public static ConfigEntry<bool> EnabledSharedExperience { get; private set; }
         public static ConfigEntry<bool> NoProjectileCap { get; private set; }
         public static ConfigEntry<bool> NoEnemyCap { get; private set; }
+        public static ConfigEntry<bool> ShareUnlocks { get; private set; }
         public static ConfigEntry<bool> SkipChestAnimation { get; private set; }
         public static ConfigEntry<bool> ShrineDuoBoost { get; private set; }
         public static ConfigEntry<bool> EndlessRun { get; private set; }
@@ -86,18 +85,6 @@ namespace TeamBonk.Configuration
                 "RelayOnly",
                 false,
                 "Always go through the server when joining with a room code, so the host never learns your IP address. Adds latency."
-            );
-            ShowChangelog = config.Bind(
-                "Updates",
-                "ShowChangelog",
-                false,
-                "Internal flag to show changelog after an update. Do not modify manually."
-            );
-            PreviousVersion = config.Bind(
-                "Updates",
-                "PreviousVersion",
-                "",
-                "Internal flag to store the previous version before an update. Do not modify manually."
             );
             LogAllocationRate = config.Bind(
                 "Diagnostics",
@@ -320,17 +307,27 @@ namespace TeamBonk.Configuration
             );
             EnabledSharedExperience = config.Bind(
                 "Gameplay",
-                "SharedBuild",
+                "SharedExperience",
                 true,
-                "One team, one build: everyone earns the same XP and gold, and every level-up, chest, shrine and shop is a single " +
-                "team vote applied to all players while the game is paused. Off gives each player their own XP and their own choices " +
-                "with no pause. Only the host's setting counts."
+                "Everyone earns the same XP and gold and levels up together. The game pauses while each player picks their own reward, " +
+                "then resumes for everyone at once. Off gives each player their own XP and never pauses. " +
+                "Builds are always your own. Only the host's setting counts."
             );
-            VoteSeconds = config.Bind(
+            ChoiceSeconds = config.Bind(
                 "Gameplay",
-                "VoteSeconds",
+                "ChoiceSeconds",
                 30,
-                "Shared build: how long the team has to vote on a reward before the leading choice is taken. Only the host's setting counts."
+                new ConfigDescription(
+                    "How long a player may hold up the others while the game is paused for rewards. After that their first option " +
+                    "is taken for them. Only the host's setting counts.",
+                    new AcceptableValueRange<int>(10, 120))
+            );
+            ShareUnlocks = config.Bind(
+                "Gameplay",
+                "ShareUnlocks",
+                true,
+                "During a run, weapons, tomes and items that any player has unlocked can be offered to everyone. Nothing is unlocked " +
+                "permanently. Only the host's setting counts."
             );
             NoProjectileCap = config.Bind(
                 "Lobby",
@@ -350,7 +347,7 @@ namespace TeamBonk.Configuration
             SkipChestAnimation = config.Bind(
                 "Lobby",
                 "SkipChestAnimation",
-                false,
+                true,
                 "Every chest opens straight into your items, with no chest window, for every player, whatever their own " +
                 "Skip Chest Animation game setting says. With Shared XP on, this lobby setting decides for everyone (so nobody waits " +
                 "on a window only they can see); with Shared XP off, a player's own game setting still works too. " +

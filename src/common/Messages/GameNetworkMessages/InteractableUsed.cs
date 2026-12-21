@@ -1,9 +1,9 @@
-﻿using MemoryPack;
+using MemoryPack;
 
 namespace TeamBonk.Common.Messages
 {
     [MemoryPackable]
-    public partial class InteractableUsed : IGameNetworkMessage
+    public partial class InteractableUsed : IGameNetworkMessage, IFromPlayer
     {
         public uint NetplayId { get; set; }
         public InteractableAction Action { get; set; } = InteractableAction.Used;
@@ -11,7 +11,7 @@ namespace TeamBonk.Common.Messages
         public bool IsFinalPortal { get; set; }
         public bool IsCryptKey { get; set; }
         public uint OwnerId { get; set; }
-        public bool IsMicrowaveAndHaveItem { get; set; }
+        uint IFromPlayer.Sender { set => OwnerId = value; }
     }
 
     public enum InteractableAction

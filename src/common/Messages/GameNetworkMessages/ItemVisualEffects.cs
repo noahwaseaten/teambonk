@@ -8,10 +8,11 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
     /// ReliableUnordered: carries a list, and each entry is a one-shot.
     /// </summary>
     [MemoryPackable]
-    public partial class ItemVisualEffects : IGameNetworkMessage
+    public partial class ItemVisualEffects : IGameNetworkMessage, IFromPlayer
     {
         /// <summary>For the host's relay.</summary>
         public uint SenderId { get; set; }
+        uint IFromPlayer.Sender { set => SenderId = value; }
 
         /// <summary>Indexed by <see cref="ItemVisualEntry.Source"/>.</summary>
         public List<string> Sources { get; set; } = new();

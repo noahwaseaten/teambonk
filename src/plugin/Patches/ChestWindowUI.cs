@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Inventory__Items__Pickups.Items;
+using Assets.Scripts.Inventory__Items__Pickups.Items;
 using Assets.Scripts.Utility;
 using HarmonyLib;
 using TeamBonk.Helpers;
@@ -12,8 +12,9 @@ namespace TeamBonk.Patches
     internal static class ChestOpeningPatches
     {
         private static readonly Services.ISynchronizationService synchronizationService = Plugin.Services.GetService<Services.ISynchronizationService>();
+        private static readonly Services.IEncounterService encounterService = Plugin.Services.GetService<Services.IEncounterService>();
 
-        /// <summary>Skip the opening animation unless shared experience is on.</summary>
+        /// <summary>Skip the opening animation unless everyone is choosing together.</summary>
         [HarmonyPostfix]
         [HarmonyPatch(nameof(ChestOpening.OpenChest))]
         public static void OpenChest_Postfix(ChestOpening __instance)
@@ -23,7 +24,7 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            if (synchronizationService.IsSharedExperienceEnabled())
+            if (encounterService.IsSharedRound)
             {
                 return;
             }
@@ -37,6 +38,7 @@ namespace TeamBonk.Patches
     internal static class ChestWindowUiPatches
     {
         private static readonly Services.ISynchronizationService synchronizationService = Plugin.Services.GetService<Services.ISynchronizationService>();
+        private static readonly Services.IEncounterService encounterService = Plugin.Services.GetService<Services.IEncounterService>();
         public static Coroutine CurrentRoutine;
         private static TMPro.TextMeshProUGUI infoText;
         private static MyButton openButton;
@@ -90,7 +92,7 @@ namespace TeamBonk.Patches
                 "chests only offering banish after the first one.");
         }
 
-        /// <summary>Auto-opens and hides the open button (restored in OnClose_Postfix), unless shared experience.</summary>
+        /// <summary>Auto-opens and hides the open button (restored in OnClose_Postfix), unless everyone is choosing together.</summary>
         [HarmonyPostfix]
         [HarmonyPatch(nameof(ChestWindowUi.Open))]
         public static void Open_Postfix(ChestWindowUi __instance)
@@ -100,7 +102,7 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            if (synchronizationService.IsSharedExperienceEnabled())
+            if (encounterService.IsSharedRound)
             {
                 return;
             }
@@ -124,7 +126,7 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            if (synchronizationService.IsSharedExperienceEnabled())
+            if (encounterService.IsSharedRound)
             {
                 return;
             }
@@ -208,14 +210,13 @@ namespace TeamBonk.Patches
             {
                 int seconds = Mathf.FloorToInt(timer);
                 int milliseconds = Mathf.FloorToInt((timer - seconds) * 1000);
-                infoText.text = $"You will be vulnerable in {seconds.ToString("D2")}:{milliseconds.ToString("D3")} secondes";
+                infoText.text = $"You will be vulnerable in {seconds.ToString("D2")}:{milliseconds.ToString("D3")} s";
                 yield return null;
                 timer -= Time.deltaTime;
 
                 if (!Plugin.Instance.IS_MANUAL_INVINCIBLE)
                 {
                     infoText.enabled = false;
-                    Plugin.Instance.NetPlayersDisplayer.Show();
                     yield break;
                 }
             }
@@ -224,7 +225,6 @@ namespace TeamBonk.Patches
             Plugin.Instance.IS_MANUAL_INVINCIBLE = false;
             infoText.enabled = false;
 
-            Plugin.Instance.NetPlayersDisplayer.Show();
         }
 
         private static IEnumerator Wait5SecBeforeCanTakeDamageAgain(ChestWindowUi __instance)
@@ -244,7 +244,6 @@ namespace TeamBonk.Patches
             GameManager.Instance.player.isTeleporting = true;
             Plugin.Instance.IS_MANUAL_INVINCIBLE = true;
 
-            Plugin.Instance.NetPlayersDisplayer.Hide();
 
             infoText.enabled = true;
             infoText.transform.SetParent(__instance.transform);
@@ -260,7 +259,7 @@ namespace TeamBonk.Patches
             {
                 int seconds = Mathf.FloorToInt(timer);
                 int milliseconds = Mathf.FloorToInt((timer - seconds) * 1000);
-                infoText.text = $"You will be vulnerable in {seconds.ToString("D2")}:{milliseconds.ToString("D3")} secondes";
+                infoText.text = $"You will be vulnerable in {seconds.ToString("D2")}:{milliseconds.ToString("D3")} s";
                 yield return null;
                 timer -= Time.deltaTime;
 

@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Managers;
+using Assets.Scripts.Managers;
 using Assets.Scripts.Utility;
 using UnityEngine;
 
@@ -23,7 +23,7 @@ namespace TeamBonk.Services
 
             encounterService ??= Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
                 .GetService<IEncounterService>(Plugin.Services);
-            var soloShop = encounterService?.IsSoloShop ?? false;
+            var personal = encounterService?.IsPersonal ?? false;
 
             var windowOpen = IsEncounterWindowOpen();
             var paused = MyTime.paused;
@@ -42,9 +42,9 @@ namespace TeamBonk.Services
             lastPaused = paused;
             lastSimulationMode = simulationMode;
 
-            // Flag the key reading: window open but not paused. A solo shop (OB-67) runs unpaused on purpose.
-            var verdict = soloShop && windowOpen
-                ? "  (solo shop, unpaused on purpose: OB-67)"
+            // Flag the key reading: window open but not paused. A personal window runs unpaused on purpose.
+            var verdict = personal && windowOpen
+                ? "  (personal window, unpaused on purpose)"
                 : windowOpen && (!paused || simulationMode != (int)SimulationMode.Script)
                 ? "  <-- WINDOW OPEN BUT NOT PAUSED (OB-13)"
                 : string.Empty;

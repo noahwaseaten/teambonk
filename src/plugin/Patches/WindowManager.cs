@@ -170,8 +170,9 @@ namespace TeamBonk.Patches
             rectTransform.anchorMin = new Vector2(1f, 1f);
             rectTransform.anchorMax = new Vector2(1f, 1f);
             rectTransform.pivot = new Vector2(1f, 1f);
-            rectTransform.anchoredPosition = new Vector2(-250f, -50f);
-            rectTransform.sizeDelta = new Vector2(300f, 120f);
+            // Left of the silver counter.
+            rectTransform.anchoredPosition = new Vector2(-170f, -50f);
+            rectTransform.sizeDelta = new Vector2(500f, 120f);
 
             friendliesInfoDisplay.transform.SetAsLastSibling();
 
@@ -187,9 +188,9 @@ namespace TeamBonk.Patches
 
             var text = textObj.AddComponent<TextMeshProUGUI>();
             var shared = Plugin.Instance.Mode.Role == Role.Host ? ModConfig.EnabledSharedExperience.Value : Plugin.Instance.Mode.EnabledSharedExperience ?? false;
-            text.text = $"Team of {playerManagerService.GetAllPlayers().Count()}\n{(shared ? "Shared build: every reward is a team vote" : "Separate builds")}";
+            text.text = $"Team of {playerManagerService.GetAllPlayers().Count()}\n{(shared ? "Shared XP and gold, own builds" : "Own XP, own builds")}";
             text.enableWordWrapping = false;
-            text.alignment = TextAlignmentOptions.TopLeft;
+            text.alignment = TextAlignmentOptions.TopRight;
             text.fontSize = 36;
             text.color = Color.white;
         }

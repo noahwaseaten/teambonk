@@ -7,9 +7,10 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
     /// Not a <c>Player</c> field: MemoryPack is positional.
     /// </summary>
     [MemoryPackable]
-    public partial class LobbyReadyChanged : IGameNetworkMessage
+    public partial class LobbyReadyChanged : IGameNetworkMessage, IFromPlayer
     {
         public uint ConnectionId { get; set; }
+        uint IFromPlayer.Sender { set => ConnectionId = value; }
 
         public bool IsReady { get; set; }
     }

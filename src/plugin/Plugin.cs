@@ -176,7 +176,6 @@ namespace TeamBonk
             ClassInjector.RegisterTypeInIl2Cpp<ModalBase>();
             ClassInjector.RegisterTypeInIl2Cpp<Scripts.Modal.LobbyPanel>();
             ClassInjector.RegisterTypeInIl2Cpp<LoadingModal>();
-            ClassInjector.RegisterTypeInIl2Cpp<ChangelogModal>();
             ClassInjector.RegisterTypeInIl2Cpp<TargetSwitcher>();
             ClassInjector.RegisterTypeInIl2Cpp<TargetSwitcherManager>();
             ClassInjector.RegisterTypeInIl2Cpp<EnemyInterpolatorManager>();
@@ -204,7 +203,6 @@ namespace TeamBonk
             services.AddSingleton<IFinalBossOrbManagerService, FinalBossOrbManagerService>();
             services.AddSingleton<ILocalizationService, LocalizationService>();
             services.AddSingleton<IGameBalanceService, GameBalanceService>();
-            services.AddSingleton<IChangelogService, ChangelogService>();
             services.AddSingleton<IEncounterService, EncounterService>();
             services.AddSingleton<IReadinessService, ReadinessService>();
             services.AddSingleton<ILobbyViewService, LobbyViewService>();

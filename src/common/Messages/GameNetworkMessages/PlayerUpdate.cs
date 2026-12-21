@@ -1,13 +1,14 @@
-﻿using TeamBonk.Common.Models;
+using TeamBonk.Common.Models;
 using MemoryPack;
 using System.Numerics;
 
 namespace TeamBonk.Common.Messages
 {
     [MemoryPackable]
-    public partial class PlayerUpdate : IGameNetworkMessage
+    public partial class PlayerUpdate : IGameNetworkMessage, IFromPlayer
     {
         public uint ConnectionId { get; set; }
+        uint IFromPlayer.Sender { set => ConnectionId = value; }
         public Vector3 Position { get; set; }
         public MovementState MovementState { get; set; } = new();
 

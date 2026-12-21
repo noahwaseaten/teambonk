@@ -1,4 +1,5 @@
 using MemoryPack;
+using System.Collections.Generic;
 
 namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
@@ -24,5 +25,27 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
 
         /// <summary>A second player speeds a charge shrine up; a third adds nothing.</summary>
         public bool ShrineDuoBoost { get; set; }
+
+        /// <summary>How long one player may hold up the others.</summary>
+        public int ChoiceSeconds { get; set; } = 30;
+
+        /// <summary>Everything any player has unlocked; empty when the host does not share unlocks.</summary>
+        public UnlockSet TeamUnlocks { get; set; } = new();
+    }
+
+    /// <summary>Weapon, tome and item ids that can turn up in a run.</summary>
+    [MemoryPackable]
+    public partial class UnlockSet
+    {
+        public HashSet<int> Weapons { get; set; } = new();
+        public HashSet<int> Tomes { get; set; } = new();
+        public HashSet<int> Items { get; set; } = new();
+
+        public void Add(UnlockSet other)
+        {
+            Weapons.UnionWith(other.Weapons);
+            Tomes.UnionWith(other.Tomes);
+            Items.UnionWith(other.Items);
+        }
     }
 }

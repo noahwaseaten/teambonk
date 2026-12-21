@@ -98,4 +98,13 @@ namespace TeamBonk.Common.Messages
     {
 
     }
+
+    /// <summary>
+    /// A message that says which player it is about. A client can only speak for itself, so the host overwrites the id with
+    /// the connection the message really arrived on.
+    /// </summary>
+    public interface IFromPlayer
+    {
+        uint Sender { set; }
+    }
 }

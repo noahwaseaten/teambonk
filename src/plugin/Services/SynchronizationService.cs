@@ -96,12 +96,7 @@ namespace TeamBonk.Services
         public void OnInteractableUsed(BaseInteractable instance);
 
         /// <summary>OB-67: a local purchase finished this Shady Guy; the others mark theirs as bought elsewhere.</summary>
-        public void OnShadyGuyDone(InteractableShadyGuy shadyGuy);
 
-        /// <summary>OB-67: a Shady Guy a teammate bought from opens a solo shop, unsent; the buyer has nothing to replay it on.</summary>
-        public bool TryStartSoloShop(BaseInteractable instance);
-
-        public bool IsShadyGuyBoughtElsewhere(InteractableShadyGuy shadyGuy);
         public bool OnStartingToChargingShrine(uint shrineNetplayId);
         public bool OnStoppingChargingShrine(uint shrineNetplayId);
         public void OnPickupSpawned(Pickup result, EPickup ePickup, Vector3 pos, int value);
@@ -379,7 +374,6 @@ namespace TeamBonk.Services
         public void Reset()
         {
             currentState = State.None;
-            shadyGuysBoughtElsewhere.Clear();
             lobbySettingsService.Reset();
             endlessRunService.Reset();
 #if DEBUG
@@ -415,6 +409,7 @@ namespace TeamBonk.Services
 
             // SE-5: round state is per run; teardown is the only place it is dropped.
             encounterService.ResetSession();
+            EncounterWindowPatches.Reset();
 
             cancellationTokenSource.Cancel();
             cancellationTokenSource = new CancellationTokenSource();
@@ -1990,7 +1985,8 @@ namespace TeamBonk.Services
             {
                 ConnectionId = localPlayer.ConnectionId,
                 Skin = localPlayer.Skin,
-                Character = (uint)character
+                Character = (uint)character,
+                Unlocks = Helpers.TeamUnlocks.Mine()
             };
 
             if (!isHost)
@@ -2766,18 +2762,14 @@ namespace TeamBonk.Services
 
             if (IsSharedExperienceEnabled())
             {
-                // OB-65: a skipped chest opens no window on the opener, so a window here would stall the barrier.
-                if (lobbySettingsService.SkipsChestAnimation())
+                // Skipped: the opener has no window, so nobody waits.
+                if (lobbySettingsService.SkipsChestAnimation() && !GameManager.Instance.player.IsDead())
                 {
-                    if (!GameManager.Instance.player.IsDead())
-                    {
-                        ChestUtility.OpenChestNoAnimation(
-                            ChestUtility.EncounterToChestType(Assets.Scripts.UI.InGame.Rewards.EEncounter.ChestNormal));
-                    }
+                    ChestUtility.OpenChestNoAnimation(EChest.Normal);
                 }
                 else
                 {
-                    UiManager.Instance.encounterWindows.AddEncounter(Assets.Scripts.UI.InGame.Rewards.EEncounter.ChestNormal);
+                    AddChestWindow(EChest.Normal);
                 }
             }
 
@@ -2936,75 +2928,6 @@ namespace TeamBonk.Services
             }
         }
 
-        public void OnShadyGuyDone(InteractableShadyGuy shadyGuy)
-        {
-            // No barrier without Shared XP; a solo buy at one bought elsewhere tells nobody anything new.
-            if (!IsSharedExperienceEnabled() || IsShadyGuyBoughtElsewhere(shadyGuy))
-            {
-                return;
-            }
-
-            var netplayId = spawnedObjectManagerService.GetByReferenceInChildren<InteractableShadyGuy>(shadyGuy.gameObject);
-            if (!netplayId.HasValue)
-            {
-                logger.LogWarning("[shady-guy] A purchase finished a Shady Guy with no netplayId; the others keep theirs.");
-                return;
-            }
-
-            IGameNetworkMessage message = new InteractableUsed
-            {
-                NetplayId = netplayId.Value,
-                Action = InteractableAction.Destroy,
-                OwnerId = playerManagerService.GetLocalPlayer().ConnectionId,
-            };
-
-            if (IsServerMode() ?? false)
-            {
-                udpClientService.SendToAllClients(message, NetDelivery.ReliableOrdered);
-            }
-            else
-            {
-                udpClientService.SendToHost(message, NetDelivery.ReliableOrdered);
-            }
-
-            logger.LogInfo($"[shady-guy] Bought from Shady Guy {netplayId.Value}; the others can still shop there alone.");
-        }
-
-        /// <summary>OB-67: Shady Guys a teammate bought from, by instance id. Main thread only.</summary>
-        private readonly HashSet<int> shadyGuysBoughtElsewhere = [];
-
-        /// <summary>OB-67: only the buyer's copy goes done (decompiled <c>OnShadyGuyDone</c>); ours stays, solo from now on.</summary>
-        private void MarkShadyGuyBoughtElsewhere(InteractableShadyGuy shadyGuy, uint netplayId)
-        {
-            if (shadyGuy.done || !shadyGuysBoughtElsewhere.Add(shadyGuy.GetInstanceID()))
-            {
-                return;
-            }
-
-            logger.LogInfo($"[shady-guy] Shady Guy {netplayId} was bought from elsewhere; still open here, solo from now on.");
-        }
-
-        public bool IsShadyGuyBoughtElsewhere(InteractableShadyGuy shadyGuy)
-            => shadyGuy != null && shadyGuysBoughtElsewhere.Contains(shadyGuy.GetInstanceID());
-
-        public bool TryStartSoloShop(BaseInteractable instance)
-        {
-            if (instance == null || !IsSharedExperienceEnabled())
-            {
-                return false;
-            }
-
-            var shadyGuy = instance.GetComponentInChildren<InteractableShadyGuy>();
-            if (!IsShadyGuyBoughtElsewhere(shadyGuy))
-            {
-                return false;
-            }
-
-            encounterService.BeginSoloShop();
-            logger.LogInfo("[shady-guy] Solo shop at a Shady Guy a teammate bought from; nobody else waits.");
-            return true;
-        }
-
         public void OnInteractableUsed(BaseInteractable instance)
         {
             var netplayId = DynamicData.For(instance.gameObject).Get<uint?>("netplayId");
@@ -3112,12 +3035,11 @@ namespace TeamBonk.Services
             IGameNetworkMessage message = new InteractableUsed
             {
                 NetplayId = netplayId.HasValue ? netplayId.Value : 0,
-                Action = IsSharedExperienceEnabled() ? InteractableAction.Interact : GetActionByInteractable(instance),
+                Action = IsSharedExperienceEnabled() && !IsPersonal(instance) ? InteractableAction.Interact : GetActionByInteractable(instance),
                 IsPortal = isPortal,
                 IsFinalPortal = isFinalPortal,
                 IsCryptKey = isCryptKey,
-                OwnerId = playerManagerService.GetLocalPlayer().ConnectionId,
-                IsMicrowaveAndHaveItem = instance.GetComponentInChildren<InteractableMicrowave>()?.hasItem ?? false
+                OwnerId = playerManagerService.GetLocalPlayer().ConnectionId
             };
 
             var isHost = IsServerMode() ?? false;
@@ -3152,6 +3074,10 @@ namespace TeamBonk.Services
                 TransitionToState(endlessRunService.NextRoomKnown ? GameEvent.PortalOpened : GameEvent.FinalPortalOpened);
             }
         }
+
+        /// <summary>Everyone can use these for themselves, whoever got there first.</summary>
+        private static bool IsPersonal(BaseInteractable interactable) =>
+            interactable.GetComponentInChildren<InteractableShadyGuy>() != null || interactable.GetComponentInChildren<InteractableMicrowave>() != null;
 
         private static InteractableAction GetActionByInteractable(BaseInteractable interactable)
         {
@@ -3240,6 +3166,40 @@ namespace TeamBonk.Services
                 logger.LogWarning(
                     $"[interactable-count] Could not count a replicated interaction: {ex.GetType().Name}: {ex.Message}");
             }
+        }
+
+        /// <summary>A teammate opened a chest: this player gets their own item from it and pays what they can of the price.</summary>
+        private void OpenChestForMe(InteractableChest chest, GameObject chestObject)
+        {
+            if (GameManager.Instance.player.IsDead())
+            {
+                AddChestWindow(chest.chestType);
+                GameObject.Destroy(chestObject);
+                return;
+            }
+
+            var inventory = GameManager.Instance.player.inventory;
+            var missing = chest.GetPrice() - inventory.goldInt;
+            if (missing > 0)
+            {
+                inventory.ChangeGold(missing);
+            }
+
+            chest.Interact();
+        }
+
+        /// <summary>For a dead player the window waits until they are revived. With skipped chests nobody else has one, so it holds up no round.</summary>
+        private void AddChestWindow(EChest type)
+        {
+            var windows = UiManager.Instance.encounterWindows;
+            var encounter = ChestUtility.ChestTypeToEncounter(type);
+            if (GameManager.Instance.player.IsDead() && lobbySettingsService.SkipsChestAnimation())
+            {
+                windows.rewardQueue.Enqueue(encounter);
+                return;
+            }
+
+            windows.AddEncounter(encounter);
         }
 
         private void OnReceivedInteractableUsed(InteractableUsed used)
@@ -3334,14 +3294,6 @@ namespace TeamBonk.Services
                 switch (used.Action)
                 {
                     case InteractableAction.Destroy:
-                        // OB-67: a Shady Guy's Destroy means "bought"; the Interact before it was counted.
-                        var doneShadyGuy = interactableObj.GetComponentInChildren<InteractableShadyGuy>();
-                        if (doneShadyGuy != null)
-                        {
-                            MarkShadyGuyBoughtElsewhere(doneShadyGuy, used.NetplayId);
-                            break;
-                        }
-
                         CountInteractableAsUsed(interactableObj);
                         GameObject.DestroyImmediate(interactableObj);
                         break;
@@ -3350,107 +3302,26 @@ namespace TeamBonk.Services
                         logger.LogInfo($"Net player used interactable with ID: {used.NetplayId}");
                         break;
                     case InteractableAction.Interact:
-                        var microwave = interactableObj.GetComponentInChildren<InteractableMicrowave>();
-                        if (microwave != null)
-                        {
-
-                            if (used.IsMicrowaveAndHaveItem && !microwave.hasItem)
-                            {
-                                break;
-                            }
-
-                            if (microwave.hasItem && !used.IsMicrowaveAndHaveItem)
-                            {
-                                microwave.Interact();
-                                MyTime.Pause();
-                                RewardFinished();
-                                ScreenTextHelper.Show("Waiting for other player(s) choices in Microwave...", new Vector2(0, -350));
-                                break;
-                            }
-
-                            // Opt out where Interact() would refuse, so the barrier still releases. CanInteract() skips gold (CONFIRMED).
-                            if (!microwave.hasItem && (GameManager.Instance.player.IsDead()
-                                                       || !microwave.CanInteract()
-                                                       || !MicrowaveHelper.CanStartCooking(microwave)))
-                            {
-                                MyTime.Pause();
-                                RewardFinished();
-                                ScreenTextHelper.Show("Waiting for other player(s) choices in Microwave...", new Vector2(0, -350));
-                            }
-                            else
-                            {
-                                microwave.Interact();
-                            }
-                            break;
-                        }
-
                         var shrineBalance = interactableObj.GetComponentInChildren<InteractableShrineBalance>();
                         if (shrineBalance != null)
                         {
-                            if (GameManager.Instance.player.IsDead())
-                            {
-                                MyTime.Pause();
-                                RewardFinished();
-                                ScreenTextHelper.Show("Waiting for other player(s) choices in Balance Shrine...", new Vector2(0, -350));
-                            }
-                            else
-                            {
-                                shrineBalance.Interact();
-                            }
+                            // Dead or alive: a dead player gets this reward once revived.
+                            shrineBalance.Interact();
                             break;
                         }
 
                         var moai = interactableObj.GetComponentInChildren<InteractableShrineMoai>();
                         if (moai != null)
                         {
-                            if (GameManager.Instance.player.IsDead())
-                            {
-                                MyTime.Pause();
-                                RewardFinished();
-                                ScreenTextHelper.Show("Waiting for other player(s) choices in Moai Shrine...", new Vector2(0, -350));
-                            }
-                            else
-                            {
-                                moai.Interact();
-                            }
+                            // Dead or alive: a dead player gets this reward once revived.
+                            moai.Interact();
                             break;
                         }
 
                         var chest = interactableObj.GetComponent<InteractableChest>();
                         if (chest != null)
                         {
-                            if (GameManager.Instance.player.IsDead() || !chest.CanAfford())
-                            {
-                                // OB-65: a skipped chest opens no round anywhere, so there is nothing to wait for.
-                                if (lobbySettingsService.SkipsChestAnimation())
-                                {
-                                    break;
-                                }
-
-                                MyTime.Pause();
-                                RewardFinished();
-                                ScreenTextHelper.Show("Waiting for other player(s) choices in Chest...", new Vector2(0, -350));
-                            }
-                            else
-                            {
-                                chest.Interact();
-                            }
-                            break;
-                        }
-
-                        var shadyGuy = interactableObj.GetComponentInChildren<InteractableShadyGuy>();
-                        if (shadyGuy != null)
-                        {
-                            if (GameManager.Instance.player.IsDead())
-                            {
-                                MyTime.Pause();
-                                RewardFinished();
-                                ScreenTextHelper.Show("Waiting for other player(s) choices with Shady Guy...", new Vector2(0, -350));
-                            }
-                            else
-                            {
-                                shadyGuy.Interact();
-                            }
+                            OpenChestForMe(chest, interactableObj);
                             break;
                         }
 

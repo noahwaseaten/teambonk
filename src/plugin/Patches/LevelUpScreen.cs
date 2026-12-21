@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Utility;
+using Assets.Scripts.Utility;
 using HarmonyLib;
 using TeamBonk.Helpers;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,6 +12,7 @@ namespace TeamBonk.Patches
     internal static class LevelUpScreenPatches
     {
         private static readonly Services.ISynchronizationService synchronizationService = Plugin.Services.GetService<Services.ISynchronizationService>();
+        private static readonly Services.IEncounterService encounterService = Plugin.Services.GetService<Services.IEncounterService>();
         public static Coroutine CurrentRoutine;
         private static TMPro.TextMeshProUGUI infoText;
 
@@ -24,7 +25,7 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            if (synchronizationService.IsSharedExperienceEnabled())
+            if (encounterService.IsSharedRound)
             {
                 return;
             }
@@ -40,27 +41,6 @@ namespace TeamBonk.Patches
                 var go = new GameObject("InfoText");
                 UnityEngine.GameObject.DontDestroyOnLoad(go);
                 infoText = go.AddComponent<TMPro.TextMeshProUGUI>();
-            }
-
-            if (InteractableShadyGuy.currentlyInteracting != null)
-            {
-                infoText.enabled = true;
-                infoText.transform.SetParent(__instance.transform);
-                infoText.rectTransform.anchorMin = new Vector2(0, 0);
-                infoText.rectTransform.anchorMax = new Vector2(0, 0);
-                infoText.rectTransform.pivot = new Vector2(0, 0);
-                infoText.rectTransform.anchoredPosition = new Vector2(100, 100);
-                infoText.alignment = TMPro.TextAlignmentOptions.Center;
-                infoText.fontSize = 36;
-                infoText.color = Color.red;
-
-                infoText.text = "You are vulnerable during shady guy interaction!";
-                return;
-            }
-
-            if (!synchronizationService.HasNetplaySessionStarted())
-            {
-                return;
             }
 
             MyTime.Unpause();
@@ -83,15 +63,6 @@ namespace TeamBonk.Patches
                 var go = new GameObject("InfoText");
                 UnityEngine.GameObject.DontDestroyOnLoad(go);
                 infoText = go.AddComponent<TMPro.TextMeshProUGUI>();
-            }
-
-            if (InteractableShadyGuy.currentlyInteracting != null)
-            {
-                infoText.enabled = false;
-                infoText.text = "";
-                infoText.color = Color.white;
-                InteractableShadyGuy.currentlyInteracting = null;
-                return;
             }
 
             if (CurrentRoutine == null)
@@ -137,14 +108,13 @@ namespace TeamBonk.Patches
             {
                 int seconds = Mathf.FloorToInt(timer);
                 int milliseconds = Mathf.FloorToInt((timer - seconds) * 1000);
-                infoText.text = $"You will be vulnerable in {seconds.ToString("D2")}:{milliseconds.ToString("D3")} secondes";
+                infoText.text = $"You will be vulnerable in {seconds.ToString("D2")}:{milliseconds.ToString("D3")} s";
                 yield return null;
                 timer -= Time.deltaTime;
 
                 if (!Plugin.Instance.IS_MANUAL_INVINCIBLE)
                 {
                     infoText.enabled = false;
-                    Plugin.Instance.NetPlayersDisplayer.Show();
                     yield break;
                 }
             }
@@ -153,7 +123,6 @@ namespace TeamBonk.Patches
             Plugin.Instance.IS_MANUAL_INVINCIBLE = false;
             infoText.enabled = false;
 
-            Plugin.Instance.NetPlayersDisplayer.Show();
         }
 
         private static IEnumerator Wait5SecBeforeCanTakeDamageAgain(LevelupScreen __instance)
@@ -168,7 +137,6 @@ namespace TeamBonk.Patches
             GameManager.Instance.player.isTeleporting = true;
             Plugin.Instance.IS_MANUAL_INVINCIBLE = true;
 
-            Plugin.Instance.NetPlayersDisplayer.Hide();
 
             infoText.enabled = true;
             infoText.transform.SetParent(__instance.transform);
@@ -184,7 +152,7 @@ namespace TeamBonk.Patches
             {
                 int seconds = Mathf.FloorToInt(timer);
                 int milliseconds = Mathf.FloorToInt((timer - seconds) * 1000);
-                infoText.text = $"You will be vulnerable in {seconds.ToString("D2")}:{milliseconds.ToString("D3")} secondes";
+                infoText.text = $"You will be vulnerable in {seconds.ToString("D2")}:{milliseconds.ToString("D3")} s";
                 yield return null;
                 timer -= Time.deltaTime;
 

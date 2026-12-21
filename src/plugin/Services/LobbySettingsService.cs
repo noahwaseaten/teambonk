@@ -16,6 +16,11 @@ namespace TeamBonk.Services
 
         bool ShrineDuoBoost { get; }
 
+        int ChoiceSeconds { get; }
+
+        /// <summary>What any player can be offered this run; empty when unlocks are not shared.</summary>
+        UnlockSet TeamUnlocks { get; }
+
         /// <summary>OB-65: under Shared XP only the lobby setting decides, so no peer waits at the barrier.</summary>
         bool SkipsChestAnimation();
 
@@ -28,13 +33,15 @@ namespace TeamBonk.Services
     internal class LobbySettingsService : ILobbySettingsService
     {
         private readonly INetTransport transport;
+        private readonly IPlayerManagerService playerManagerService;
         private readonly ManualLogSource logger;
 
         private LobbySettings current = new();
 
-        public LobbySettingsService(INetTransport transport, ManualLogSource logger)
+        public LobbySettingsService(INetTransport transport, IPlayerManagerService playerManagerService, ManualLogSource logger)
         {
             this.transport = transport;
+            this.playerManagerService = playerManagerService;
             this.logger = logger;
             EventManager.SubscribeLobbySettingsEvents(OnReceivedLobbySettings);
         }
@@ -46,6 +53,10 @@ namespace TeamBonk.Services
         public bool EndlessEnabled => current.EndlessEnabled;
 
         public bool ShrineDuoBoost => current.ShrineDuoBoost;
+
+        public int ChoiceSeconds => current.ChoiceSeconds;
+
+        public UnlockSet TeamUnlocks => current.TeamUnlocks;
 
         public bool SkipsChestAnimation()
         {
@@ -72,7 +83,17 @@ namespace TeamBonk.Services
                 NoEnemyCap = ModConfig.NoEnemyCap.Value,
                 SkipChestAnimation = ModConfig.SkipChestAnimation.Value,
                 ShrineDuoBoost = ModConfig.ShrineDuoBoost.Value,
+                ChoiceSeconds = ModConfig.ChoiceSeconds.Value,
             };
+
+            if (ModConfig.ShareUnlocks.Value)
+            {
+                current.TeamUnlocks.Add(Helpers.TeamUnlocks.Mine());
+                foreach (var player in playerManagerService.GetAllPlayers())
+                {
+                    current.TeamUnlocks.Add(player.Unlocks);
+                }
+            }
 
             // At run start: the toggle lives in the open lobby.
             Plugin.Instance.Mode.EnabledSharedExperience = current.SharedExperience;
@@ -100,6 +121,8 @@ namespace TeamBonk.Services
         private static string Describe(LobbySettings settings)
             => $"no projectile cap {(settings.NoProjectileCap ? "ON" : "off")}, endless {(settings.EndlessEnabled ? "ON" : "off")}, "
                + $"shared experience {(settings.SharedExperience ? "ON" : "off")}, no enemy cap {(settings.NoEnemyCap ? "ON" : "off")}, "
-               + $"skip chest animation {(settings.SkipChestAnimation ? "ON" : "off")}, duo shrines {(settings.ShrineDuoBoost ? "ON" : "off")}";
+               + $"skip chest animation {(settings.SkipChestAnimation ? "ON" : "off")}, duo shrines {(settings.ShrineDuoBoost ? "ON" : "off")}, "
+               + $"{settings.ChoiceSeconds}s to choose, shared unlocks: {settings.TeamUnlocks.Weapons.Count} weapons, "
+               + $"{settings.TeamUnlocks.Tomes.Count} tomes, {settings.TeamUnlocks.Items.Count} items";
     }
 }

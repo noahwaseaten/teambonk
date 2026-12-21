@@ -1,5 +1,6 @@
 // Debug-only test tooling. See docs/netplay/05-local-testing.md.
 #if DEBUG
+using TeamBonk.Helpers;
 using Assets.Scripts.Utility;
 using Assets.Scripts.Inventory__Items__Pickups.Interactables;
 using Assets.Scripts.Actors.Player;
@@ -490,9 +491,7 @@ namespace TeamBonk.Scripts.Bot
             {
                 if (ModConfig.TestSeekShadyGuy.Value)
                 {
-                    // The host only revisits one the client bought from; the client shops first.
-                    var shadyGuy = BotTargets.FindShadyGuy(spawnedObjectManagerService,
-                        synchronizationService.IsShadyGuyBoughtElsewhere, revisitOnly: IsAutoHost);
+                    var shadyGuy = BotTargets.FindShadyGuy(spawnedObjectManagerService);
                     if (shadyGuy != null)
                     {
                         return shadyGuy;
@@ -785,25 +784,9 @@ namespace TeamBonk.Scripts.Bot
                     Plugin.Log.LogWarning($"[bot] reward window {window.gameObject.name} still open after {REWARD_STALL_SECONDS:F0}s; taking or skipping.");
                 }
 
-                BotRewards.Fallback(window);
+                AutoPick.Take(window);
                 actedOnWindow = true;
                 return;
-            }
-
-            // Test only (OB-67): the host leaves the shared shop to the client, then revisits solo.
-            if (ModConfig.TestSeekShadyGuy.Value && IsAutoHost)
-            {
-                var shop = BotRewards.ShadyGuyShop(window);
-                if (shop != null && !synchronizationService.IsShadyGuyBoughtElsewhere(shop))
-                {
-                    if (BotRewards.Leave(window))
-                    {
-                        actedOnWindow = true;
-                        Plugin.Log.LogInfo("[bot] left a Shady Guy's shop without buying (TestSeekShadyGuy).");
-                    }
-
-                    return;
-                }
             }
 
             if (BotRewards.TryPick(window))
