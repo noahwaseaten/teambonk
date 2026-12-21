@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
 using MemoryPack;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     /// <summary>Sent whole (host included) so every message is a full correction.</summary>
     [MemoryPackable]

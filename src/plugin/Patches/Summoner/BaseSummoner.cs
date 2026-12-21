@@ -1,4 +1,4 @@
-﻿namespace OmniBonk.Patches.Summoner
+﻿namespace TeamBonk.Patches.Summoner
 {
     //TODO: re enable again when no more FPS drops
 

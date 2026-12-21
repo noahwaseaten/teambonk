@@ -1,10 +1,10 @@
 ﻿using Assets.Scripts.Inventory__Items__Pickups.Items;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using MonoMod.Utils;
 
-namespace OmniBonk.Patches.Interactables
+namespace TeamBonk.Patches.Interactables
 {
     [HarmonyPatch(typeof(InteractableShadyGuy))]
     internal static class InteractableShadyGuyPatches

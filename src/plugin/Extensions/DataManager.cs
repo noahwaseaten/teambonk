@@ -1,6 +1,6 @@
 ﻿using Actors.Enemies;
 
-namespace OmniBonk.Extensions
+namespace TeamBonk.Extensions
 {
     internal static class DataManagerExtensions
     {

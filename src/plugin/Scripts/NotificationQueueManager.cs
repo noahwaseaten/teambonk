@@ -1,6 +1,6 @@
 using Assets.Scripts.Inventory__Items__Pickups.Items;
-using OmniBonk.Helpers;
-using OmniBonk.Services;
+using TeamBonk.Helpers;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections;
 using System.Collections.Concurrent;
@@ -8,7 +8,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Localization;
 
-namespace OmniBonk.Scripts
+namespace TeamBonk.Scripts
 {
     public class NotificationQueueManager : MonoBehaviour
     {

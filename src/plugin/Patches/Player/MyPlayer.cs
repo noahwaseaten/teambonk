@@ -1,10 +1,10 @@
 ﻿using Assets.Scripts.Actors.Player;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
-namespace OmniBonk.Patches.Player
+namespace TeamBonk.Patches.Player
 {
     [HarmonyPatch(typeof(MyPlayer))]
     internal class MyPlayerPatches

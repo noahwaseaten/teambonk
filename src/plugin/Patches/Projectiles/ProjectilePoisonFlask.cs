@@ -1,11 +1,11 @@
 using Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles;
 using HarmonyLib;
-using OmniBonk.Common.Messages.GameNetworkMessages;
-using OmniBonk.Services;
+using TeamBonk.Common.Messages.GameNetworkMessages;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
-namespace OmniBonk.Patches.Projectiles
+namespace TeamBonk.Patches.Projectiles
 {
     /// <summary>
     /// OB-59: clients play only the host's flask explosions. <c>HitEnemy</c> (0x1804EFDC0) and <c>HitOther</c>

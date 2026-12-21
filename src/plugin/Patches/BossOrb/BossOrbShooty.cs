@@ -1,8 +1,8 @@
 ﻿using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.BossOrbPatch
+namespace TeamBonk.Patches.BossOrbPatch
 {
     [HarmonyPatch(typeof(BossOrbShooty))]
     internal static class BossOrbShootyPatches

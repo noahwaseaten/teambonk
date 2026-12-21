@@ -3,12 +3,12 @@ using Assets.Scripts.UI.InGame.Rewards;
 using Assets.Scripts.Utility;
 using Coffee.UIExtensions;
 using HarmonyLib;
-using OmniBonk.Helpers;
-using OmniBonk.Services;
+using TeamBonk.Helpers;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     [HarmonyPatch(typeof(EncounterWindows))]
     internal static class EncounterWindowPatches

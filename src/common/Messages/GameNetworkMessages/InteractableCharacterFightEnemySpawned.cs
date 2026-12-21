@@ -1,6 +1,6 @@
 ﻿using MemoryPack;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     [MemoryPackable]
     public partial class InteractableCharacterFightEnemySpawned : IGameNetworkMessage

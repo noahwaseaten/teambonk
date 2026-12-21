@@ -1,10 +1,10 @@
 ﻿using Assets.Scripts.Managers;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using static MapGenerationController;
 
-namespace OmniBonk.Patches.MapGeneration
+namespace TeamBonk.Patches.MapGeneration
 {
     [HarmonyPatch(typeof(_GenerateMap_d__39))]
     internal class MapGenerationControllerGenMapPatches

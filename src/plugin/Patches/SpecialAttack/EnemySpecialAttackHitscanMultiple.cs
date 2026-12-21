@@ -1,10 +1,10 @@
 ﻿using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using MonoMod.Utils;
 using static EnemySpecialAttackHitscanMultiple;
 
-namespace OmniBonk.Patches.SpecialAttack
+namespace TeamBonk.Patches.SpecialAttack
 {
     [HarmonyPatch(typeof(_DoAttack_d__7))]
     internal static class EnemySpecialAttackHitscanMultiplePatches

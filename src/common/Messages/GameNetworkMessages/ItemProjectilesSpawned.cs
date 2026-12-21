@@ -1,8 +1,8 @@
-using OmniBonk.Common.Models;
+using TeamBonk.Common.Models;
 using MemoryPack;
 using System.Collections.Generic;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     /// <summary>
     /// Damage-free copies of item projectiles for other peers. A client sends to the host, which relays.

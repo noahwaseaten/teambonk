@@ -1,7 +1,7 @@
 using MemoryPack;
 using System.Collections.Generic;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     /// <summary>
     /// OB-60: a client draws exactly the host's weapon hit sparks, since it skips the hit paths of what it receives.

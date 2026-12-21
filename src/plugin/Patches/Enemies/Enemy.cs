@@ -2,16 +2,16 @@ using Assets.Scripts.Actors;
 using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Inventory__Items__Pickups.Items;
 using HarmonyLib;
-using OmniBonk.Helpers;
-using OmniBonk.Scripts.Enemies;
-using OmniBonk.Services;
+using TeamBonk.Helpers;
+using TeamBonk.Scripts.Enemies;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using MonoMod.Utils;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace OmniBonk.Patches.Enemies
+namespace TeamBonk.Patches.Enemies
 {
     [HarmonyPatch(typeof(Enemy))]
     internal static class EnemyPatch

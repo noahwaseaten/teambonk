@@ -1,6 +1,6 @@
 using MemoryPack;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     /// <summary>
     /// Sent one transition ahead so a client has it before its own portal fires. Reliable, ordered after <c>RunStarted</c>.

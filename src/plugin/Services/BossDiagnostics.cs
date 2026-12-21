@@ -1,9 +1,9 @@
 using Assets.Scripts.Actors.Enemies;
-using OmniBonk.Configuration;
+using TeamBonk.Configuration;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     /// <summary>OB-8 / OB-9: boss events and periodic HP samples on both peers, to locate divergence.</summary>
     internal static class BossDiagnostics

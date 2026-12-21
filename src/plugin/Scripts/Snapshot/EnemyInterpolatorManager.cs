@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace OmniBonk.Scripts.Snapshot
+namespace TeamBonk.Scripts.Snapshot
 {
     /// <summary>PERF 1A: one Update for all, avoiding ~600 IL2CPP crossings per frame. <b>Unmeasured</b>.</summary>
     public class EnemyInterpolatorManager : MonoBehaviour

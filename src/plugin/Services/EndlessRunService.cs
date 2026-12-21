@@ -1,11 +1,11 @@
 using Assets.Scripts.Game.Other;
 using Assets.Scripts.Managers;
 using BepInEx.Logging;
-using OmniBonk.Common.Messages.GameNetworkMessages;
-using OmniBonk.Helpers;
+using TeamBonk.Common.Messages.GameNetworkMessages;
+using TeamBonk.Helpers;
 using System.Collections.Generic;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     /// <summary>
     /// Steers <c>LoadNextStage</c> (VA 0x180421DF0) / <c>LoadFinalStage</c> (0x180421C00) via <c>currentMap</c>/<c>index</c>.

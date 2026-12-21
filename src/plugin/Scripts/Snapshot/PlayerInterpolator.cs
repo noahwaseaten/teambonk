@@ -1,8 +1,8 @@
-﻿using OmniBonk.Extensions;
+﻿using TeamBonk.Extensions;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace OmniBonk.Scripts.Snapshot
+namespace TeamBonk.Scripts.Snapshot
 {
     // Not an abstract base: that did not work under IL2CPP.
     public class PlayerInterpolator : MonoBehaviour

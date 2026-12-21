@@ -2,13 +2,13 @@ using Assets.Scripts.Actors;
 using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Managers;
 using Il2CppInterop.Runtime;
-using OmniBonk.Helpers;
-using OmniBonk.Services;
+using TeamBonk.Helpers;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections;
 using UnityEngine;
 
-namespace OmniBonk.Scripts.Interactables
+namespace TeamBonk.Scripts.Interactables
 {
     public class InteractableReviver : BaseInteractable
     {

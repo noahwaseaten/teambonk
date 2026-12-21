@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Linq;
 using System.Threading;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     /// <summary>OB-10: rejected host-only sends by message type name the patch missing its ownership check.</summary>
     internal static class HostGuardDiagnostics

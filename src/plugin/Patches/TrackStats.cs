@@ -2,10 +2,10 @@
 using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Saves___Serialization.Progression.Stats;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     [HarmonyPatch(typeof(TrackStats))]
     internal static class TrackStatsPatches

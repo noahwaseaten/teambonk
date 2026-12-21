@@ -3,7 +3,7 @@
 using Assets.Scripts.UI.InGame.Rewards;
 using UnityEngine;
 
-namespace OmniBonk.Scripts.Bot
+namespace TeamBonk.Scripts.Bot
 {
     /// <summary>Decompiled: <c>LevelupScreen</c>/<c>ChestWindowUi.ChooseOffer</c> are empty stubs, so those use button clicks;
     /// <c>EncounterUi.ChooseOffer(int)</c> (VA 0x18054D6F0) is real.</summary>

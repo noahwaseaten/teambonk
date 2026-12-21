@@ -2,10 +2,10 @@ using Assets.Scripts.Actors;
 using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Inventory__Items__Pickups.Items;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     /// <summary>OB-14: RunStats.OnEnemyDamaged (VA 0x180411930) records every hit applied here, teammates' included.</summary>
     [HarmonyPatch(typeof(Assets.Scripts.Saves___Serialization.Progression.Stats.RunStats))]

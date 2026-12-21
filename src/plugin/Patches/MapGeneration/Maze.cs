@@ -1,10 +1,10 @@
 ﻿using Assets.Scripts.MapGeneration.ProceduralTiles;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 
-namespace OmniBonk.Patches.MapGeneration
+namespace TeamBonk.Patches.MapGeneration
 {
     [HarmonyPatch(typeof(Maze))]
     internal static class MazePatches

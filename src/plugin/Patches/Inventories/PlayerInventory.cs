@@ -1,8 +1,8 @@
 ﻿using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.Inventories
+namespace TeamBonk.Patches.Inventories
 {
     [HarmonyPatch(typeof(PlayerInventory))]
     internal static class PlayerInventoryPatches

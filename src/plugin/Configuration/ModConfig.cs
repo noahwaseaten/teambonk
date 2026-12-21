@@ -1,6 +1,6 @@
 using BepInEx.Configuration;
 
-namespace OmniBonk.Configuration
+namespace TeamBonk.Configuration
 {
     public static class ModConfig
     {

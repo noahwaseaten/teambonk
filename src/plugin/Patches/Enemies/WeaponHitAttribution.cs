@@ -3,11 +3,11 @@ using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Inventory__Items__Pickups.Weapons;
 using Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
-namespace OmniBonk.Patches.Enemies
+namespace TeamBonk.Patches.Enemies
 {
     /// <summary>
     /// OB-14, host only. <c>GetDamageContainer</c> is the choke point (33 hit sites; some overrides skip the base hit).

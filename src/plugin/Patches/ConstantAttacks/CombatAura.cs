@@ -1,8 +1,8 @@
 ﻿using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.ConstantAttacks
+namespace TeamBonk.Patches.ConstantAttacks
 {
     [HarmonyPatch(typeof(CombatAura))]
     internal static class CombatAuraPatches

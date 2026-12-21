@@ -1,9 +1,9 @@
 using BepInEx.Logging;
-using OmniBonk.Common.Messages.GameNetworkMessages;
-using OmniBonk.Configuration;
-using OmniBonk.Patches;
+using TeamBonk.Common.Messages.GameNetworkMessages;
+using TeamBonk.Configuration;
+using TeamBonk.Patches;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     /// <summary>The host's <c>[Lobby]</c> config; clients never read their own, all off until the host's arrives.</summary>
     public interface ILobbySettingsService

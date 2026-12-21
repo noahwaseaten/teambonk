@@ -2,7 +2,7 @@
 #if DEBUG
 using UnityEngine;
 
-namespace OmniBonk.Scripts.Bot
+namespace TeamBonk.Scripts.Bot
 {
     /// <summary>The test bot's input this frame, fed to the game by <c>BotInputPatches</c>. Main thread only.</summary>
     internal static class BotInput

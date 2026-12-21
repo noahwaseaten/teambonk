@@ -1,9 +1,9 @@
 ﻿using Assets.Scripts.Game.Combat.EnemySpecialAttacks;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     [HarmonyPatch(typeof(SpecialAttackController))]
     internal static class SpecialAttackControllerPatches

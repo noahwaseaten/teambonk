@@ -1,9 +1,9 @@
 ﻿using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
-namespace OmniBonk.Patches.Unity
+namespace TeamBonk.Patches.Unity
 {
     /// <summary>These patches are on Unity's hottest getters, so nothing is logged per hit.</summary>
     internal static class TransformFallbackDiagnostics
@@ -24,7 +24,7 @@ namespace OmniBonk.Patches.Unity
         internal static void RecordDanglingRotation() { danglingRotationHits++; SampleCaller(); MaybeReport(); }
         internal static void RecordMissingNetPlayer() { missingNetPlayerHits++; MaybeReport(); }
 
-        /// <summary>Native frames are invisible under IL2CPP, so any OmniBonk frame means our code holds the reference.</summary>
+        /// <summary>Native frames are invisible under IL2CPP, so any TeamBonk frame means our code holds the reference.</summary>
         private static void SampleCaller()
         {
             if (sampledThisWindow)
@@ -51,7 +51,7 @@ namespace OmniBonk.Patches.Unity
                     var method = frame.GetMethod();
                     var declaring = method?.DeclaringType;
                     if (declaring?.FullName == null
-                        || !declaring.FullName.StartsWith("OmniBonk", System.StringComparison.Ordinal))
+                        || !declaring.FullName.StartsWith("TeamBonk", System.StringComparison.Ordinal))
                     {
                         continue;
                     }
@@ -83,7 +83,7 @@ namespace OmniBonk.Patches.Unity
                 }
 
                 lastCallerSample = count == 0
-                    ? "no OmniBonk frames (called from game code)"
+                    ? "no TeamBonk frames (called from game code)"
                     : ours.ToString();
             }
             catch (System.Exception ex)

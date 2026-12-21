@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using System.Linq;
 using UnityEngine;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     public interface IEncounterService
     {

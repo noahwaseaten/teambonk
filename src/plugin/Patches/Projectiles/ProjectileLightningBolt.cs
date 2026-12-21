@@ -2,10 +2,10 @@
 using HarmonyLib;
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.Projectiles
+namespace TeamBonk.Patches.Projectiles
 {
     [HarmonyPatch(typeof(ProjectileLightningBolt))]
     internal static class ProjectileLightningBoltPatches

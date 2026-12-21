@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using MemoryPack;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     /// <summary>
     /// Clients diff and log, never correct. Off by default; enable only when all peers run the same build.

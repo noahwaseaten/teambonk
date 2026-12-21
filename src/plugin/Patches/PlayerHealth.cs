@@ -1,9 +1,9 @@
 ﻿using Assets.Scripts.Inventory__Items__Pickups;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     [HarmonyPatch(typeof(PlayerHealth))]
     internal static class PlayerHealthPatches

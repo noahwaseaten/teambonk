@@ -1,6 +1,6 @@
 using System;
 
-namespace OmniBonk.Scripts.Button
+namespace TeamBonk.Scripts.Button
 {
     /// <summary>Uses a System.Action: Unity Actions are broken under BepInEx IL2CPP.</summary>
     public class CustomButton : MyButtonNormal

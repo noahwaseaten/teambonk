@@ -1,12 +1,12 @@
 ﻿using Assets.Scripts.Inventory__Items__Pickups.Items;
 using Assets.Scripts.Utility;
 using HarmonyLib;
-using OmniBonk.Helpers;
+using TeamBonk.Helpers;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections;
 using UnityEngine;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     [HarmonyPatch(typeof(ChestOpening))]
     internal static class ChestOpeningPatches

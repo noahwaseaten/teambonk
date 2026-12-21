@@ -4,19 +4,19 @@ using Assets.Scripts.Inventory__Items__Pickups.AbilitiesPassive.Implementations;
 using Assets.Scripts.Inventory__Items__Pickups.Items.ItemImplementations;
 using Assets.Scripts.Inventory__Items__Pickups.Weapons;
 using BepInEx.Logging;
-using OmniBonk.Common.Messages;
-using OmniBonk.Common.Models;
-using OmniBonk.Extensions;
-using OmniBonk.Helpers;
+using TeamBonk.Common.Messages;
+using TeamBonk.Common.Models;
+using TeamBonk.Extensions;
+using TeamBonk.Helpers;
 using Microsoft.Extensions.DependencyInjection;
-using OmniBonk.Scripts.NetPlayer;
+using TeamBonk.Scripts.NetPlayer;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     public interface IPlayerManagerService
     {

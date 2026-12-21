@@ -1,8 +1,8 @@
-﻿using OmniBonk.Common.Messages;
+﻿using TeamBonk.Common.Messages;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace OmniBonk.Scripts.Snapshot
+namespace TeamBonk.Scripts.Snapshot
 {
     public interface ISnapshot
     {

@@ -3,10 +3,10 @@ using Assets.Scripts.Inventory__Items__Pickups.Items.ItemImplementations;
 using Assets.Scripts.Inventory__Items__Pickups.Weapons;
 using Assets.Scripts.Objects.Pooling;
 using HarmonyLib;
-using OmniBonk.Helpers;
+using TeamBonk.Helpers;
 using UnityEngine;
 
-namespace OmniBonk.Patches.Items
+namespace TeamBonk.Patches.Items
 {
     /// <summary>
     /// OB-62. Each method takes a pooled one-shot effect (pool by <c>PoolManager</c> offset): Bonker 0x18043B230 (0x1E0),

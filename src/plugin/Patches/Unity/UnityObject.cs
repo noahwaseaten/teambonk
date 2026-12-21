@@ -2,13 +2,13 @@
 using HarmonyLib;
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using MonoMod.Utils;
 using System;
 using UnityEngine;
 
-namespace OmniBonk.Patches.Unity
+namespace TeamBonk.Patches.Unity
 {
     [HarmonyPatch(typeof(UnityEngine.Object))]
     internal static class UnityObjectPatches

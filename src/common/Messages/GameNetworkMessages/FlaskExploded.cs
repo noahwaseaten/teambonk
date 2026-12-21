@@ -1,7 +1,7 @@
-using OmniBonk.Common.Models;
+using TeamBonk.Common.Models;
 using MemoryPack;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     /// <summary>
     /// Clients draw the host's flask explosions only; their own copy would explode on every local collision.

@@ -1,10 +1,10 @@
 using Assets.Scripts.Inventory__Items__Pickups.Items;
 using Assets.Scripts.Inventory__Items__Pickups.Items.ItemImplementations;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.Items
+namespace TeamBonk.Patches.Items
 {
     /// <summary>
     /// OB-14: teammate items here are live copies (static-event subscriptions) that dealt unattributed damage; the owner forwards real hits.

@@ -1,7 +1,7 @@
 ﻿using Assets.Scripts.Actors.Player;
-using OmniBonk.Common.Messages;
+using TeamBonk.Common.Messages;
 
-namespace OmniBonk.Extensions
+namespace TeamBonk.Extensions
 {
     public static class MyPlayerExtensions
     {

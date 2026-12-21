@@ -1,6 +1,6 @@
-﻿using OmniBonk.Common.Models;
+﻿using TeamBonk.Common.Models;
 
-namespace OmniBonk.Extensions
+namespace TeamBonk.Extensions
 {
     static internal class PickupExtensions
     {

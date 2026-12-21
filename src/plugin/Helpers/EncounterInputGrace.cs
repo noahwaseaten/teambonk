@@ -1,7 +1,7 @@
-using OmniBonk.Configuration;
+using TeamBonk.Configuration;
 using UnityEngine;
 
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>
     /// Swallows reward choices briefly after a window opens, so a controller jump press (same button

@@ -1,6 +1,6 @@
 ﻿using UnityEngine;
 
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>
     /// OB-12: counts a remotely-used interactable on the Shrine Counter via the game's

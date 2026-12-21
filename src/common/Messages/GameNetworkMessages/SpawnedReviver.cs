@@ -1,7 +1,7 @@
 ﻿using MemoryPack;
 using System.Numerics;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     [MemoryPackable]
     public partial class SpawnedReviver : IGameNetworkMessage

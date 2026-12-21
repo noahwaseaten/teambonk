@@ -1,9 +1,9 @@
 using Assets.Scripts.UI.InGame.Levelup;
 using Assets.Scripts.UI.InGame.Rewards;
 using HarmonyLib;
-using OmniBonk.Helpers;
+using TeamBonk.Helpers;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     /// <summary>
     /// Not session-gated on purpose: confirm-is-also-jump misfires in singleplayer too; the config entry is the off switch.

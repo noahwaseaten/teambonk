@@ -1,12 +1,12 @@
 using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Game.Combat.EnemyDebuffs;
 using HarmonyLib;
-using OmniBonk.Patches.Items;
-using OmniBonk.Services;
+using TeamBonk.Patches.Items;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Generic;
 
-namespace OmniBonk.Patches.Enemies
+namespace TeamBonk.Patches.Enemies
 {
     /// <summary>
     /// OB-40: <c>EnemyDebuff</c> does not record its applier; all types tick via <c>EnemyDebuff.Tick</c> (VA 0x1804A9E20).

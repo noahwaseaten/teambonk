@@ -1,6 +1,6 @@
 ﻿using UnityEngine;
 
-namespace OmniBonk.Extensions
+namespace TeamBonk.Extensions
 {
     internal static class VectorsExtensions
     {

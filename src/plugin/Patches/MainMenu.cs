@@ -1,13 +1,13 @@
 ﻿using HarmonyLib;
-using OmniBonk.Common;
-using OmniBonk.Configuration;
-using OmniBonk.Scripts.Button;
-using OmniBonk.Scripts.Modal;
-using OmniBonk.Services;
+using TeamBonk.Common;
+using TeamBonk.Configuration;
+using TeamBonk.Scripts.Button;
+using TeamBonk.Scripts.Modal;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Threading.Tasks;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     [HarmonyPatch(typeof(MainMenu))]
     internal static class MainMenuPatches
@@ -27,7 +27,7 @@ namespace OmniBonk.Patches
             var go = UnityEngine.Object.Instantiate(playBtn.gameObject);
 
             // See Helpers/ButtonStyle: otherwise every hover throws.
-            var style = OmniBonk.Helpers.ButtonStyle.CaptureAndRemove(go);
+            var style = TeamBonk.Helpers.ButtonStyle.CaptureAndRemove(go);
 
             UnityEngine.UI.Button button = go.GetComponentInChildren<UnityEngine.UI.Button>();
             if (button != null)
@@ -40,7 +40,7 @@ namespace OmniBonk.Patches
             customButton.SetMainMenu(__instance);
 
             var textWrapper = go.GetComponent<ButtonTextWrapper>();
-            textWrapper.t_text.text = OmniBonk.Helpers.ModVersionLabel.Name;
+            textWrapper.t_text.text = TeamBonk.Helpers.ModVersionLabel.Name;
 
             var version = new UnityEngine.GameObject("VersionText");
             version.transform.SetParent(textWrapper.t_text.transform);
@@ -100,7 +100,7 @@ namespace OmniBonk.Patches
                 return;
             }
 
-            var spacer = new UnityEngine.GameObject("OmniBonkSpacer");
+            var spacer = new UnityEngine.GameObject("TeamBonkSpacer");
             var spacerRect = spacer.AddComponent<UnityEngine.RectTransform>();
             spacer.transform.SetParent(menuColumn, false);
             spacerRect.sizeDelta = new UnityEngine.Vector2(0f, overhang);
@@ -184,7 +184,7 @@ namespace OmniBonk.Patches
             if (Plugin.Instance.PlayTogetherButton != null)
             {
                 var textWrapper = Plugin.Instance.PlayTogetherButton.GetComponent<ButtonTextWrapper>();
-                textWrapper.t_text.text = OmniBonk.Helpers.ModVersionLabel.Name;
+                textWrapper.t_text.text = TeamBonk.Helpers.ModVersionLabel.Name;
             }
         }
     }

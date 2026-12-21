@@ -1,6 +1,6 @@
 using MemoryPack;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     /// <summary>The stamp is host-assigned, never client-predicted; a client cannot report until it has one.</summary>
     [MemoryPackable]

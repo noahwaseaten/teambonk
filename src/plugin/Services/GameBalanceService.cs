@@ -1,10 +1,10 @@
-using OmniBonk.Configuration;
+using TeamBonk.Configuration;
 using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Managers;
 using System;
 using System.Linq;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     public interface IGameBalanceService
     {

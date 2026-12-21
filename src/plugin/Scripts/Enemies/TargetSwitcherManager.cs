@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace OmniBonk.Scripts.Enemies
+namespace TeamBonk.Scripts.Enemies
 {
     /// <summary>PERF 1A: one IL2CPP injected-Update crossing per frame instead of per enemy. <b>Unmeasured</b>.</summary>
     public class TargetSwitcherManager : MonoBehaviour

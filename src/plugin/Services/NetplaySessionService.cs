@@ -1,11 +1,11 @@
-﻿using OmniBonk.Common.Models;
-using OmniBonk.Configuration;
-using OmniBonk.Helpers;
+﻿using TeamBonk.Common.Models;
+using TeamBonk.Configuration;
+using TeamBonk.Helpers;
 using System;
 using System.Collections;
 using UnityEngine;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     internal class NetplaySessionService(
         ISteamLobbyService steamLobbyService,

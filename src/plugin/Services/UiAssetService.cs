@@ -6,7 +6,7 @@ using System.Reflection;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     public interface IUiAssetService
     {
@@ -23,7 +23,7 @@ namespace OmniBonk.Services
     internal class UiAssetService : IUiAssetService
     {
         /// <summary>Must match the csproj's LogicalName.</summary>
-        private const string BundleResourceName = "OmniBonk.Resources.megabonktogether.ui";
+        private const string BundleResourceName = "TeamBonk.Resources.megabonktogether.ui";
 
         /// <summary>Otherwise the game's UnloadUnusedAssets on scene change collects our prefabs.</summary>
         private const HideFlags KeepLoaded = HideFlags.DontUnloadUnusedAsset;
@@ -242,7 +242,7 @@ namespace OmniBonk.Services
             {
                 Plugin.Log.LogError(
                     $"[UiAssets] Embedded resource '{BundleResourceName}' is missing. The plugin was "
-                    + "built without a UI bundle - run OmniBonk/Build UI Bundle in unity-ui, "
+                    + "built without a UI bundle - run TeamBonk/Build UI Bundle in unity-ui, "
                     + "then rebuild.");
                 return false;
             }

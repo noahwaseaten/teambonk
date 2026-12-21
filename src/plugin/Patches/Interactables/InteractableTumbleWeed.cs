@@ -1,8 +1,8 @@
 ﻿using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.Interactables
+namespace TeamBonk.Patches.Interactables
 {
     [HarmonyPatch(typeof(InteractableTumbleWeed))]
     internal static class InteractableTumbleWeedPatches

@@ -2,7 +2,7 @@
 #if DEBUG
 using UnityEngine;
 
-namespace OmniBonk.Scripts.Bot
+namespace TeamBonk.Scripts.Bot
 {
     internal static class BotSteering
     {

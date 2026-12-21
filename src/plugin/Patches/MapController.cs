@@ -1,16 +1,16 @@
 ﻿using Assets.Scripts.Game.Other;
 using Assets.Scripts.Managers;
 using HarmonyLib;
-using OmniBonk.Common.Models;
-using OmniBonk.Extensions;
-using OmniBonk.Helpers;
-using OmniBonk.Services;
+using TeamBonk.Common.Models;
+using TeamBonk.Extensions;
+using TeamBonk.Helpers;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections;
 using System.Linq;
 using UnityEngine;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     [HarmonyPatch(typeof(MapController))]
     internal static class MapControllerPatches

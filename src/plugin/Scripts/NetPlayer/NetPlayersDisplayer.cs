@@ -1,13 +1,13 @@
 ﻿using Assets.Scripts._Data.Tomes;
-using OmniBonk.Common.Messages;
-using OmniBonk.Common.Models;
-using OmniBonk.Services;
+using TeamBonk.Common.Messages;
+using TeamBonk.Common.Models;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace OmniBonk.Scripts.NetPlayer
+namespace TeamBonk.Scripts.NetPlayer
 {
     public class NetPlayersDisplayer : MonoBehaviour
     {

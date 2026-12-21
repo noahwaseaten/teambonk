@@ -1,7 +1,7 @@
 using Assets.Scripts.Inventory__Items__Pickups.Items;
 using UnityEngine;
 
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>
     /// Replays the vanilla sequence into a Graveyard room (<c>InteractableCryptLeave.Teleport</c> 0x1804C8A20,

@@ -1,11 +1,11 @@
-using OmniBonk.Common.Messages;
-using OmniBonk.Common.Messages.GameNetworkMessages;
-using OmniBonk.Common.Models;
-using OmniBonk.Scripts;
+using TeamBonk.Common.Messages;
+using TeamBonk.Common.Messages.GameNetworkMessages;
+using TeamBonk.Common.Models;
+using TeamBonk.Scripts;
 using System;
 using System.Collections.Generic;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     public static class EventManager
     {

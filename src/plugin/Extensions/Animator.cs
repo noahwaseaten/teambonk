@@ -1,7 +1,7 @@
-﻿using OmniBonk.Common.Messages;
+﻿using TeamBonk.Common.Messages;
 using UnityEngine;
 
-namespace OmniBonk.Extensions
+namespace TeamBonk.Extensions
 {
     public static class AnimatorExtensions
     {

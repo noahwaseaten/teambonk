@@ -1,10 +1,10 @@
 ﻿using Assets.Scripts._Data.Tomes;
 using Assets.Scripts.Inventory__Items__Pickups;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.Inventories
+namespace TeamBonk.Patches.Inventories
 {
     [HarmonyPatch(typeof(TomeInventory))]
     internal static class TomeInventoryPatches

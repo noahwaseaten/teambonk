@@ -1,6 +1,6 @@
 using MemoryPack;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     /// <summary>
     /// OB-4: round-stamped barrier release, so a stale repeat cannot close the next window.

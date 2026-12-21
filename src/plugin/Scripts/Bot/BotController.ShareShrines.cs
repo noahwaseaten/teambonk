@@ -1,10 +1,10 @@
 // Debug-only test tooling. See docs/netplay/05-local-testing.md.
 #if DEBUG
 using Assets.Scripts.Actors.Player;
-using OmniBonk.Configuration;
+using TeamBonk.Configuration;
 using UnityEngine;
 
-namespace OmniBonk.Scripts.Bot
+namespace TeamBonk.Scripts.Bot
 {
     /// <summary>Test only (Duo Shrines): both bots charge one shrine; otherwise they share a zone only by chance.</summary>
     public partial class BotController

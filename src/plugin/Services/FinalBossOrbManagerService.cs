@@ -1,12 +1,12 @@
-﻿using OmniBonk.Common.Models;
-using OmniBonk.Helpers;
+﻿using TeamBonk.Common.Models;
+using TeamBonk.Helpers;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     public interface IFinalBossOrbManagerService
     {

@@ -3,11 +3,11 @@ using Assets.Scripts.Game.Combat.ConstantAttacks;
 using Assets.Scripts.Inventory__Items__Pickups.Items;
 using Assets.Scripts.Inventory__Items__Pickups.Stats;
 using Assets.Scripts.Utility;
-using OmniBonk.Common.Messages;
-using OmniBonk.Extensions;
-using OmniBonk.Helpers;
-using OmniBonk.Scripts.Snapshot;
-using OmniBonk.Services;
+using TeamBonk.Common.Messages;
+using TeamBonk.Extensions;
+using TeamBonk.Helpers;
+using TeamBonk.Scripts.Snapshot;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using MonoMod.Utils;
 using System.Collections.Generic;
@@ -15,7 +15,7 @@ using System.Linq;
 using TMPro;
 using UnityEngine;
 
-namespace OmniBonk.Scripts.NetPlayer
+namespace TeamBonk.Scripts.NetPlayer
 {
     internal class SnapshotUpdate
     {

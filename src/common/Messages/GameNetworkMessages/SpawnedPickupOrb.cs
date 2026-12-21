@@ -1,7 +1,7 @@
 ﻿using MemoryPack;
 using System.Numerics;
 
-namespace OmniBonk.Common.Messages
+namespace TeamBonk.Common.Messages
 {
     [MemoryPackable]
     public partial class SpawnedPickupOrb : IGameNetworkMessage

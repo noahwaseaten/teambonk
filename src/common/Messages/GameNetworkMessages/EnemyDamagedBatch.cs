@@ -1,7 +1,7 @@
 using MemoryPack;
 using System.Collections.Generic;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     /// <summary>
     /// Parallel lists (no per-entry headers); a batch whose list counts disagree is dropped whole.

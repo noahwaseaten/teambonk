@@ -10,18 +10,18 @@ using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.Injection;
-using OmniBonk.Common;
-using OmniBonk.Common.Models;
-using OmniBonk.Configuration;
-using OmniBonk.Helpers;
-using OmniBonk.Scripts;
-using OmniBonk.Scripts.Button;
-using OmniBonk.Scripts.Enemies;
-using OmniBonk.Scripts.Interactables;
-using OmniBonk.Scripts.Modal;
-using OmniBonk.Scripts.NetPlayer;
-using OmniBonk.Scripts.Snapshot;
-using OmniBonk.Services;
+using TeamBonk.Common;
+using TeamBonk.Common.Models;
+using TeamBonk.Configuration;
+using TeamBonk.Helpers;
+using TeamBonk.Scripts;
+using TeamBonk.Scripts.Button;
+using TeamBonk.Scripts.Enemies;
+using TeamBonk.Scripts.Interactables;
+using TeamBonk.Scripts.Modal;
+using TeamBonk.Scripts.NetPlayer;
+using TeamBonk.Scripts.Snapshot;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Concurrent;
@@ -32,7 +32,7 @@ using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace OmniBonk
+namespace TeamBonk
 {
     public enum DistanceToPlayer
     {
@@ -136,7 +136,7 @@ namespace OmniBonk
             // Caught at the call site: a MissingMethodException is thrown at JIT time. Fully qualified: "Services." binds to Plugin.Services.
             try
             {
-                OmniBonk.Services.UnityExceptionDiagnostics.Hook();
+                TeamBonk.Services.UnityExceptionDiagnostics.Hook();
             }
             catch (System.Exception ex)
             {
@@ -146,7 +146,7 @@ namespace OmniBonk
             // Same call-site guard as above.
             try
             {
-                OmniBonk.Services.LogCaptureDiagnostics.Report();
+                TeamBonk.Services.LogCaptureDiagnostics.Report();
             }
             catch (System.Exception ex)
             {

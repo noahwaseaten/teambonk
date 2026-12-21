@@ -1,14 +1,14 @@
 ﻿using Assets.Scripts.Utility;
 using HarmonyLib;
-using OmniBonk.Helpers;
-using OmniBonk.Services;
+using TeamBonk.Helpers;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections;
 using TMPro;
 using UnityEngine;
 using Utility;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     [HarmonyPatch(typeof(SpawnPlayerPortal))]
     internal static class SpawnPlayerPortalPatches

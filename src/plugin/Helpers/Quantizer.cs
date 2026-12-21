@@ -1,8 +1,8 @@
-﻿using OmniBonk.Common.Models;
+﻿using TeamBonk.Common.Models;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     public static class Quantizer
     {

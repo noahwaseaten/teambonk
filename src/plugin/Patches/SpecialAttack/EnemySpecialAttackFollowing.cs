@@ -1,10 +1,10 @@
 ﻿using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using MonoMod.Utils;
 using static Assets.Scripts.Game.Combat.EnemySpecialAttacks.Implementations.EnemySpecialAttackFollowing;
 
-namespace OmniBonk.Patches.SpecialAttack
+namespace TeamBonk.Patches.SpecialAttack
 {
     [HarmonyPatch(typeof(_DoAttack_d__5))]
     internal static class EnemySpecialAttackFollowingPatches

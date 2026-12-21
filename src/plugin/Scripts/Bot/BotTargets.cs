@@ -2,12 +2,12 @@
 #if DEBUG
 using Assets.Scripts.Inventory__Items__Pickups.Chests;
 using Assets.Scripts.Inventory__Items__Pickups.Interactables;
-using OmniBonk.Scripts.Interactables;
-using OmniBonk.Services;
+using TeamBonk.Scripts.Interactables;
+using TeamBonk.Services;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace OmniBonk.Scripts.Bot
+namespace TeamBonk.Scripts.Bot
 {
     /// <summary>The revive coffin is the mod's <see cref="InteractableReviver"/>, not <c>InteractableDesertGrave</c>.</summary>
     internal static class BotTargets

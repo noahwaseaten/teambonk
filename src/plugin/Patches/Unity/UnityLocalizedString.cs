@@ -1,10 +1,10 @@
 ﻿using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine.Localization;
 
-namespace OmniBonk.Patches.Unity
+namespace TeamBonk.Patches.Unity
 {
     [HarmonyPatch(typeof(LocalizedString))]
     internal static class UnityLocalizedStringPatches

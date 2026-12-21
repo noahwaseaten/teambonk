@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
 using MemoryPack;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     /// <summary>
     /// OB-1: <c>PlayerStats.GetStat</c> is static and reads the observer's, so peers need the owner's stats.

@@ -1,9 +1,9 @@
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using TMPro;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     /// <summary>No ownership check: display only, nothing is sent, and every peer's counts agree.</summary>
     [HarmonyPatch(typeof(DeathStatsUi))]

@@ -1,11 +1,11 @@
 ﻿using Assets.Scripts.Inventory__Items__Pickups.Weapons;
 using HarmonyLib;
-using OmniBonk.Scripts.NetPlayer;
-using OmniBonk.Services;
+using TeamBonk.Scripts.NetPlayer;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
-namespace OmniBonk.Patches.Projectiles
+namespace TeamBonk.Patches.Projectiles
 {
     [HarmonyPatch(typeof(ProjectileAxe))]
     internal static class ProjectileAxePatches

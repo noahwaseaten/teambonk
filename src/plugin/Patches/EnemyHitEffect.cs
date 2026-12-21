@@ -1,10 +1,10 @@
 using Assets.Scripts.Game.Combat.ConstantAttacks;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     /// <summary>OB-60: clients draw exactly the host's sparks. Call graph: <see cref="Helpers.WeaponHitSparks"/>.</summary>
     [HarmonyPatch(typeof(EffectManager))]

@@ -1,6 +1,6 @@
 using MemoryPack;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     /// <summary>
     /// SE-5. New type, not new fields on <see cref="EncounterClosed"/> (tag 65): MemoryPack is positional. Tag 65 is still handled.

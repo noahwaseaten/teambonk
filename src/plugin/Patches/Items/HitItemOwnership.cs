@@ -5,12 +5,12 @@ using Assets.Scripts.Inventory__Items__Pickups.Stats;
 using Assets.Scripts.Inventory__Items__Pickups.Weapons;
 using Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles;
 using HarmonyLib;
-using OmniBonk.Patches.Enemies;
-using OmniBonk.Services;
+using TeamBonk.Patches.Enemies;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
-namespace OmniBonk.Patches.Items
+namespace TeamBonk.Patches.Items
 {
     /// <summary>
     /// OB-37: <c>DamageFromPlayerWeapon</c>/<c>Other</c> (0x1804AC700, 0x1804AC650) call the local <c>PostDamage</c> (0x180442BF0),

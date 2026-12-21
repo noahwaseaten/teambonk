@@ -1,7 +1,7 @@
-﻿using OmniBonk.Common.Models;
+﻿using TeamBonk.Common.Models;
 using MemoryPack;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     [MemoryPackable]
     public partial class SpawnedObjectInCrypt : IGameNetworkMessage

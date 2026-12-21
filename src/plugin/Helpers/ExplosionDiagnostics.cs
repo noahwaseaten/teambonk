@@ -1,4 +1,4 @@
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>OB-58 / OB-59: host and client drawn counts should match over a run. Main thread only.</summary>
     internal static class ExplosionDiagnostics

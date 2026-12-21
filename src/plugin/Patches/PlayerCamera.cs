@@ -2,7 +2,7 @@ using HarmonyLib;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     [HarmonyPatch(typeof(PlayerCamera))]
     internal class PlayerCameraPatches

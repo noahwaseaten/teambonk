@@ -1,8 +1,8 @@
 ﻿using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.Player
+namespace TeamBonk.Patches.Player
 {
     [HarmonyPatch(typeof(PlayerRenderer))]
     internal static class PlayerRendererPatches

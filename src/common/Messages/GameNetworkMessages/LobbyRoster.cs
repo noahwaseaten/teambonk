@@ -1,7 +1,7 @@
 using MemoryPack;
 using System.Collections.Generic;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     /// <summary>ReliableOrdered (carries strings). Resent periodically for late joiners.</summary>
     [MemoryPackable]

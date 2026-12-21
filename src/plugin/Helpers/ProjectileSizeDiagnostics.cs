@@ -1,4 +1,4 @@
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>OB-61: equal host and client counts and size sums mean the client applied the host's sizes. Main thread only.</summary>
     internal static class ProjectileSizeDiagnostics

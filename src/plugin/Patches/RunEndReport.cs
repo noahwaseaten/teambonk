@@ -1,11 +1,11 @@
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Generic;
 using System.Linq;
 using RunStats = Assets.Scripts.Saves___Serialization.Progression.Stats.RunStats;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     /// <summary>OB-45: logs the end screen's damage panel so test runs can be checked from logs.</summary>
     [HarmonyPatch(typeof(GameOverDamageSourcesUi))]

@@ -1,4 +1,4 @@
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>On-screen mod name, shared by the menu button and corner label.</summary>
     internal static class ModVersionLabel

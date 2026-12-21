@@ -1,4 +1,4 @@
-namespace OmniBonk.Configuration
+namespace TeamBonk.Configuration
 {
     /// <summary><c>const</c>, not <see cref="ModConfig"/>: player edits would cause hangs and desyncs. None changes the wire format.</summary>
     internal static class Tunables

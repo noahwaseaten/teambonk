@@ -1,14 +1,14 @@
 ﻿using Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles;
-using OmniBonk.Common.Models;
-using OmniBonk.Extensions;
-using OmniBonk.Helpers;
-using OmniBonk.Scripts.Snapshot;
+using TeamBonk.Common.Models;
+using TeamBonk.Extensions;
+using TeamBonk.Helpers;
+using TeamBonk.Scripts.Snapshot;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     public interface IProjectileManagerService
     {

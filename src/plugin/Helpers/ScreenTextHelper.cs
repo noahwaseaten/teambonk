@@ -2,7 +2,7 @@ using Assets.Scripts.Utility;
 using System.Collections;
 using UnityEngine;
 
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     public static class ScreenTextHelper
     {

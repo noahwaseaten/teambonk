@@ -1,9 +1,9 @@
 ﻿using Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.Projectiles
+namespace TeamBonk.Patches.Projectiles
 {
     [HarmonyPatch(typeof(ProjectileDexecutioner))]
     internal static class ProjectileDexecutionerPatches

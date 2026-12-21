@@ -1,11 +1,11 @@
 ﻿using Assets.Scripts.Inventory.Stats;
 using Assets.Scripts.Menu.Shop;
-using OmniBonk.Common.Messages;
-using OmniBonk.Common.Messages.GameNetworkMessages;
+using TeamBonk.Common.Messages;
+using TeamBonk.Common.Messages.GameNetworkMessages;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     public interface IPlayerStatsSyncService
     {

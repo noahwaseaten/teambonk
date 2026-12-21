@@ -1,4 +1,4 @@
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     /// <summary>
     /// Policy: <c>docs/netplay/02-delivery-method-reference.md</c>. <see cref="Unreliable"/> only if a later message supersedes this one.

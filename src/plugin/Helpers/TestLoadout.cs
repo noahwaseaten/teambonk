@@ -1,11 +1,11 @@
 // Debug builds only. See docs/netplay/05-local-testing.md.
 #if DEBUG
 using Assets.Scripts.Inventory__Items__Pickups.Items;
-using OmniBonk.Configuration;
+using TeamBonk.Configuration;
 using System;
 using System.Collections;
 
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>
     /// OB-45: grants test items and weapons through the normal inventory paths so they replicate. Delayed:

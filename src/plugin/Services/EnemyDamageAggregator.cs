@@ -1,11 +1,11 @@
-using OmniBonk.Common.Messages.GameNetworkMessages;
-using OmniBonk.Configuration;
+using TeamBonk.Common.Messages.GameNetworkMessages;
+using TeamBonk.Configuration;
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     /// <summary>
     /// OB-34, host, main thread only. <c>Enemy.Damage</c> and <c>RunStats.OnEnemyDamaged</c> are linear in damage

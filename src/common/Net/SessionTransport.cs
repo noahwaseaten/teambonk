@@ -1,0 +1,1246 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using LiteNetLib;
+using LiteNetLib.Utils;
+
+namespace TeamBonk.Common.Net
+{
+    public enum SessionState
+    {
+        Idle,
+        Connecting,
+        Connected,
+        /// <summary>The link dropped; retrying inside the grace window without losing the session.</summary>
+        Reconnecting,
+        Failed,
+    }
+
+    public sealed record SessionTimings
+    {
+        public int LinkTimeoutMs { get; init; } = 7_000;
+        /// <summary>How long a dropped player keeps their place.</summary>
+        public int ReconnectGraceMs { get; init; } = 45_000;
+        public int RetryMs { get; init; } = 2_000;
+        public int ConnectTimeoutMs { get; init; } = 15_000;
+        /// <summary>Head start for a direct or punched link before the relay is used.</summary>
+        public int DirectHeadStartMs { get; init; } = 3_500;
+        public int HelloTimeoutMs { get; init; } = 6_000;
+        public int AckMs { get; init; } = 250;
+        public int PingMs { get; init; } = 1_000;
+    }
+
+    public sealed record LanGame(string Address, int Port, string HostName, int Players, int MaxPlayers, bool Joinable, bool SameVersion)
+    {
+        internal long SeenAt { get; init; }
+    }
+
+    /// <summary>
+    /// A co-op session over LiteNetLib with no engine dependency. The host assigns every identity, so direct, NAT-punched and
+    /// relayed players are the same thing above this class. Events are raised from <see cref="Poll"/> on its calling thread.
+    /// </summary>
+    public sealed class SessionTransport : IDisposable
+    {
+        public const int DefaultPort = 27015;
+        /// <summary>Ports a LAN search covers, so several copies on one PC are found.</summary>
+        public const int LanPortSpan = 4;
+        public const uint HostId = 1;
+        public const int MaxNameLength = 24;
+
+        private const string PeerMagic = "TBNK1";
+        private const string LanAsk = "TBLAN?";
+        private const string LanHere = "TBLAN!";
+
+        /// <summary>One way to reach a peer: its own connection, or a slot behind the relay server.</summary>
+        private readonly record struct Link(NetPeer Peer, uint Slot, bool Relayed);
+
+        private sealed class Remote
+        {
+            public uint Id;
+            public string Name = "";
+            public ulong Token;
+            public Link? Link;
+            public readonly ReliableChannel Channel = new();
+            public readonly object Gate = new();
+            public long SuspendedAt;
+            public long LastAckAt;
+            public long LastPingAt;
+            public int RttMs = -1;
+        }
+
+        private readonly Action<string> log;
+        private readonly SessionTimings timings;
+        private readonly EventBasedNetListener listener = new();
+        private readonly EventBasedNatPunchListener nat = new();
+        private readonly ConcurrentDictionary<uint, Remote> remotes = new();
+        private readonly Dictionary<Link, uint> idByLink = new();
+        private readonly Dictionary<Link, long> awaitingHello = new();
+        private readonly Dictionary<string, LanGame> lanGames = new();
+        private NetManager? net;
+
+        // Host
+        private byte[] welcome = Array.Empty<byte>();
+        private uint nextId = HostId + 1;
+
+        // Rendezvous server
+        private NetPeer? server;
+        private string serverHost = "";
+        private int serverPort;
+        private string roomSecret = "";
+        private long nextServerTryAt;
+        private bool relayReady;
+
+        // Client
+        private string directHost = "";
+        private int directPort;
+        private NetPeer? directPeer;
+        private long connectDeadline;
+        private long nextTryAt;
+        private long relayAllowedAt;
+        /// <summary>Once a hello went through the relay a late direct link must not introduce the same player twice.</summary>
+        private bool helloOnRelay;
+        private ulong resumeToken;
+        private Task<IPAddress?>? lookup;
+        private bool lookupIsServer;
+
+        public SessionTransport(Action<string> log, SessionTimings? timings = null)
+        {
+            this.log = log;
+            this.timings = timings ?? new SessionTimings();
+
+            listener.ConnectionRequestEvent += OnConnectionRequest;
+            listener.PeerConnectedEvent += OnPeerConnected;
+            listener.PeerDisconnectedEvent += OnPeerDisconnected;
+            listener.NetworkReceiveEvent += OnReceive;
+            listener.NetworkReceiveUnconnectedEvent += OnUnconnected;
+            nat.NatIntroductionSuccess += OnNatSuccess;
+        }
+
+        public SessionState State { get; private set; } = SessionState.Idle;
+        public bool IsHost { get; private set; }
+        public uint LocalId { get; private set; }
+        public string LocalName { get; private set; } = "Player";
+        public string Error { get; private set; } = "";
+        public string RoomCode { get; private set; } = "";
+        /// <summary>Why there is no room code, when there is none.</summary>
+        public string ServerStatus { get; private set; } = "";
+        public int Port => net?.LocalPort ?? 0;
+        public int MaxPlayers { get; set; } = 6;
+        /// <summary>Host: set once the run starts. Only returning players are let in afterwards.</summary>
+        public bool Locked { get; set; }
+        /// <summary>Never use a direct or punched link (tests, or players who want to hide their address).</summary>
+        public bool RelayOnly { get; set; }
+
+        /// <summary>Sender id, payload. The segment is only valid during the call.</summary>
+        public event Action<uint, ArraySegment<byte>>? Received;
+        /// <summary>Host only.</summary>
+        public event Action<uint, string>? PeerJoined;
+        /// <summary>Host only: gone for good. Id, reason.</summary>
+        public event Action<uint, string>? PeerLeft;
+        /// <summary>Host: a player's link dropped (true) or came back (false).</summary>
+        public event Action<uint, bool>? PeerSuspended;
+        /// <summary>Client: accepted, with the host's welcome payload. Not raised again on a resume.</summary>
+        public event Action<byte[]>? Welcomed;
+        public event Action? StateChanged;
+
+        public IEnumerable<uint> PeerIds => remotes.Keys;
+        public bool IsSuspended(uint id) => remotes.TryGetValue(id, out var r) && r.Link == null;
+        public string NameOf(uint id) => remotes.TryGetValue(id, out var r) ? r.Name : "";
+        public int RttMs(uint id) => remotes.TryGetValue(id, out var r) && r.Link != null ? r.RttMs : -1;
+        public int UnackedCount(uint id) => remotes.TryGetValue(id, out var r) ? r.Channel.Pending : 0;
+        public string LinkKind(uint id) => !remotes.TryGetValue(id, out var r) || r.Link is not { } l ? "none" : l.Relayed ? "relay" : "direct";
+
+        public IReadOnlyList<LanGame> LanGames
+        {
+            get
+            {
+                var cutoff = Environment.TickCount64 - 4_000;
+                return lanGames.Values.Where(g => g.SeenAt >= cutoff).OrderBy(g => g.HostName).ToList();
+            }
+        }
+
+        // ---------------------------------------------------------------- lifecycle
+
+        /// <summary>Opens the socket. Hosting tries the well-known port first so LAN search and direct join work.</summary>
+        private bool Open(int firstPort)
+        {
+            if (net != null)
+            {
+                return true;
+            }
+
+            for (var i = 0; i < 16; i++)
+            {
+                var candidate = new NetManager(listener)
+                {
+                    UnconnectedMessagesEnabled = true,
+                    BroadcastReceiveEnabled = true,
+                    NatPunchEnabled = true,
+                    IPv6Enabled = false,
+                    EnableStatistics = true,
+                    UpdateTime = 5,
+                    DisconnectTimeout = timings.LinkTimeoutMs,
+                    ReconnectDelay = 300,
+                    MaxConnectAttempts = 8,
+                };
+
+                if (candidate.Start(firstPort == 0 ? 0 : firstPort + i))
+                {
+                    candidate.NatPunchModule.Init(nat);
+                    net = candidate;
+                    return true;
+                }
+            }
+
+            Fail("Could not open a network port.");
+            return false;
+        }
+
+        /// <summary><paramref name="server"/> may be empty: LAN and direct join only, no room code.</summary>
+        public bool Host(string name, byte[] welcomePayload, int port = DefaultPort, string server = "", int serverPort = RelayServer.DefaultPort)
+        {
+            Stop();
+            if (!Open(port))
+            {
+                return false;
+            }
+
+            IsHost = true;
+            LocalId = HostId;
+            LocalName = CleanName(name);
+            welcome = welcomePayload;
+            SetServer(server, serverPort);
+            SetState(SessionState.Connected);
+            log($"hosting on UDP {Port}{(server.Length > 0 ? $", asking {server}:{serverPort} for a room code" : ", no server configured")}");
+            return true;
+        }
+
+        public void SetWelcome(byte[] payload) => welcome = payload;
+
+        public bool Join(string name, string host, int port)
+        {
+            if (!BeginJoin(name))
+            {
+                return false;
+            }
+
+            directHost = host;
+            directPort = port;
+            return true;
+        }
+
+        public bool JoinRoom(string name, string code, string server, int serverPort)
+        {
+            if (!BeginJoin(name))
+            {
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(server))
+            {
+                Fail("Room codes need a server. Join by IP address, or set ServerAddress in the config.");
+                return false;
+            }
+
+            RoomCode = code.Trim().ToUpperInvariant();
+            SetServer(server, serverPort);
+            return true;
+        }
+
+        private bool BeginJoin(string name)
+        {
+            Stop();
+            if (!Open(0))
+            {
+                return false;
+            }
+
+            IsHost = false;
+            LocalName = CleanName(name);
+            resumeToken = 0;
+            connectDeadline = Now + timings.ConnectTimeoutMs;
+            SetState(SessionState.Connecting);
+            return true;
+        }
+
+        private void SetServer(string host, int port)
+        {
+            serverHost = host.Trim();
+            serverPort = port;
+            nextServerTryAt = 0;
+            ServerStatus = serverHost.Length == 0 ? "No server configured" : "Connecting to the server...";
+        }
+
+        /// <summary>Leaves politely, so the others do not wait out the grace window.</summary>
+        public void Stop(string reason = "left the game")
+        {
+            if (net != null)
+            {
+                foreach (var remote in remotes.Values)
+                {
+                    if (remote.Link is { } link)
+                    {
+                        SendControl(link, FrameKind.Bye, w => w.Put(reason));
+                    }
+                }
+
+                // Said twice on purpose: the frame reaches relayed peers, the disconnect data covers a lost frame.
+                var goodbye = new NetDataWriter();
+                goodbye.Put(reason);
+                net.DisconnectAll(goodbye.Data, 0, goodbye.Length);
+                if (!remotes.IsEmpty)
+                {
+                    Thread.Sleep(30); // LiteNetLib sends on its own thread
+                }
+
+                net.Stop();
+                net = null;
+            }
+
+            remotes.Clear();
+            idByLink.Clear();
+            awaitingHello.Clear();
+            lanGames.Clear();
+            server = null;
+            relayReady = helloOnRelay = false;
+            directPeer = null;
+            lookup = null;
+            serverHost = roomSecret = directHost = "";
+            RoomCode = Error = ServerStatus = "";
+            nextId = HostId + 1;
+            LocalId = 0;
+            IsHost = Locked = false;
+            nextTryAt = 0;
+            SetState(SessionState.Idle);
+        }
+
+        public void Dispose() => Stop();
+
+        /// <summary>Host only.</summary>
+        public void Kick(uint id, string reason)
+        {
+            if (!remotes.TryGetValue(id, out var remote))
+            {
+                return;
+            }
+
+            if (remote.Link is { } link)
+            {
+                SendControl(link, FrameKind.Refuse, w => w.Put(reason));
+            }
+
+            Drop(remote, reason);
+        }
+
+        // ---------------------------------------------------------------- sending
+
+        /// <summary>Safe from any thread. Reliable messages survive a reconnect; unreliable ones are skipped while suspended.</summary>
+        public void Send(uint id, ReadOnlySpan<byte> payload, bool reliable)
+        {
+            if (!remotes.TryGetValue(id, out var remote))
+            {
+                return;
+            }
+
+            lock (remote.Gate)
+            {
+                if (reliable)
+                {
+                    var frame = remote.Channel.Wrap(payload);
+                    if (remote.Link is { } link)
+                    {
+                        SendFrame(link, frame, DeliveryMethod.ReliableOrdered);
+                    }
+                }
+                else if (remote.Link is { } link)
+                {
+                    var frame = new byte[payload.Length + 1];
+                    frame[0] = (byte)FrameKind.Unreliable;
+                    payload.CopyTo(frame.AsSpan(1));
+                    SendFrame(link, frame, DeliveryMethod.Unreliable);
+                }
+            }
+        }
+
+        private static void SendFrame(Link link, byte[] frame, DeliveryMethod method)
+        {
+            var writer = new NetDataWriter(false, frame.Length + 5);
+            if (link.Relayed)
+            {
+                writer.Put((byte)RelayOp.Data);
+                writer.Put(link.Slot);
+            }
+
+            writer.Put(frame);
+
+            // Unreliable cannot fragment; a big snapshot goes reliable rather than being thrown away.
+            if (method == DeliveryMethod.Unreliable && writer.Length + 5 > link.Peer.GetMaxSinglePacketSize(method))
+            {
+                method = DeliveryMethod.ReliableUnordered;
+            }
+
+            link.Peer.Send(writer, method);
+        }
+
+        private static void SendControl(Link link, FrameKind kind, Action<NetDataWriter> body, DeliveryMethod method = DeliveryMethod.ReliableOrdered)
+        {
+            var writer = new NetDataWriter();
+            writer.Put((byte)kind);
+            body(writer);
+            SendFrame(link, writer.CopyData(), method);
+        }
+
+        // ---------------------------------------------------------------- polling
+
+        private static long Now => Environment.TickCount64;
+
+        public void Poll()
+        {
+            var current = net;
+            if (current == null)
+            {
+                return;
+            }
+
+            current.PollEvents();
+            current.NatPunchModule.PollEvents();
+
+            // A handler may have stopped the session.
+            if (net == null)
+            {
+                return;
+            }
+
+            FinishLookup();
+            KeepServer();
+            if (IsHost)
+            {
+                PollHost();
+            }
+            else if (State is SessionState.Connecting or SessionState.Reconnecting)
+            {
+                PollConnecting();
+            }
+
+            foreach (var remote in remotes.Values)
+            {
+                Maintain(remote);
+            }
+        }
+
+        private void PollHost()
+        {
+            foreach (var (link, since) in awaitingHello.ToList())
+            {
+                if (Now - since > timings.HelloTimeoutMs)
+                {
+                    awaitingHello.Remove(link);
+                    if (!link.Relayed)
+                    {
+                        link.Peer.Disconnect();
+                    }
+                }
+            }
+
+            foreach (var remote in remotes.Values.ToList())
+            {
+                if (remote.Link == null && Now - remote.SuspendedAt > timings.ReconnectGraceMs)
+                {
+                    Drop(remote, "lost connection");
+                }
+                else if (remote.Channel.Overflowed)
+                {
+                    Drop(remote, "fell too far behind");
+                }
+            }
+        }
+
+        private void PollConnecting()
+        {
+            if (Now > connectDeadline)
+            {
+                Fail(State == SessionState.Reconnecting
+                    ? "Lost connection to the host."
+                    : Error.Length > 0 ? Error : directHost.Length > 0
+                        ? $"No answer from {directHost}:{directPort}."
+                        : ServerStatus.Length > 0 && server == null ? ServerStatus : "Could not reach the host.");
+                return;
+            }
+
+            if (directHost.Length > 0)
+            {
+                if (directPeer == null && lookup == null && Now >= nextTryAt)
+                {
+                    nextTryAt = Now + timings.RetryMs;
+                    Lookup(directHost, isServer: false);
+                }
+            }
+            else if (relayReady && server != null && directPeer == null && Now >= relayAllowedAt)
+            {
+                // No direct route: talk through the server.
+                relayAllowedAt = long.MaxValue;
+                helloOnRelay = true;
+                log("no direct route to the host, using the relay");
+                SendHello(new Link(server, 0, true));
+            }
+        }
+
+        private void Maintain(Remote remote)
+        {
+            if (remote.Link is not { } link)
+            {
+                return;
+            }
+
+            if (Now - remote.LastAckAt >= timings.AckMs && remote.Channel.LastReceived != remote.Channel.LastAckSent)
+            {
+                remote.LastAckAt = Now;
+                remote.Channel.MarkAckSent();
+                SendControl(link, FrameKind.Ack, w => w.Put(remote.Channel.LastReceived));
+            }
+
+            if (Now - remote.LastPingAt >= timings.PingMs)
+            {
+                remote.LastPingAt = Now;
+                SendControl(link, FrameKind.Ping, w => w.Put(Now), DeliveryMethod.Unreliable);
+            }
+        }
+
+        // ---------------------------------------------------------------- name lookup (never on the calling thread)
+
+        private void Lookup(string host, bool isServer)
+        {
+            lookupIsServer = isServer;
+            lookup = Task.Run(() =>
+            {
+                try
+                {
+                    if (IPAddress.TryParse(host, out var literal))
+                    {
+                        return literal;
+                    }
+
+                    return Dns.GetHostAddresses(host).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork);
+                }
+                catch (SocketException)
+                {
+                    return null;
+                }
+            });
+        }
+
+        private void FinishLookup()
+        {
+            if (lookup is not { IsCompleted: true })
+            {
+                return;
+            }
+
+            var address = lookup.Status == TaskStatus.RanToCompletion ? lookup.Result : null;
+            lookup = null;
+
+            if (address == null)
+            {
+                var name = lookupIsServer ? serverHost : directHost;
+                if (lookupIsServer)
+                {
+                    ServerStatus = $"Server name not found: {name}";
+                }
+                else
+                {
+                    Error = $"Address not found: {name}";
+                }
+
+                return;
+            }
+
+            if (lookupIsServer)
+            {
+                var writer = new NetDataWriter();
+                writer.Put(RelayServer.ConnectMagic);
+                writer.Put(RoomCode);
+                writer.Put(roomSecret);
+                writer.Put(IsHost);
+                server = net!.Connect(new IPEndPoint(address, serverPort), writer);
+            }
+            else
+            {
+                directPeer = net!.Connect(new IPEndPoint(address, directPort), PeerKey());
+            }
+        }
+
+        private static NetDataWriter PeerKey()
+        {
+            var writer = new NetDataWriter();
+            writer.Put(PeerMagic);
+            return writer;
+        }
+
+        /// <summary>Host: keep the room alive for the whole session. Client: only until a direct link exists.</summary>
+        private void KeepServer()
+        {
+            if (serverHost.Length == 0 || server != null || lookup != null || Now < nextServerTryAt)
+            {
+                return;
+            }
+
+            if (!IsHost && State is not (SessionState.Connecting or SessionState.Reconnecting))
+            {
+                return;
+            }
+
+            nextServerTryAt = Now + timings.RetryMs;
+            Lookup(serverHost, isServer: true);
+        }
+
+        // ---------------------------------------------------------------- LiteNetLib events
+
+        private void OnConnectionRequest(ConnectionRequest request)
+        {
+            var known = false;
+            try
+            {
+                known = IsHost && request.Data.GetString(16) == PeerMagic;
+            }
+            catch (Exception)
+            {
+                // Untrusted bytes.
+            }
+
+            if (known && awaitingHello.Count < 32)
+            {
+                request.Accept();
+            }
+            else
+            {
+                request.RejectForce();
+            }
+        }
+
+        private void OnPeerConnected(NetPeer peer)
+        {
+            if (ReferenceEquals(peer, server))
+            {
+                return; // the server speaks first
+            }
+
+            var link = new Link(peer, 0, false);
+            if (IsHost)
+            {
+                awaitingHello[link] = Now;
+                return;
+            }
+
+            // Both the LAN and the public address of a punched host can answer; the first one wins.
+            if (helloOnRelay || State is not (SessionState.Connecting or SessionState.Reconnecting) || (directPeer != null && !ReferenceEquals(directPeer, peer)))
+            {
+                peer.Disconnect();
+                return;
+            }
+
+            directPeer = peer;
+            SendHello(link);
+        }
+
+        private void OnNatSuccess(IPEndPoint target, NatAddressType type, string token)
+        {
+            // Only the client dials; the host's half of the punch just opened its NAT.
+            if (!IsHost && !RelayOnly && !helloOnRelay && directPeer == null && State is SessionState.Connecting or SessionState.Reconnecting)
+            {
+                net!.Connect(target, PeerKey());
+            }
+        }
+
+        private void OnPeerDisconnected(NetPeer peer, DisconnectInfo info)
+        {
+            if (ReferenceEquals(peer, server))
+            {
+                OnServerLost(info);
+                return;
+            }
+
+            if (ReferenceEquals(peer, directPeer))
+            {
+                directPeer = null;
+            }
+
+            var link = new Link(peer, 0, false);
+            if (info.Reason == DisconnectReason.RemoteConnectionClose
+                && info.AdditionalData is { AvailableBytes: > 0 } goodbye
+                && idByLink.TryGetValue(link, out var id)
+                && remotes.TryGetValue(id, out var remote))
+            {
+                Leave(remote, goodbye.GetString(200));
+                return;
+            }
+
+            LinkLost(link, info.Reason.ToString());
+        }
+
+        private void OnServerLost(DisconnectInfo info)
+        {
+            var reason = "";
+            if (info.Reason == DisconnectReason.ConnectionRejected && info.AdditionalData is { AvailableBytes: > 0 } data)
+            {
+                reason = data.GetString(200);
+            }
+
+            var lost = server!;
+            server = null;
+            relayReady = false;
+            nextServerTryAt = Now + timings.RetryMs;
+
+            foreach (var link in idByLink.Keys.Where(l => ReferenceEquals(l.Peer, lost)).ToList())
+            {
+                LinkLost(link, "relay lost");
+            }
+
+            foreach (var link in awaitingHello.Keys.Where(l => ReferenceEquals(l.Peer, lost)).ToList())
+            {
+                awaitingHello.Remove(link);
+            }
+
+            if (IsHost)
+            {
+                ServerStatus = reason.Length > 0 ? reason : $"No answer from {serverHost}:{serverPort}";
+                return;
+            }
+
+            if (State is SessionState.Connecting or SessionState.Reconnecting)
+            {
+                ServerStatus = reason.Length > 0 ? reason : $"No answer from the server at {serverHost}:{serverPort}";
+
+                // While reconnecting the host may simply not be back yet; on a first join the answer is final.
+                if (reason.Length > 0 && State == SessionState.Connecting)
+                {
+                    Fail(reason);
+                }
+            }
+        }
+
+        private void OnReceive(NetPeer peer, NetPacketReader reader, byte channel, DeliveryMethod method)
+        {
+            try
+            {
+                var data = reader.GetRemainingBytesSegment();
+                if (ReferenceEquals(peer, server))
+                {
+                    OnServerFrame(peer, data);
+                }
+                else
+                {
+                    OnFrame(new Link(peer, 0, false), data);
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException or IndexOutOfRangeException or InvalidOperationException)
+            {
+                log($"discarded a malformed packet from {peer.Address}: {ex.Message}");
+            }
+        }
+
+        private void OnServerFrame(NetPeer peer, ArraySegment<byte> data)
+        {
+            var reader = new NetDataReader(data.Array, data.Offset, data.Offset + data.Count);
+            switch ((RelayOp)reader.GetByte())
+            {
+                case RelayOp.Ready when IsHost:
+                    RoomCode = reader.GetString(16);
+                    roomSecret = reader.GetString(64);
+                    ServerStatus = "";
+                    relayReady = true;
+                    log($"room code {RoomCode}");
+                    StateChanged?.Invoke();
+                    break;
+
+                case RelayOp.Ready:
+                    reader.GetUInt();
+                    relayReady = true;
+                    helloOnRelay = false;
+                    relayAllowedAt = Now + (RelayOnly ? 0 : timings.DirectHeadStartMs);
+                    Punch(reader.GetString(64));
+                    break;
+
+                case RelayOp.ClientArrived when IsHost:
+                    reader.GetUInt();
+                    Punch(reader.GetString(64));
+                    break;
+
+                case RelayOp.ClientLeft when IsHost:
+                    LinkLost(new Link(peer, reader.GetUInt(), true), "relay link closed");
+                    break;
+
+                case RelayOp.HostLeft when !IsHost:
+                    LinkLost(new Link(peer, 0, true), "host left the relay");
+                    break;
+
+                case RelayOp.Data:
+                    var slot = reader.GetUInt();
+                    OnFrame(new Link(peer, slot, true), data.Slice(5));
+                    break;
+            }
+        }
+
+        private void Punch(string token)
+        {
+            if (!RelayOnly && server != null)
+            {
+                net!.NatPunchModule.SendNatIntroduceRequest(new IPEndPoint(server.Address, serverPort), token);
+            }
+        }
+
+        // ---------------------------------------------------------------- frames
+
+        private void OnFrame(Link link, ArraySegment<byte> data)
+        {
+            if (data.Count == 0)
+            {
+                return;
+            }
+
+            var kind = (FrameKind)data[0];
+            var body = data.Slice(1);
+
+            if (idByLink.TryGetValue(link, out var id) && remotes.TryGetValue(id, out var remote))
+            {
+                OnPeerFrame(remote, link, kind, body);
+                return;
+            }
+
+            var reader = new NetDataReader(body.Array, body.Offset, body.Offset + body.Count);
+            if (IsHost && kind == FrameKind.Hello)
+            {
+                awaitingHello.Remove(link);
+                OnHello(link, reader);
+            }
+            else if (!IsHost && kind == FrameKind.Welcome)
+            {
+                OnWelcome(link, reader);
+            }
+            else if (!IsHost && kind == FrameKind.Refuse)
+            {
+                Fail(reader.GetString(200));
+            }
+        }
+
+        private void OnPeerFrame(Remote remote, Link link, FrameKind kind, ArraySegment<byte> body)
+        {
+            switch (kind)
+            {
+                case FrameKind.Unreliable:
+                    Received?.Invoke(remote.Id, body);
+                    break;
+
+                case FrameKind.Reliable:
+                    if (remote.Channel.Accept(BitConverter.ToUInt32(body.AsSpan(0, 4)), out var gap))
+                    {
+                        Received?.Invoke(remote.Id, body.Slice(4));
+                    }
+                    else if (gap)
+                    {
+                        log($"{remote.Name}: reliable stream has a hole, restarting the link");
+                        CloseLink(link);
+                        LinkLost(link, "stream gap");
+                    }
+
+                    break;
+
+                case FrameKind.Ack:
+                    lock (remote.Gate)
+                    {
+                        remote.Channel.OnAck(BitConverter.ToUInt32(body.AsSpan(0, 4)));
+                    }
+
+                    break;
+
+                case FrameKind.Ping:
+                    var stamp = BitConverter.ToInt64(body.AsSpan(0, 8));
+                    SendControl(link, FrameKind.Pong, w => w.Put(stamp), DeliveryMethod.Unreliable);
+                    break;
+
+                case FrameKind.Pong:
+                    var sample = (int)Math.Clamp(Now - BitConverter.ToInt64(body.AsSpan(0, 8)), 0, 60_000);
+                    remote.RttMs = remote.RttMs < 0 ? sample : (remote.RttMs * 3 + sample) / 4;
+                    break;
+
+                case FrameKind.Bye:
+                case FrameKind.Refuse:
+                    var why = new NetDataReader(body.Array, body.Offset, body.Offset + body.Count).GetString(200);
+                    if (kind == FrameKind.Bye)
+                    {
+                        Leave(remote, why);
+                    }
+                    else if (!IsHost)
+                    {
+                        Fail(why);
+                    }
+
+                    break;
+            }
+        }
+
+        private void SendHello(Link link)
+        {
+            var lastReceived = remotes.TryGetValue(HostId, out var host) ? host.Channel.LastReceived : 0u;
+            SendControl(link, FrameKind.Hello, w =>
+            {
+                w.Put(Protocol.Version);
+                w.Put(LocalName);
+                w.Put(resumeToken);
+                w.Put(lastReceived);
+            });
+        }
+
+        private void OnHello(Link link, NetDataReader reader)
+        {
+            var version = reader.GetInt();
+            if (version != Protocol.Version)
+            {
+                Refuse(link, $"Different TeamBonk versions: the host has protocol {Protocol.Version}, you have {version}. Everyone needs the same version.");
+                return;
+            }
+
+            var name = CleanName(reader.GetString(200));
+            var token = reader.GetULong();
+            var lastReceived = reader.GetUInt();
+
+            if (token != 0)
+            {
+                var back = remotes.Values.FirstOrDefault(r => r.Token == token);
+                if (back == null)
+                {
+                    Refuse(link, "Your place in the game has expired.");
+                    return;
+                }
+
+                Resume(back, link, lastReceived);
+                return;
+            }
+
+            if (Locked)
+            {
+                Refuse(link, "That run has already started.");
+                return;
+            }
+
+            if (remotes.Count + 1 >= MaxPlayers)
+            {
+                Refuse(link, "That lobby is full.");
+                return;
+            }
+
+            var remote = new Remote
+            {
+                Id = nextId++,
+                Name = UniqueName(name),
+                Token = BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)) | 1,
+                Link = link,
+            };
+            remotes[remote.Id] = remote;
+            idByLink[link] = remote.Id;
+            SendWelcome(remote, link, resumed: false);
+            log($"{remote.Name} joined as {remote.Id} ({(link.Relayed ? "relay" : "direct")})");
+            PeerJoined?.Invoke(remote.Id, remote.Name);
+        }
+
+        private void Resume(Remote remote, Link link, uint lastReceived)
+        {
+            // Under the gate: nothing may slip onto the new link ahead of the replay.
+            lock (remote.Gate)
+            {
+                if (remote.Link is { } old)
+                {
+                    idByLink.Remove(old);
+                    CloseLink(old);
+                }
+
+                remote.Channel.OnAck(lastReceived);
+                idByLink[link] = remote.Id;
+                SendWelcome(remote, link, resumed: true);
+                Replay(remote, link);
+                remote.Link = link;
+            }
+
+            log($"{remote.Name} is back ({(link.Relayed ? "relay" : "direct")})");
+            PeerSuspended?.Invoke(remote.Id, false);
+        }
+
+        private static void Replay(Remote remote, Link link)
+        {
+            foreach (var frame in remote.Channel.Unacknowledged())
+            {
+                SendFrame(link, frame, DeliveryMethod.ReliableOrdered);
+            }
+        }
+
+        private void SendWelcome(Remote remote, Link link, bool resumed) =>
+            SendControl(link, FrameKind.Welcome, w =>
+            {
+                w.Put(remote.Id);
+                w.Put(remote.Token);
+                w.Put(LocalName);
+                w.Put(remote.Name);
+                w.Put(resumed);
+                w.Put(remote.Channel.LastReceived);
+                w.PutBytesWithLength(welcome);
+            });
+
+        private void OnWelcome(Link link, NetDataReader reader)
+        {
+            if (State is not (SessionState.Connecting or SessionState.Reconnecting))
+            {
+                return;
+            }
+
+            var id = reader.GetUInt();
+            var token = reader.GetULong();
+            var hostName = CleanName(reader.GetString(200));
+            var ownName = CleanName(reader.GetString(200));
+            var resumed = reader.GetBool();
+            var lastReceived = reader.GetUInt();
+            var payload = reader.GetBytesWithLength();
+
+            if (!remotes.TryGetValue(HostId, out var host))
+            {
+                host = new Remote { Id = HostId, Name = hostName };
+                remotes[HostId] = host;
+            }
+
+            lock (host.Gate)
+            {
+                LocalId = id;
+                LocalName = ownName;
+                resumeToken = token;
+                idByLink[link] = HostId;
+                if (resumed)
+                {
+                    host.Channel.OnAck(lastReceived);
+                    Replay(host, link);
+                }
+
+                host.Link = link;
+            }
+
+            // The server was only needed to find a direct route.
+            if (!link.Relayed && server != null)
+            {
+                var finished = server;
+                server = null;
+                relayReady = false;
+                finished.Disconnect();
+            }
+
+            Error = "";
+            log($"{(resumed ? "back in" : "joined")} {hostName}'s game as {id} ({(link.Relayed ? "relay" : "direct")})");
+
+            if (!resumed)
+            {
+                Welcomed?.Invoke(payload);
+            }
+
+            SetState(SessionState.Connected);
+        }
+
+        private void Refuse(Link link, string reason)
+        {
+            log($"refused a player: {reason}");
+            SendControl(link, FrameKind.Refuse, w => w.Put(reason));
+            awaitingHello[link] = Now; // the usual timeout closes it once the reason has been delivered
+        }
+
+        // ---------------------------------------------------------------- losing people
+
+        private void LinkLost(Link link, string why)
+        {
+            awaitingHello.Remove(link);
+            if (!idByLink.Remove(link, out var id) || !remotes.TryGetValue(id, out var remote))
+            {
+                return;
+            }
+
+            lock (remote.Gate)
+            {
+                remote.Link = null;
+                remote.RttMs = -1;
+            }
+
+            remote.SuspendedAt = Now;
+
+            if (IsHost)
+            {
+                log($"{remote.Name} lost connection ({why}), holding their place for {timings.ReconnectGraceMs / 1000}s");
+                PeerSuspended?.Invoke(id, true);
+                return;
+            }
+
+            log($"lost the host ({why}), reconnecting");
+            connectDeadline = Now + timings.ReconnectGraceMs;
+            nextTryAt = 0;
+            nextServerTryAt = 0;
+
+            // A fresh server connection yields a fresh slot and NAT token.
+            if (directHost.Length == 0 && server != null)
+            {
+                var stale = server;
+                server = null;
+                relayReady = false;
+                stale.Disconnect();
+            }
+
+            SetState(SessionState.Reconnecting);
+        }
+
+        private void Leave(Remote remote, string reason)
+        {
+            if (IsHost)
+            {
+                Drop(remote, reason);
+            }
+            else
+            {
+                Fail("The host closed the game.");
+            }
+        }
+
+        private static void CloseLink(Link link)
+        {
+            if (!link.Relayed)
+            {
+                link.Peer.Disconnect();
+            }
+        }
+
+        private void Drop(Remote remote, string reason)
+        {
+            if (!remotes.TryRemove(remote.Id, out _))
+            {
+                return;
+            }
+
+            if (remote.Link is { } link)
+            {
+                idByLink.Remove(link);
+                awaitingHello[link] = Now;
+            }
+
+            log($"{remote.Name} is gone: {reason}");
+            PeerLeft?.Invoke(remote.Id, reason);
+        }
+
+        private void Fail(string reason)
+        {
+            log($"session failed: {reason}");
+            Stop();
+            Error = reason;
+            SetState(SessionState.Failed);
+        }
+
+        private void SetState(SessionState next)
+        {
+            if (State != next)
+            {
+                State = next;
+                StateChanged?.Invoke();
+            }
+        }
+
+        // ---------------------------------------------------------------- LAN search
+
+        /// <summary>Call every second or so while the join screen is open. Results arrive in <see cref="LanGames"/>.</summary>
+        public void SearchLan(int basePort = DefaultPort)
+        {
+            if (!Open(0))
+            {
+                return;
+            }
+
+            var writer = new NetDataWriter();
+            writer.Put(LanAsk);
+            for (var i = 0; i < LanPortSpan; i++)
+            {
+                net!.SendBroadcast(writer, basePort + i);
+            }
+        }
+
+        private void OnUnconnected(IPEndPoint from, NetPacketReader reader, UnconnectedMessageType type)
+        {
+            try
+            {
+                var tag = reader.GetString(16);
+                if (tag == LanAsk && IsHost)
+                {
+                    var writer = new NetDataWriter();
+                    writer.Put(LanHere);
+                    writer.Put(Protocol.Version);
+                    writer.Put(LocalName);
+                    writer.Put(remotes.Count + 1);
+                    writer.Put(MaxPlayers);
+                    writer.Put(Locked);
+                    net!.SendUnconnectedMessage(writer, from);
+                }
+                else if (tag == LanHere && !IsHost && lanGames.Count < 64)
+                {
+                    var version = reader.GetInt();
+                    var name = CleanName(reader.GetString(200));
+                    var players = reader.GetInt();
+                    var max = reader.GetInt();
+                    var locked = reader.GetBool();
+                    var key = $"{from.Address}:{from.Port}";
+                    lanGames[key] = new LanGame(from.Address.ToString(), from.Port, name, players, max, !locked && players < max, version == Protocol.Version)
+                    {
+                        SeenAt = Now,
+                    };
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException or IndexOutOfRangeException or InvalidOperationException)
+            {
+                // Anyone can send us a datagram.
+            }
+        }
+
+        // ---------------------------------------------------------------- names
+
+        /// <summary>Names are drawn as rich text, so markup and control characters go.</summary>
+        public static string CleanName(string? name)
+        {
+            var clean = new string((name ?? "").Where(c => !char.IsControl(c) && c != '<' && c != '>').ToArray()).Trim();
+            if (clean.Length > MaxNameLength)
+            {
+                clean = clean[..MaxNameLength].Trim();
+            }
+
+            return clean.Length == 0 ? "Player" : clean;
+        }
+
+        private string UniqueName(string name)
+        {
+            var taken = remotes.Values.Select(r => r.Name).Append(LocalName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var candidate = name;
+            for (var i = 2; taken.Contains(candidate); i++)
+            {
+                candidate = $"{name} {i}";
+            }
+
+            return candidate;
+        }
+
+        /// <summary>Splits "host", "host:port" into its parts. False for something that is not an address, such as a room code.</summary>
+        public static bool TryParseAddress(string text, out string host, out int port)
+        {
+            host = text.Trim();
+            port = DefaultPort;
+            var colon = host.LastIndexOf(':');
+            if (colon >= 0)
+            {
+                if (!int.TryParse(host[(colon + 1)..], out port) || port is < 1 or > 65535)
+                {
+                    return false;
+                }
+
+                host = host[..colon];
+            }
+
+            return host.Length > 0 && (colon >= 0 || host.Contains('.') || host.Equals("localhost", StringComparison.OrdinalIgnoreCase));
+        }
+    }
+}

@@ -1,6 +1,6 @@
 using MemoryPack;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     /// <summary>
     /// Replaces <see cref="ClientInGameReady"/> (tag 1). Carries <see cref="ConnectionId"/>: the relay path has no trusted sender identity.

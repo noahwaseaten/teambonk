@@ -1,7 +1,7 @@
 using HarmonyLib;
-using OmniBonk.Helpers;
+using TeamBonk.Helpers;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     /// <summary>No netplay guard: local label only. Both patched: <c>Start</c> sets the text without calling <c>Refresh</c>.</summary>
     [HarmonyPatch(typeof(VersionNumber))]

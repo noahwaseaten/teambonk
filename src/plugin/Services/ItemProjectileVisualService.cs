@@ -2,15 +2,15 @@ using Assets.Scripts.Inventory__Items__Pickups.Items.ItemProjectiles;
 using Assets.Scripts.Objects.Pooling;
 using Assets.Scripts.Utility;
 using BepInEx.Logging;
-using OmniBonk.Common.Messages.GameNetworkMessages;
-using OmniBonk.Extensions;
-using OmniBonk.Helpers;
+using TeamBonk.Common.Messages.GameNetworkMessages;
+using TeamBonk.Extensions;
+using TeamBonk.Helpers;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     /// <summary>
     /// Draws other machines' item projectiles; each item runs on one machine only. Copies are damage-free

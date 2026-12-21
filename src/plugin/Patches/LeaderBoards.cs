@@ -1,7 +1,7 @@
 ﻿using Assets.Scripts.Steam;
 using HarmonyLib;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     /// <summary>
     /// <b>Unconditional</b> (no netplay guard on purpose): a modded score risks a ban, even in singleplayer.
@@ -14,7 +14,7 @@ namespace OmniBonk.Patches
         [HarmonyPatch(nameof(Leaderboards.UploadScore))]
         public static bool UploadScore_Prefix()
         {
-            Plugin.Log.LogInfo("Blocking leaderboard upload (OmniBonk is installed)");
+            Plugin.Log.LogInfo("Blocking leaderboard upload (TeamBonk is installed)");
             return false;
         }
     }

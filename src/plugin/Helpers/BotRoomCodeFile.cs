@@ -3,7 +3,7 @@
 using System;
 using System.IO;
 
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>
     /// Passes the host's room code to a test bot on the same PC via a temp file. Written regardless of
@@ -14,7 +14,7 @@ namespace OmniBonk.Helpers
         private static bool loggedFailure;
 
         internal static string Path { get; } =
-            System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OmniBonk-bot-roomcode.txt");
+            System.IO.Path.Combine(System.IO.Path.GetTempPath(), "TeamBonk-bot-roomcode.txt");
 
         internal static void Write(string roomCode)
         {

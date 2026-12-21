@@ -1,9 +1,9 @@
 ﻿using Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles;
-using OmniBonk.Common.Models;
-using OmniBonk.Helpers;
+using TeamBonk.Common.Models;
+using TeamBonk.Helpers;
 using UnityEngine;
 
-namespace OmniBonk.Extensions
+namespace TeamBonk.Extensions
 {
     public static class ProjectileBaseExtensions
     {

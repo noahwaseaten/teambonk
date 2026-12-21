@@ -1,6 +1,6 @@
 ﻿using MemoryPack;
 
-namespace OmniBonk.Common.Messages
+namespace TeamBonk.Common.Messages
 {
     [MemoryPackable]
     public partial class RetargetedEnemies : IGameNetworkMessage

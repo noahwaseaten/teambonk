@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>OB-66 (Debug only): describes the first received copy per weapon and its first snapshots. Main thread only.</summary>
     internal static class ReceivedProjectileDiagnostics

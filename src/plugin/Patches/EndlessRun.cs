@@ -1,10 +1,10 @@
 using Assets.Scripts.Managers;
 using HarmonyLib;
-using OmniBonk.Helpers;
-using OmniBonk.Services;
+using TeamBonk.Helpers;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     /// <summary>
     /// Gated on "initialized", not "started": the session is already <c>LoadingNextLevel</c> here.

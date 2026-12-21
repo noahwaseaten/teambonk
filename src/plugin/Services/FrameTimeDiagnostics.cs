@@ -1,9 +1,9 @@
 using Assets.Scripts.Utility;
-using OmniBonk.Configuration;
+using TeamBonk.Configuration;
 using System;
 using UnityEngine;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     /// <summary>Lows, worst frame and hitches, since averages hide stutter. Measures game and mod together.</summary>
     internal static class FrameTimeDiagnostics

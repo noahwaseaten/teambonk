@@ -1,14 +1,14 @@
 using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Inventory__Items__Pickups.Weapons;
 using Assets.Scripts.Objects.Pooling;
-using OmniBonk.Common.Messages.GameNetworkMessages;
-using OmniBonk.Services;
+using TeamBonk.Common.Messages.GameNetworkMessages;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>Wire values of <see cref="ItemVisualEntry.Kind"/>. Append only.</summary>
     internal enum ItemVisualKind : byte

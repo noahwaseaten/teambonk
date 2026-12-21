@@ -1,9 +1,9 @@
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine.EventSystems;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     /// <summary>
     /// <c>Update</c> (VA 0x180393840) dereferences a null <c>EventSystem.current</c> every frame in netplay; prefix-false only then.

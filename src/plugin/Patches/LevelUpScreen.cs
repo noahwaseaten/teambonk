@@ -1,11 +1,11 @@
 ﻿using Assets.Scripts.Utility;
 using HarmonyLib;
-using OmniBonk.Helpers;
+using TeamBonk.Helpers;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections;
 using UnityEngine;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     //TODO: Refacto with ChestWindowUiPatch and EncounterUiPatch
     [HarmonyPatch(typeof(LevelupScreen))]

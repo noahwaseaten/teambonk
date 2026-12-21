@@ -1,8 +1,8 @@
-using OmniBonk.Scripts.Modal;
-using OmniBonk.Services;
+using TeamBonk.Scripts.Modal;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Scripts.Button
+namespace TeamBonk.Scripts.Button
 {
     public class PlayTogetherButton : MyButtonNormal
     {

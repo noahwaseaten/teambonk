@@ -1,10 +1,10 @@
 ﻿using Assets.Scripts.Game.Combat.EnemySpecialAttacks;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using MonoMod.Utils;
 
-namespace OmniBonk.Patches.SpecialAttack
+namespace TeamBonk.Patches.SpecialAttack
 {
     [HarmonyPatch(typeof(EnemyProjectileMud))]
     internal static class EnemyProjectileMudPatches

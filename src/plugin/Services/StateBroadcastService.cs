@@ -1,14 +1,14 @@
-using OmniBonk.Common.Messages;
-using OmniBonk.Common.Messages.GameNetworkMessages;
-using OmniBonk.Common.Models;
-using OmniBonk.Extensions;
-using OmniBonk.Helpers;
+using TeamBonk.Common.Messages;
+using TeamBonk.Common.Messages.GameNetworkMessages;
+using TeamBonk.Common.Models;
+using TeamBonk.Extensions;
+using TeamBonk.Helpers;
 using MemoryPack;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     /// <summary>Per-tick streams, chunked to stay on unreliable datagrams. Tick rates live in <c>NetworkHandler</c>.</summary>
     public interface IStateBroadcastService

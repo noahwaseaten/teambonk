@@ -1,10 +1,10 @@
 using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Inventory.Stats;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.Enemies
+namespace TeamBonk.Patches.Enemies
 {
     [HarmonyPatch(typeof(EnemyStats))]
     internal static class EnemyStatsPatches

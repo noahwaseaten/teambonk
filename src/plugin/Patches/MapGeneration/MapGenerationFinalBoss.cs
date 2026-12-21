@@ -1,10 +1,10 @@
 ﻿using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 using static MapGenerationFinalBoss;
 
-namespace OmniBonk.Patches.MapGeneration
+namespace TeamBonk.Patches.MapGeneration
 {
     [HarmonyPatch(typeof(_GenerateMap_d__15))]
     internal static class MapGenerationFinalBossPatches

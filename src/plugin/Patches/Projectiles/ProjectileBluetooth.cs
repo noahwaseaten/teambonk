@@ -1,9 +1,9 @@
 using Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.Projectiles
+namespace TeamBonk.Patches.Projectiles
 {
     /// <summary>
     /// OB-59: <c>StepMovement</c> (0x1804E65D0) calls <c>HitTarget</c> (0x1804E6320), which damages, counts a bounce and picks the next target; a received

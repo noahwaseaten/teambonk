@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace OmniBonk.Scripts.Modal
+namespace TeamBonk.Scripts.Modal
 {
     internal class LoadingModal : ModalBase
     {

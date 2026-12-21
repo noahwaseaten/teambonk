@@ -2,7 +2,7 @@
 using System.Collections;
 using UnityEngine;
 
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     public class CoroutineRunner : MonoBehaviour
     {

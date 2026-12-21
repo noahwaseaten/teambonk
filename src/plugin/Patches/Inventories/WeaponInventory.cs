@@ -3,11 +3,11 @@ using Assets.Scripts.Managers;
 using Assets.Scripts.Inventory__Items__Pickups.Weapons;
 using HarmonyLib;
 using Il2CppSystem.Collections.Generic;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Linq;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     [HarmonyPatch(typeof(WeaponInventory))]
     public static class WeaponInventoryPatches

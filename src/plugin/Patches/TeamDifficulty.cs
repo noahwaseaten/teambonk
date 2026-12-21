@@ -5,10 +5,10 @@ using Assets.Scripts.Inventory.Stats;
 using Assets.Scripts.Inventory__Items__Pickups.Stats;
 using Assets.Scripts.Menu.Shop;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     /// <summary>OB-26: team mean Difficulty, scoped to nine decompiled readers (<c>EnemyStats.GetDamage</c> keeps the victim's).
     /// Hooked in <c>PlayerStatsNew.GetStat</c> (forwarded from VA 0x18042B6A0) to avoid a second trampoline.</summary>

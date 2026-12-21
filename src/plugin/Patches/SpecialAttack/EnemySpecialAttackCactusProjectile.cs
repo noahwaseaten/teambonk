@@ -1,8 +1,8 @@
 ﻿using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.SpecialAttack
+namespace TeamBonk.Patches.SpecialAttack
 {
     [HarmonyPatch(typeof(EnemySpecialAttackCactusProjectile))]
     internal static class EnemySpecialAttackCactusProjectilePatches

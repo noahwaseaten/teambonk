@@ -1,6 +1,6 @@
 ﻿using UnityEngine;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     /// <summary>Stack traces for the client's stackless NRE storm; empty frames mean native game code. Delete once attributed.</summary>
     internal static class UnityExceptionDiagnostics

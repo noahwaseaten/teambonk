@@ -4,10 +4,10 @@ using System.Linq;
 using Assets.Scripts._Data.MapsAndStages;
 using Assets.Scripts.Actors.Player;
 using Assets.Scripts.Inventory__Items__Pickups.Interactables;
-using OmniBonk.Configuration;
+using TeamBonk.Configuration;
 using UnityEngine;
 
-namespace OmniBonk.Scripts.Bot
+namespace TeamBonk.Scripts.Bot
 {
     /// <summary>Auto-host: uses the same paths as a player's clicks and keys, so the session replicates as by hand.</summary>
     public partial class BotController

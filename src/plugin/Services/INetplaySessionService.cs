@@ -1,6 +1,6 @@
 using System;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     public enum NetplayConnectState
     {

@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Linq;
 using System.Threading;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     /// <summary>
     /// OB-5: "pickup not found" is never-registered (a replication gap) or registered-then-removed (harmless). Deliberately not behind a config flag.

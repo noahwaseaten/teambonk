@@ -1,7 +1,7 @@
-﻿using OmniBonk.Common.Messages;
+﻿using TeamBonk.Common.Messages;
 using MemoryPack;
 
-namespace OmniBonk.Common.Models
+namespace TeamBonk.Common.Models
 {
     [MemoryPackable]
     public partial class Player

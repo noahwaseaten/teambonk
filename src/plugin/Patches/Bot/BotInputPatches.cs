@@ -1,12 +1,12 @@
 // Debug-only test tooling. See docs/netplay/05-local-testing.md.
 #if DEBUG
 using HarmonyLib;
-using OmniBonk.Configuration;
-using OmniBonk.Scripts.Bot;
-using OmniBonk.Services;
+using TeamBonk.Configuration;
+using TeamBonk.Scripts.Bot;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.Bot
+namespace TeamBonk.Patches.Bot
 {
     /// <summary><c>PlayerInput.MovementInput</c> is the only gameplay caller of <c>GetAxis</c> (VA 0x1804D4C30).</summary>
     [HarmonyPatch(typeof(MyInputManager))]

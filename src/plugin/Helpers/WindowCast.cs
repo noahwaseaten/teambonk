@@ -1,4 +1,4 @@
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>
     /// <c>as</c> alone tests the cached Il2CppInterop wrapper, often a plain <c>Window</c>; <c>GetComponent</c>

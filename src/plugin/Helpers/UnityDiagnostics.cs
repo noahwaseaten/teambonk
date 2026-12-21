@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>Re-enables Unity script stack traces; they appear only in Player.log, not LogOutput.log.</summary>
     public static class UnityDiagnostics

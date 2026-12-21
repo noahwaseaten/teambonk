@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace OmniBonk.Scripts.Snapshot
+namespace TeamBonk.Scripts.Snapshot
 {
     public class ProjectileInterpolator : MonoBehaviour
     {

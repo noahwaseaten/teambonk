@@ -1,12 +1,12 @@
 using Assets.Scripts.Actors.Enemies;
-using OmniBonk.Helpers;
-using OmniBonk.Services;
+using TeamBonk.Helpers;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Linq;
 using TMPro;
 using UnityEngine;
 
-namespace OmniBonk.Scripts
+namespace TeamBonk.Scripts
 {
     public class CameraState
     {

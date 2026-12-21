@@ -1,9 +1,9 @@
 ﻿using Assets.Scripts.Inventory__Items__Pickups.Items.ItemImplementations;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.Items
+namespace TeamBonk.Patches.Items
 {
     [HarmonyPatch(typeof(ItemGhost))]
     internal static class ItemGhostPatches

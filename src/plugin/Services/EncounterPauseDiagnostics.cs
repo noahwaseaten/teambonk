@@ -2,7 +2,7 @@
 using Assets.Scripts.Utility;
 using UnityEngine;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     /// <summary>OB-13. Edge-triggered so a one-frame unpause is not missed; off by default (per-frame interop).</summary>
     internal static class EncounterPauseDiagnostics

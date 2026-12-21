@@ -1,8 +1,8 @@
-﻿using OmniBonk.Configuration;
+﻿using TeamBonk.Configuration;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>OB-30: throttles far entities but does not hide renderers (the cutoff was visible).</summary>
     public class DistanceThrottler(float mediumDistanceUpdateInterval = Tunables.MEDIUM_DISTANCE_UPDATE_INTERVAL_SECONDS)

@@ -1,6 +1,6 @@
 ﻿using HarmonyLib;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     [HarmonyPatch(typeof(CharacterMenu))]
     internal static class CharacterMenuPatches

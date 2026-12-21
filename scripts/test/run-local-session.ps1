@@ -1,11 +1,11 @@
 ﻿<#
 .SYNOPSIS
-    Runs a hands-off OmniBonk session on this PC: an auto-host copy and one or two BotMode copies.
+    Runs a hands-off TeamBonk session on this PC: an auto-host copy and one or two BotMode copies.
 
 .DESCRIPTION
     Debug builds only (the bot and auto-host are compiled out of Release). The script:
       1. builds the plugin in Debug (skip with -NoBuild) and copies it into both installs,
-      2. backs up each copy's OmniBonk.cfg and BepInEx.cfg and writes the test settings,
+      2. backs up each copy's TeamBonk.cfg and BepInEx.cfg and writes the test settings,
       3. starts the local matchmaking server if nothing is listening on port 5000,
       4. launches both copies windowed, straight from their exe (no Steam needed:
          UseSteamTransport is off), host first,
@@ -111,11 +111,11 @@ foreach ($copy in Get-Copies) {
 # 1. Build and deploy.
 if (-not $NoBuild) {
     Write-Host "Building Debug..."
-    dotnet build (Join-Path $repo "src\plugin\OmniBonk.Plugin.csproj") -c Debug -nologo -v quiet
+    dotnet build (Join-Path $repo "src\plugin\TeamBonk.Plugin.csproj") -c Debug -nologo -v quiet
     if ($LASTEXITCODE -ne 0) { throw "Build failed." }
 }
 $buildOut = Join-Path $repo "src\plugin\bin\Debug\net6.0"
-$builtDll = Join-Path $buildOut "OmniBonk.dll"
+$builtDll = Join-Path $buildOut "TeamBonk.dll"
 if (-not (Test-Path $builtDll)) { throw "No Debug build at $buildOut." }
 $builtHash = (Get-FileHash $builtDll).Hash
 
@@ -123,20 +123,20 @@ foreach ($copy in Get-Copies) {
     if (Get-Process Megabonk -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$($copy.Path)*" }) {
         throw "Megabonk is already running from $($copy.Path). Close it first."
     }
-    # OmniBonk refuses to load beside the old plugin ([BepInIncompatibility]); a pre-rename build may have put it back.
+    # TeamBonk refuses to load beside the old plugin ([BepInIncompatibility]); a pre-rename build may have put it back.
     $old = Get-ChildItem (Join-Path $copy.Path "BepInEx\plugins") -Recurse -Filter "MegabonkTogether.dll" -ErrorAction SilentlyContinue
-    if ($old) { throw "Old MegabonkTogether plugin at $($old[0].DirectoryName): OmniBonk will not load beside it. Move it out of plugins." }
-    $plugins = Join-Path $copy.Path "BepInEx\plugins\OmniBonk"
+    if ($old) { throw "Old MegabonkTogether plugin at $($old[0].DirectoryName): TeamBonk will not load beside it. Move it out of plugins." }
+    $plugins = Join-Path $copy.Path "BepInEx\plugins\TeamBonk"
     New-Item -ItemType Directory -Force $plugins | Out-Null
     Get-ChildItem $buildOut -File | Copy-Item -Destination $plugins -Force
-    if ((Get-FileHash (Join-Path $plugins "OmniBonk.dll")).Hash -ne $builtHash) { throw "Copy to $plugins did not take." }
+    if ((Get-FileHash (Join-Path $plugins "TeamBonk.dll")).Hash -ne $builtHash) { throw "Copy to $plugins did not take." }
 }
 Write-Host "Deployed build $($builtHash.Substring(0, 12)) to $(@(Get-Copies).Count) copies."
 
 # 2. Back up and write the test settings.
 $backups = @()
 foreach ($copy in Get-Copies) {
-    foreach ($file in "OmniBonk.cfg", "BepInEx.cfg") {
+    foreach ($file in "TeamBonk.cfg", "BepInEx.cfg") {
         $path = Join-Path $copy.Path "BepInEx\config\$file"
         if (Test-Path $path) {
             $backup = "$path.session-backup"
@@ -144,7 +144,7 @@ foreach ($copy in Get-Copies) {
             $backups += @{ Path = $path; Backup = $backup }
         }
     }
-    $cfg = Join-Path $copy.Path "BepInEx\config\OmniBonk.cfg"
+    $cfg = Join-Path $copy.Path "BepInEx\config\TeamBonk.cfg"
     Set-CfgValue $cfg "Bot" "BotMode" "true"
     Set-CfgValue $cfg "Bot" "BotInvincible" $(if ($ClientVulnerable -and $copy.Name -like "client*") { "false" } else { "true" })
     Set-CfgValue $cfg "Bot" "AutoHost" $copy.AutoHost
@@ -183,7 +183,7 @@ try {
     if (-not $listening) {
         Write-Host "Starting the matchmaking server..."
         # Quoted: Start-Process joins the arguments with spaces, and the repo path may contain one.
-        $server = Start-Process dotnet -ArgumentList "run", "--no-build", "--project", ('"' + (Join-Path $repo "src\server\OmniBonk.Server.csproj") + '"') `
+        $server = Start-Process dotnet -ArgumentList "run", "--no-build", "--project", ('"' + (Join-Path $repo "src\server\TeamBonk.Server.csproj") + '"') `
             -PassThru -WindowStyle Minimized -RedirectStandardOutput (Join-Path $OutDir "server.log") -RedirectStandardError (Join-Path $OutDir "server.err.log")
         $deadline = (Get-Date).AddSeconds(90)
         while (-not (Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue)) {

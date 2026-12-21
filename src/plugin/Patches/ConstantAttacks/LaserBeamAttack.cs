@@ -1,9 +1,9 @@
 ﻿using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using MonoMod.Utils;
 
-namespace OmniBonk.Patches.ConstantAttacks
+namespace TeamBonk.Patches.ConstantAttacks
 {
     //TODO: Synchronize laser beam attacks properly
     [HarmonyPatch(typeof(LaserBeamAttack))]

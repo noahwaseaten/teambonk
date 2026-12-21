@@ -1,11 +1,11 @@
 using Assets.Scripts.Inventory__Items__Pickups.Weapons.Attacks;
-using OmniBonk.Common.Messages.GameNetworkMessages;
-using OmniBonk.Services;
+using TeamBonk.Common.Messages.GameNetworkMessages;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>
     /// OB-60: weapon hit sparks come from the host. All go through <c>EnemyHitEffect(EWeapon)</c> (0x1804FC150)

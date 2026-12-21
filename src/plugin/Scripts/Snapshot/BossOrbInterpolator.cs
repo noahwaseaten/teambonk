@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
 
-namespace OmniBonk.Scripts.Snapshot
+namespace TeamBonk.Scripts.Snapshot
 {
     internal class BossOrbInterpolator : MonoBehaviour
     {

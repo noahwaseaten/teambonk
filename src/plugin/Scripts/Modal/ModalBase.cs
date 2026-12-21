@@ -1,10 +1,10 @@
-using OmniBonk.Helpers;
+using TeamBonk.Helpers;
 using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace OmniBonk.Scripts.Modal
+namespace TeamBonk.Scripts.Modal
 {
     internal abstract class ModalBase : MonoBehaviour
     {

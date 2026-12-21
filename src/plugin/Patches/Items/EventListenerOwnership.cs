@@ -6,11 +6,11 @@ using Assets.Scripts.Inventory__Items__Pickups.Items.ItemImplementations;
 using Assets.Scripts.Inventory__Items__Pickups.Weapons.WeaponPassives;
 using Assets.Scripts.Actors.Enemies;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Generic;
 
-namespace OmniBonk.Patches.Items
+namespace TeamBonk.Patches.Items
 {
     /// <summary>
     /// OB-39 / OB-14: static enemy-hit/death events fire for every player's copy, so each listener runs once:

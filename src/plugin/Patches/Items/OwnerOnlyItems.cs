@@ -3,7 +3,7 @@ using Assets.Scripts.Inventory__Items__Pickups;
 using Assets.Scripts.Inventory__Items__Pickups.Items.ItemImplementations;
 using HarmonyLib;
 
-namespace OmniBonk.Patches.Items
+namespace TeamBonk.Patches.Items
 {
     /// <summary>
     /// OB-43: items whose effect belongs to the owner's game (reactions to the local player, timed player effects, timed damage).

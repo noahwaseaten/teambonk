@@ -1,10 +1,10 @@
 using Assets.Scripts.Game.Combat.ConstantAttacks;
 using Assets.Scripts.Inventory__Items__Pickups.Weapons;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.ConstantAttacks
+namespace TeamBonk.Patches.ConstantAttacks
 {
     /// <summary>OB-14, host only. Per attack, not per hit: the game recycles one static DamageContainer (P1-5).</summary>
     internal static class RemoteAttackAttribution

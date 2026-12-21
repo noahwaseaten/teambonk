@@ -1,7 +1,7 @@
-using OmniBonk.Common.Messages.GameNetworkMessages;
+using TeamBonk.Common.Messages.GameNetworkMessages;
 using MemoryPack;
 
-namespace OmniBonk.Common.Messages
+namespace TeamBonk.Common.Messages
 {
     [MemoryPackable]
     [MemoryPackUnion(0, typeof(LobbyUpdates))]
@@ -87,7 +87,6 @@ namespace OmniBonk.Common.Messages
     [MemoryPackUnion(80, typeof(LobbySettings))]
     [MemoryPackUnion(81, typeof(EndlessNextRoom))]
     [MemoryPackUnion(82, typeof(LobbyRoster))]
-    [MemoryPackUnion(83, typeof(ProtocolHello))]
     [MemoryPackUnion(84, typeof(EnemyDamagedBatch))]
     [MemoryPackUnion(85, typeof(ItemProjectilesSpawned))]
     [MemoryPackUnion(86, typeof(MineExploded))]

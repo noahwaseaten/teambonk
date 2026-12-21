@@ -1,6 +1,6 @@
 ﻿using Assets.Scripts._Data.MapsAndStages;
 
-namespace OmniBonk.Extensions
+namespace TeamBonk.Extensions
 {
     internal static class EMapExtensions
     {

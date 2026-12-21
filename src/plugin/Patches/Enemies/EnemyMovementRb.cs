@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MonoMod.Utils;
 using UnityEngine;
 
-namespace OmniBonk.Patches.Enemies
+namespace TeamBonk.Patches.Enemies
 {
     [HarmonyPatch(typeof(EnemyMovementRb))]
     internal class EnemyMovementRbPatch

@@ -2,7 +2,7 @@
 using System.Collections.Concurrent;
 using UnityEngine;
 
-namespace OmniBonk.Scripts
+namespace TeamBonk.Scripts
 {
     public class MainThreadDispatcher : MonoBehaviour
     {

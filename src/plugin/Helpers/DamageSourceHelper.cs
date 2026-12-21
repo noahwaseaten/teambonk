@@ -1,4 +1,4 @@
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>
     /// <c>RunStats.OnEnemyDamaged</c> (VA <c>0x180411930</c>) uses damageSource as a dictionary key

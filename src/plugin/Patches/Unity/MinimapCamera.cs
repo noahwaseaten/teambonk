@@ -1,10 +1,10 @@
 using Assets.Scripts.Actors.Player;
 using Assets.Scripts.Camera;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.Unity
+namespace TeamBonk.Patches.Unity
 {
     [HarmonyPatch(typeof(MinimapCamera))]
     internal static class MinimapCameraPatches

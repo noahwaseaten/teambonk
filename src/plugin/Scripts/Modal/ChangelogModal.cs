@@ -1,8 +1,8 @@
-﻿using OmniBonk.Common;
-using OmniBonk.Configuration;
-using OmniBonk.Helpers;
-using OmniBonk.Scripts.Button;
-using OmniBonk.Services;
+﻿using TeamBonk.Common;
+using TeamBonk.Configuration;
+using TeamBonk.Helpers;
+using TeamBonk.Scripts.Button;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections;
 using System.Collections.Generic;
@@ -11,7 +11,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace OmniBonk.Scripts.Modal
+namespace TeamBonk.Scripts.Modal
 {
     internal class ChangelogModal : ModalBase
     {

@@ -1,5 +1,5 @@
 using BepInEx.Logging;
-using OmniBonk.Common;
+using TeamBonk.Common;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Tomlyn;
 using Tomlyn.Model;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     public class VersionChanges
     {
@@ -28,7 +28,7 @@ namespace OmniBonk.Services
     public class ChangelogService(ManualLogSource logger) : IChangelogService
     {
         public const string CHANGELOG_FILENAME = "CHANGELOG.toml";
-        private const string CHANGELOG_URL = "https://raw.githubusercontent.com/CEOYap/OmniBonk/main/" + CHANGELOG_FILENAME;
+        private const string CHANGELOG_URL = "https://raw.githubusercontent.com/CEOYap/TeamBonk/main/" + CHANGELOG_FILENAME;
         private static readonly TimeSpan CHANGELOG_FETCH_TIMEOUT = TimeSpan.FromSeconds(5);
         private static readonly HttpClient httpClient = new();
 

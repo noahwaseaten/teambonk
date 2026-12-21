@@ -1,7 +1,7 @@
-﻿using OmniBonk.Common.Models;
+﻿using TeamBonk.Common.Models;
 using MemoryPack;
 
-namespace OmniBonk.Common.Messages
+namespace TeamBonk.Common.Messages
 {
     [MemoryPackable]
     public partial class TumbleWeedSpawned : IGameNetworkMessage

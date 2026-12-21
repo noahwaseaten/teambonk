@@ -1,11 +1,11 @@
 using Assets.Scripts.Inventory__Items__Pickups.Weapons.Attacks;
 using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Generic;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     [HarmonyPatch(typeof(WeaponAttack))]
     internal static class WeaponAttackPatches

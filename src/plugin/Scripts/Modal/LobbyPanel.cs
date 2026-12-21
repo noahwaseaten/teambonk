@@ -1,7 +1,7 @@
-using OmniBonk.Configuration;
-using OmniBonk.Helpers;
-using OmniBonk.Scripts.Button;
-using OmniBonk.Services;
+using TeamBonk.Configuration;
+using TeamBonk.Helpers;
+using TeamBonk.Scripts.Button;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
@@ -10,7 +10,7 @@ using UnityEngine;
 using UnityEngine.Localization.Components;
 using UnityEngine.UI;
 
-namespace OmniBonk.Scripts.Modal
+namespace TeamBonk.Scripts.Modal
 {
     /// <summary>Buttons clone the game's PLAY button: <c>Window</c> only focuses <c>MyButton</c>s. See <c>docs/ui/</c>.</summary>
     internal class LobbyPanel : MonoBehaviour

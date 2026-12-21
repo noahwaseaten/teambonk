@@ -1,12 +1,12 @@
 ﻿using Assets.Scripts.Managers;
 using HarmonyLib;
-using OmniBonk.Common;
-using OmniBonk.Common.Models;
-using OmniBonk.Configuration;
-using OmniBonk.Helpers;
-using OmniBonk.Patches.Enemies;
-using OmniBonk.Scripts.Button;
-using OmniBonk.Services;
+using TeamBonk.Common;
+using TeamBonk.Common.Models;
+using TeamBonk.Configuration;
+using TeamBonk.Helpers;
+using TeamBonk.Patches.Enemies;
+using TeamBonk.Scripts.Button;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Linq;
 using System.Threading.Tasks;
@@ -14,7 +14,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.Localization.Components;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     [HarmonyPatch(typeof(WindowManager))]
     internal static class WindowManagerPatches

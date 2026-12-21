@@ -1,11 +1,11 @@
 using Assets.Scripts.Inventory__Items__Pickups.Weapons;
 using HarmonyLib;
-using OmniBonk.Common.Messages.GameNetworkMessages;
-using OmniBonk.Services;
+using TeamBonk.Common.Messages.GameNetworkMessages;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
-namespace OmniBonk.Patches.Projectiles
+namespace TeamBonk.Patches.Projectiles
 {
     /// <summary>
     /// OB-58: clients draw only the host's mine explosions; only the host knows when one exploded.

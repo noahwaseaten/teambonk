@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     public interface IReadinessService
     {

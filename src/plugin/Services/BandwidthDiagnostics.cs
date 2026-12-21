@@ -1,11 +1,11 @@
-﻿using OmniBonk.Configuration;
+﻿using TeamBonk.Configuration;
 using System;
 using System.Collections.Concurrent;
 using System.Linq;
 using System.Threading;
 using UnityEngine;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     /// <summary>
     /// Payload times recipients, no transport overhead. <b>UNVERIFIED:</b> that the recorder's cost is negligible at six players.

@@ -1,10 +1,10 @@
 using BepInEx.Logging;
-using OmniBonk.Common.Messages;
-using OmniBonk.Common.Messages.GameNetworkMessages;
-using OmniBonk.Extensions;
-using OmniBonk.Helpers;
+using TeamBonk.Common.Messages;
+using TeamBonk.Common.Messages.GameNetworkMessages;
+using TeamBonk.Extensions;
+using TeamBonk.Helpers;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     /// <summary>Host and client arms are separate on purpose, so a forward cannot leak into the client arm.</summary>
     public interface INetMessageRouter

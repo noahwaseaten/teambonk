@@ -1,6 +1,6 @@
 using MemoryPack;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     /// <summary>
     /// Duo Shrines (docs/netplay/20): ChargeShrine has no player count, so the host computes the multiplier for every peer.

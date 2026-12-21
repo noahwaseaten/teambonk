@@ -1,11 +1,11 @@
 using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Managers;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
-namespace OmniBonk.Patches.Enemies
+namespace TeamBonk.Patches.Enemies
 {
     /// <summary>
     /// No Enemy Cap, third limit: <c>SpawnEnemy</c> (0x18041A3F0) gets null from <c>PoolManager.&lt;Start&gt;b__107_3</c>

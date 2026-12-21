@@ -1,9 +1,9 @@
 ﻿using HarmonyLib;
 using Inventory__Items__Pickups.Xp_and_Levels;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     [HarmonyPatch(typeof(PlayerXp))]
     internal static class PlayerXpPatches

@@ -1,6 +1,6 @@
 using MemoryPack;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     /// <summary>
     /// Every peer applies the host's settings, never its own. Sent just before <c>RunStarted</c> on the same ReliableOrdered channel.

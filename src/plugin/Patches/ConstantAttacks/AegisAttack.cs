@@ -1,11 +1,11 @@
 using Assets.Scripts.Inventory__Items__Pickups.Weapons;
 ﻿using Assets.Scripts.Game.Combat.ConstantAttacks;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using MonoMod.Utils;
 
-namespace OmniBonk.Patches.ConstantAttacks
+namespace TeamBonk.Patches.ConstantAttacks
 {
     [HarmonyPatch(typeof(AegisAttack))]
     internal static class AegisAttackPatches

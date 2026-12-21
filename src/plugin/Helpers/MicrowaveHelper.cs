@@ -1,4 +1,4 @@
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>
     /// Mirrors <c>Interact</c>'s cook guards so a peer that cannot cook opts out of the barrier instead of

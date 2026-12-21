@@ -1,4 +1,4 @@
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>OB-63: counts replayed hits a client no longer forwards to the host, by damage source. Main thread only.</summary>
     internal static class ReplayedHitDiagnostics

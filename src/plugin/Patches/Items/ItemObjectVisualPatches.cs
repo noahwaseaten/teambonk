@@ -1,10 +1,10 @@
 using Assets.Scripts.Inventory__Items__Pickups.Items.ItemImplementations;
 using Assets.Scripts.Inventory__Items__Pickups.Weapons;
 using HarmonyLib;
-using OmniBonk.Helpers;
+using TeamBonk.Helpers;
 using UnityEngine;
 
-namespace OmniBonk.Patches.Items
+namespace TeamBonk.Patches.Items
 {
     /// <summary>
     /// OB-62: Dragonfire (<c>ProcOnHitEffects</c> 0x180454C90) calls <c>Firefield.Set</c> with no weapon.

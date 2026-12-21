@@ -1,4 +1,4 @@
-﻿using OmniBonk.Configuration;
+﻿using TeamBonk.Configuration;
 using Actors.Enemies;
 using Assets.Scripts._Data.Hats;
 using Assets.Scripts._Data.Tomes;
@@ -24,14 +24,14 @@ using Assets.Scripts.Utility;
 using BepInEx.Logging;
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes;
-using OmniBonk.Common.Messages;
-using OmniBonk.Common.Messages.GameNetworkMessages;
-using OmniBonk.Common.Models;
-using OmniBonk.Extensions;
-using OmniBonk.Helpers;
-using OmniBonk.Patches;
-using OmniBonk.Scripts.Interactables;
-using OmniBonk.Scripts.Snapshot;
+using TeamBonk.Common.Messages;
+using TeamBonk.Common.Messages.GameNetworkMessages;
+using TeamBonk.Common.Models;
+using TeamBonk.Extensions;
+using TeamBonk.Helpers;
+using TeamBonk.Patches;
+using TeamBonk.Scripts.Interactables;
+using TeamBonk.Scripts.Snapshot;
 using MemoryPack;
 using MonoMod.Utils;
 using System;
@@ -42,7 +42,7 @@ using System.Linq;
 using System.Threading;
 using UnityEngine;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     public enum GameEvent
     {
@@ -4951,8 +4951,8 @@ namespace OmniBonk.Services
                 else
                 {
                     Plugin.StartNotification(
-                        ("OmniBonk", "PlayerDisconnected"),
-                        ("OmniBonk", "PlayerDisconnected_Description"),
+                        ("TeamBonk", "PlayerDisconnected"),
+                        ("TeamBonk", "PlayerDisconnected_Description"),
                         [disconnectedPeer.Name],
                         AudioManager.Instance.uiAbort,
                         item: EItem.BobDead

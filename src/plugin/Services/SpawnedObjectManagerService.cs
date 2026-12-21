@@ -1,15 +1,15 @@
 ﻿using Actors.Enemies;
 using Assets.Scripts.Inventory__Items__Pickups.Items;
-using OmniBonk.Common.Models;
-using OmniBonk.Helpers;
-using OmniBonk.Scripts.Snapshot;
+using TeamBonk.Common.Models;
+using TeamBonk.Helpers;
+using TeamBonk.Scripts.Snapshot;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using UnityEngine;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     public interface ISpawnedObjectManagerService
     {

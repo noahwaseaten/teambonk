@@ -1,6 +1,6 @@
 ﻿using Assets.Scripts.Inventory__Items__Pickups.Pickups;
-using OmniBonk.Common.Models;
-using OmniBonk.Extensions;
+using TeamBonk.Common.Models;
+using TeamBonk.Extensions;
 using MonoMod.Utils;
 using System;
 using System.Collections.Concurrent;
@@ -8,7 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     public interface IPickupManagerService
     {

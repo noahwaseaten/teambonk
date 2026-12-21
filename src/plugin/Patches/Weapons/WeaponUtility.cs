@@ -2,10 +2,10 @@
 using Assets.Scripts.Menu.Shop;
 using Assets.Scripts.Inventory__Items__Pickups.Weapons;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.Weapons
+namespace TeamBonk.Patches.Weapons
 {
     /// <summary>
     /// OB-1: <c>PlayerStats.GetStat</c> is static and reads the local player (VA <c>0x1804346F0</c>, <c>0x1804347A0</c>),

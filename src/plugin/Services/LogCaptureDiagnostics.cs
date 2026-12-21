@@ -4,7 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     /// <summary>
     /// The switch is <c>[Logging.Disk] WriteUnityLog</c> (default false), not <c>UnityLogListening</c>.

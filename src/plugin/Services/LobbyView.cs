@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     public readonly struct LobbyMemberView(uint connectionId, string name, bool isHost, bool isLocal, bool isReady, ulong steamId = 0UL, bool isIncompatible = false)
     {
@@ -250,8 +250,8 @@ namespace OmniBonk.Services
                 $"protocol {Common.Protocol.Version}. The run cannot start until everyone has the same version.");
 
             Plugin.StartNotification(
-                ("OmniBonk", "VersionMismatch"),
-                ("OmniBonk", "VersionMismatch_Description"),
+                ("TeamBonk", "VersionMismatch"),
+                ("TeamBonk", "VersionMismatch_Description"),
                 [string.IsNullOrWhiteSpace(name) ? "Player" : name]);
         }
 

@@ -1,14 +1,14 @@
 ﻿using Assets.Scripts._Data.MapsAndStages;
 using Assets.Scripts.Managers;
 using Il2CppInterop.Runtime;
-using OmniBonk.Configuration;
-using OmniBonk.Services;
+using TeamBonk.Configuration;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
 
-namespace OmniBonk.Scripts
+namespace TeamBonk.Scripts
 {
     public class NetworkHandler : MonoBehaviour
     {

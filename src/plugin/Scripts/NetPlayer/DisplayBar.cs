@@ -1,10 +1,10 @@
-using OmniBonk.Helpers;
+using TeamBonk.Helpers;
 using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace OmniBonk.Scripts.NetPlayer
+namespace TeamBonk.Scripts.NetPlayer
 {
     public class DisplayBar : MonoBehaviour
     {

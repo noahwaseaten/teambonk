@@ -1,7 +1,7 @@
 ﻿using MemoryPack;
 using System.Numerics;
 
-namespace OmniBonk.Common.Models
+namespace TeamBonk.Common.Models
 {
     [MemoryPackable]
     public partial class PickupModel

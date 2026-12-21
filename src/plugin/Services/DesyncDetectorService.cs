@@ -1,12 +1,12 @@
 using Assets.Scripts.Managers;
-using OmniBonk.Common.Messages;
-using OmniBonk.Common.Messages.GameNetworkMessages;
-using OmniBonk.Configuration;
+using TeamBonk.Common.Messages;
+using TeamBonk.Common.Messages.GameNetworkMessages;
+using TeamBonk.Configuration;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     public interface IDesyncDetectorService
     {

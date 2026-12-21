@@ -1,8 +1,8 @@
-﻿using OmniBonk.Configuration;
+﻿using TeamBonk.Configuration;
 using System;
 using UnityEngine;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     /// <summary>The Unity Profiler cannot attach to a retail build. EnemyModel ceiling: 189/tick x 40 Hz = ~7,560/s.</summary>
     internal static class AllocationDiagnostics

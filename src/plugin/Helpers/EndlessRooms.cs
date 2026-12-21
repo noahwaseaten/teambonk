@@ -1,7 +1,7 @@
 using Assets.Scripts._Data.MapsAndStages;
 using System.Collections.Generic;
 
-namespace OmniBonk.Helpers
+namespace TeamBonk.Helpers
 {
     /// <summary>Sent in <c>EndlessNextRoom.Room</c>, so wire format: append only, never renumber.</summary>
     public enum EndlessRoom

@@ -3,10 +3,10 @@ using Assets.Scripts.Inventory__Items__Pickups.Interactables;
 using Assets.Scripts.Utility;
 using HarmonyLib;
 using Microsoft.Extensions.DependencyInjection;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using UnityEngine;
 
-namespace OmniBonk.Patches.Interactables
+namespace TeamBonk.Patches.Interactables
 {
     /// <summary>
     /// OB-65: <c>skip_chest_animation</c> is read only in <c>OpenChest.OnTriggerStay</c> 0x18046B7F0, <c>InteractableChest.Interact</c>

@@ -1,11 +1,11 @@
 ﻿using Assets.Scripts.Managers;
 using HarmonyLib;
-using OmniBonk.Helpers;
-using OmniBonk.Services;
+using TeamBonk.Helpers;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
-namespace OmniBonk.Patches.MapGeneration
+namespace TeamBonk.Patches.MapGeneration
 {
     [HarmonyPatch(typeof(RsgController._GenerateMap_d__41))]
     internal static class RsgControllerGenerateMapPatches

@@ -1,10 +1,10 @@
 ﻿// Useless class but if one day i want multiple coffins boss battle at the same time on the graveyard...
 
 //using HarmonyLib;
-//using OmniBonk.Services;
+//using TeamBonk.Services;
 //using Microsoft.Extensions.DependencyInjection;
 
-//namespace OmniBonk.Patches.Interactables
+//namespace TeamBonk.Patches.Interactables
 //{
 //    [HarmonyPatch(typeof(InteractableCoffin))]
 //    internal static class InteractableCoffinPatches

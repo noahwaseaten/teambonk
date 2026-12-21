@@ -1,10 +1,10 @@
 using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Utility;
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.Enemies
+namespace TeamBonk.Patches.Enemies
 {
     /// <summary>
     /// OB-13. Shared experience only, or a paused host freezes damage for a teammate still fighting. Not

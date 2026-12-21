@@ -1,14 +1,14 @@
 ﻿using Assets.Scripts._Data.Tomes;
-using OmniBonk.Common.Models;
-using OmniBonk.Helpers;
-using OmniBonk.Services;
+using TeamBonk.Common.Models;
+using TeamBonk.Helpers;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace OmniBonk.Scripts.NetPlayer
+namespace TeamBonk.Scripts.NetPlayer
 {
     public class NetPlayerCard : MonoBehaviour
     {

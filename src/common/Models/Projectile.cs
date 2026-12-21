@@ -1,6 +1,6 @@
 ﻿using MemoryPack;
 
-namespace OmniBonk.Common.Models
+namespace TeamBonk.Common.Models
 {
     [MemoryPackable]
     public partial class Projectile

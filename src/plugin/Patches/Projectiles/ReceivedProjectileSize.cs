@@ -3,7 +3,7 @@ using Assets.Scripts.Inventory__Items__Pickups.Weapons.Attacks;
 using Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles;
 using UnityEngine;
 
-namespace OmniBonk.Patches.Projectiles
+namespace TeamBonk.Patches.Projectiles
 {
     /// <summary>
     /// OB-61: the size setup a client skips for a received projectile. <c>SpawnProjectile</c> (0x1804506F0)

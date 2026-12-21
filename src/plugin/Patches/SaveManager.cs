@@ -1,12 +1,12 @@
 ﻿using HarmonyLib;
-using OmniBonk.Common;
-using OmniBonk.Configuration;
-using OmniBonk.Services;
+using TeamBonk.Common;
+using TeamBonk.Configuration;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.IO;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     [HarmonyPatch(typeof(SaveManager))]
     internal static class SaveManagerPatches

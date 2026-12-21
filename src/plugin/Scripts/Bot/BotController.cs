@@ -3,12 +3,12 @@
 using Assets.Scripts.Utility;
 using Assets.Scripts.Inventory__Items__Pickups.Interactables;
 using Assets.Scripts.Actors.Player;
-using OmniBonk.Configuration;
-using OmniBonk.Services;
+using TeamBonk.Configuration;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
-namespace OmniBonk.Scripts.Bot
+namespace TeamBonk.Scripts.Bot
 {
     /// <summary>Writes only to <see cref="BotInput"/>, never to sync services, so its actions replicate like a player's.</summary>
     public partial class BotController : MonoBehaviour

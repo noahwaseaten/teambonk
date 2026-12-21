@@ -1,9 +1,9 @@
 using HarmonyLib;
-using OmniBonk.Services;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
-namespace OmniBonk.Patches.Projectiles
+namespace TeamBonk.Patches.Projectiles
 {
     /// <summary>
     /// Every item projectile goes through <c>ItemProjectile.Set</c> (VA 0x1804D1CC0) and damages only in

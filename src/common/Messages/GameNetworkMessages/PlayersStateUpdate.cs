@@ -1,7 +1,7 @@
-using OmniBonk.Common.Models;
+using TeamBonk.Common.Models;
 using MemoryPack;
 
-namespace OmniBonk.Common.Messages
+namespace TeamBonk.Common.Messages
 {
     /// <summary>
     /// Per-frame half of the player stream. A new message, not a trimmed <see cref="Player"/>: MemoryPack is positional.

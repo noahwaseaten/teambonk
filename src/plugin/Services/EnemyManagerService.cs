@@ -3,11 +3,11 @@ using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Game.Spawning;
 using Assets.Scripts.Managers;
 using BepInEx.Logging;
-using OmniBonk.Common.Models;
-using OmniBonk.Configuration;
-using OmniBonk.Extensions;
-using OmniBonk.Helpers;
-using OmniBonk.Scripts.Enemies;
+using TeamBonk.Common.Models;
+using TeamBonk.Configuration;
+using TeamBonk.Extensions;
+using TeamBonk.Helpers;
+using TeamBonk.Scripts.Enemies;
 using MonoMod.Utils;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -15,7 +15,7 @@ using System.Linq;
 using System.Threading;
 using UnityEngine;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     public interface IEnemyManagerService
     {

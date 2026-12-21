@@ -1,9 +1,9 @@
 ﻿using Assets.Scripts.Actors.Enemies;
-using OmniBonk.Common.Models;
-using OmniBonk.Helpers;
-using OmniBonk.Scripts.Snapshot;
+using TeamBonk.Common.Models;
+using TeamBonk.Helpers;
+using TeamBonk.Scripts.Snapshot;
 
-namespace OmniBonk.Extensions
+namespace TeamBonk.Extensions
 {
     public static class EnemyExtensions
     {

@@ -1,12 +1,12 @@
-using OmniBonk.Helpers;
+using TeamBonk.Helpers;
 using HarmonyLib;
-using OmniBonk.Common.Messages;
-using OmniBonk.Services;
+using TeamBonk.Common.Messages;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using MonoMod.Utils;
 using System.Linq;
 
-namespace OmniBonk.Patches
+namespace TeamBonk.Patches
 {
     [HarmonyPatch(typeof(FinalFightController))]
     internal static class FinalFightControllerPatches

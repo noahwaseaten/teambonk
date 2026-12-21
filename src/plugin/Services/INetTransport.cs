@@ -1,6 +1,6 @@
-﻿using OmniBonk.Common.Messages;
+﻿using TeamBonk.Common.Messages;
 
-namespace OmniBonk.Services
+namespace TeamBonk.Services
 {
     /// <summary>Peers are game <c>ConnectionId</c>s, never transport handles: mixing id spaces is silent (P1-1).
     /// Sends return void, so implementations log failures themselves.</summary>

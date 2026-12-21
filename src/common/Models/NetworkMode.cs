@@ -1,4 +1,4 @@
-﻿namespace OmniBonk.Common.Models
+﻿namespace TeamBonk.Common.Models
 {
     public enum NetworkModeType
     {

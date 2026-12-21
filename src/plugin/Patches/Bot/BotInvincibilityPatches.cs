@@ -2,11 +2,11 @@
 #if DEBUG
 using Assets.Scripts.Inventory__Items__Pickups;
 using HarmonyLib;
-using OmniBonk.Configuration;
-using OmniBonk.Services;
+using TeamBonk.Configuration;
+using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace OmniBonk.Patches.Bot
+namespace TeamBonk.Patches.Bot
 {
     /// <summary><c>CanTakeDamage</c> (VA 0x180427960) and <c>CheckStopDamage</c> (VA 0x180427C20) cover every path into <c>Damage</c>.</summary>
     [HarmonyPatch(typeof(PlayerHealth))]

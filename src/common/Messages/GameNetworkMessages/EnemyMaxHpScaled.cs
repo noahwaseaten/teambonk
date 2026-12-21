@@ -1,6 +1,6 @@
 ﻿using MemoryPack;
 
-namespace OmniBonk.Common.Messages.GameNetworkMessages
+namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     /// <summary>
     /// OB-9: HP rescaled after <see cref="SpawnedEnemy"/> went out (<c>SetSwarmMultiplierHp</c> is the common point).
