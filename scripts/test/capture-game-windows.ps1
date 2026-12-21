@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Saves a PNG of every running Megabonk window (even unfocused or behind others), named by copy.
 
@@ -12,10 +12,12 @@
 #>
 [CmdletBinding()]
 param(
-    [string] $OutDir = (Join-Path (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path "artifacts\local-session\captures"),
-    [string] $HostPath = "C:\Program Files (x86)\Steam\steamapps\common\Megabonk"
+    [string] $OutDir = "",
+    [string] $HostPath = ""
 )
 
+if (-not $OutDir) { $OutDir = Join-Path $PSScriptRoot "..\..\artifacts\captures" }
+if (-not $HostPath) { $HostPath = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..\dev\game")).Path + "\" }
 Add-Type -AssemblyName System.Drawing
 if (-not ([System.Management.Automation.PSTypeName]'OmniBonkCapture').Type) {
     Add-Type @"

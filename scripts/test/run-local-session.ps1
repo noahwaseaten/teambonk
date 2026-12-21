@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Runs a hands-off OmniBonk session on this PC: an auto-host copy and one or two BotMode copies.
 
@@ -20,8 +20,8 @@
 #>
 [CmdletBinding()]
 param(
-    [string] $HostPath = "C:\Program Files (x86)\Steam\steamapps\common\Megabonk",
-    [string] $ClientPath = "D:\Games\Megabonk",
+    [string] $HostPath = "",
+    [string] $ClientPath = "",
     [double] $Minutes = 10,
     [double] $StageMinutes = 3,
     [string] $Map = "Desert",
@@ -55,6 +55,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+if (-not $HostPath) { $HostPath = Join-Path $PSScriptRoot "..\..\..\dev\game" }
+if (-not $ClientPath) { $ClientPath = Join-Path $PSScriptRoot "..\..\..\dev\game2" }
+$HostPath = (Resolve-Path $HostPath).Path; $ClientPath = (Resolve-Path $ClientPath).Path
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 if (-not $OutDir) { $OutDir = Join-Path $repo "artifacts\local-session\$(Get-Date -Format 'yyyyMMdd-HHmmss')" }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
@@ -73,7 +76,7 @@ function Set-CfgValue([string] $path, [string] $section, [string] $key, [string]
         }
         if ($inSection -and $line -match "^$([regex]::Escape($key))\s*=") {
             $lines[$i] = "$key = $value"
-            Set-Content -Path $path -Value $lines -Encoding utf8NoBOM
+            [System.IO.File]::WriteAllLines($path, [string[]]$lines)
             return
         }
     }
@@ -84,7 +87,7 @@ function Set-CfgValue([string] $path, [string] $section, [string] $key, [string]
     } else {
         $lines.Add("$key = $value")
     }
-    Set-Content -Path $path -Value $lines -Encoding utf8NoBOM
+    [System.IO.File]::WriteAllLines($path, [string[]]$lines)
 }
 
 function Get-Copies {
@@ -180,7 +183,7 @@ try {
     if (-not $listening) {
         Write-Host "Starting the matchmaking server..."
         # Quoted: Start-Process joins the arguments with spaces, and the repo path may contain one.
-        $server = Start-Process dotnet -ArgumentList "run", "--project", ('"' + (Join-Path $repo "src\server\OmniBonk.Server.csproj") + '"') `
+        $server = Start-Process dotnet -ArgumentList "run", "--no-build", "--project", ('"' + (Join-Path $repo "src\server\OmniBonk.Server.csproj") + '"') `
             -PassThru -WindowStyle Minimized -RedirectStandardOutput (Join-Path $OutDir "server.log") -RedirectStandardError (Join-Path $OutDir "server.err.log")
         $deadline = (Get-Date).AddSeconds(90)
         while (-not (Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue)) {
@@ -232,6 +235,6 @@ finally {
         $log = Join-Path $OutDir "$($copy.Name).LogOutput.log"
         if (Test-Path $log) { Select-String -Path $log -Pattern $pattern | ForEach-Object { $_.Line } }
     }
-    $summary | Set-Content (Join-Path $OutDir "summary.txt") -Encoding utf8NoBOM
+    [System.IO.File]::WriteAllLines((Join-Path $OutDir "summary.txt"), [string[]]@($summary))
     Write-Host "Logs and summary in $OutDir"
 }
