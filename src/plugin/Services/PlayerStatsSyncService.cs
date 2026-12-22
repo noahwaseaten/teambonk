@@ -18,7 +18,7 @@ namespace TeamBonk.Services
         /// <summary>Null means unknown: leave the visual alone, do not assume zero.</summary>
         float? GetRemoteStat(uint ownerId, int stat);
 
-        /// <summary>OB-26: for the host's shared-world readers.</summary>
+        /// <summary>OB-26: what everyone plays with.</summary>
         float GetTeamDifficulty(float localDifficulty);
 
         void Reset();
@@ -38,7 +38,7 @@ namespace TeamBonk.Services
             (int)EStat.DurationMultiplier,        // 10
             (int)EStat.ProjectileSpeedMultiplier, // 11
             (int)EStat.AttackSpeed,               // 15
-            (int)EStat.Difficulty,                // 38 — OB-26, read by the host for the team average
+            (int)EStat.Difficulty,                // 38 — OB-26, for the team's mean
 
             // OB-38: damage inputs, substituted by TeammateCombatStats.
             (int)EStat.DamageMultiplier,          // 12
@@ -64,8 +64,8 @@ namespace TeamBonk.Services
         /// <summary>What a chest would cost this player alone.</summary>
         internal const int ChestPriceKey = 1001;
 
-        /// <summary>Set while the game's own price is asked for.</summary>
-        internal static bool ReadingOwnChestPrice { get; private set; }
+        /// <summary>Set while this player's own figures are read, before the team shares them.</summary>
+        internal static bool ReadingOwn { get; private set; }
 
         private int chestPriceFrame = -1;
         private int chestPriceOwn;
@@ -99,51 +99,15 @@ namespace TeamBonk.Services
                 return;
             }
 
-            Dictionary<int, float> changed = null;
-
-            foreach (var stat in TrackedStats)
+            Dictionary<int, float> changed;
+            ReadingOwn = true;
+            try
             {
-                float value;
-                if (stat == BaseDamageKey)
-                {
-                    var me = Assets.Scripts.Actors.Player.MyPlayer.Instance;
-                    if (me == null)
-                    {
-                        continue;
-                    }
-
-                    value = me.baseDamage;
-                }
-                else if (stat == ChestPriceKey)
-                {
-                    if (Assets.Scripts.Actors.Player.MyPlayer.Instance == null)
-                    {
-                        continue;
-                    }
-
-                    ReadingOwnChestPrice = true;
-                    try
-                    {
-                        value = MoneyUtility.GetChestPrice();
-                    }
-                    finally
-                    {
-                        ReadingOwnChestPrice = false;
-                    }
-                }
-                else
-                {
-                    value = PlayerStats.GetStat((EStat)stat);
-                }
-
-                if (lastSent.TryGetValue(stat, out var previous) && previous == value)
-                {
-                    continue;
-                }
-
-                lastSent[stat] = value;
-                changed ??= [];
-                changed[stat] = value;
+                changed = ReadChanged();
+            }
+            finally
+            {
+                ReadingOwn = false;
             }
 
             if (changed == null)
@@ -168,6 +132,49 @@ namespace TeamBonk.Services
             {
                 transport.SendToHost(message, NetDelivery.ReliableOrdered);
             }
+        }
+
+        private Dictionary<int, float> ReadChanged()
+        {
+            Dictionary<int, float> changed = null;
+            foreach (var stat in TrackedStats)
+            {
+                float value;
+                if (stat == BaseDamageKey)
+                {
+                    var me = Assets.Scripts.Actors.Player.MyPlayer.Instance;
+                    if (me == null)
+                    {
+                        continue;
+                    }
+
+                    value = me.baseDamage;
+                }
+                else if (stat == ChestPriceKey)
+                {
+                    if (Assets.Scripts.Actors.Player.MyPlayer.Instance == null)
+                    {
+                        continue;
+                    }
+
+                    value = MoneyUtility.GetChestPrice();
+                }
+                else
+                {
+                    value = PlayerStats.GetStat((EStat)stat);
+                }
+
+                if (lastSent.TryGetValue(stat, out var previous) && previous == value)
+                {
+                    continue;
+                }
+
+                lastSent[stat] = value;
+                changed ??= [];
+                changed[stat] = value;
+            }
+
+            return changed;
         }
 
         public void ApplyRemote(PlayerStatsChanged message)
@@ -290,7 +297,7 @@ namespace TeamBonk.Services
             lastLoggedTeamDifficulty = teamDifficulty;
             lastLoggedCount = count;
 
-            var parts = $"host {local:0.00}";
+            var parts = $"own {local:0.00}";
             foreach (var player in playerManagerService.GetAllPlayersExceptLocal())
             {
                 var remote = GetRemoteStat(player.ConnectionId, (int)EStat.Difficulty);

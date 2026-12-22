@@ -50,6 +50,16 @@ namespace TeamBonk.Scripts.Modal
 
             var players = Plugin.Services.GetRequiredService<IPlayerManagerService>();
             var y = 0f;
+            var endless = Plugin.Services.GetRequiredService<IEndlessRunService>();
+            if (endless.Active)
+            {
+                var stage = MenuKit.Box(panel.transform, "Endless", 0f, y, Width, 56f, new Color(0f, 0f, 0f, 0.55f));
+                y += 64f;
+                var text = MenuKit.Label(font, stage, $"{EndlessRooms.Describe(endless.CurrentRoom, endless.Transitions)}\n{EndlessRooms.Goal(endless.CurrentRoom)}",
+                    12f, 4f, Width - 24f, 48f, 16f, Color.white, TextAlignmentOptions.Left);
+                text.enableWordWrapping = false;
+            }
+
             foreach (var player in players.GetAllPlayersExceptLocal().OrderBy(p => p.ConnectionId))
             {
                 var inventory = players.FindPlayerInventory(player.ConnectionId);

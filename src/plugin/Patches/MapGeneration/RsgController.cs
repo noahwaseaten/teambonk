@@ -38,6 +38,12 @@ namespace TeamBonk.Patches.MapGeneration
                 Plugin.Instance.SetWorldSize(new UnityEngine.Vector3(5000f, 5000f, 5000f)); // the crypt lies outside the map bounds
             }
 
+            // Two crypts' ids over one another: a guest's exit could carry the first one's, and using it left the host behind.
+            if (Plugin.Services.GetRequiredService<IEndlessRunService>().IsPassingFirstCrypt)
+            {
+                return;
+            }
+
             var registered = 0;
             foreach (var piece in __instance.__4__this.allPieces)
             {

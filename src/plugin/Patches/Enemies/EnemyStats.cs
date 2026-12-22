@@ -1,6 +1,7 @@
 using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Inventory.Stats;
 using HarmonyLib;
+using TeamBonk.Helpers;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -29,6 +30,11 @@ namespace TeamBonk.Patches.Enemies
             }
 
             var multiplier = gameBalanceService.GetEnemyHpMultiplier(enemy.enemyFlag);
+            if (gameBalanceService.StagesAhead > 0)
+            {
+                multiplier *= BossNews.EndlessHealth(enemy);
+            }
+
             if ((enemy.enemyFlag & EEnemyFlag.AnyBoss) != 0)
             {
                 Plugin.Log.LogInfo($"[balance] boss ({enemy.enemyFlag}): {__result:F0} by the game, x{multiplier:F2} by us.");

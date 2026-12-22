@@ -1,7 +1,7 @@
 using HarmonyLib;
+using TeamBonk.Helpers;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
-using MonoMod.Utils;
 
 namespace TeamBonk.Patches
 {
@@ -9,7 +9,6 @@ namespace TeamBonk.Patches
     internal static class GraveyardBossRoomPatches
     {
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
-        private static readonly ISpawnedObjectManagerService spawnedObjectManagerService = Plugin.Services.GetService<ISpawnedObjectManagerService>();
 
         /// <summary>Enlarges world bounds: the boss spawns below them.</summary>
         [HarmonyPrefix]
@@ -23,47 +22,12 @@ namespace TeamBonk.Patches
 
             Plugin.Instance.SetWorldSize(new UnityEngine.Vector3(7500f, 7500f, 7500f));
 
-            var isHost = synchronizationService.IsServerMode() ?? false;
-
-            //Should be the same order across all players
-            foreach (var lamp in __instance.lamps)
-            {
-                uint netplayId = 0;
-                if (isHost)
-                {
-                    netplayId = spawnedObjectManagerService.AddSpawnedObject(lamp.gameObject);
-                }
-                else
-                {
-                    netplayId = spawnedObjectManagerService.SetSpawnedObjectAtLast(lamp.gameObject);
-                }
-
-                if (netplayId == 0)
-                {
-                    Plugin.Log.LogWarning("Failed to assign netplayId to graveyard boss room lamp!");
-                    return;
-                }
-                DynamicData.For(lamp.gameObject).Set("netplayId", netplayId);
-            }
-
-            uint bossLeaveNetplayId = 0;
-            if (isHost)
-            {
-                bossLeaveNetplayId = spawnedObjectManagerService.AddSpawnedObject(__instance.interactableGhostBossLeave.gameObject);
-            }
-            else
-            {
-                bossLeaveNetplayId = spawnedObjectManagerService.SetSpawnedObjectAtLast(__instance.interactableGhostBossLeave.gameObject);
-            }
-
-            if (bossLeaveNetplayId == 0)
-            {
-                Plugin.Log.LogWarning("Failed to assign netplayId to graveyard boss room boss leave!");
-                return;
-            }
-
-            DynamicData.For(__instance.interactableGhostBossLeave.gameObject).Set("netplayId", bossLeaveNetplayId);
+            BossLamps.Register(__instance);
         }
+
+        [HarmonyPostfix]
+        [HarmonyPatch("Update")]
+        public static void Update_Postfix(GraveyardBossRoom __instance) => BossLamps.Tick(__instance);
 
         /// <summary>
         /// <c>CheckSpawnBoss</c> (VA 0x180505F90) dereferences <c>SpawnBoss</c>'s result, null on clients. Prefix-false on

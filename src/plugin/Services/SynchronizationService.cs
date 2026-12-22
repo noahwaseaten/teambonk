@@ -214,6 +214,8 @@ namespace TeamBonk.Services
         private readonly ConcurrentDictionary<uint, ICollection<uint>> lampsChargingPlayers = [];
         private readonly List<GameObject> specificDesertGraves = [];
         private InteractableCoffin currentCoffin = null;
+        /// <summary>The newest crypt's exit. By id alone a guest could hold the exit of the crypt before it.</summary>
+        private uint cryptExitId;
 
         private CancellationTokenSource cancellationTokenSource = new();
         private CancellationToken cancellationToken = default;
@@ -956,6 +958,7 @@ namespace TeamBonk.Services
             chestManagerService.ResetForNextLevel();
             specificDesertGraves.Clear();
             currentCoffin = null;
+            cryptExitId = 0;
 
             pendingEnemySpawns.Clear();
             enemiesDiedBeforeSpawn.Clear();
@@ -1264,6 +1267,7 @@ namespace TeamBonk.Services
             if (BossDiagnostics.IsBoss(enemy))
             {
                 BossDiagnostics.LogEvent($"host sent spawn (flag {flag})", netplayId, enemy, enemy.hp);
+                BossNews.Tell(enemy, flag);
             }
         }
 
@@ -1416,6 +1420,7 @@ namespace TeamBonk.Services
             if (BossDiagnostics.IsBoss(enemy))
             {
                 BossDiagnostics.LogEvent($"client applied spawn (flag {spawnedEnemy.Flag})", spawnedEnemy.Id, enemy, spawnedEnemy.Hp);
+                BossNews.Tell(enemy, (EEnemyFlag)spawnedEnemy.Flag);
             }
 
             if (enemy.IsFinalBoss())
@@ -2953,6 +2958,17 @@ namespace TeamBonk.Services
         public void OnInteractableUsed(BaseInteractable instance)
         {
             var netplayId = DynamicData.For(instance.gameObject).Get<uint?>("netplayId");
+            var isCryptExit = cryptExitId != 0 && instance.GetComponent<InteractableCryptLeave>() != null;
+            if (isCryptExit)
+            {
+                netplayId = cryptExitId;
+            }
+
+            var keyDoor = instance.GetComponentInChildren<InteractableCrypt>();
+            if (keyDoor != null && !keyDoor.IsOpen())
+            {
+                return; // only tells this player what is missing
+            }
 
             if (!netplayId.HasValue)
             {
@@ -3035,7 +3051,7 @@ namespace TeamBonk.Services
             var isFinalPortal = instance.GetComponentInChildren<InteractablePortalFinal>() != null;
             var isCryptKey = instance.GetComponentInChildren<InteractableCageKey>() != null && instance.name.Contains("CryptKeyPickup");
 
-            if (!isPortal && !isFinalPortal && !isCryptKey)
+            if (!isPortal && !isFinalPortal && !isCryptKey && !isCryptExit)
             {
                 if (!netplayId.HasValue)
                 {
@@ -3242,6 +3258,13 @@ namespace TeamBonk.Services
                 return;
             }
 
+            // Two players at two exits in the same moment: this one is on its way already, and ids start over on the next stage.
+            if (currentState == State.LoadingNextLevel)
+            {
+                logger.LogInfo($"[interactable] {used.OwnerId}'s interaction with object {used.NetplayId} came while leaving; skipped.");
+                return;
+            }
+
             if (used.IsPortal)
             {
                 var bossSpawner = spawnedObjectManagerService.GetSpecific<InteractableBossSpawner>();
@@ -3291,7 +3314,7 @@ namespace TeamBonk.Services
 
             if (used.IsCryptKey)
             {
-                var key = currentCoffin.keyPickup.GetComponentInChildren<InteractableCageKey>();
+                var key = currentCoffin == null || currentCoffin.keyPickup == null ? null : currentCoffin.keyPickup.GetComponentInChildren<InteractableCageKey>();
                 if (key != null)
                 {
                     currentCoffin.OnInteracted(key, key.Interact());
@@ -3303,7 +3326,9 @@ namespace TeamBonk.Services
                 return;
             }
 
-            var interactableObj = spawnedObjectManagerService.GetSpawnedObject(used.NetplayId);
+            var interactableObj = cryptExitId != 0 && used.NetplayId == cryptExitId && RsgController.Instance?.rsgEnd != null
+                ? RsgController.Instance.rsgEnd.gameObject
+                : spawnedObjectManagerService.GetSpawnedObject(used.NetplayId);
 
             // Skip, don't join the barrier: a pot or crypt exit opens no window on the sender, which never reports.
             if (interactableObj == null)
@@ -3489,6 +3514,13 @@ namespace TeamBonk.Services
                         var interactableCrypt = interactableObj.GetComponentInChildren<InteractableCrypt>();
                         if (interactableCrypt != null)
                         {
+                            // It was open for them, so it is for the team: whoever missed a key would be left behind here.
+                            var items = GameManager.Instance.player.inventory.itemInventory;
+                            for (var missing = 0; missing < 4 && !interactableCrypt.IsOpen(); missing++)
+                            {
+                                items.AddItem(Assets.Scripts.Inventory__Items__Pickups.Items.EItem.CryptKey);
+                            }
+
                             interactableCrypt.Interact();
                             break;
                         }
@@ -3496,6 +3528,7 @@ namespace TeamBonk.Services
                         var interactableGhostBossLeave = interactableObj.GetComponentInChildren<InteractableGhostBossLeave>();
                         if (interactableGhostBossLeave != null)
                         {
+                            interactableGhostBossLeave.isBossDead = true; // it was for them
                             interactableGhostBossLeave.Interact();
                             break;
                         }
@@ -3651,7 +3684,7 @@ namespace TeamBonk.Services
         }
 
         /// <summary>
-        /// Duo Shrines (and pylons), host only. Must be sent after StartingChargingShrine (both ReliableOrdered): a
+        /// Duo Shrines (and pylons and lamps), host only. Must be sent after StartingChargingShrine (both ReliableOrdered): a
         /// replayed OnTriggerEnter resets the required time, so the count has to land second.
         /// </summary>
         private void BroadcastChargerCount(uint shrineNetplayId, ConcurrentDictionary<uint, ICollection<uint>> chargingPlayers)
@@ -3694,37 +3727,40 @@ namespace TeamBonk.Services
             var spawnedObj = spawnedObjectManagerService.GetSpawnedObject(changed.ShrineNetplayId);
             var shrine = spawnedObj != null ? spawnedObj.GetComponent<ChargeShrine>() : null;
             var pylon = spawnedObj != null && shrine == null ? spawnedObj.GetComponent<BossPylon>() : null;
-            if (shrine == null && pylon == null)
+            var lamp = spawnedObj != null && shrine == null && pylon == null ? spawnedObj.GetComponent<BossLamp>() : null;
+            var speed = Math.Max(1f, changed.SpeedMultiplier);
+
+            // Much the same code in all three, but nothing they share by type.
+            string what;
+            float required;
+            bool isDone;
+            if (shrine != null)
+            {
+                shrine.FindChargeTime();
+                (what, required, isDone) = ("shrine", shrine.currentChargeTime /= speed, shrine.completed);
+            }
+            else if (pylon != null)
+            {
+                pylon.FindChargeTime();
+                (what, required, isDone) = ("pylon", pylon.currentChargeTime /= speed, pylon.completed);
+            }
+            else if (lamp != null)
+            {
+                (what, required, isDone) = ("lamp", lamp.chargeTime = gameBalanceService.GetBossLampRequiredCharge() / speed, lamp.isTurnedOn);
+            }
+            else
             {
                 return;
             }
 
-            // The same code in both, but nothing they share by type.
-            shrine?.FindChargeTime();
-            pylon?.FindChargeTime();
-
-            if (changed.SpeedMultiplier > 1f)
+            // Seconds saved are hard to see, so whoever stands there is told.
+            var me = GameManager.Instance == null ? null : GameManager.Instance.player;
+            if (speed > 1f && !isDone && me != null && Vector3.Distance(me.transform.position, spawnedObj.transform.position) < DuoTextMetres)
             {
-                if (shrine != null)
-                {
-                    shrine.currentChargeTime /= changed.SpeedMultiplier;
-                }
-                else
-                {
-                    pylon.currentChargeTime /= changed.SpeedMultiplier;
-                }
-
-                // Seconds saved are hard to see, so whoever stands there is told.
-                var me = GameManager.Instance == null ? null : GameManager.Instance.player;
-                if (!(shrine != null ? shrine.completed : pylon.completed) && me != null && Vector3.Distance(me.transform.position, spawnedObj.transform.position) < DuoTextMetres)
-                {
-                    TeamVote.Say($"Duo {(shrine != null ? "shrine" : "pylon")}: {changed.SpeedMultiplier:0.#}x speed!");
-                }
+                TeamVote.Say($"Duo {what}: {speed:0.#}x speed!");
             }
 
-            logger.LogInfo(
-                $"[shrine-duo] {(shrine != null ? "Shrine" : "Pylon")} {changed.ShrineNetplayId}: {changed.ChargerCount} charging, "
-                + $"x{changed.SpeedMultiplier:F2}, required {(shrine != null ? shrine.currentChargeTime : pylon.currentChargeTime):F2}s.");
+            logger.LogInfo($"[shrine-duo] {what} {changed.ShrineNetplayId}: {changed.ChargerCount} charging, x{speed:F2}, required {required:F2}s.");
         }
 
         /// <summary>Host. Whoever is gone or down sends no stop, so whatever they were charging would charge on without them.</summary>
@@ -4147,7 +4183,10 @@ namespace TeamBonk.Services
                 PlayerChargingId = playerManagerService.GetLocalPlayer().ConnectionId
             };
 
-            return HandleChargingStart(lampNetplayId, lampsChargingPlayers, message, "lamp");
+            var shouldRunVanilla = HandleChargingStart(lampNetplayId, lampsChargingPlayers, message, "lamp");
+            BroadcastChargerCount(lampNetplayId, lampsChargingPlayers);
+
+            return shouldRunVanilla;
         }
 
         private void OnReceivedStartingToChargingLamp(StartingChargingLamp lamp)
@@ -4165,6 +4204,7 @@ namespace TeamBonk.Services
                         chargers.Add(lamp.PlayerChargingId);
                     }
 
+                    BroadcastChargerCount(lamp.LampNetplayId, lampsChargingPlayers);
                     return;
                 }
 
@@ -4192,6 +4232,7 @@ namespace TeamBonk.Services
                 }
 
                 udpClientService.SendToAllClients(lamp, NetDelivery.ReliableOrdered);
+                BroadcastChargerCount(lamp.LampNetplayId, lampsChargingPlayers);
             }
             else
             {
@@ -4311,7 +4352,10 @@ namespace TeamBonk.Services
                 PlayerChargingId = playerManagerService.GetLocalPlayer().ConnectionId
             };
 
-            return HandleChargingStop(lampNetplayId, lampsChargingPlayers, message, "lamp");
+            var shouldRunVanilla = HandleChargingStop(lampNetplayId, lampsChargingPlayers, message, "lamp");
+            BroadcastChargerCount(lampNetplayId, lampsChargingPlayers);
+
+            return shouldRunVanilla;
         }
 
         private void OnReceivedStoppingChargingLamp(StoppingChargingLamp lamp)
@@ -4327,6 +4371,7 @@ namespace TeamBonk.Services
                 }
 
                 chargers.Remove(lamp.PlayerChargingId);
+                BroadcastChargerCount(lamp.LampNetplayId, lampsChargingPlayers);
 
                 if (chargers.Count > 0)
                 {
@@ -5354,6 +5399,10 @@ namespace TeamBonk.Services
             DynamicData.For(obj).Set("netplayId", netplayId);
 
             var isCryptLeave = obj == RsgController.Instance.rsgEnd.gameObject;
+            if (isCryptLeave)
+            {
+                cryptExitId = netplayId;
+            }
 
             IGameNetworkMessage message = new SpawnedObjectInCrypt
             {
@@ -5367,6 +5416,11 @@ namespace TeamBonk.Services
 
         private void OnReceivedSpawnedObjectInCrypt(SpawnedObjectInCrypt crypt)
         {
+            if (crypt.IsCryptLeave)
+            {
+                cryptExitId = crypt.NetplayId;
+            }
+
             toUpdate.Add(crypt);
         }
 

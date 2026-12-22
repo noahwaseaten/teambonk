@@ -42,7 +42,7 @@ namespace TeamBonk.Patches
         [HarmonyPatch(nameof(MoneyUtility.GetChestPrice))]
         public static void GetChestPrice_Postfix(ref int __result)
         {
-            if (!PlayerStatsSyncService.ReadingOwnChestPrice && synchronizationService.HasNetplaySessionStarted()
+            if (!PlayerStatsSyncService.ReadingOwn && synchronizationService.HasNetplaySessionStarted()
                 && synchronizationService.IsSharedExperienceEnabled())
             {
                 __result = playerStatsSyncService.GetTeamChestPrice(__result);

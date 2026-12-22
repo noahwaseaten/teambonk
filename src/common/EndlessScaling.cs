@@ -6,15 +6,18 @@ namespace TeamBonk.Common
     /// </summary>
     public static class EndlessScaling
     {
-        /// <summary>In the first session with numbers a duo's damage grew about 2.5 times per room, a boss's health by the game alone 1.2 to 1.4.</summary>
-        public const double HealthPerStage = 1.6;
+        // From one long session: a duo's damage a second was 50k at the first big boss and 280k at the second, 1.5 times per room, while the
+        // game gave the second hardly more health. The same boss then takes about as long as the first time.
+        private const double HealthPerStage = 1.5;
         /// <summary>Less than health: a hit that kills at once is not a harder fight.</summary>
-        public const double DamagePerStage = 1.2;
+        private const double DamagePerStage = 1.2;
 
         /// <param name="roomsBefore">Rooms the team has left behind in this run.</param>
         /// <param name="gameStage">Stages the game itself counts for this room, from 0.</param>
         public static int StagesAhead(int roomsBefore, int gameStage) => Math.Max(0, roomsBefore - gameStage);
 
-        public static float Factor(double perStage, int stagesAhead) => (float)Math.Pow(perStage, stagesAhead);
+        public static float Health(int stagesAhead) => (float)Math.Pow(HealthPerStage, stagesAhead);
+
+        public static float Damage(int stagesAhead) => (float)Math.Pow(DamagePerStage, stagesAhead);
     }
 }

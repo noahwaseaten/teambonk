@@ -5,15 +5,34 @@
 It compiles, but has not been played yet. Everyone needs it: it does not connect to older versions.
 
 - **Endless gets harder with every room.** The game only knows a room's place in its own map, so the fifth room could be a "stage 1" again,
-  with enemies as weak as there. Now every room counts as the next stage of the run: for each stage the game leaves out, enemies have 1.6 times
+  with enemies as weak as there. Now every room counts as the next stage of the run: for each stage the game leaves out, enemies have 1.5 times
   the health and deal 1.2 times the damage. The first big boss stays where the game puts it. This replaces the one step per boss (1.5 and
-  1.25). The start of a room says which stage it is and what that does to the enemies.
+  1.25).
+- **Endless says that it is Endless.** At the start of every room, and in the pause menu: which stage it is, how many are left until the next
+  big boss and how to go on. After a big boss the vote asks for the next stage; it spoke of "the last portal".
+- **The first bosses in the graveyard's coffins have more health** in Endless, on top of that: 8, 5 and 3 times. The game makes them for the
+  first minutes of a run; late in one they fell at once. The fourth was fine.
+- **A boss that a teammate wakes is announced** to everyone by name, and a coffin's also with what they guard.
 - **More health per extra player:** ordinary enemies +50% (was +25%), bosses +75% (was +50%), in every mode.
 - **Pylons in the final fight charge twice as fast with two players in one**, like shrines, and the same lobby setting turns it off.
 - **The final fight explains itself:** the pylons heal the boss, and with every charged one it says how many are left.
 - **A teammate who is down is always on your screen.** Their name, percent and distance used to vanish when the grave was behind you; now
   they stay at the edge with the side to turn to. Their portrait's frame pulses red.
 - **Whoever is down sees how far away the nearest teammate is.**
+- Names from the network cannot carry text formatting into the game's labels.
+- **Difficulty is one figure for the team.** Enemies' health, speed and numbers already followed the team's average; the damage they deal to
+  you and the figure on the stats screen were still your own.
+- **Opening the crypt, leaving one and leaving the Ghost King's arena** are quick votes, like a portal. They took everyone along without
+  asking.
+- **The lamps in the Ghost King's arena are the same for everyone.** Each machine put them out at its own random moment, so the players saw
+  different lamps burning and a different shield. The host decides now.
+- **Two players charge a lamp twice as fast**, like a shrine and a pylon.
+- **Watching a teammate with large projectiles:** the camera took them for walls and jumped right up to the player.
+- **Endless:** a teammate who took the exit of the second crypt could leave the host behind. The game builds two crypts there, and the exit
+  could carry the number of the first.
+- Nobody is left behind at the graveyard's key door or the Ghost King's exit because their own game counted a key less or missed the end of
+  the fight.
+- Two players using two exits at the same moment no longer skip a stage.
 - Whoever goes down in a shrine, pylon or lamp no longer keeps charging it, and nobody is still counted as standing in one on the next stage.
 
 ## 1.13.0

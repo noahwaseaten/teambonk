@@ -210,6 +210,9 @@ namespace TeamBonk.Services
                 case StartingChargingLamp startingChargingLamp:
                     EventManager.OnStartingChargingLamp(startingChargingLamp);
                     break;
+                case BossLampState bossLampState:
+                    TeamBonk.Scripts.MainThreadDispatcher.Enqueue(() => BossLamps.OnState(bossLampState));
+                    break;
                 case StoppingChargingLamp stoppingChargingLamp:
                     EventManager.OnStoppingChargingLamp(stoppingChargingLamp);
                     break;
@@ -356,11 +359,9 @@ namespace TeamBonk.Services
                     break;
                 case StartingChargingPylon startingChargingPylon:
                     EventManager.OnStartingChargingPylon(startingChargingPylon);
-                    Transport.SendToAllClientsExcept(startingChargingPylon.PlayerChargingId, startingChargingPylon);
                     break;
                 case StoppingChargingPylon stoppingChargingPylon:
                     EventManager.OnStoppingChargingPylon(stoppingChargingPylon);
-                    Transport.SendToAllClientsExcept(stoppingChargingPylon.PlayerChargingId, stoppingChargingPylon);
                     break;
                 case FinalBossOrbDestroyed finalBossOrbDestroyed:
                     EventManager.OnFinalBossOrbDestroyed(finalBossOrbDestroyed);
@@ -393,11 +394,12 @@ namespace TeamBonk.Services
                     break;
                 case StartingChargingLamp startingChargingLamp:
                     EventManager.OnStartingChargingLamp(startingChargingLamp);
-                    Transport.SendToAllClientsExcept(startingChargingLamp.PlayerChargingId, startingChargingLamp);
+                    break;
+                case BossLampState bossLampState:
+                    TeamBonk.Scripts.MainThreadDispatcher.Enqueue(() => BossLamps.OnState(bossLampState));
                     break;
                 case StoppingChargingLamp stoppingChargingLamp:
                     EventManager.OnStoppingChargingLamp(stoppingChargingLamp);
-                    Transport.SendToAllClientsExcept(stoppingChargingLamp.PlayerChargingId, stoppingChargingLamp);
                     break;
                 case TimerStarted timerStarted:
                     EventManager.OnTimerStarted(timerStarted);
@@ -521,7 +523,6 @@ namespace TeamBonk.Services
             playerToUpdate.MaxHp = playerUpdate.MaxHp;
             playerToUpdate.MaxShield = playerUpdate.MaxShield;
             playerToUpdate.Inventory = playerUpdate.Inventory;
-            playerToUpdate.Name = playerUpdate.Name;
 
             playerManagerService.UpdatePlayer(playerToUpdate);
 
@@ -601,6 +602,7 @@ namespace TeamBonk.Services
                     continue;
                 }
 
+                player.Name = existingPlayer.Name; // cleaned when they joined, and labels read markup
                 playerManagerService.UpdatePlayer(player);
 
                 EventManager.OnPlayerUpdate(new PlayerUpdate

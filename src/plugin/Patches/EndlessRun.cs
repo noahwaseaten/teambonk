@@ -47,35 +47,35 @@ namespace TeamBonk.Patches
     [HarmonyPatch(typeof(GameManager))]
     internal static class EndlessArrivalPatches
     {
-        private const float Seconds = 5f;
+        private const float Seconds = 6f;
 
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
         private static readonly IEndlessRunService endlessRunService = Plugin.Services.GetService<IEndlessRunService>();
         private static readonly IGameBalanceService gameBalanceService = Plugin.Services.GetService<IGameBalanceService>();
 
-        private static int announced;
+        private static int announced = -1;
 
         [HarmonyPostfix]
         [HarmonyPatch(nameof(GameManager.Update))]
         public static void Update_Postfix(GameManager __instance)
         {
-            var rooms = endlessRunService.Active ? endlessRunService.Transitions : 0;
-            if (rooms == announced || (rooms > 0
+            var rooms = endlessRunService.Active ? endlessRunService.Transitions : -1;
+            if (rooms == announced || (rooms >= 0
                 && (!synchronizationService.HasNetplaySessionStarted() || !__instance.IsPlaying() || ScreenTextHelper.Shown != null)))
             {
                 return;
             }
 
             announced = rooms;
-            if (rooms == 0)
+            if (rooms < 0)
             {
                 return;
             }
 
             var ahead = gameBalanceService.StagesAhead;
-            var enemies = ahead == 0 ? "" : $"\n<size=70%>Enemies: x{EndlessScaling.Factor(EndlessScaling.HealthPerStage, ahead):0.#} health, "
-                + $"x{gameBalanceService.GetEnemyDamageMultiplier():0.#} damage</size>";
-            ScreenTextHelper.ShowNews($"Stage {rooms + 1}{(EndlessRooms.IsBoss(endlessRunService.CurrentRoom) ? ": boss" : "")}{enemies}", EncounterInputGrace.TextPosition, Seconds);
+            var enemies = ahead == 0 ? "" : $"\nEnemies: x{EndlessScaling.Health(ahead):0.#} health, "
+                + $"x{gameBalanceService.GetEnemyDamageMultiplier():0.#} damage";
+            ScreenTextHelper.ShowNews($"{EndlessRooms.Describe(endlessRunService.CurrentRoom, rooms)}\n<size=70%>{EndlessRooms.Goal(endlessRunService.CurrentRoom)}{enemies}</size>", EncounterInputGrace.TextPosition, Seconds);
         }
     }
 
@@ -179,6 +179,9 @@ namespace TeamBonk.Patches
         private static bool In(EndlessRoom room)
             => endlessRunService.NextRoomKnown && endlessRunService.CurrentRoom == room && synchronizationService.HasNetplaySessionInitialized();
 
+        /// <summary>They have left already, so whatever this machine thinks of the door: staying behind would split the team.</summary>
+        private static bool IsFromTeammate => !Plugin.CAN_SEND_MESSAGES;
+
         private static void LeaveRoom()
         {
             synchronizationService.TransitionToState(GameEvent.PortalOpened);
@@ -194,7 +197,7 @@ namespace TeamBonk.Patches
                 return true;
             }
 
-            __result = !__instance.hasInteracted && __instance.CanInteract();
+            __result = !__instance.hasInteracted && (IsFromTeammate || __instance.CanInteract());
             if (__result)
             {
                 __instance.hasInteracted = true;
@@ -209,12 +212,12 @@ namespace TeamBonk.Patches
         public static bool KeyDoor_Prefix(InteractableCrypt __instance, ref bool __result)
         {
             // Closed: the game's own message about the missing keys.
-            if (!In(EndlessRoom.Graveyard) || !__instance.IsOpen())
+            if (!In(EndlessRoom.Graveyard) || (!IsFromTeammate && !__instance.IsOpen()))
             {
                 return true;
             }
 
-            __result = !__instance.isDone && __instance.CanInteract();
+            __result = !__instance.isDone && (IsFromTeammate || __instance.CanInteract());
             if (__result)
             {
                 __instance.isDone = true;
@@ -233,7 +236,7 @@ namespace TeamBonk.Patches
                 return true;
             }
 
-            __result = __instance.isBossDead && !__instance.hasInteracted && __instance.CanInteract();
+            __result = !__instance.hasInteracted && (IsFromTeammate || (__instance.isBossDead && __instance.CanInteract()));
             if (__result)
             {
                 __instance.hasInteracted = true;

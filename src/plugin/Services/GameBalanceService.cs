@@ -79,7 +79,7 @@ namespace TeamBonk.Services
         public int StagesAhead => !endlessRunService.Active ? 0 : EndlessScaling.StagesAhead(endlessRunService.Transitions,
             EndlessRooms.IsBoss(endlessRunService.CurrentRoom) ? EndlessRooms.RegularRoomsPerBoss : EndlessRooms.Stage(endlessRunService.CurrentRoom));
 
-        public float GetEnemyDamageMultiplier() => EndlessScaling.Factor(EndlessScaling.DamagePerStage, StagesAhead);
+        public float GetEnemyDamageMultiplier() => EndlessScaling.Damage(StagesAhead);
 
         public int GetMaxEnemiesSpawnable()
         {
@@ -126,7 +126,7 @@ namespace TeamBonk.Services
                 : Tunables.HP_SCALING_PER_ADDITIONAL_PLAYER;
             var playerScaling = 1f + (System.Math.Max(0, PlayersCount - 1) * perPlayer);
 
-            return playerScaling * EndlessScaling.Factor(EndlessScaling.HealthPerStage, StagesAhead);
+            return playerScaling * EndlessScaling.Health(StagesAhead);
         }
 
         public float GetFreeChestSpawnRateMultiplier()

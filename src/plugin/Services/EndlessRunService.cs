@@ -29,6 +29,9 @@ namespace TeamBonk.Services
         /// <summary>False when this redirected to the other load method.</summary>
         bool OnStageLoadRequested(bool finalStageRequested);
 
+        /// <summary>The scene's first crypt is only passed through on the way to a later Graveyard room.</summary>
+        bool IsPassingFirstCrypt { get; }
+
         bool TakeGraveyardArrival(out EndlessRoom room);
 
         bool TakeGraveyardActivation(out EndlessRoom room);
@@ -235,6 +238,8 @@ namespace TeamBonk.Services
 
             received[message.Sequence] = (EndlessRoom)message.Room;
         }
+
+        public bool IsPassingFirstCrypt => Active && EndlessRooms.IsGraveyard(current) && current != EndlessRoom.Crypt1 && graveyardPreparedFor != transitions;
 
         public bool TakeGraveyardArrival(out EndlessRoom room)
         {

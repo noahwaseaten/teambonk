@@ -56,6 +56,28 @@ namespace TeamBonk.Helpers
             _ => 0,
         };
 
+        /// <summary>"Endless - Stage 5: Forest", and when the next big boss is.</summary>
+        internal static string Describe(EndlessRoom room, int roomsBefore)
+        {
+            var place = room switch
+            {
+                EndlessRoom.Crypt1 or EndlessRoom.Crypt2 => "Crypt",
+                _ when IsBoss(room) => "Big boss",
+                _ => Map(room).ToString(),
+            };
+            var untilBoss = RegularRoomsPerBoss - (roomsBefore % (RegularRoomsPerBoss + 1));
+            return $"Endless - Stage {roomsBefore + 1}: {place}"
+                + (untilBoss == 0 ? "" : untilBoss == 1 ? ", big boss next" : $", big boss in {untilBoss} stages");
+        }
+
+        internal static string Goal(EndlessRoom room) => room switch
+        {
+            EndlessRoom.Crypt1 or EndlessRoom.Crypt2 => "Find the way out to go on",
+            EndlessRoom.Graveyard => "Find the keys and open the crypt to go on",
+            _ when IsBoss(room) => "Beat it to go on",
+            _ => "Beat the boss at the portal to go on",
+        };
+
         internal static EndlessRoom? FromStage(EMap map, int index, bool finalBoss)
         {
             if (map == EMap.Forest)

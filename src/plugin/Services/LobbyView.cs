@@ -91,10 +91,11 @@ namespace TeamBonk.Services
             RosterVersion++;
             foreach (var entry in roster.Entries)
             {
+                var name = Common.Net.SessionTransport.CleanName(entry.Name);
                 var isHost = entry.ConnectionId == Common.Net.SessionTransport.HostId;
-                if (!playerManagerService.AddPlayer(entry.ConnectionId, isHost, isSelf: false, entry.Name))
+                if (!playerManagerService.AddPlayer(entry.ConnectionId, isHost, isSelf: false, name))
                 {
-                    playerManagerService.GetPlayer(entry.ConnectionId).Name = entry.Name;
+                    playerManagerService.GetPlayer(entry.ConnectionId).Name = name;
                 }
             }
         }

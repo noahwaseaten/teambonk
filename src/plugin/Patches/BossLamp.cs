@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using MonoMod.Utils;
@@ -33,6 +33,9 @@ namespace TeamBonk.Patches
                 return true;
             }
 
+            // Again at every start: whoever is the last one standing does not pay for the teammates who are down. The number of chargers comes after.
+            __instance.chargeTime = gameBalanceService.GetBossLampRequiredCharge();
+
             if (!Plugin.CAN_SEND_MESSAGES)
             {
                 return true;
@@ -50,17 +53,6 @@ namespace TeamBonk.Patches
             }
 
             return true;
-        }
-
-        /// <summary>Again at every start: whoever is the last one standing does not pay for the teammates who are down.</summary>
-        [HarmonyPostfix]
-        [HarmonyPatch(nameof(BossLamp.OnTriggerEnter))]
-        public static void OnTriggerEnter_Postfix(BossLamp __instance)
-        {
-            if (synchronizationService.HasNetplaySessionStarted())
-            {
-                __instance.chargeTime = gameBalanceService.GetBossLampRequiredCharge();
-            }
         }
 
         [HarmonyPrefix]

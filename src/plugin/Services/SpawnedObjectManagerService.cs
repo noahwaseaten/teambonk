@@ -1,4 +1,4 @@
-﻿using Actors.Enemies;
+using Actors.Enemies;
 using Assets.Scripts.Inventory__Items__Pickups.Items;
 using TeamBonk.Common.Models;
 using TeamBonk.Helpers;
@@ -29,7 +29,6 @@ namespace TeamBonk.Services
         public void AddShadyGuyRarityRequest(EItemRarity rarity);
         public EItemRarity? UnqueueShadyGuyRarityRequest();
         public IEnumerable<(uint netplayId, GameObject obj)> GetAllSpawnedObjects();
-        public uint SetSpawnedObjectAtLast(GameObject gameObject);
     }
 
     internal class SpawnedObjectManagerService : ISpawnedObjectManagerService
@@ -74,14 +73,6 @@ namespace TeamBonk.Services
                 var enemyType = interactableFight.enemyData.enemyName;
                 extraEnemyMaterial.TryAdd(enemyType, material);
             }
-        }
-
-        /// <summary>Client side.</summary>
-        public uint SetSpawnedObjectAtLast(GameObject gameObject)
-        {
-            var id = spawnedObjects.Keys.Max() + 1;
-            spawnedObjects.TryAdd(id, gameObject);
-            return id;
         }
 
         public IEnumerable<(uint netplayId, GameObject obj)> GetAllSpawnedObjects()

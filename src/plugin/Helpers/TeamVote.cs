@@ -24,7 +24,7 @@ namespace TeamBonk.Helpers
     /// </summary>
     internal static class TeamVote
     {
-        private enum Topic : byte { None, Leave, FinalArena, Finish, Boss, Curse, Greed }
+        private enum Topic : byte { None, Leave, FinalArena, Finish, Boss, Curse, Greed, KeyDoor, WayOut }
 
         private const float Seconds = 10f;
 
@@ -148,6 +148,18 @@ namespace TeamBonk.Helpers
                 return Topic.Finish;
             }
 
+            // These take everyone along. Without all keys the door only says so.
+            var door = interactable.GetComponent<InteractableCrypt>();
+            if (door != null)
+            {
+                return door.IsOpen() ? Topic.KeyDoor : Topic.None;
+            }
+
+            if (interactable.GetComponent<InteractableCryptLeave>() != null || interactable.GetComponent<InteractableGhostBossLeave>() != null)
+            {
+                return Topic.WayOut;
+            }
+
             var cursed = interactable.GetComponentInChildren<InteractableShrineCursed>();
             if (cursed != null)
             {
@@ -162,9 +174,11 @@ namespace TeamBonk.Helpers
         {
             Topic.Leave => "Leave this stage?",
             Topic.FinalArena => "Go to the final boss?",
-            Topic.Finish => "Take the last portal?",
+            Topic.Finish => Plugin.Services.GetRequiredService<IEndlessRunService>().Active ? "Go on to the next stage?" : "Take the last portal?",
             Topic.Boss => "Summon the boss?",
             Topic.Curse => "Use a cursed shrine?",
+            Topic.KeyDoor => "Open the crypt?",
+            Topic.WayOut => "Take the way out?",
             _ => "Use a greed shrine?",
         };
 
@@ -173,14 +187,16 @@ namespace TeamBonk.Helpers
         {
             Topic.Leave => "Leave stage",
             Topic.FinalArena => "Final boss",
-            Topic.Finish => "Last portal",
+            Topic.Finish => Plugin.Services.GetRequiredService<IEndlessRunService>().Active ? "Next stage" : "Last portal",
             Topic.Boss => "Boss",
             Topic.Curse => "Cursed shrine",
+            Topic.KeyDoor => "Open crypt",
+            Topic.WayOut => "Way out",
             _ => "Greed shrine",
         };
 
         /// <summary>After these there is nothing left on this stage to vote about.</summary>
-        private static bool EndsStage(byte topic) => (Topic)topic is Topic.Leave or Topic.FinalArena or Topic.Finish;
+        private static bool EndsStage(byte topic) => (Topic)topic is Topic.Leave or Topic.FinalArena or Topic.Finish or Topic.KeyDoor or Topic.WayOut;
 
         private static bool CanAnswer(uint player) => outcome == null && current.Voters.Contains(player)
             && !current.Yes.Contains(player) && !current.No.Contains(player);

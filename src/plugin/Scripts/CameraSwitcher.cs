@@ -1,4 +1,5 @@
 using Assets.Scripts.Actors.Enemies;
+using Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles;
 using TeamBonk.Helpers;
 using TeamBonk.Scripts.Interactables;
 using TeamBonk.Services;
@@ -72,6 +73,7 @@ namespace TeamBonk.Scripts
             circlePlace = AddRect(new GameObject("Circle"), deathMessageUI.transform, new Vector2(0.5f, 1f), new Vector2(0f, -70f), Vector2.one * CircleSize);
             circleText = AddLabel(circlePlace, -(CircleSize - 40f) / 2f, 40f, 26f, Color.white);
             deathDetailText = AddLabel(deathMessageUI.transform, -204f, 40f, 30f, Color.white);
+            deathDetailText.richText = false; // names
             deathDetailText.alignment = TextAlignmentOptions.Top; // up to three lines, downwards
 
             spectatorInfoUI = new GameObject("SpectatorInfo");
@@ -389,6 +391,8 @@ namespace TeamBonk.Scripts
                 if (obj.CompareTag("Interactable")) continue;
                 if (obj.GetComponentInChildren<Enemy>() != null) continue;
                 if (hit.collider.isTrigger) continue;
+                // A big banana counted as a wall, and the view jumped right up to the player.
+                if (hit.collider.GetComponentInParent<ProjectileBase>() != null) continue;
 
                 // e.g. the shield pickup.
                 if (targetTransform != null && obj.transform.IsChildOf(targetTransform))

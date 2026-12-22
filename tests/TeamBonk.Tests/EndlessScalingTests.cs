@@ -12,7 +12,7 @@ public class EndlessScalingTests
         Assert.Equal(1, EndlessScaling.StagesAhead(1, 0));
         Assert.Equal(0, EndlessScaling.StagesAhead(3, 3)); // the first big boss is where the game puts it
         Assert.Equal(4, EndlessScaling.StagesAhead(4, 0));
-        Assert.Equal(1f, EndlessScaling.Factor(EndlessScaling.HealthPerStage, 0));
-        Assert.InRange(EndlessScaling.Factor(EndlessScaling.HealthPerStage, 4), 6.5f, 6.6f);
+        Assert.Equal(1f, EndlessScaling.Health(0));
+        Assert.InRange(EndlessScaling.Health(4), 5f, 5.1f);
     }
 }
