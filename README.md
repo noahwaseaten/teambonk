@@ -11,7 +11,8 @@ enemies, bosses, chests and shrines. Everyone builds their own character.
   your own offers. If someone takes too long, the game picks for them. A shop is only for whoever visits it, so it freezes nobody.
 - **You see everything.** Teammates' models, weapons, auras, beams, projectiles and effects show on every screen.
 - **Revive each other.** Stand by a teammate's grave, or fight around it, to bring them back. Nobody near? They still return by themselves.
-- **Big decisions are a team vote.** Leaving the stage, summoning the boss, cursed and greed shrines. Your build is never voted on.
+- **Big decisions are a team vote.** Leaving the stage, summoning the boss, cursed and greed shrines: a small notice, one button, and the fight goes on. Your build is never voted on.
+- **Point at things.** The interact button, pressed in the open field, shows your team what you are looking at.
 - **Safe while you shop.** Nothing can hurt you while a window that only you have is open.
 - **See who did what.** The end screen compares everyone's damage, boss damage, kills, crits, biggest hit, revives and more.
 
@@ -19,7 +20,7 @@ enemies, bosses, chests and shrines. Everyone builds their own character.
 
 Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 
-**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.3.0.zip` as a local mod. It needs
+**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.4.0.zip` as a local mod. It needs
 `BepInExPack_IL2CPP` 6.0.788.
 
 **By hand**
@@ -27,7 +28,7 @@ Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 1. Unpack [BepInEx 6 for IL2CPP, x64](https://builds.bepinex.dev/projects/bepinex_be) into the Megabonk folder, so that
    `winhttp.dll` sits next to `Megabonk.exe`.
 2. Start the game once and close it. The first start takes a few minutes.
-3. Unpack `TeamBonk-1.3.0.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
+3. Unpack `TeamBonk-1.4.0.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
 
 Everyone needs the same version of TeamBonk. Remove MegabonkTogether and OmniBonk first; they cannot run next to it.
 **MelonLoader** and BepInEx should not run in the same game folder either: if you have MelonLoader, rename its `version.dll`
@@ -75,11 +76,20 @@ gets a last chance.
 | What | Who decides | Does the game stop? |
 |---|---|---|
 | Level-up, chest, reward shrine | Everyone picks for their own build | Yes, for all, until everyone has picked (30 seconds at most) |
-| Leaving the stage, summoning the boss, cursed shrine, greed shrine | The team votes | Yes, for all, 12 seconds at most |
+| Leaving the stage, summoning the boss, cursed shrine, greed shrine | The team votes | No. A notice under the minimap asks, for 10 seconds at most |
 | Shop, microwave | Only you | No, but nothing can hurt you in there |
 
-**Voting:** move left or left-click for yes, move right or right-click for no. It ends as soon as the result is clear. More than half must agree;
-with two players, one no is enough. Not answering blocks nobody. After a no, the same player can ask again 15 seconds later.
+**Late in a run** levels come faster and faster. Between two stops for a level-up there is always some time to play: about 5 seconds at
+first, up to 20 later on. What comes in meanwhile is chosen in one go. Chests and shrines never wait.
+
+**Voting:** tap the interact button for yes, hold it for no. Using the same altar, portal or shrine yourself is a yes too. It ends as soon as
+the result is clear. More than half must agree; with two players, one no is enough. Not answering blocks nobody: when the time is up, it
+happens unless there are as many against as for it. A yes to a greed or cursed shrine counts for all of
+them on that stage. After a no, the same player can ask again 15 seconds later. Next to a chest or a pot the
+button still means the chest or the pot, so take a step away to vote.
+
+**Pointing:** press the interact button with nothing in reach. Everyone sees your name, what it is and how far away, for 6 seconds, and an
+arrow on the minimap. A chest, shrine or altar near the middle of your screen is picked by itself.
 
 Rewards you had not chosen yet come along to the next stage.
 

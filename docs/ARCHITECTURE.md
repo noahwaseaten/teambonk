@@ -60,6 +60,7 @@ its character.
 - Opening a chest starts the same kind of round: the game pauses and every player opens their own. With `InstantChests` everyone gets their
   item without a window instead. Shops and microwaves are personal and pause nobody;
   `Helpers/Protection.cs` keeps the player unharmed while such a window is open.
+- **Pings** (`Helpers/Ping.cs`) send only a position; every game looks up by itself what stands there.
 - **Votes** (`Helpers/TeamVote.cs`, rules in `TeamDecision`) are only for what changes the run for all. The host counts and sends the
   whole vote each time; whoever asked then uses the portal, altar or shrine on their own machine, through the usual path.
 - **Unlocks are pooled for the run.** Each player's game tells the host which weapons, tomes and items they have unlocked; the

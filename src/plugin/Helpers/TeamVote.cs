@@ -7,7 +7,6 @@ using Assets.Scripts.Managers;
 using Assets.Scripts.Utility;
 using TeamBonk.Common;
 using TeamBonk.Common.Messages;
-using TeamBonk.Scripts;
 using TeamBonk.Scripts.Modal;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,20 +16,23 @@ namespace TeamBonk.Helpers
 {
     /// <summary>
     /// Builds are everyone's own and are never voted on. What changes the run for the whole team and cannot be taken back is:
-    /// leaving the stage, summoning the boss, and the shrines that make the run harder. The game stops for a few seconds and
-    /// everyone alive answers. The host counts; whoever asked then does it on their own machine, as if nobody had been asked.
+    /// leaving the stage, summoning the boss, and the shrines that make the run harder. The fight goes on meanwhile: a notice asks, and
+    /// the interact button answers, a tap for yes and holding it for no. Who is too busy to answer does not block the others. The host
+    /// counts; whoever asked then does it on their own machine, as if nobody had been asked.
     /// </summary>
     internal static class TeamVote
     {
         private enum Topic : byte { None, Leave, FinalArena, Finish, Boss, Curse, Greed }
 
-        private const float Seconds = 12f;
+        private const float Seconds = 10f;
 
         /// <summary>For a guest whose host went silent.</summary>
         private const float GiveUpSeconds = Seconds + 5f;
 
-        /// <summary>Whoever was running sideways when the question came has not answered it.</summary>
-        private const float DeafSeconds = 0.5f;
+        /// <summary>A press that was meant for something else when the question came is not an answer.</summary>
+        private const float DeafSeconds = 0.4f;
+
+        private const float HoldSeconds = 0.6f;
 
         private const float AskAgainSeconds = 15f;
 
@@ -43,31 +45,48 @@ namespace TeamBonk.Helpers
         /// <summary>One vote for each thing: after a yes it can be used like any other.</summary>
         private static readonly HashSet<int> agreed = [];
 
+        /// <summary>A stage has many shrines, and who takes one mostly takes them all: one yes is enough until the next stage.</summary>
+        private static readonly HashSet<Topic> agreedForStage = [];
+
         private static IPlayerManagerService Players => Plugin.Services.GetRequiredService<IPlayerManagerService>();
         private static ISynchronizationService Session => Plugin.Services.GetRequiredService<ISynchronizationService>();
-        private static IEncounterService Rounds => Plugin.Services.GetRequiredService<IEncounterService>();
         private static INetTransport Transport => Plugin.Services.GetRequiredService<INetTransport>();
 
         internal static bool IsOpen => current != null;
+
+        internal static VoteState Current => current;
 
         /// <summary>True when the press must wait for the team.</summary>
         internal static bool Asks(BaseInteractable interactable)
         {
             var topic = TopicOf(interactable);
-            if (topic == Topic.None || agreed.Contains(interactable.GetInstanceID()) || Voters().Length < 2)
+            if (topic == Topic.None || agreedForStage.Contains(topic) || agreed.Contains(interactable.GetInstanceID()) || Voters().Length < 2)
             {
                 return false;
             }
 
+            var me = Players.GetLocalPlayer().ConnectionId;
             var wait = askAgainAt - Time.unscaledTime;
-            if (wait > 0f)
+            if (IsOpen)
+            {
+                // Using the same thing as the one who asks is a yes too.
+                if (current.Topic == (byte)topic && CanAnswer(me))
+                {
+                    Send(new VoteCast { OwnerId = me, VoteId = current.VoteId, Yes = true });
+                }
+                else if (current.Topic != (byte)topic)
+                {
+                    Say("Your team is still voting");
+                }
+            }
+            else if (wait > 0f)
             {
                 Say($"Your team said no. Ask again in {Mathf.CeilToInt(wait)}");
             }
-            else if (!IsOpen)
+            else
             {
                 asked = interactable;
-                Send(new VoteCast { OwnerId = Players.GetLocalPlayer().ConnectionId, Topic = (byte)topic, Yes = true });
+                Send(new VoteCast { OwnerId = me, Topic = (byte)topic, Yes = true });
             }
 
             return true;
@@ -113,23 +132,21 @@ namespace TeamBonk.Helpers
             return greed != null && !greed.done ? Topic.Greed : Topic.None;
         }
 
-        internal static string Question(byte topic) => (Topic)topic switch
+        internal static bool IsForStage(byte topic) => (Topic)topic is Topic.Curse or Topic.Greed;
+
+        /// <summary>After "wants to".</summary>
+        internal static string Wish(byte topic) => (Topic)topic switch
         {
-            Topic.Leave => "Leave this stage?",
-            Topic.FinalArena => "Go to the final boss?",
-            Topic.Finish => "Leave through the last portal?",
-            Topic.Boss => "Summon the boss?",
-            Topic.Curse => "Use the cursed shrine?",
-            _ => "Use the greed shrine?",
+            Topic.Leave => "leave this stage",
+            Topic.FinalArena => "go to the final boss",
+            Topic.Finish => "take the last portal",
+            Topic.Boss => "summon the boss",
+            Topic.Curse => "use cursed shrines",
+            _ => "use greed shrines",
         };
 
-        internal static string Meaning(byte topic) => (Topic)topic switch
-        {
-            Topic.Leave or Topic.FinalArena => "Everyone goes. What is left here stays here",
-            Topic.Finish => "Everyone goes",
-            Topic.Boss => "The whole team has to fight it",
-            _ => "The run gets harder for everyone",
-        };
+        private static bool CanAnswer(uint player) => outcome == null && current.Voters.Contains(player)
+            && !current.Yes.Contains(player) && !current.No.Contains(player);
 
         /// <summary>Everyone alive whose link works.</summary>
         private static uint[] Voters() =>
@@ -152,8 +169,7 @@ namespace TeamBonk.Helpers
         {
             if (cast.VoteId == 0)
             {
-                // Everyone is choosing a reward, or on the way out already: they can ask again in a moment.
-                if (IsOpen || !Session.HasNetplaySessionStarted() || Rounds.IsWaiting || IsChoosing())
+                if (IsOpen || !Session.HasNetplaySessionStarted())
                 {
                     return;
                 }
@@ -163,8 +179,7 @@ namespace TeamBonk.Helpers
                 return;
             }
 
-            if (current == null || current.VoteId != cast.VoteId || !current.Voters.Contains(cast.OwnerId)
-                || current.Yes.Contains(cast.OwnerId) || current.No.Contains(cast.OwnerId))
+            if (current == null || current.VoteId != cast.VoteId || !CanAnswer(cast.OwnerId))
             {
                 return;
             }
@@ -208,15 +223,17 @@ namespace TeamBonk.Helpers
         {
             var me = Players.GetLocalPlayer().ConnectionId;
             var isHost = Session.IsServerMode() == true;
-            var startedAt = Time.unscaledTime;
-            var hasAnswered = current.AskedBy == me || !current.Voters.Contains(me);
-            var wasNeutral = false;
+            var elapsed = 0f;
+            var heldFor = -1f;
+            var wasFree = false;
+            var hasAnswered = false;
             var panel = new VotePanel(current);
-            MyTime.Pause();
 
             while (current != null && current.VoteId == id && outcome == null)
             {
-                var elapsed = Time.unscaledTime - startedAt;
+                // Nobody loses time to a level-up in between.
+                var isPaused = MyTime.paused;
+                elapsed += isPaused ? 0f : Time.unscaledDeltaTime;
                 if (isHost && elapsed >= Seconds)
                 {
                     Publish(current, timeUp: true);
@@ -228,23 +245,44 @@ namespace TeamBonk.Helpers
                     break;
                 }
 
-                // In a shop or the pause menu a click means something else.
-                var direction = IsWindowOpen() || UiManager.Instance.pause.IsPaused() ? 0 : CameraSwitcher.ReadDirection();
-                wasNeutral |= direction == 0;
-                if (!hasAnswered && direction != 0 && wasNeutral && elapsed > DeafSeconds)
+                // Both this frame and the last: a chest that was just opened is gone already, but the press was for the chest.
+                var isFree = !isPaused && IsButtonFree();
+                var canAnswer = !hasAnswered && CanAnswer(me);
+                if (!canAnswer || !isFree || !wasFree)
                 {
-                    hasAnswered = true;
-                    MenuKit.PlaySelectSfx();
-                    Send(new VoteCast { OwnerId = me, VoteId = id, Yes = direction < 0 });
+                    heldFor = -1f;
+                }
+                else if (heldFor < 0f)
+                {
+                    heldFor = elapsed > DeafSeconds && MyInputManager.GetButtonDown(MyInputManager.Interact) ? 0f : -1f;
+                }
+                else
+                {
+                    heldFor += Time.unscaledDeltaTime;
+                    var isHeld = MyInputManager.GetButton(MyInputManager.Interact);
+                    if (!isHeld || heldFor >= HoldSeconds)
+                    {
+                        hasAnswered = true;
+                        canAnswer = false;
+                        heldFor = -1f;
+                        MenuKit.PlaySelectSfx();
+                        Send(new VoteCast { OwnerId = me, VoteId = id, Yes = !isHeld });
+                    }
                 }
 
-                panel.Refresh(current, me, Mathf.Clamp01(1f - (elapsed / Seconds)));
+                wasFree = isFree;
+                if (current != null && outcome == null)
+                {
+                    // The first moments of a press may still become a tap.
+                    panel.Refresh(current, canAnswer, 1f - (elapsed / Seconds), (heldFor - 0.15f) / (HoldSeconds - 0.15f), !isPaused);
+                }
+
                 yield return null;
             }
 
-            panel.Close();
             if (current == null || current.VoteId != id) // the stage or the session ended, or the next vote is here already
             {
+                panel.Close();
                 yield break;
             }
 
@@ -252,23 +290,19 @@ namespace TeamBonk.Helpers
             var passed = outcome;
             current = null;
             outcome = null;
-
+            panel.Finish(state, passed);
             Plugin.Log.LogInfo($"[vote] {id}: {(passed == null ? "no result" : passed.Value ? "yes" : "no")} ({state.Yes.Length} to {state.No.Length}).");
-            if (!IsChoosing() && !Rounds.IsWaiting)
+
+            if (passed == true && IsForStage(state.Topic))
             {
-                MyTime.Unpause();
-                Protection.Start(1f);
+                agreedForStage.Add((Topic)state.Topic);
             }
 
             var target = asked;
             asked = null;
-            if (passed == false)
+            if (passed == false && state.AskedBy == me)
             {
-                Say("The team said no");
-                if (state.AskedBy == me)
-                {
-                    askAgainAt = Time.unscaledTime + AskAgainSeconds;
-                }
+                askAgainAt = Time.unscaledTime + AskAgainSeconds;
             }
 
             if (passed != true || state.AskedBy != me || target == null)
@@ -277,7 +311,17 @@ namespace TeamBonk.Helpers
             }
 
             agreed.Add(target.GetInstanceID());
-            yield return null; // the game takes input again from the next frame on
+            yield return null;
+            while (MyTime.paused) // someone levelled up at the last moment
+            {
+                yield return null;
+            }
+
+            if (GameManager.Instance == null || GameManager.Instance.player == null)
+            {
+                yield break;
+            }
+
             var player = GameManager.Instance.player;
             if (target == null || player.IsDead() || !target.CanInteract() || !Session.HasNetplaySessionStarted())
             {
@@ -291,33 +335,37 @@ namespace TeamBonk.Helpers
                 yield break;
             }
 
+            // From afar: the shrine counter goes up in TryInteract only.
+            var thing = target.gameObject;
+            var counted = InteractableCounterHelper.Take(thing);
             Session.OnInteractableUsed(target);
             target.Interact();
+            InteractableCounterHelper.CountIfDispatchDidNot(thing, counted);
         }
 
         /// <summary>The next stage, or the end of the session.</summary>
         internal static void Stop()
         {
-            if (IsOpen)
-            {
-                MyTime.Unpause();
-            }
-
             current = null;
             outcome = null;
             asked = null;
             askAgainAt = 0f;
             agreed.Clear();
+            agreedForStage.Clear();
         }
 
-        private static bool IsWindowOpen()
+        /// <summary>Not in a menu or a window, and nothing in reach that the button would use.</summary>
+        internal static bool IsButtonFree()
         {
-            var windows = UiManager.Instance == null ? null : UiManager.Instance.encounterWindows;
-            return windows != null && windows.encounterInProgress;
-        }
+            var player = GameManager.Instance.player;
+            if (!player.playerInput.CanInput() || UiManager.Instance.encounterWindows.encounterInProgress || UiManager.Instance.pause.IsPaused())
+            {
+                return false;
+            }
 
-        /// <summary>In a window that stops the game for everyone.</summary>
-        private static bool IsChoosing() => IsWindowOpen() && !Rounds.IsPersonal;
+            var detect = player.GetComponentInChildren<DetectInteractables>();
+            return detect == null || detect.currentInteractable == null || !detect.currentInteractable.CanInteract();
+        }
 
         private static void Say(string text) => CoroutineRunner.Instance.Run(SayFor2Seconds(text));
 

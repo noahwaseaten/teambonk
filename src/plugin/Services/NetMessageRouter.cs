@@ -222,6 +222,9 @@ namespace TeamBonk.Services
                 case SpawnedReviver spawnedReviver:
                     EventManager.OnSpawnedReviver(spawnedReviver);
                     break;
+                case PlayerPinged playerPinged:
+                    Ping.Show(playerPinged);
+                    break;
                 case VoteState voteState:
                     TeamVote.OnState(voteState);
                     break;
@@ -408,6 +411,10 @@ namespace TeamBonk.Services
                 // OB-6. A client whose bar filled first; the host decides and broadcasts.
                 case ChargeShrineCompleted chargeShrineCompleted:
                     EventManager.OnChargeShrineCompleted(chargeShrineCompleted);
+                    break;
+                case PlayerPinged playerPinged:
+                    Ping.Show(playerPinged);
+                    Transport.SendToAllClientsExcept(playerPinged.OwnerId, playerPinged);
                     break;
                 case VoteCast voteCast:
                     TeamVote.OnCast(voteCast);

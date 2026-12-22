@@ -142,6 +142,11 @@ namespace TeamBonk.Scripts
                 }
 
                 Helpers.TeamStats.Tick();
+                if (inRun)
+                {
+                    Helpers.Ping.Tick();
+                }
+
                 desyncDetectorService?.Tick(Time.deltaTime);
 
                 // OB-13. Try one level up: an unresolved Physics.simulationMode throws MissingMethodException at JIT time.

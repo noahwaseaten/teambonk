@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- **Votes no longer stop the game.** A small notice slides in under the minimap: tap the interact button for yes, hold it for no.
+- **Point at things:** the interact button, pressed with nothing in reach, shows the whole team what you are looking at.
+- **Fewer stops late in a run:** level-ups that come right after each other are chosen in one go, with time to play in between.
+
 ## 1.3.0
 
 - **Team votes** for what changes the run for everybody: leaving the stage, summoning the boss, cursed shrines and greed shrines. The game

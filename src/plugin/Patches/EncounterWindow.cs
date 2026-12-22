@@ -36,8 +36,26 @@ namespace TeamBonk.Patches
         private const float GiveUpSeconds = 5f;
         private const float WarnSeconds = 10f;
 
+        /// <summary>
+        /// Late in a run a team levels up every few seconds, and every level stops everyone. So between two stops there is always some
+        /// time to play, more of it the higher the level; what comes in meanwhile is chosen in one go. Only level-ups wait: a chest
+        /// or a shrine answers a button at once, and takes the waiting level-ups along.
+        /// </summary>
+        private static float breatheUntil;
+
+        private const float BreatherSeconds = 5f;
+        private const float BreatherSecondsPerLevel = 0.15f;
+        private const float LongestBreatherSeconds = 20f;
+
+        private static void Breathe() => breatheUntil = Time.time
+            + Mathf.Min(BreatherSeconds + (BreatherSecondsPerLevel * GameManager.Instance.player.inventory.playerXp.level), LongestBreatherSeconds);
+
+        private static bool IsBreathing() => Time.time < breatheUntil && roundStartedAt < 0f && owed == 0 && !playerManagerService.IsAlone
+            && synchronizationService.IsSharedExperienceEnabled();
+
         internal static void Reset()
         {
+            breatheUntil = 0f;
             roundStartedAt = -1f;
             owed = 0;
             carried.Clear();
@@ -126,7 +144,7 @@ namespace TeamBonk.Patches
             }
 
             var player = GameManager.Instance.player;
-            if (!player.playerInput.CanInput() || player.IsDead() || __instance.rewardQueue.Count == 0 || TeamVote.IsOpen)
+            if (!player.playerInput.CanInput() || player.IsDead() || __instance.rewardQueue.Count == 0 || IsBreathing())
             {
                 return false;
             }
@@ -165,6 +183,11 @@ namespace TeamBonk.Patches
                 return true;
             }
 
+            if (rewardWindowType != EEncounter.Levelup)
+            {
+                breatheUntil = 0f;
+            }
+
             var isDead = GameManager.Instance.player.IsDead();
             if (__instance.encounterInProgress || isDead)
             {
@@ -191,6 +214,7 @@ namespace TeamBonk.Patches
             }
 
             windowOpenedAt = Time.unscaledTime;
+            Plugin.Log.LogDebug($"[round] opened {open}, {UiManager.Instance.encounterWindows.rewardQueue.Count} more; a level-up would wait {breatheUntil - Time.time:F0} s.");
 
             // The last round's wait may have hidden this window (RewardFinished_Prefix). A personal one too: left hidden, it
             // counts as open forever and no reward ever comes again.
@@ -306,7 +330,7 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            if (!isDead && !TeamVote.IsOpen && __instance.rewardQueue.Count > 0 && GameManager.Instance.player.playerInput.CanInput())
+            if (!isDead && __instance.rewardQueue.Count > 0 && !IsBreathing() && GameManager.Instance.player.playerInput.CanInput())
             {
                 __instance.PopReward();
             }
@@ -408,6 +432,7 @@ namespace TeamBonk.Patches
             {
                 encounterService.ClearClosedEncounters();
                 roundStartedAt = -1f;
+                Breathe();
                 if (!GameManager.Instance.player.IsDead())
                 {
                     Protection.Start(AfterRoundSeconds);

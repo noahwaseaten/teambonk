@@ -1,4 +1,4 @@
-// Debug-only test tooling. See docs/netplay/05-local-testing.md.
+﻿// Debug-only test tooling. See docs/netplay/05-local-testing.md.
 #if DEBUG
 using System.Linq;
 using Assets.Scripts._Data.MapsAndStages;
@@ -312,8 +312,18 @@ namespace TeamBonk.Scripts.Bot
         }
 
         /// <summary>In a run: leave through the portal once the stage time is up, otherwise wander and use what is near.</summary>
+        private static readonly int extraXp = int.TryParse(System.Environment.GetEnvironmentVariable("TB_XP"), out var xp) ? xp : 0;
+        private float nextExtraXp;
+
         private void TickHostRun(MyPlayer me)
         {
+            // As late in a run: levels in quick succession.
+            if (extraXp > 0 && Time.time >= nextExtraXp && Time.time - stageStartTime > 15f)
+            {
+                nextExtraXp = Time.time + 2f;
+                me.inventory.playerXp.AddXp(extraXp);
+            }
+
             var position = me.transform.position;
             OwnerPosition = position;
 
@@ -507,7 +517,7 @@ namespace TeamBonk.Scripts.Bot
                 if (!spawner.portal.activeSelf)
                 {
                     // As a player would: summon the boss, then fight around the altar until the portal opens.
-                    if (!summonedBoss && IsCurrentInteractable(spawner))
+                    if (!summonedBoss && !Helpers.TeamVote.IsOpen && IsCurrentInteractable(spawner))
                     {
                         BotInput.PressInteract(spawner.GetInstanceID());
                         BotInput.Move = Vector2.zero;

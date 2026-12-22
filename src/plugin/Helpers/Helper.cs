@@ -1,4 +1,4 @@
-using HarmonyLib;
+﻿using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using System;
 using System.Linq;
@@ -55,7 +55,10 @@ namespace TeamBonk.Helpers
         private static ConstructorInfo sharedMaterialsiI2cppArrayCtor;
 
 
-        public static GameObject[] FindAllGameObjects()
+        public static GameObject[] FindAllGameObjects() => FindAll<GameObject>();
+
+        /// <summary>Every active one in the scene. FindObjectsOfType&lt;T&gt;() does not exist at run time.</summary>
+        public static T[] FindAll<T>() where T : UnityEngine.Object
         {
             if (findObjectsByType == null)
             {
@@ -65,17 +68,17 @@ namespace TeamBonk.Helpers
                 if (findObjectsByType == null)
                 {
                     Plugin.Log.LogError("Could not find FindObjectsByType<T>");
-                    return Array.Empty<GameObject>();
+                    return Array.Empty<T>();
                 }
             }
 
-            var closedMethod = findObjectsByType.MakeGenericMethod(typeof(GameObject));
+            var closedMethod = findObjectsByType.MakeGenericMethod(typeof(T));
             var result = closedMethod.Invoke(null, [FindObjectsSortMode.None]);
 
-            if (result is Il2CppArrayBase<GameObject> array)
+            if (result is Il2CppArrayBase<T> array)
                 return [.. array];
 
-            return Array.Empty<GameObject>();
+            return Array.Empty<T>();
         }
 
         public static AnimatorClipInfo[] RuntimeGetCurrentAnimatorClipInfo(this Animator animator, int layer)

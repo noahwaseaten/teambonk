@@ -98,6 +98,7 @@ namespace TeamBonk.Common.Messages
     [MemoryPackUnion(96, typeof(VoteCast))]
     [MemoryPackUnion(97, typeof(RoundWaiting))]
     [MemoryPackUnion(98, typeof(VoteState))]
+    [MemoryPackUnion(99, typeof(PlayerPinged))]
     public partial interface IGameNetworkMessage
     {
 

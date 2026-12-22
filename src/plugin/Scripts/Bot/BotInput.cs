@@ -32,6 +32,58 @@ namespace TeamBonk.Scripts.Bot
             return true;
         }
 
+        private static int votedOn;
+        private static float voteFrom;
+        private static float voteHold;
+        private static float nextPing = 60f;
+        private static int pressFrame = -1;
+        private static bool votePressed;
+        private static bool refusedOnce;
+
+        /// <summary>Answers a team vote with the real button: a no to the first question about leaving, a yes to all others.</summary>
+        internal static bool HoldsForVote(bool down)
+        {
+            var vote = Helpers.TeamVote.Current;
+            if (vote == null)
+            {
+                // In the open field the same button is a ping.
+                if (down && Time.unscaledTime >= nextPing)
+                {
+                    nextPing = Time.unscaledTime + 9f;
+                    pressFrame = Time.frameCount;
+                }
+
+                return down && pressFrame == Time.frameCount;
+            }
+
+            if (votedOn != vote.VoteId)
+            {
+                var refuses = vote.Topic == 1 && !refusedOnce;
+                refusedOnce |= refuses;
+                votedOn = vote.VoteId;
+                votePressed = false;
+                voteFrom = Time.unscaledTime + 3f;
+                voteHold = refuses ? 1.2f : 0.2f;
+            }
+
+            // Again and again: next to a chest the button means the chest.
+            var isHeld = Time.unscaledTime >= voteFrom && (Time.unscaledTime - voteFrom) % 2f < voteHold;
+            votePressed &= isHeld;
+            if (!down)
+            {
+                return isHeld;
+            }
+
+            // As with a real key, everyone who asks in this frame hears of it.
+            if (isHeld && !votePressed)
+            {
+                votePressed = true;
+                pressFrame = Time.frameCount;
+            }
+
+            return isHeld && pressFrame == Time.frameCount;
+        }
+
         /// <summary>Drops a press that has not landed yet.</summary>
         internal static void CancelInteract() => interactLatched = false;
 

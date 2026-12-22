@@ -65,6 +65,21 @@ namespace TeamBonk.Patches.Bot
             return true;
         }
 
+        // Prefix-false on purpose: the bot holds interact itself.
+        [HarmonyPrefix]
+        [HarmonyPatch(nameof(MyInputManager.GetButton))]
+        public static bool GetButton_Prefix(string action, ref bool __result)
+        {
+            interact ??= MyInputManager.Interact;
+            if (!IsSteering() || action != interact || !BotInput.HoldsForVote(down: false))
+            {
+                return true;
+            }
+
+            __result = true;
+            return false;
+        }
+
         /// <summary>Decompiled: interact is read once a frame, so one latched press is one interact.</summary>
         // Prefix-false on purpose: the bot presses interact itself.
         [HarmonyPrefix]
@@ -77,6 +92,12 @@ namespace TeamBonk.Patches.Bot
             }
 
             interact ??= MyInputManager.Interact;
+            if (action == interact && BotInput.HoldsForVote(down: true))
+            {
+                __result = true;
+                return false;
+            }
+
             if (action != interact || !BotInput.ConsumeInteract(BotController.Instance.CurrentInteractableId()))
             {
                 return true;
