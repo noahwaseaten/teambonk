@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.0
+
+- **New revive.** No more coffin and ghost. A fallen player's grave charges by itself in 45 seconds, in about 7 with a teammate inside its
+  dome, and faster with every enemy killed near it. A boss killed there brings them back at once.
+- **Last chance.** When everybody is down but a grave is at least half charged, that player comes back instead of the run ending.
+- **Safe windows.** Nothing can hurt you while your shop, chest or reward window is open, or just after you close it.
+- **Portals wait for the team.** Using one starts a 10-second countdown, skipped when everybody is already there. Rewards you had not chosen
+  yet come along to the next stage.
+- **More patient reconnecting.** Your place is kept for two minutes instead of 45 seconds, and nothing can hurt you while you are away
+  or for 5 seconds after.
+- **Left alone?** When everyone else has left the session, the pause menu and reward windows really pause, without a time limit.
+- Fixed: after everyone else had left, the last player got stuck on the loading screen at the next portal.
+- Fixed: a player who came back over a relay server slightly before the host did could not get in again.
+- Fixed: errors on every frame for the host after a player with projectiles in the air left for good.
+
 ## 1.1.0
 
 - **Invite codes.** Play over the internet by sending one code: no server, no port forwarding. The two computers connect directly, so it

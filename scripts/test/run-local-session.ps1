@@ -177,7 +177,7 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Testing" "TestMapTier" ([string]$Tier)
     Set-CfgValue $cfg "Testing" "TestSeekEverything" $(if ($SeekEverything) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestSeekShadyGuy" $(if ($SeekShadyGuy) { "true" } else { "false" })
-    Set-CfgValue $cfg "Testing" "TestOpenPauseMenu" $(if ($OpenPauseMenu -and $copy.AutoHost -ne "true") { "true" } else { "false" })
+    Set-CfgValue $cfg "Testing" "TestOpenPauseMenu" $(if ($OpenPauseMenu) { "true" } else { "false" })
     Set-CfgValue $cfg "Bot" "AutoHostStageMinutes" ([string]$StageMinutes)
     Set-CfgValue $cfg "Bot" "AutoHostMap" $Map
     Set-CfgValue $cfg "Testing" "TestItems" $copy.Items

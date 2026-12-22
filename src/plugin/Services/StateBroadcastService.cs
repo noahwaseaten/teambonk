@@ -80,7 +80,7 @@ namespace TeamBonk.Services
 
             if (Transport.IsHost() == true)
             {
-                if (playerManagerService.IsGameOver())
+                if (playerManagerService.IsGameOver() && !Scripts.Interactables.InteractableReviver.TryLastChance())
                 {
                     isGameOver = true;
                     IGameNetworkMessage wsMessage = new GameOver();

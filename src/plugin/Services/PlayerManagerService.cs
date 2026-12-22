@@ -74,6 +74,9 @@ namespace TeamBonk.Services
         public uint? GetPassiveAbilityOwnerId(System.IntPtr passiveAbility);
 
         public bool IsGameOver();
+
+        /// <summary>Everyone else has left the session: the game may behave as it does for one player.</summary>
+        public bool IsAlone { get; }
         public uint? GetRandomPlayerAliveConnectionId();
         public IEnumerable<(uint, Rigidbody)> GetConnectionIdsAndRigidBodies();
         public void Disconnect(uint connectionId);
@@ -826,6 +829,8 @@ namespace TeamBonk.Services
                && playerInventories.TryGetValue(connectionId, out var kept)
                && kept != null
                && kept.Pointer == inventory.Pointer;
+
+        public bool IsAlone => players.Count <= 1;
 
         public bool IsGameOver()
         {

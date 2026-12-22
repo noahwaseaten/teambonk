@@ -5,7 +5,7 @@ Builds what players and server owners download, into artifacts/release:
 
 -MegabonkPath is a Megabonk folder with BepInEx in it, started once so that BepInEx/interop exists. Nothing there is changed.
 #>
-param([Parameter(Mandatory)] [string] $MegabonkPath)
+param([Parameter(Mandatory)] [string] $MegabonkPath, [switch] $SkipTests)
 
 $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -19,7 +19,7 @@ function Invoke-Dotnet { & dotnet @args; if ($LASTEXITCODE -ne 0) { throw "dotne
 $env:CI = "true"
 # The build folder, and with it the builder's user name, stays out of the files.
 $private = @("-p:PathMap=$repo=/teambonk", "-p:DebugType=none")
-Invoke-Dotnet test "$repo\tests\TeamBonk.Tests" -c Release --nologo -v q
+if (-not $SkipTests) { Invoke-Dotnet test "$repo\tests\TeamBonk.Tests" -c Release --nologo -v q }
 Invoke-Dotnet build "$repo\src\plugin" -c Release --no-incremental --nologo -v q "-p:MegabonkPath=$MegabonkPath" $private -o "$out\build"
 Invoke-Dotnet publish "$repo\src\server" -c Release --nologo -v q -p:UseAppHost=false $private -o "$out\server"
 

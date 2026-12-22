@@ -9,14 +9,15 @@ enemies, bosses, chests and shrines. Everyone builds their own character.
 - **Pooled unlocks.** What any of you has unlocked can turn up for all of you during the run. Nobody's save is changed.
 - **Nobody holds you up.** If someone takes too long to choose, the game picks for them. Shops pause nobody.
 - **You see everything.** Teammates' models, weapons, auras, beams, projectiles and effects show on every screen.
-- **Revive each other.** Open a teammate's coffin and beat their ghost.
+- **Revive each other.** Stand by a teammate's grave, or fight around it, to bring them back. Nobody near? They still return by themselves.
+- **Safe while you choose.** Nothing can hurt you while a shop, chest or reward window is open.
 - **See who did what.** The end screen compares everyone's damage, boss damage, kills, crits, biggest hit, revives and more.
 
 ## Install
 
 Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 
-**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.1.0.zip` as a local mod. It needs
+**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.2.0.zip` as a local mod. It needs
 `BepInExPack_IL2CPP` 6.0.788.
 
 **By hand**
@@ -24,7 +25,7 @@ Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 1. Unpack [BepInEx 6 for IL2CPP, x64](https://builds.bepinex.dev/projects/bepinex_be) into the Megabonk folder, so that
    `winhttp.dll` sits next to `Megabonk.exe`.
 2. Start the game once and close it. The first start takes a few minutes.
-3. Unpack `TeamBonk-1.1.0.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
+3. Unpack `TeamBonk-1.2.0.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
 
 Everyone needs the same version of TeamBonk. Remove MegabonkTogether and OmniBonk first; they cannot run next to it.
 **MelonLoader** and BepInEx should not run in the same game folder either: if you have MelonLoader, rename its `version.dll`
@@ -56,11 +57,23 @@ In the lobby you see who is there and what they play. Everyone picks a **Charact
 the map, and its **Confirm** starts the run. After a defeat or a victory you all return to the same lobby for the next run.
 Leaving a run through the pause menu leaves the session.
 
-**When you go down** you watch your teammates (left and right switch between them) until one of them opens your coffin. That
-lets out your ghost. You are back as soon as it is beaten, or after 30 seconds at the latest, since it fades by itself.
-Rewards you missed are waiting for you. When everybody is down, the run is over.
+**When you go down** you watch your teammates (left and right switch between them) while your grave charges. A dome around it goes from red
+to green; at 100% you are back.
 
-If your connection drops, the game keeps your place and reconnects by itself. If the **host** leaves, the run ends for everyone.
+- With nobody near it takes 45 seconds.
+- A teammate inside the dome cuts that to about 7 seconds, and more teammates are faster still. There is no button to hold: they can keep fighting.
+- Every enemy killed near the grave speeds it up, and a boss killed there fills it at once.
+- When you return, enemies around you freeze for 3 seconds and nothing can hurt you for 5.
+
+Rewards you missed are waiting for you. When everybody is down the run is over, unless a grave is at least half charged: then that player
+gets a last chance.
+
+**Portals** take the whole team. Unless everybody already stands next to it, using one starts a countdown of 10 seconds that all can see.
+Rewards you had not chosen yet come along to the next stage.
+
+**If your connection drops**, the game keeps your place for two minutes and reconnects by itself; nothing can hurt you meanwhile. If
+everyone else has left for good, you can finish the run alone: pausing then really pauses, and choices have no time limit. If the **host**
+leaves, the run ends for everyone.
 
 ## Settings
 

@@ -74,7 +74,6 @@ namespace TeamBonk
         public bool CAN_SPAWN_TORNADOES = false;
         public bool CAN_START_STOP_STORMS = false;
         public bool CAN_DAMAGE_ENEMIES = false;
-        public bool IS_MANUAL_INVINCIBLE = false;
         public bool IS_NETPLAYER_ADDING_TOME = false;
 
         /// <summary>FIX P1-10: a skipped restore silences this peer for the run. Restores the previous value so scopes nest.</summary>
@@ -101,8 +100,6 @@ namespace TeamBonk
             return scope;
         }
 
-        public uint? CurrentReviver = null;
-        public uint? CurrentReviverOwner = null;
 
         private Vector3 WorldSize = Vector3.zero;
         public Vector3 OriginalWorldSize = Vector3.zero;

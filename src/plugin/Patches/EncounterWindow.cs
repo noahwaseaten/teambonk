@@ -17,6 +17,8 @@ namespace TeamBonk.Patches
         private static readonly ILobbySettingsService lobbySettingsService = Plugin.Services.GetService<ILobbySettingsService>();
         private static readonly IEncounterService encounterService = Plugin.Services.GetService<IEncounterService>();
 
+        private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
+
         /// <summary>When everyone started choosing, and when this window opened. Unscaled: the game is paused.</summary>
         private static float roundStartedAt = -1f;
         private static float windowOpenedAt;
@@ -38,6 +40,43 @@ namespace TeamBonk.Patches
         {
             roundStartedAt = -1f;
             owed = 0;
+            carried.Clear();
+        }
+
+        private static EEncounter open;
+
+        /// <summary>Rewards somebody still has to choose when the team leaves; the windows, and the queue in them, belong to the stage.</summary>
+        private static readonly System.Collections.Generic.List<EEncounter> carried = [];
+
+        internal static void BeforeNextLevel()
+        {
+            var windows = UiManager.Instance == null ? null : UiManager.Instance.encounterWindows;
+            if (windows == null)
+            {
+                return;
+            }
+
+            if (windows.encounterInProgress && !isShop)
+            {
+                carried.Add(open);
+            }
+
+            while (windows.rewardQueue.Count > 0)
+            {
+                var reward = windows.rewardQueue.Dequeue();
+                if (reward is not (EEncounter.ShadyGuy or EEncounter.Microwave))
+                {
+                    carried.Add(reward);
+                }
+            }
+
+            LeavePersonalWindow();
+            roundStartedAt = -1f;
+            owed = 0;
+            if (carried.Count > 0)
+            {
+                Plugin.Log.LogInfo($"[rewards] {carried.Count} taken along to the next stage.");
+            }
         }
 
         /// <summary>A shop does not pause, so its customer can die in it. Left open it would block every later reward.</summary>
@@ -78,7 +117,8 @@ namespace TeamBonk.Patches
                 return false;
             }
 
-            isShop = __instance.rewardQueue.Peek() is EEncounter.ShadyGuy or EEncounter.Microwave;
+            open = __instance.rewardQueue.Peek();
+            isShop = open is EEncounter.ShadyGuy or EEncounter.Microwave;
             encounterService.IsPersonal = owed > 0 || isShop;
             owed = Mathf.Max(0, owed - 1);
 
@@ -115,13 +155,9 @@ namespace TeamBonk.Patches
             if (__instance.encounterInProgress || isDead)
             {
                 __instance.rewardQueue.Enqueue(rewardWindowType);
-
-                // The others are choosing now; this player chooses once revived.
-                if (isDead && synchronizationService.IsSharedExperienceEnabled())
+                if (isDead)
                 {
-                    MyTime.Pause();
-                    synchronizationService.RewardFinished();
-                    ShowWaiting();
+                    LeaveForLater();
                 }
 
                 return false;
@@ -156,12 +192,28 @@ namespace TeamBonk.Patches
                 return;
             }
 
+            // Nobody else is left: windows pause again, as in the game itself.
+            if (playerManagerService.IsAlone)
+            {
+                return;
+            }
+
             // Paused only if the team is already waiting for this player.
             if (roundStartedAt < 0f)
             {
                 MyTime.Unpause();
             }
+
+            // The fight goes on around a window only this player has, so it must not cost them their life. Not without end:
+            // an open shop is no place to sit out a boss.
+            Protection.Start(lobbySettingsService.ChoiceSeconds, windowOpen: true);
         }
+
+        /// <summary>To see what is going on and get out of the crowd.</summary>
+        private const float AfterPersonalWindowSeconds = 2.5f;
+
+        /// <summary>Everyone's game starts again at once, which some were not looking at. Too short to be announced.</summary>
+        private const float AfterRoundSeconds = 1f;
 
         /// <summary>Pops a reward deferred by PopReward_Prefix once the player can move, and keeps a round from dragging on.</summary>
         [HarmonyPrefix]
@@ -181,8 +233,32 @@ namespace TeamBonk.Patches
                 return;
             }
 
+            if (carried.Count > 0 && __instance.rewardQueue.Count == 0 && !__instance.encounterInProgress && !synchronizationService.IsLoadingNextLevel()
+                && GameManager.Instance.player.playerInput.CanInput())
+            {
+                // As personal ones: the others are not choosing now.
+                foreach (var reward in carried)
+                {
+                    __instance.rewardQueue.Enqueue(reward);
+                }
+
+                owed = __instance.rewardQueue.Count;
+                carried.Clear();
+            }
+
             var isDead = GameManager.Instance.player.IsDead();
-            owed = isDead ? __instance.rewardQueue.Count : Mathf.Min(owed, __instance.rewardQueue.Count);
+            if (isDead && !__instance.encounterInProgress)
+            {
+                // Died between a team level-up and its window: the others are still waiting for this player.
+                var isTeamWaiting = __instance.rewardQueue.Count > owed && !encounterService.IsWaiting;
+                owed = __instance.rewardQueue.Count;
+                if (isTeamWaiting)
+                {
+                    LeaveForLater();
+                }
+            }
+
+            owed = Mathf.Min(owed, __instance.rewardQueue.Count);
 
             if (__instance.encounterInProgress)
             {
@@ -208,9 +284,26 @@ namespace TeamBonk.Patches
             }
         }
 
+        /// <summary>The others are choosing now; this player chooses once revived.</summary>
+        private static void LeaveForLater()
+        {
+            owed = UiManager.Instance.encounterWindows.rewardQueue.Count;
+            if (synchronizationService.IsSharedExperienceEnabled())
+            {
+                MyTime.Pause();
+                synchronizationService.RewardFinished();
+                ShowWaiting();
+            }
+        }
+
         /// <summary>One slow player must not stop everyone: when the time is up, the first option is taken, so no reward is lost.</summary>
         private static void LimitChoiceTime(EncounterWindows windows)
         {
+            if (playerManagerService.IsAlone)
+            {
+                return;
+            }
+
             var now = Time.unscaledTime;
             var deadline = Mathf.Max(roundStartedAt + lobbySettingsService.ChoiceSeconds, windowOpenedAt + LastChanceSeconds);
             var left = deadline - now;
@@ -257,6 +350,7 @@ namespace TeamBonk.Patches
             }
 
             ScreenTextHelper.Clear();
+            Protection.WindowClosed(AfterPersonalWindowSeconds);
 
             // A shop can come last in a round, and the team is still waiting for the report.
             if (!encounterService.IsSharedRound && roundStartedAt < 0f)
@@ -273,6 +367,11 @@ namespace TeamBonk.Patches
             {
                 encounterService.ClearClosedEncounters();
                 roundStartedAt = -1f;
+                if (!GameManager.Instance.player.IsDead())
+                {
+                    Protection.Start(AfterRoundSeconds);
+                }
+
                 return true;
             }
 

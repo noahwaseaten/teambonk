@@ -27,13 +27,6 @@ namespace TeamBonk.Patches
 
             drawn.Remove(__instance.GetInstanceID());
 
-            var netplayName = enemyManagerService.GetReviverEnemy_Name(enemy);
-
-            if (!string.IsNullOrEmpty(netplayName))
-            {
-                __instance.t_name.text = netplayName;
-            }
-
         }
 
         /// <summary>

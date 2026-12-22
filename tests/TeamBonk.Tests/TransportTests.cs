@@ -285,6 +285,34 @@ public class TransportTests
         Assert.True(server.RelayedBytes > 0);
     }
 
+    /// <summary>After a server hiccup everyone reconnects at once, and the guest's first hello can reach a host line that is dead.</summary>
+    [Fact]
+    public void A_guest_who_is_back_before_the_host_still_gets_in()
+    {
+        var patient = Peer.Quick with { ReconnectGraceMs = 40_000, HelloTimeoutMs = 2_000 };
+        using var server = Server(nat: false);
+        using var hostLine = new BadNetwork(server.Port);
+        using var guestLine = new BadNetwork(server.Port);
+        using var host = new Peer(patient);
+        Assert.True(host.Net.Host("Host", Hello, 0, "127.0.0.1", hostLine.Port));
+        Wait.For("a room code", () => host.Net.RoomCode.Length == 6, 4_000, server, host);
+        using var a = new Peer(patient);
+        a.Net.JoinRoom("Guest", host.Net.RoomCode, "127.0.0.1", guestLine.Port);
+        Wait.For("the guest to get in", () => a.Net.State == SessionState.Connected, 8_000, server, host, a);
+
+        guestLine.Cut = true;
+        Wait.For("the drop", () => a.Net.State == SessionState.Reconnecting && host.Suspensions.Count > 0, 20_000, server, host, a);
+        hostLine.Cut = true;
+        guestLine.Cut = false;
+        Wait.Run(3_000, server, host, a);
+        Assert.Equal(SessionState.Reconnecting, a.Net.State);
+        hostLine.Cut = false;
+        Wait.For("the return", () => a.Net.State == SessionState.Connected, 25_000, server, host, a);
+        a.Say(1, 7);
+        Wait.For("the game to go on", () => host.From(2).Contains(7), 3_000, server, host, a);
+        Assert.Single(host.Joined);
+    }
+
     [Fact]
     public void A_restarted_server_does_not_end_a_direct_session_and_the_room_comes_back()
     {

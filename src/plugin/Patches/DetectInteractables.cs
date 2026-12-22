@@ -38,10 +38,9 @@ namespace TeamBonk.Patches
                 return true;
             }
 
-            var coffin = __instance.currentInteractable.GetComponentInChildren<Scripts.Interactables.InteractableReviver>();
-            if (coffin != null && coffin.CanInteract())
+            if (Departure.Delays(__instance.currentInteractable))
             {
-                Helpers.TeamStats.Revives++;
+                return false;
             }
 
             synchronizationService.OnInteractableUsed(__instance.currentInteractable);
@@ -125,13 +124,6 @@ namespace TeamBonk.Patches
             var portal = __instance.currentInteractable.GetComponent<InteractablePortal>();
             if (portal != null)
             {
-                if (Plugin.Instance.IS_MANUAL_INVINCIBLE)
-                {
-                    Plugin.Instance.IS_MANUAL_INVINCIBLE = false;
-                    GameManager.Instance.player.isTeleporting = false;
-                    return true;
-                }
-
                 if (GameManager.Instance.player.isTeleporting)
                 {
                     return false;
@@ -141,13 +133,6 @@ namespace TeamBonk.Patches
             var finalPortal = __instance.currentInteractable.GetComponentInChildren<InteractableBossSpawnerFinal>();
             if (finalPortal != null)
             {
-                if (Plugin.Instance.IS_MANUAL_INVINCIBLE)
-                {
-                    Plugin.Instance.IS_MANUAL_INVINCIBLE = false;
-                    GameManager.Instance.player.isTeleporting = false;
-                    return true;
-                }
-
                 if (GameManager.Instance.player.isTeleporting)
                 {
                     return false;

@@ -347,14 +347,7 @@ namespace TeamBonk.Services
                 return false;
             }
 
-            var allPlayers = playerManagerService.GetAllPlayers();
-
-            if (allPlayers.Count() < 2)
-            {
-                logger.LogInfo("Not enough players to start the game.");
-                return false;
-            }
-
+            // No minimum of two: whoever is left when the others have gone still gets the next stage.
             // Defects B/C: the host reads the barrier, not the replicated IsReady flag, which gets overwritten.
             if (IsServerMode() ?? false)
             {
@@ -421,7 +414,6 @@ namespace TeamBonk.Services
             cancellationToken = cancellationTokenSource.Token;
             PrepareForNextLevel();
             playerManagerService.Reset();
-            enemyManagerService.ResetReviverSpawnCounts();
 
             Plugin.Instance.HasDungeonTimerStarted = false;
         }
@@ -878,6 +870,7 @@ namespace TeamBonk.Services
                     playerManagerService.SpawnPlayers();
 
                     StartGame();
+                    InteractableReviver.FindDome();
 
                     if (IsServerMode() == false)
                     {
@@ -892,6 +885,9 @@ namespace TeamBonk.Services
                     break;
                 case GameEvent.PortalOpened:
                     currentState = State.LoadingNextLevel;
+
+                    Departure.Stop();
+                    EncounterWindowPatches.BeforeNextLevel();
 
                     // Before ResetForNextLevel, so the previous round cannot read as satisfied mid-transition.
                     readinessService.CloseRound();
@@ -1227,8 +1223,6 @@ namespace TeamBonk.Services
 
             var netplayId = enemyManagerService.AddSpawnedEnemy(enemy);
 
-            enemyManagerService.RebalanceIfNeededReviverEnemy(enemy, Plugin.Instance.CurrentReviver, Plugin.Instance.CurrentReviverOwner);
-
             IGameNetworkMessage message = new SpawnedEnemy
             {
                 Flag = enemy.IsElite() ? (int)EEnemyFlag.Elite : (int)flag,
@@ -1240,8 +1234,7 @@ namespace TeamBonk.Services
                 Wave = waveNumber,
                 CanBeElite = enemy.IsElite(),
                 Hp = enemy.hp,
-                ExtraSizeMultiplier = extraSizeMultiplier,
-                ReviverId = Plugin.Instance.CurrentReviver
+                ExtraSizeMultiplier = extraSizeMultiplier
             };
 
             udpClientService.SendToAllClients(message, NetDelivery.ReliableUnordered);
@@ -1450,9 +1443,7 @@ namespace TeamBonk.Services
 
             if (MapController.currentMap.eMap == Assets.Scripts._Data.MapsAndStages.EMap.Graveyard) //TODO to test
             {
-                // Not our revive ghost (also GhostGrave4, no coffin): a throw here skips its registration.
-                if (!spawnedEnemy.ReviverId.HasValue
-                && currentCoffin?.minibossEnemies != null
+                if (currentCoffin?.minibossEnemies != null
                 && (enemy.enemyData.enemyName == EEnemy.GhostGrave1
                 || enemy.enemyData.enemyName == EEnemy.GhostGrave2
                 || enemy.enemyData.enemyName == EEnemy.GhostGrave3
@@ -1478,29 +1469,6 @@ namespace TeamBonk.Services
 
             DynamicData.For(enemy).Set("targetId", spawnedEnemy.TargetId);
 
-            // FIX 3/6 + 4/6: after registration and caught, so a throw cannot leave a frozen enemy.
-            if (spawnedEnemy.ReviverId.HasValue)
-            {
-                try
-                {
-                    var reviverObject = spawnedObjectManagerService.GetSpawnedObject(spawnedEnemy.ReviverId.Value);
-                    var reviver = reviverObject != null ? reviverObject.GetComponent<InteractableReviver>() : null;
-
-                    if (reviver != null)
-                    {
-                        reviver.SetSpawnedEnemy(enemy);
-                        enemyManagerService.AddReviverEnemy_Name(enemy, reviver.GetFullName());
-                    }
-                    else
-                    {
-                        logger.LogWarning($"Reviver {spawnedEnemy.ReviverId.Value} not found for enemy {spawnedEnemy.Id}; enemy is registered, only its ghost name is missing.");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    logger.LogWarning($"Could not name the reviver ghost for enemy {spawnedEnemy.Id}: {ex.Message}");
-                }
-            }
         }
 
         /// <summary>A gun has no muzzle yet on its first shot; the bullet's own place is close enough, and losing the shot is not.</summary>
@@ -3483,13 +3451,6 @@ namespace TeamBonk.Services
                             break;
                         }
 
-                        var interactableReviver = interactableObj.GetComponentInChildren<InteractableReviver>();
-                        if (interactableReviver != null)
-                        {
-                            interactableReviver.Interact();
-                            break;
-                        }
-
                         var interactableEgg = interactableObj.GetComponentInChildren<InteractableEgg>();
                         if (interactableEgg != null)
                         {
@@ -4534,7 +4495,7 @@ namespace TeamBonk.Services
 
                 udpClientService.SendToAllClients(message, NetDelivery.ReliableOrdered);
 
-                SpawnReviver(GameManager.Instance.player.transform.position, GameManager.Instance.player.playerRenderer.activeMaterials, localPlayer.ConnectionId);
+                SpawnReviver(GameManager.Instance.player.transform.position, localPlayer.ConnectionId);
             }
         }
 
@@ -4584,7 +4545,7 @@ namespace TeamBonk.Services
 
                 udpClientService.SendToAllClients(message, NetDelivery.ReliableOrdered);
 
-                SpawnReviver(netPlayer.Model.transform.position, netPlayer.GetActiveMaterials(), diedPlayer.ConnectionId);
+                SpawnReviver(netPlayer.Model.transform.position, diedPlayer.ConnectionId);
             }
             else
             {
@@ -4614,7 +4575,7 @@ namespace TeamBonk.Services
             }
         }
 
-        private void SpawnReviver(Vector3 position, Material[] materials, uint ownerConnectionId, uint reviverId = 0)
+        private void SpawnReviver(Vector3 position, uint ownerConnectionId, uint reviverId = 0)
         {
             var desertGraves = EffectManager.Instance.desertGraves;
 
@@ -4659,7 +4620,7 @@ namespace TeamBonk.Services
             }
 
             var reviver = desertGraveInstance.AddComponent<InteractableReviver>();
-            reviver.Initialize(chargeFx, explodeFx, materials[0], netplayId, ownerConnectionId);
+            reviver.Initialize(chargeFx, explodeFx, ownerConnectionId);
 
 
             GameObject.Destroy(interactable);
@@ -4760,12 +4721,12 @@ namespace TeamBonk.Services
             var player = playerManagerService.GetNetPlayerByNetplayId(reviver.OwnerConnectionId);
             if (player != null)
             {
-                SpawnReviver(reviver.Position.ToUnityVector3(), player.GetActiveMaterials(), reviver.OwnerConnectionId, reviver.ReviverId);
+                SpawnReviver(reviver.Position.ToUnityVector3(), reviver.OwnerConnectionId, reviver.ReviverId);
 
             }
             else if (reviver.OwnerConnectionId == playerManagerService.GetLocalPlayer().ConnectionId)
             {
-                SpawnReviver(reviver.Position.ToUnityVector3(), GameManager.Instance.player.playerRenderer.activeMaterials, reviver.OwnerConnectionId, reviver.ReviverId);
+                SpawnReviver(reviver.Position.ToUnityVector3(), reviver.OwnerConnectionId, reviver.ReviverId);
             }
             else
             {
@@ -5474,7 +5435,6 @@ namespace TeamBonk.Services
                 netplayer.Respawn(Quantizer.Dequantize(respawned.Position));
                 NotifyAbout("PlayerRevived", respawned.OwnerId, EItem.Medkit);
 
-                // Only the host's coffin sees the ghost die.
                 InteractableReviver.Open(respawned.OwnerId);
             }
             else if (respawned.OwnerId == playerManagerService.GetLocalPlayer()?.ConnectionId)
@@ -5522,8 +5482,8 @@ namespace TeamBonk.Services
             player.playerRenderer.gameObject.SetActive(true);
         }
 
-        /// <summary>The ghost fight draws a crowd, and it stands exactly where the player comes back.</summary>
-        private const float ReviveProtectionSeconds = 3f;
+        /// <summary>A crowd stands exactly where the player comes back.</summary>
+        private const float ReviveProtectionSeconds = 5f;
 
         /// <summary>OB-20: no message needed; HP reaches others via PlayerUpdate.</summary>
         private void ReviveLocalPlayerIfDeadForNextLevel()

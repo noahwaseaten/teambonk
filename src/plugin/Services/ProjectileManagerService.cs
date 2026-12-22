@@ -46,6 +46,8 @@ namespace TeamBonk.Services
 
         public IEnumerable<Projectile> GetAllProjectilesDeltaAndUpdate()
         {
+            // What a player leaves behind is destroyed with them; one such entry would throw here every tick for the rest of the run.
+            RemoveAllDeadProjectiles();
             var currentProjectiles = spawnedProjectile.Select(kv => kv.Value.ToModel(kv.Key)).ToList();
 
             if (previousSpawnedProjectilesDelta.Count == 0)

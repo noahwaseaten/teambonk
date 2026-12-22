@@ -10,7 +10,9 @@ namespace TeamBonk.Patches
     {
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
 
-        /// <summary>No pause during netplay without shared experience.</summary>
+        private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
+
+        /// <summary>No pause during netplay without shared experience, unless nobody else is left.</summary>
         [HarmonyPrefix]
         [HarmonyPatch(nameof(MyTime.Pause))]
         public static bool Pause_Postfix()
@@ -20,7 +22,7 @@ namespace TeamBonk.Patches
                 return true;
             }
 
-            if (synchronizationService.IsSharedExperienceEnabled())
+            if (synchronizationService.IsSharedExperienceEnabled() || playerManagerService.IsAlone)
             {
                 return true;
             }

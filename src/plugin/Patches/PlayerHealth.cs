@@ -23,6 +23,25 @@ namespace TeamBonk.Patches
             synchronizationService.OnPlayerDied();
         }
 
+        private static int blockedHits;
+
+        [HarmonyPrefix]
+        [HarmonyPatch(nameof(PlayerHealth.Damage))]
+        public static bool Damage_Prefix(PlayerHealth __instance)
+        {
+            if (!Helpers.Protection.IsActive || playerManagerService.IsRemotePlayerHealth(__instance))
+            {
+                return true;
+            }
+
+            if (++blockedHits % 25 == 1)
+            {
+                Plugin.Log.LogInfo($"[protection] {blockedHits} hit(s) stopped so far.");
+            }
+
+            return false;
+        }
+
         /// <summary>From the local player's death until they are revived.</summary>
         internal static bool IsLocalPlayerDown;
 

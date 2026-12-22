@@ -94,6 +94,8 @@ namespace TeamBonk.Common.Messages
     [MemoryPackUnion(92, typeof(RunClock))]
     [MemoryPackUnion(93, typeof(PlayerLinkChanged))]
     [MemoryPackUnion(94, typeof(PlayerRunStats))]
+    [MemoryPackUnion(95, typeof(ReviveProgress))]
+    [MemoryPackUnion(96, typeof(DepartureStarted))]
     public partial interface IGameNetworkMessage
     {
 

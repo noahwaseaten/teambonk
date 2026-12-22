@@ -141,10 +141,10 @@ namespace TeamBonk.Patches.Enemies
             }
 
             // Bosses spawned from an object stay at the object; OB-11 only concerns the timeline miniboss.
-            if (ObjectBossSpawns.Source != null || Plugin.Instance.CurrentReviver.HasValue)
+            if (ObjectBossSpawns.Source != null)
             {
                 Plugin.Log.LogInfo(
-                    $"OB-11: leaving a boss spawned by {ObjectBossSpawns.Source ?? "a revive coffin"} where it came from (flag {(int)enemyFlag}).");
+                    $"OB-11: leaving a boss spawned by {ObjectBossSpawns.Source} where it came from (flag {(int)enemyFlag}).");
                 return true;
             }
 

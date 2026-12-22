@@ -122,10 +122,10 @@ namespace TeamBonk.Scripts
         private string DeathDetail()
         {
             var me = playerManager.GetLocalPlayer();
-            var coffin = me == null ? null : InteractableReviver.Of(me.ConnectionId);
-            var how = coffin != null && coffin.IsFightRunning
-                ? $"Your ghost is out! You are back when your team beats it{(coffin.SecondsLeft > 0 ? $", or in {coffin.SecondsLeft} s" : "")}"
-                : "A teammate can bring you back at your coffin";
+            var grave = me == null ? null : InteractableReviver.Of(me.ConnectionId);
+            var how = grave == null ? "Your team can bring you back"
+                : grave.Helpers > 0 ? $"Coming back: {grave.Percent}%. Your team is at your grave!"
+                : $"Coming back: {grave.Percent}%. Faster with a teammate or a fight at your grave";
 
             var waiting = UiManager.Instance.encounterWindows.rewardQueue?.Count ?? 0;
             return waiting == 0 ? how : $"{how}\n{waiting} {(waiting == 1 ? "reward waits" : "rewards wait")} for you";

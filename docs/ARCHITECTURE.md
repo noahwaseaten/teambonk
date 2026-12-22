@@ -57,7 +57,8 @@ its character.
 - Choosing has a time limit (30 seconds by default). When it runs out the first offer is taken, so nobody loses a reward and
   nobody is held up. A lost connection stops counting at once.
 - A dead player's rewards wait until they are revived.
-- Opening a chest gives every player their own item without a window. Shops and microwaves are personal and pause nobody.
+- Opening a chest gives every player their own item without a window. Shops and microwaves are personal and pause nobody;
+  `Helpers/Protection.cs` keeps the player unharmed while such a window is open.
 - **Unlocks are pooled for the run.** Each player's game tells the host which weapons, tomes and items they have unlocked; the
   union is what all are offered. Nothing is written to anyone's save.
 

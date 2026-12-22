@@ -222,6 +222,12 @@ namespace TeamBonk.Services
                 case SpawnedReviver spawnedReviver:
                     EventManager.OnSpawnedReviver(spawnedReviver);
                     break;
+                case DepartureStarted departureStarted:
+                    Departure.OnStarted(departureStarted);
+                    break;
+                case ReviveProgress reviveProgress:
+                    Scripts.Interactables.InteractableReviver.OnProgress(reviveProgress);
+                    break;
                 case PlayerRespawned playerRespawned:
                     EventManager.OnPlayerRespawned(playerRespawned);
                     break;

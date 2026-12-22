@@ -64,7 +64,6 @@ namespace TeamBonk.Scripts.Bot
         private float detourStartTime;
         private Interactables.InteractableReviver coffin;
         private Vector3 coffinPosition;
-        private bool pressedCoffin;
         private uint revivingId;
         private float nextCoffinLookupTime;
         private bool detoursDisabled;
@@ -376,6 +375,11 @@ namespace TeamBonk.Scripts.Bot
                 return;
             }
 
+            if (synchronizationService.HasNetplaySessionStarted())
+            {
+                TickPauseMenuTest(); // before the check below: alone, this menu is what pauses the game
+            }
+
             // Paused (MyTime.Pause does not freeze Time.time) or not started: hold and restart the stuck clocks.
             if (!synchronizationService.HasNetplaySessionStarted() || MyTime.paused)
             {
@@ -385,8 +389,6 @@ namespace TeamBonk.Scripts.Bot
                 detourStartTime += Time.deltaTime;
                 return;
             }
-
-            TickPauseMenuTest();
 
             if (detect == null) // Unity's ==: a destroyed component reads as null and is fetched again
             {
@@ -434,7 +436,7 @@ namespace TeamBonk.Scripts.Bot
             {
                 if (pauseMenuOpenedAt >= 0f && now - pauseMenuOpenedAt > 10f)
                 {
-                    pause.gameObject.SetActive(false);
+                    pause.Resume();
                     pauseMenuOpenedAt = -1f;
                     pauseMenusClosedByBot++;
                 }
@@ -663,7 +665,7 @@ namespace TeamBonk.Scripts.Bot
             DropTarget();
         }
 
-        /// <summary>Switches to Reviving when a teammate is dead and their coffin can be used.</summary>
+        /// <summary>Switches to Reviving when a teammate is dead and their grave is there.</summary>
         private bool TryStartRevive()
         {
             if (Time.unscaledTime < nextCoffinLookupTime)
@@ -683,14 +685,13 @@ namespace TeamBonk.Scripts.Bot
             revivingId = downed.ConnectionId;
             coffin = found;
             coffinPosition = found.transform.position;
-            pressedCoffin = false;
             State = BotState.Reviving;
-            Plugin.Log.LogInfo($"[bot] {downed.Name} is down, heading to their coffin.");
+            Plugin.Log.LogInfo($"[bot] {downed.Name} is down, heading to their grave.");
             DropTarget();
             return true;
         }
 
-        /// <summary>Uses the coffin, then fights the revive ghost until they are alive.</summary>
+        /// <summary>Stands at the grave until they are alive.</summary>
         private void TickRevive(MyPlayer me)
         {
             RefreshOwner();
@@ -703,43 +704,19 @@ namespace TeamBonk.Scripts.Bot
 
             if (host.Hp > 0)
             {
-                if (pressedCoffin)
-                {
-                    Revives++;
-                    Plugin.Log.LogInfo("[bot] revived a teammate.");
-                }
-
+                Revives++;
+                Plugin.Log.LogInfo("[bot] revived a teammate.");
                 EndRevive();
                 return;
             }
 
-            if (!pressedCoffin && coffin != null && coffin.CanInteract() && IsCurrentInteractable(coffin))
+            if (coffin == null)
             {
-                BotInput.PressInteract(coffin.GetInstanceID());
-                BotInput.Move = Vector2.zero;
-                pressedCoffin = true;
-                Plugin.Log.LogInfo("[bot] used the coffin; waiting for the revive fight.");
-            }
-
-            if (!pressedCoffin && (coffin == null || !coffin.CanInteract()))
-            {
-                // Someone else used it, or it is gone.
                 EndRevive();
                 return;
             }
 
-            // Chase the ghost; it wanders away from the coffin.
-            var target = coffinPosition;
-            var ghost = coffin != null ? coffin.SpawnedGhost : null;
-            var fightingGhost = pressedCoffin && ghost != null && ghost.hp > 0;
-            if (fightingGhost)
-            {
-                target = ghost.transform.position;
-            }
-
-            // Stuck-teleport anchor during the fight: ground under the ghost (it flies through terrain).
-            var anchor = fightingGhost ? GroundUnder(target, coffinPosition) : (OwnerPosition ?? coffinPosition);
-            SteerTo(me, target, anchor);
+            SteerTo(me, coffinPosition, coffinPosition);
         }
 
         /// <summary>Ground under <paramref name="point"/> if near <paramref name="reference"/>'s height, else the reference.</summary>
@@ -759,13 +736,7 @@ namespace TeamBonk.Scripts.Bot
 
         private void EndRevive()
         {
-            if (!pressedCoffin)
-            {
-                BotInput.CancelInteract();
-            }
-
             coffin = null;
-            pressedCoffin = false;
             if (State == BotState.Reviving)
             {
                 State = BotState.Following;

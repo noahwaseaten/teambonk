@@ -20,8 +20,8 @@ namespace TeamBonk.Common.Net
     public sealed record SessionTimings
     {
         public int LinkTimeoutMs { get; init; } = 7_000;
-        /// <summary>How long a dropped player keeps their place.</summary>
-        public int ReconnectGraceMs { get; init; } = 45_000;
+        /// <summary>How long a dropped player keeps their place: long enough for a router to restart.</summary>
+        public int ReconnectGraceMs { get; init; } = 120_000;
         public int RetryMs { get; init; } = 2_000;
         public int ConnectTimeoutMs { get; init; } = 15_000;
         /// <summary>Head start for a direct or punched link before the relay is used.</summary>
@@ -672,10 +672,15 @@ namespace TeamBonk.Common.Net
             }
             else if (relayReady && server != null && directPeer == null && Now >= relayAllowedAt)
             {
-                // No direct route: talk through the server.
-                relayAllowedAt = long.MaxValue;
-                helloOnRelay = true;
-                log("no direct route to the host, using the relay");
+                // No direct route: talk through the server. Until there is an answer: after a broken line the host may be back later
+                // than we are, and one unheard hello would leave us outside. A host that has heard it ignores the rest.
+                relayAllowedAt = Now + timings.HelloTimeoutMs / 2;
+                if (!helloOnRelay)
+                {
+                    helloOnRelay = true;
+                    log("no direct route to the host, using the relay");
+                }
+
                 SendHello(new Link(server, 0, true));
             }
         }

@@ -55,6 +55,7 @@ namespace TeamBonk.Scripts.NetPlayer
         private bool isDead;
         private const float NAMEPLATE_MAX_DISTANCE = 100f;
         private const float NAMEPLATE_Y_OFFSET = 5.0f;
+        private const float NAMEPLATE_Y_OFFSET_GRAVE = 9.0f; // above the tombstone and whoever stands there
 
         protected void Awake()
         {
@@ -573,7 +574,8 @@ namespace TeamBonk.Scripts.NetPlayer
             if (isDead)
             {
                 var metres = Vector3.Distance(GameManager.Instance.player.transform.position, NameplateAnchor());
-                text = $"{player.Name} is down\n{metres:F0} m";
+                var grave = Interactables.InteractableReviver.Of(connectionId);
+                text = $"{player.Name} is down\n{(grave == null ? "" : $"{grave.Percent}%  ")}{metres:F0} m";
             }
 
             if (nameplateText.text != text)
@@ -617,7 +619,7 @@ namespace TeamBonk.Scripts.NetPlayer
                     return;
                 }
 
-                var worldPos = netPlayerPos + new Vector3(0, NAMEPLATE_Y_OFFSET, 0);
+                var worldPos = netPlayerPos + new Vector3(0, isDead ? NAMEPLATE_Y_OFFSET_GRAVE : NAMEPLATE_Y_OFFSET, 0);
                 var screenPos = camera.WorldToScreenPoint(worldPos);
 
                 if (screenPos.z > 0)

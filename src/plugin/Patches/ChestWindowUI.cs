@@ -39,6 +39,8 @@ namespace TeamBonk.Patches
         private static readonly Services.ISynchronizationService synchronizationService = Plugin.Services.GetService<Services.ISynchronizationService>();
         private static readonly Services.IEncounterService encounterService = Plugin.Services.GetService<Services.IEncounterService>();
 
+        private static readonly Services.IPlayerManagerService playerManagerService = Plugin.Services.GetService<Services.IPlayerManagerService>();
+
         // SE-12 diagnostic; null = not sampled yet.
         private static bool? itemCallbacksWereSet;
         private static bool reportedStrandedItemCallbacks;
@@ -112,7 +114,7 @@ namespace TeamBonk.Patches
         public static bool ShowOpenButton_Prefix() =>
             !synchronizationService.HasNetplaySessionStarted() || encounterService.IsSharedRound;
 
-        /// <summary>5 s of invulnerability after opening a chest, when not in shared experience.</summary>
+        /// <summary>Only pauses for everyone when everyone is choosing. EncounterWindow keeps this player safe meanwhile.</summary>
         [HarmonyPostfix]
         [HarmonyPatch(nameof(ChestWindowUi.OpeningFinished))]
         public static void OpeningFinished_Postfix(ChestWindowUi __instance)
@@ -122,32 +124,12 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            if (encounterService.IsSharedRound)
+            if (encounterService.IsSharedRound || playerManagerService.IsAlone)
             {
-                return;
-            }
-
-            if (!GameManager.Instance.player.playerInput.CanInput())
-            {
-                Plugin.Log.LogInfo("Player cannot input, skipping invulnerability after chest opening.");
                 return;
             }
 
             MyTime.Unpause();
-
-            Protection.Start(5f, windowOpen: true);
-        }
-
-        [HarmonyPostfix]
-        [HarmonyPatch(nameof(ChestWindowUi.OnClose))]
-        public static void OnClose_Postfix(ChestWindowUi __instance)
-        {
-            if (!synchronizationService.HasNetplaySessionStarted())
-            {
-                return;
-            }
-
-            Protection.WindowClosed(0.3f);
         }
 
         /// <summary>Clears session statics.</summary>

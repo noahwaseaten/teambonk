@@ -225,13 +225,13 @@ namespace TeamBonk.Scripts.Bot
             || obj.GetComponent<InteractableShrineChallenge>() != null
             || obj.GetComponentInChildren<InteractableShadyGuy>() != null;
 
-        /// <summary>The host's revive coffin that can still be used, or null.</summary>
+        /// <summary>The grave of a fallen player, or null.</summary>
         internal static InteractableReviver FindOwnerCoffin(uint ownerId, ISpawnedObjectManagerService spawnedObjects)
         {
             foreach (var (_, obj) in spawnedObjects.GetAllSpawnedObjects())
             {
                 var reviver = obj != null ? obj.GetComponent<InteractableReviver>() : null;
-                if (reviver != null && reviver.OwnerId == ownerId && reviver.CanInteract())
+                if (reviver != null && reviver.OwnerId == ownerId)
                 {
                     return reviver;
                 }

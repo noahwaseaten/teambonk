@@ -39,11 +39,6 @@ namespace TeamBonk.Services
         public void ApplyRetargetedEnemies(IEnumerable<(uint, uint)> enemy_NewTargetids, IEnumerable<(uint, Rigidbody)> playerId_rigidbody);
         public void InitializeSwitcher(TargetSwitcher switcher, EEnemyFlag enemyFlag, EEnemy enemyName);
 
-        public void AddReviverEnemy_Name(Enemy enemy, string netplayName);
-        public string GetReviverEnemy_Name(Enemy enemy);
-        public void RemoveReviverEnemy_Name(Enemy enemy);
-        public void RebalanceIfNeededReviverEnemy(Enemy enemy, uint? currentReviver, uint? currentReviverOwner);
-        public void ResetReviverSpawnCounts();
 
         /// <summary>OB-11. Host only.</summary>
         public Vector3 RecentreBossSpawnOnRandomPlayer(Vector3 pos);
@@ -120,8 +115,6 @@ namespace TeamBonk.Services
         }
 
         public int TrackedEnemyCount => spawnedEnemies.Count;
-        private readonly ConcurrentDictionary<Enemy, string> reviverEnemies_NetplayNames = [];
-        private readonly ConcurrentDictionary<uint, int> reviverSpawnCountPerOwner = [];
         // FIX P0-3: int for Interlocked.Increment; first id is 1, 0 is the failure sentinel.
         private int currentEnemyId = 0;
 
@@ -414,55 +407,6 @@ namespace TeamBonk.Services
                     switcher.UpdateSwitchMaxDistance(50f);
                     break;
             }
-        }
-
-        public void AddReviverEnemy_Name(Enemy enemy, string netplayName)
-        {
-            // Enemies are pooled: this one may have been somebody else's ghost before.
-            reviverEnemies_NetplayNames[enemy] = netplayName;
-        }
-
-        public string GetReviverEnemy_Name(Enemy enemy)
-        {
-            if (reviverEnemies_NetplayNames.TryGetValue(enemy, out var name))
-            {
-                return name;
-            }
-            return null;
-        }
-
-        public void RemoveReviverEnemy_Name(Enemy enemy)
-        {
-            reviverEnemies_NetplayNames.TryRemove(enemy, out _);
-        }
-
-        public void RebalanceIfNeededReviverEnemy(Enemy enemy, uint? currentReviver, uint? currentReviverOwner)
-        {
-            if (!currentReviver.HasValue || !currentReviverOwner.HasValue)
-            {
-                return;
-            }
-
-            var ownerId = currentReviverOwner.Value;
-            var count = reviverSpawnCountPerOwner.AddOrUpdate(ownerId, 1, (_, prev) => prev + 1);
-
-            if (count >= 6)
-            {
-                return;
-            }
-
-            var multiplier = (count * 2) / 12f;
-            var newHp = enemy.hp * multiplier;
-
-            enemy.hp = newHp;
-            enemy.controlHp = newHp;
-            enemy.maxHp = newHp;
-            enemy._hp_k__BackingField = newHp;
-        }
-
-        public void ResetReviverSpawnCounts()
-        {
-            reviverSpawnCountPerOwner.Clear();
         }
 
         #region OB-11 — miniboss spawns are host-centred

@@ -11,6 +11,8 @@ namespace TeamBonk.Patches
         private static readonly Services.ISynchronizationService synchronizationService = Plugin.Services.GetService<Services.ISynchronizationService>();
         private static readonly Services.IEncounterService encounterService = Plugin.Services.GetService<Services.IEncounterService>();
 
+        private static readonly Services.IPlayerManagerService playerManagerService = Plugin.Services.GetService<Services.IPlayerManagerService>();
+
         [HarmonyPostfix]
         [HarmonyPatch(nameof(LevelupScreen.ShowLevelupScreen))]
         public static void ShowLevelupScreen_Postfix(LevelupScreen __instance)
@@ -20,32 +22,12 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            if (encounterService.IsSharedRound)
+            if (encounterService.IsSharedRound || playerManagerService.IsAlone)
             {
-                return;
-            }
-
-            if (!GameManager.Instance.player.playerInput.CanInput())
-            {
-                Plugin.Log.LogInfo("Player cannot input, skipping invincibility on level up screen open.");
                 return;
             }
 
             MyTime.Unpause();
-
-            Protection.Start(5f, windowOpen: true);
-        }
-
-        [HarmonyPostfix]
-        [HarmonyPatch(nameof(LevelupScreen.OnClose))]
-        public static void OnClose_Postfix(LevelupScreen __instance)
-        {
-            if (!synchronizationService.HasNetplaySessionStarted())
-            {
-                return;
-            }
-
-            Protection.WindowClosed(1f);
         }
     }
 }

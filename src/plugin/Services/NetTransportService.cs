@@ -213,10 +213,27 @@ namespace TeamBonk.Services
             if (Session.State == SessionState.Reconnecting)
             {
                 Plugin.StartNotification(("TeamBonk", "Reconnecting"), ("TeamBonk", "Reconnecting_Description"), []);
+                Protect(ReconnectProtectionSeconds, "Reconnecting, nothing can hurt you:");
             }
             else if (Session.State == SessionState.Connected && previous == SessionState.Reconnecting)
             {
                 Plugin.StartNotification(("TeamBonk", "Reconnected"), ("TeamBonk", "Reconnected_Description"), []);
+                Protect(BackProtectionSeconds, "Protected");
+            }
+        }
+
+        /// <summary>As long as the host holds the place (<see cref="SessionTimings.ReconnectGraceMs"/>).</summary>
+        private static readonly float ReconnectProtectionSeconds = new SessionTimings().ReconnectGraceMs / 1000f;
+
+        /// <summary>The enemies jump to where they really are.</summary>
+        private const float BackProtectionSeconds = 5f;
+
+        private static void Protect(float seconds, string reason)
+        {
+            var player = GameManager.Instance == null ? null : GameManager.Instance.player;
+            if (player != null && !player.IsDead() && Plugin.Services.GetRequiredService<ISynchronizationService>().HasNetplaySessionStarted())
+            {
+                Helpers.Protection.Restart(seconds, reason: reason);
             }
         }
 
