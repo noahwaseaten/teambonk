@@ -20,6 +20,46 @@ namespace TeamBonk.Scripts.NetPlayer
 
         private float iconSize;
 
+        internal const string WeaponName = "TeamBonkWeapon_";
+
+        /// <summary>What the final boss has taken, by player. Outlives the panels, which are built anew for every stage.</summary>
+        private static readonly HashSet<(uint Player, EWeapon Weapon)> taken = [];
+        private static int takenChanges;
+        private int shownChanges = -1;
+        private uint owner;
+
+        internal static void NoteWeapon(uint player, EWeapon weapon, bool isBack)
+        {
+            _ = isBack ? taken.Remove((player, weapon)) : taken.Add((player, weapon));
+            takenChanges++;
+        }
+
+        internal static void ResetRun()
+        {
+            taken.Clear();
+            takenChanges++;
+        }
+
+        internal void SetOwner(uint player) => owner = player;
+
+        /// <summary>Greyed out as on the player's own list.</summary>
+        internal void ShowTaken()
+        {
+            if (shownChanges == takenChanges)
+            {
+                return;
+            }
+
+            shownChanges = takenChanges;
+            foreach (var weapon in weaponContainers)
+            {
+                if (weapon.Value != null)
+                {
+                    weapon.Value.RefreshEnabled(!taken.Contains((owner, weapon.Key)));
+                }
+            }
+        }
+
         public void Initialize(Transform weaponParentTransform, Transform tomeParentTransform, GameObject containerPrefab, float itemIconSize)
         {
             weaponParent = weaponParentTransform;
@@ -36,7 +76,7 @@ namespace TeamBonk.Scripts.NetPlayer
             }
 
             var container = Object.Instantiate(itemContainerPrefab, weaponParent);
-            container.name = $"WeaponContainer_{weaponContainers.Count}";
+            container.name = $"{WeaponName}{weaponContainers.Count}";
 
             var rect = container.GetComponent<RectTransform>();
             if (rect != null)
@@ -56,6 +96,7 @@ namespace TeamBonk.Scripts.NetPlayer
                 itemUI.RefreshEnabled(true);
 
                 weaponContainers.Add(weaponData.eWeapon, itemUI);
+                shownChanges = -1;
             }
             else
             {

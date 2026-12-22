@@ -185,6 +185,7 @@ namespace TeamBonk.Scripts.NetPlayer
                 var inventoryHudObj = new GameObject("CustomInventoryHud");
                 inventoryHudObj.transform.SetParent(cardContainer.transform, false);
                 customInventoryHud = inventoryHudObj.AddComponent<CustomInventoryHud>();
+                customInventoryHud.SetOwner(player.ConnectionId);
                 customInventoryHud.Initialize(
                     weaponParentObj.transform,
                     tomeParentObj.transform,
@@ -355,6 +356,11 @@ namespace TeamBonk.Scripts.NetPlayer
 
         private void Update()
         {
+            if (customInventoryHud != null)
+            {
+                customInventoryHud.ShowTaken();
+            }
+
             UpdateDisplayBars(false);
             UpdateLatency();
 

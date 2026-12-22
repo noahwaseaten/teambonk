@@ -3711,8 +3711,6 @@ namespace TeamBonk.Services
             ApplyShrineChargeSpeed(message);
         }
 
-        private const float DuoTextMetres = 15f;
-
         private void OnReceivedShrineChargersChanged(ShrineChargersChanged changed)
         {
             ApplyShrineChargeSpeed(changed);
@@ -3733,33 +3731,27 @@ namespace TeamBonk.Services
             // Much the same code in all three, but nothing they share by type.
             string what;
             float required;
-            bool isDone;
+            UnityEngine.UI.Image circle;
             if (shrine != null)
             {
                 shrine.FindChargeTime();
-                (what, required, isDone) = ("shrine", shrine.currentChargeTime /= speed, shrine.completed);
+                (what, required, circle) = ("shrine", shrine.currentChargeTime /= speed, shrine.circleProgress);
             }
             else if (pylon != null)
             {
                 pylon.FindChargeTime();
-                (what, required, isDone) = ("pylon", pylon.currentChargeTime /= speed, pylon.completed);
+                (what, required, circle) = ("pylon", pylon.currentChargeTime /= speed, pylon.circleProgress);
             }
             else if (lamp != null)
             {
-                (what, required, isDone) = ("lamp", lamp.chargeTime = gameBalanceService.GetBossLampRequiredCharge() / speed, lamp.isTurnedOn);
+                (what, required, circle) = ("lamp", lamp.chargeTime = gameBalanceService.GetBossLampRequiredCharge() / speed, lamp.circleProgress);
             }
             else
             {
                 return;
             }
 
-            // Seconds saved are hard to see, so whoever stands there is told.
-            var me = GameManager.Instance == null ? null : GameManager.Instance.player;
-            if (speed > 1f && !isDone && me != null && Vector3.Distance(me.transform.position, spawnedObj.transform.position) < DuoTextMetres)
-            {
-                TeamVote.Say($"Duo {what}: {speed:0.#}x speed!");
-            }
-
+            DuoMark.Set(circle, speed);
             logger.LogInfo($"[shrine-duo] {what} {changed.ShrineNetplayId}: {changed.ChargerCount} charging, x{speed:F2}, required {required:F2}s.");
         }
 
@@ -5369,6 +5361,8 @@ namespace TeamBonk.Services
 
         private void OnReceivedWeaponToggled(WeaponToggled toggled)
         {
+            Scripts.NetPlayer.CustomInventoryHud.NoteWeapon(toggled.OwnerId, (EWeapon)toggled.EWeapon, toggled.Enabled); // even if their avatar is not here yet
+            logger.LogInfo($"[weapons] the boss {(toggled.Enabled ? "gives" : "takes")} {(EWeapon)toggled.EWeapon} {(toggled.Enabled ? "back to" : "from")} {toggled.OwnerId}.");
             var netPlayer = playerManagerService.GetNetPlayerByNetplayId(toggled.OwnerId);
             if (netPlayer == null)
             {

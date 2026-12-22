@@ -713,6 +713,11 @@ namespace TeamBonk.Scripts.NetPlayer
                 if (!enabled)
                 {
                     var boss = MusicController.Instance.finalFightController.boss;
+                    if (boss == null)
+                    {
+                        return; // only the animation needs it
+                    }
+
                     var bossTransform = boss.transform;
                     var bossCenter = boss.GetCenterPosition();
                     var bossPosition = boss.transform.position;

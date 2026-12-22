@@ -36,6 +36,8 @@ namespace TeamBonk.Patches
         /// </summary>
         private const uint PYLON_ID_BASE = 0x70000000;
 
+        private static int introduced;
+
         [HarmonyPostfix]
         [HarmonyPatch(nameof(FinalFightController.StartPylons))]
         public static void StartPylons_Prefix(FinalFightController __instance)
@@ -72,26 +74,11 @@ namespace TeamBonk.Patches
             }
 
             Plugin.Log.LogInfo($"OB-7: registered {pylons.Length} pylon(s) with fixed ids {PYLON_ID_BASE}+.");
-            ScreenTextHelper.ShowNews("The pylons heal the boss! Charge them all", EncounterInputGrace.TextPosition, 4f);
-        }
-
-        /// <summary>The team splits up for them, so everyone hears how many are left.</summary>
-        [HarmonyPostfix]
-        [HarmonyPatch(nameof(FinalFightController.OnPylonCharged))]
-        public static void OnPylonCharged_Postfix(FinalFightController __instance, BossPylon pylon)
-        {
-            if (!synchronizationService.HasNetplaySessionStarted() || __instance.activePylons == null)
+            if (introduced != __instance.GetInstanceID())
             {
-                return;
+                introduced = __instance.GetInstanceID(); // once a fight; after that the circles say enough
+                ScreenTextHelper.ShowNews("The pylons heal the boss! Charge them all", EncounterInputGrace.TextPosition, 4f);
             }
-
-            var left = 0;
-            foreach (var other in __instance.activePylons)
-            {
-                left += other != null && other != pylon && !other.completed ? 1 : 0;
-            }
-
-            TeamVote.Say(left == 0 ? "All pylons charged!" : $"Pylon charged, {left} to go");
         }
 
         /// <summary>

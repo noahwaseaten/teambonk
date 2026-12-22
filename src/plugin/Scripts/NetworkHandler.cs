@@ -147,6 +147,7 @@ namespace TeamBonk.Scripts
                 {
                     Helpers.Ping.Tick();
                     Helpers.TeamBreak.Tick();
+                    Helpers.PylonMarks.Tick();
                 }
 
                 desyncDetectorService?.Tick(Time.deltaTime);
@@ -235,6 +236,7 @@ namespace TeamBonk.Scripts
             Helpers.TeamStats.Reset();
             Interactables.InteractableReviver.ResetRun();
             Helpers.TeamBreak.Reset();
+            NetPlayer.CustomInventoryHud.ResetRun();
             Helpers.PlayerColours.EndRun();
             Helpers.ReplayedHitDiagnostics.Reset();
             Patches.Items.EventListenerOwnership.ResetKillers();

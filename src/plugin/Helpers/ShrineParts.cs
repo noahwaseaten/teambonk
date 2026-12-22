@@ -44,6 +44,15 @@ namespace TeamBonk.Helpers
             Complete = Keep(shrine.audioComplete.gameObject);
         }
 
+        /// <summary>A pylon's is the same, for a run that has not seen a shrine.</summary>
+        internal static void UseCircle(Sprite other)
+        {
+            if (circle == null)
+            {
+                circle = other;
+            }
+        }
+
         private static GameObject Keep(GameObject original)
         {
             var copy = Object.Instantiate(original);
