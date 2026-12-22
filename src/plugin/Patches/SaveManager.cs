@@ -13,64 +13,45 @@ namespace TeamBonk.Patches
     {
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetRequiredService<ISynchronizationService>();
 
+        /// <summary>In the lobby always: what a player buys or changes there is their own, and no run is going on.</summary>
+        private static bool MaySave(string what)
+        {
+            if (ModConfig.AllowSavesDuringNetplay.Value || Scripts.Modal.LobbyPanel.Current != null
+                || !(synchronizationService.HasNetplaySessionInitialized() || synchronizationService.IsLoadingNextLevel()))
+            {
+                return true;
+            }
+
+            Plugin.Log.LogInfo($"Skipping {what} during netplay session");
+            return false;
+        }
+
         [HarmonyPrefix]
         [HarmonyPatch(nameof(SaveManager.SaveStats))]
         public static bool SaveGame_Prefix()
         {
-            if (synchronizationService.HasNetplaySessionInitialized() || synchronizationService.IsLoadingNextLevel())
-            {
-                if (!ModConfig.AllowSavesDuringNetplay.Value)
-                {
-                    Plugin.Log.LogInfo("Skipping SaveStats during netplay session");
-                    return false;
-                }
-            }
-            return true;
+            return MaySave(nameof(SaveManager.SaveStats));
         }
 
         [HarmonyPrefix]
         [HarmonyPatch(nameof(SaveManager.SaveProgression))]
         public static bool SaveProgression_Prefix()
         {
-            if (synchronizationService.HasNetplaySessionInitialized() || synchronizationService.IsLoadingNextLevel())
-            {
-                if (!ModConfig.AllowSavesDuringNetplay.Value)
-                {
-                    Plugin.Log.LogInfo("Skipping SaveProgression during netplay session");
-                    return false;
-                }
-            }
-            return true;
+            return MaySave(nameof(SaveManager.SaveProgression));
         }
 
         [HarmonyPrefix]
         [HarmonyPatch(nameof(SaveManager.SaveConfig))]
         public static bool SaveConfig_Prefix()
         {
-            if (synchronizationService.HasNetplaySessionInitialized() || synchronizationService.IsLoadingNextLevel())
-            {
-                if (!ModConfig.AllowSavesDuringNetplay.Value)
-                {
-                    Plugin.Log.LogInfo("Skipping SaveConfig during netplay session");
-                    return false;
-                }
-            }
-            return true;
+            return MaySave(nameof(SaveManager.SaveConfig));
         }
 
         [HarmonyPrefix]
         [HarmonyPatch(nameof(SaveManager.SaveTemp))]
         public static bool SaveTemp_Prefix()
         {
-            if (synchronizationService.HasNetplaySessionInitialized() || synchronizationService.IsLoadingNextLevel())
-            {
-                if (!ModConfig.AllowSavesDuringNetplay.Value)
-                {
-                    Plugin.Log.LogInfo("Skipping SaveTemp during netplay session");
-                    return false;
-                }
-            }
-            return true;
+            return MaySave(nameof(SaveManager.SaveTemp));
         }
     }
 }

@@ -23,6 +23,8 @@ namespace TeamBonk.Scripts.Modal
         private const float HeaderHeight = 70f;
 
         private readonly Transform mapWindow = menu.tabMaps.transform.Find("Maps And Stats/W_Maps");
+        private readonly Color blue = menu.mapSelectionUi.btnConfirm.GetComponent<MyButtonNormal>().background.color;
+        private readonly Color grey = menu.btnUnlocks.GetComponent<MyButtonNormal>().defaultColor;
         private readonly Image plainFrame = menu.tabMaps.transform.Find("Maps And Stats/W_Stats").GetComponent<Image>();
 
         internal static GameObject Group(Transform parent, string name)
@@ -161,7 +163,7 @@ namespace TeamBonk.Scripts.Modal
         /// A copy of the blue CONFIRM, or the same in the grey of the main menu. The game sizes a button to its label, so
         /// <paramref name="x"/> is its centre.
         /// </summary>
-        internal CustomButton Button(Transform parent, string name, string label, float x, float y, Action onClick, bool primary = false, float fontSize = 30f)
+        internal CustomButton Button(Transform parent, string name, string label, float x, float y, Action onClick, bool primary = false, float fontSize = 30f, float width = 0f)
         {
             var go = UnityEngine.Object.Instantiate(menu.mapSelectionUi.btnConfirm.gameObject);
             go.name = name;
@@ -178,21 +180,22 @@ namespace TeamBonk.Scripts.Modal
             wrapper.t_text.text = "";
 
             var button = MakeCustom(go, onClick);
-            if (!primary)
-            {
-                var grey = menu.btnUnlocks.GetComponent<MyButtonNormal>();
-                button.defaultColor = grey.defaultColor;
-                button.hoverColor = grey.hoverColor;
-                button.SetColor(grey.defaultColor);
-            }
-
-            SetLabel(button, label);
+            button.Width = width;
+            SetBlue(button, primary);
 
             var rect = go.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
             rect.pivot = new Vector2(0.5f, 1f);
+            SetLabel(button, label);
             rect.anchoredPosition = new Vector2(x, -y);
             return button;
+        }
+
+        /// <summary>Blue for the main button of a screen and for everything that is on, grey for the rest. Darker under the pointer.</summary>
+        internal void SetBlue(CustomButton button, bool isBlue)
+        {
+            var colour = isBlue ? blue : grey;
+            button.SetColours(colour, new Color(colour.r * 0.8f, colour.g * 0.8f, colour.b * 0.8f, colour.a));
         }
 
         /// <summary>The red X of a title bar, on its own.</summary>
@@ -254,6 +257,14 @@ namespace TeamBonk.Scripts.Modal
             wrapper.t_text.ForceMeshUpdate(false, false);
             LayoutRebuilder.ForceRebuildLayoutImmediate(wrapper.t_text.rectTransform);
             wrapper.Refresh();
+
+            var missing = button.Width - button.GetComponent<RectTransform>().rect.width;
+            if (button.Width > 0f && missing > 0f)
+            {
+                wrapper.t_text.horizontalAlignment = HorizontalAlignmentOptions.Center;
+                wrapper.t_text.rectTransform.sizeDelta += new Vector2(missing, 0f);
+                wrapper.Refresh();
+            }
         }
 
         internal static void PlaySelectSfx()

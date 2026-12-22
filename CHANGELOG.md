@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.1
+
+Lobby only. It compiles, but has not been looked at in the game yet.
+
+- **Buttons go back to grey** after the pointer leaves them. Every grey button turned blue for good the first time it was touched.
+- **In the options, blue is on and grey is off**, always. Before, the colour only showed which ones had been touched since the start.
+- **The lobby's buttons stand in one grid** with equal widths, and what the team waits for stands right above Ready and Choose Map.
+- **The options say what they do**, what happens when they are off, and which ones count only for you.
+- **Friends can switch Save progress themselves**, under Options. It was always their own setting, but only the host could see it.
+- **What you buy or change in the lobby is saved**, also with Save progress off.
+
 ## 1.9.0
 
 Everything here comes from a first evening of real play and its log. It compiles, but has not been played yet.

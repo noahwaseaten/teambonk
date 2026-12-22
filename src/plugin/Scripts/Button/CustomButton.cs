@@ -1,10 +1,14 @@
 using System;
+using UnityEngine;
 
 namespace TeamBonk.Scripts.Button
 {
     /// <summary>Uses a System.Action: Unity Actions are broken under BepInEx IL2CPP.</summary>
     public class CustomButton : MyButtonNormal
     {
+        /// <summary>Of the whole button; 0 fits it to its label.</summary>
+        internal float Width;
+
         private Action onClickAction;
         private Action onStartHover;
         private Action onEndHover;
@@ -54,5 +58,18 @@ namespace TeamBonk.Scripts.Button
             SetColor(defaultColor);
         }
 
+        internal void SetColours(Color normal, Color hover)
+        {
+            if (colorInited && defaultColor == normal && hoverColor == hover)
+            {
+                return;
+            }
+
+            // The first SetColor replaces both colours by the one the copied button had: grey buttons stayed blue once hovered.
+            colorInited = true;
+            SetColor(isHovering ? hover : normal);
+            defaultColor = normal;
+            hoverColor = hover;
+        }
     }
 }

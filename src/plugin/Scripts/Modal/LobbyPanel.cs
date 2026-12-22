@@ -398,25 +398,26 @@ namespace TeamBonk.Scripts.Modal
                 rows.Add(BuildRow(left, 15f + i * 121f));
             }
 
-            var right = kit.Panel(screen, "Details", 600f, 0f, 500f, 840f);
+            var right = kit.Panel(screen, "Details", 600f, 0f, 500f, 800f);
             codeCaption = kit.Label(right, "", 20f, 20f, 460f, 32f, 24f, MenuKit.Yellow, TextAlignmentOptions.Top);
             codeLabel = kit.Label(right, "", 10f, 52f, 480f, 80f, 68f, Color.white, TextAlignmentOptions.Center);
             codeHint = kit.Label(right, "", 25f, 136f, 450f, 58f, 20f, MenuKit.Soft, TextAlignmentOptions.Top);
-            copyButton = Add(kit.Button(right, "CopyInviteButton", "Copy", 250f, 190f, CopyInvite, fontSize: 26f));
-            replyButton = Add(kit.Button(right, "PasteReplyButton", "Paste Reply", 340f, 190f, PasteReply, fontSize: 26f));
+            copyButton = Add(kit.Button(right, "CopyInviteButton", "Copy", 250f, 190f, CopyInvite, fontSize: 26f, width: 215f));
+            replyButton = Add(kit.Button(right, "PasteReplyButton", "Paste Reply", 362.5f, 190f, PasteReply, fontSize: 26f, width: 215f));
 
             MenuKit.Box(right, "Rule", 30f, 283f, 440f, 2f, new Color(1f, 1f, 1f, 0.12f));
             kit.Label(right, "This run", 30f, 300f, 250f, 32f, 24f, MenuKit.Yellow);
             rulesLabel = kit.Label(right, "", 30f, 334f, 440f, 100f, 20f, Color.white);
-            optionsButton = Add(kit.Button(right, "NetplayOptionsButton", "Options", 380f, 510f, () => SetOptions(true), fontSize: 28f));
 
-            lobbyStatus = kit.Label(right, "", 25f, 432f, 450f, 70f, 24f, MenuKit.Green, TextAlignmentOptions.Center);
-            characterButton = Add(kit.Button(right, "CharacterButton", "Character", 150f, 510f, ChooseCharacter, fontSize: 28f));
-            Add(kit.Button(right, "UnlocksButton", "Unlocks", 95f, 615f, () => Visit(mainMenu.GoToUnlocks), fontSize: 22f));
-            Add(kit.Button(right, "QuestsButton", "Quests", 250f, 615f, () => Visit(mainMenu.GoToQuests), fontSize: 22f));
-            Add(kit.Button(right, "ShopButton", "Shop", 405f, 615f, () => Visit(mainMenu.GoToShop), fontSize: 22f));
-            readyButton = Add(kit.Button(right, "LobbyReadyButton", "Ready", 250f, 710f, ToggleReady, primary: true, fontSize: 40f));
-            mapButton = Add(kit.Button(right, "ChooseMapButton", "Choose Map", 250f, 710f, ChooseMap, primary: true, fontSize: 40f));
+            // One grid, 440 wide: two, three, one. What the team waits for stands right above the button it is about.
+            characterButton = Add(kit.Button(right, "CharacterButton", "Character", 137.5f, 445f, ChooseCharacter, fontSize: 28f, width: 215f));
+            optionsButton = Add(kit.Button(right, "NetplayOptionsButton", "Options", 362.5f, 445f, () => SetOptions(true), fontSize: 28f, width: 215f));
+            Add(kit.Button(right, "UnlocksButton", "Unlocks", 100f, 525f, () => Visit(mainMenu.GoToUnlocks), fontSize: 20f, width: 140f));
+            Add(kit.Button(right, "QuestsButton", "Quests", 250f, 525f, () => Visit(mainMenu.GoToQuests), fontSize: 20f, width: 140f));
+            Add(kit.Button(right, "ShopButton", "Shop", 400f, 525f, () => Visit(mainMenu.GoToShop), fontSize: 20f, width: 140f));
+            lobbyStatus = kit.Label(right, "", 25f, 600f, 450f, 72f, 24f, MenuKit.Green, TextAlignmentOptions.Center);
+            readyButton = Add(kit.Button(right, "LobbyReadyButton", "Ready", 250f, 688f, ToggleReady, primary: true, fontSize: 40f, width: 440f));
+            mapButton = Add(kit.Button(right, "ChooseMapButton", "Choose Map", 250f, 688f, ChooseMap, primary: true, fontSize: 40f, width: 440f));
         }
 
         [HideFromIl2Cpp]
@@ -469,18 +470,18 @@ namespace TeamBonk.Scripts.Modal
                 : code.Length > 0 ? ""
                 : ServerSetting().Length > 0 ? transport.Session.ServerStatus
                 : invite && transport.Session.IsHardToReach ? "Your internet connection may block this. If it fails, let a friend host."
-                : invite ? "Send it to your friends. They press Join Game and paste it."
+                : invite ? "Copy this code and send it to your friends. They paste it under Multiplayer > Join Game."
                 : "Friends on your network see this lobby by themselves.");
             Show(copyButton, isHost);
 
             // Only in the rare case that a friend had to send their reply code by hand.
             var hasReply = invite && ReadClipboard().StartsWith("RE-", StringComparison.OrdinalIgnoreCase);
             Show(replyButton, hasReply);
-            copyButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(hasReply ? 120f : 250f, -190f);
+            copyButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(hasReply ? 137.5f : 250f, -190f);
 
             var shared = isHost ? ModConfig.EnabledSharedExperience.Value : Plugin.Instance.Mode.EnabledSharedExperience ?? true;
             var sameStart = isHost ? ModConfig.SameStart.Value : Plugin.Services.GetRequiredService<ILobbySettingsService>().SameStart;
-            Text(rulesLabel, $"{(shared ? "Shared XP and levels" : "Everyone levels alone")}\nEveryone makes their own build\nUnlocks count for the whole team{(shared && sameStart ? "\nSame level-ups for all in stage 1" : "")}");
+            Text(rulesLabel, $"{(shared ? "Shared XP and gold: you level up together" : "Each player levels up alone")}\nEveryone picks their own weapons and items\nWhat one player unlocked, everyone can find{(shared && sameStart ? "\nStage 1: same level-up choices for everyone" : "")}");
 
             Show(mapButton, isHost);
             Enable(mapButton, lobby.AreGuestsReady);
@@ -490,11 +491,11 @@ namespace TeamBonk.Scripts.Modal
             var waitingFor = members.Where(m => !m.IsHost && !m.IsReady).Select(m => m.Name).ToList();
             var (text, color) = notice.Length > 0 ? (notice, MenuKit.Orange)
                 : isHost && members.Count < 2 ? ("Invite a friend to begin.", Color.white)
-                : isHost && waitingFor.Count > 0 ? ($"Waiting for {string.Join(", ", waitingFor)}", Color.white)
+                : isHost && waitingFor.Count > 0 ? ($"Waiting for {string.Join(", ", waitingFor)} to press Ready", Color.white)
                 : isHost ? ("Everyone is ready!", MenuKit.Green)
                 : host.IsReady ? ($"{host.Name} is choosing the map", MenuKit.Green)
                 : !lobby.IsLocalPlayerReady ? ("Pick your character, then press Ready.", Color.white)
-                : waitingFor.Count > 0 ? ($"Waiting for {string.Join(", ", waitingFor)}", Color.white)
+                : waitingFor.Count > 0 ? ($"Waiting for {string.Join(", ", waitingFor)} to press Ready", Color.white)
                 : ($"Waiting for {host.Name} to choose the map", Color.white);
             Text(lobbyStatus, text);
             lobbyStatus.color = color;
@@ -597,31 +598,35 @@ namespace TeamBonk.Scripts.Modal
             void Toggle(string name, string title, string help, BepInEx.Configuration.ConfigEntry<bool> setting)
             {
                 var row = MenuKit.Box(body, name, 20f, y, 720f, 88f, new Color(0f, 0f, 0f, 0.35f));
-                kit.Label(row, title, 20f, 12f, 520f, 34f, 26f, Color.white);
-                kit.Label(row, help, 20f, 48f, 540f, 30f, 20f, MenuKit.Soft);
+                kit.Label(row, title, 20f, 8f, 540f, 32f, 26f, Color.white);
+                kit.Label(row, help, 20f, 39f, 560f, 46f, 19f, MenuKit.Soft);
                 toggles.Add((Add(kit.Button(row, name, "ON", 640f, 8f, () =>
                 {
                     setting.Value = !setting.Value;
                     ModConfig.Save(); // on every press, or quitting before a run would revert it
                     Refresh();
-                }, fontSize: 24f)), setting));
+                }, fontSize: 24f, width: 110f)), setting));
                 y += 95f;
             }
 
-            void OwnToggles() => Toggle("FadeTeammatesToggleButton", "Fade teammates' attacks", "See-through, only on your own screen",
-                ModConfig.FadeTeammateAttacks);
+            void OwnToggles()
+            {
+                Toggle("SaveToggleButton", "Save progress", "Only for you: keep the quests and silver you earn in team runs. Your friends have their own switch.",
+                    ModConfig.AllowSavesDuringNetplay);
+                Toggle("FadeTeammatesToggleButton", "Fade teammates' attacks", "Only for you: your teammates' attacks become see-through, so that your own stand out.",
+                    ModConfig.FadeTeammateAttacks);
+            }
 
-            Toggle("SharedExpToggleButton", "Shared XP", "The team levels up together", ModConfig.EnabledSharedExperience);
-            Toggle("SameStartToggleButton", "Same start", "Same level-ups and shrines for all in stage 1", ModConfig.SameStart);
-            Toggle("DuoShrineToggleButton", "Duo shrines", "Two players charge a shrine twice as fast", ModConfig.ShrineDuoBoost);
-            Toggle("EndlessToggleButton", "Endless", "The run goes on after the last stage", ModConfig.EndlessRun);
-            Toggle("ChestSkipToggleButton", "Instant chests", "Items without a window or a freeze", ModConfig.SkipChestAnimation);
-            Toggle("ProjectileCapToggleButton", "No projectile limit", "More on screen; needs a fast PC", ModConfig.NoProjectileCap);
-            Toggle("EnemyCapToggleButton", "No enemy limit", "Larger waves; needs a fast PC", ModConfig.NoEnemyCap);
-            Toggle("SaveToggleButton", "Save progress", "Quests and silver earned together are kept", ModConfig.AllowSavesDuringNetplay);
+            Toggle("SharedExpToggleButton", "Shared XP", "You all get the same XP and gold and level up together. The game waits while you pick. Off: everyone levels alone.", ModConfig.EnabledSharedExperience);
+            Toggle("SameStartToggleButton", "Same start", "In stage 1 you all get the same level-up and shrine choices. Chests stay random. Needs Shared XP.", ModConfig.SameStart);
+            Toggle("DuoShrineToggleButton", "Duo shrines", "A charge shrine fills twice as fast while two players stand in it. A third player adds nothing.", ModConfig.ShrineDuoBoost);
+            Toggle("EndlessToggleButton", "Endless", "The run has no last stage: new ones keep coming, with a boss after every three, until the whole team is down.", ModConfig.EndlessRun);
+            Toggle("ChestSkipToggleButton", "Instant chests", "Chest items go straight into your build, without a window and without stopping the game.", ModConfig.SkipChestAnimation);
+            Toggle("ProjectileCapToggleButton", "No projectile limit", "A weapon can fire more than 80 projectiles at once. Only very strong builds get there. Can cost frame rate.", ModConfig.NoProjectileCap);
+            Toggle("EnemyCapToggleButton", "No enemy limit", "More than the usual 500 to 600 enemies can be alive at once. Harder, and can cost a lot of frame rate.", ModConfig.NoEnemyCap);
             OwnToggles();
 
-            body = kit.Window(Screen(View.OwnOptions), "Your Options", 0f, 0f, 760f, 215f, () => SetOptions(false), out _);
+            body = kit.Window(Screen(View.OwnOptions), "Your Options", 0f, 0f, 760f, 310f, () => SetOptions(false), out _);
             y = 20f;
             OwnToggles();
         }
@@ -631,6 +636,7 @@ namespace TeamBonk.Scripts.Modal
             foreach (var (button, setting) in toggles)
             {
                 MenuKit.SetLabel(button, setting.Value ? "ON" : "OFF");
+                kit.SetBlue(button, setting.Value);
             }
         }
 
@@ -1003,7 +1009,6 @@ namespace TeamBonk.Scripts.Modal
                 View.Entry => MyInputManager.IsUsingController() ? addButton : confirmButton,
                 View.Lobby => characterButton,
                 View.Options => toggles[0].Button,
-                View.OwnOptions => toggles[^1].Button,
                 _ => buttons.FirstOrDefault(b => b.gameObject.activeInHierarchy),
             };
             if (focus != null)
