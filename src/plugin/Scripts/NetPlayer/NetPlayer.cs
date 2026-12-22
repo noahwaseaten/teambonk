@@ -571,7 +571,7 @@ namespace TeamBonk.Scripts.NetPlayer
                 var grave = Interactables.InteractableReviver.Of(connectionId);
                 text = $"{player.Name} is down\n{(grave == null ? "" : $"{grave.Percent}%  ")}{metres:F0} m"
                     + (grave == null || metres > 40f || Patches.PlayerHealthPatches.IsLocalPlayerDown ? ""
-                        : grave.IsInRing(GameManager.Instance.player.transform.position) ? "\nPulling them out! Kills in here help, and you get health back"
+                        : grave.IsInRing(GameManager.Instance.player.transform.position) ? "\nPulling them out!"
                         : "\nStand in the ring to pull them out");
             }
 
@@ -594,7 +594,8 @@ namespace TeamBonk.Scripts.NetPlayer
             if (nameplate == null || nameplateText == null || GameManager.Instance?.playerCamera == null || Model == null) return;
 
             // Hidden outside play, or it draws over end and loading screens; and over a window it would cover what there is to choose.
-            if (!synchronizationService.HasNetplaySessionStarted() || UiManager.Instance.encounterWindows.encounterInProgress || UiManager.Instance.pause.IsPaused())
+            // And two who are down cannot help each other.
+            if (!synchronizationService.HasNetplaySessionStarted() || (isDead && Patches.PlayerHealthPatches.IsLocalPlayerDown) || UiManager.Instance.encounterWindows.encounterInProgress || UiManager.Instance.pause.IsPaused())
             {
                 nameplate.SetActive(false);
                 return;

@@ -7,8 +7,6 @@ namespace TeamBonk.Common.Messages
     public partial class GraveDug : IGameNetworkMessage, IFromPlayer
     {
         public uint OwnerId { get; set; }
-        /// <summary>Pressed while the marker was on the green.</summary>
-        public bool Hit { get; set; }
         uint IFromPlayer.Sender { set => OwnerId = value; }
     }
 }

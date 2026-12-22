@@ -16,7 +16,6 @@ namespace TeamBonk.Scripts.Bot
         private int sceneFalls;
         private float sceneAt = -1f;
         private bool scenePlaced;
-        private int sceneDigs;
 
         private bool TickReviveScene(MyPlayer me)
         {
@@ -33,7 +32,7 @@ namespace TeamBonk.Scripts.Bot
             if (mine != null)
             {
                 sceneAt = -1f;
-                BotInput.Jump = !IsAutoHost && PressesNow(mine.Marker - mine.Zone, mine.IsReady);
+                BotInput.Jump = !IsAutoHost && Time.time * 4.5f % 1f < 0.5f;
                 return true;
             }
 
@@ -59,7 +58,19 @@ namespace TeamBonk.Scripts.Bot
             if (!scenePlaced)
             {
                 scenePlaced = true;
-                var spot = GroundUnder(friend + (Vector3.forward * 17f), friend, 6f);
+                var spot = friend;
+                for (var i = 0; i < 16; i++)
+                {
+                    var side = Quaternion.Euler(0f, i * 22.5f, 0f) * Vector3.forward;
+                    var ground = GroundUnder(friend + (side * 16f), friend, 3f);
+                    if (ground != friend && !Physics.Raycast(friend + Vector3.up, side, 16f, GameManager.Instance.whatIsGround))
+                    {
+                        spot = ground;
+                        break;
+                    }
+                }
+
+                Plugin.Log.LogInfo($"[bot] scene: {Vector3.Distance(spot, friend):F0} m away.");
                 me.transform.position = spot;
                 me.playerMovement.rb.position = spot;
             }
@@ -70,7 +81,7 @@ namespace TeamBonk.Scripts.Bot
                 friend = theirs.transform.position;
                 if (Time.time - theyFellAt > 8f)
                 {
-                    SteerTo(me, friend + (Vector3.forward * 5f), friend);
+                    SteerTo(me, friend + ((me.transform.position - friend).normalized * 5f), friend);
                 }
             }
             else if (theyFellAt > 0f && sceneFalls == 0)
@@ -97,19 +108,6 @@ namespace TeamBonk.Scripts.Bot
             health.shield = 0f;
             health.hp = 0;
             health.PlayerDied();
-        }
-
-        /// <summary>Times it like a player who is good at it: now and then a press goes wrong.</summary>
-        private bool PressesNow(float off, bool isReady)
-        {
-            var aims = sceneFalls < 2 && sceneDigs % 6 == 4 ? Mathf.Abs(off) > 0.25f : Mathf.Abs(off) < 0.1f;
-            if (!isReady || !aims)
-            {
-                return false;
-            }
-
-            sceneDigs++;
-            return true;
         }
 
         private static bool loggedShrine;

@@ -135,7 +135,7 @@ namespace TeamBonk.Services
         public bool OnStoppingChargingLamp(uint value);
         public void OnTimerStarted();
         public void OnHatChanged(EHat eHat);
-        public void OnRespawn(uint ownerId, Vector3 position, float health);
+        public void OnRespawn(uint ownerId, Vector3 position);
         public bool IsSharedExperienceEnabled();
         public void PlayerXpAddXp(int xp, int amount, float leftOverXp);
         public void RewardFinished();
@@ -5416,20 +5416,20 @@ namespace TeamBonk.Services
             }
         }
 
-        public void OnRespawn(uint ownerId, Vector3 position, float health)
+        public void OnRespawn(uint ownerId, Vector3 position)
         {
             var netplayer = playerManagerService.GetNetPlayerByNetplayId(ownerId);
             if (netplayer != null)
             {
                 netplayer.Respawn(position);
                 var player = playerManagerService.GetPlayer(ownerId);
-                player.Hp = Math.Max(1u, (uint)(player.MaxHp * health));
+                player.Hp = player.MaxHp;
                 playerManagerService.UpdatePlayer(player);
                 NotifyAbout("PlayerRevived", ownerId, EItem.Medkit);
             }
             else if (ownerId == playerManagerService.GetLocalPlayer()?.ConnectionId)
             {
-                ReviveLocalPlayer(position, health);
+                ReviveLocalPlayer(position);
             }
             else
             {
@@ -5440,8 +5440,7 @@ namespace TeamBonk.Services
             IGameNetworkMessage message = new PlayerRespawned
             {
                 OwnerId = ownerId,
-                Position = Quantizer.Quantize(position),
-                Health = (byte)(health * 100f)
+                Position = Quantizer.Quantize(position)
             };
 
             udpClientService.SendToAllClients(message, NetDelivery.ReliableOrdered);
@@ -5466,13 +5465,13 @@ namespace TeamBonk.Services
             }
             else if (respawned.OwnerId == playerManagerService.GetLocalPlayer()?.ConnectionId)
             {
-                ReviveLocalPlayer(Quantizer.Dequantize(respawned.Position), respawned.Health / 100f);
+                ReviveLocalPlayer(Quantizer.Dequantize(respawned.Position));
                 InteractableReviver.Open(respawned.OwnerId);
             }
         }
 
         /// <summary>OB-20: the one local revive. <paramref name="position"/> is null at a level transition.</summary>
-        private void ReviveLocalPlayer(Vector3? position, float share = 1f)
+        private void ReviveLocalPlayer(Vector3? position)
         {
             var player = GameManager.Instance.player;
 
@@ -5494,13 +5493,13 @@ namespace TeamBonk.Services
 
             Patches.PlayerHealthPatches.IsLocalPlayerDown = false;
             var health = player.inventory.playerHealth;
-            health.hp = Mathf.Max(1, Mathf.RoundToInt(health.maxHp * share));
+            health.hp = health.maxHp;
             PlayerHealth.A_MaxValuesChanged?.Invoke(health); // the health bar only redraws on an event
 
             var localPlayer = playerManagerService.GetLocalPlayer();
             if (localPlayer != null)
             {
-                localPlayer.Hp = (uint)health.hp;
+                localPlayer.Hp = localPlayer.MaxHp;
                 playerManagerService.UpdatePlayer(localPlayer);
             }
 

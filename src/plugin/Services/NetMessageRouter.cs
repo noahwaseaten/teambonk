@@ -424,7 +424,7 @@ namespace TeamBonk.Services
                     Transport.SendToAllClientsExcept(playerBusy.OwnerId, playerBusy);
                     break;
                 case GraveDug graveDug:
-                    Scripts.Interactables.InteractableReviver.OnDug(graveDug.OwnerId, graveDug.Hit);
+                    Scripts.Interactables.InteractableReviver.OnDug(graveDug.OwnerId);
                     break;
                 case VoteCast voteCast:
                     TeamVote.OnCast(voteCast);
