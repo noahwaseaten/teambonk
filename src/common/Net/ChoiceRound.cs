@@ -29,7 +29,11 @@ namespace TeamBonk.Common.Net
 
         /// <summary>A player with a broken link does not hold up the rest; they catch up from the replayed messages.</summary>
         public bool IsClosable(IEnumerable<uint> players, Func<uint, bool> isSuspended) =>
-            ForceClose || players.All(p => done.Contains(p) || isSuspended(p));
+            ForceClose || !Missing(players, isSuspended).Any();
+
+        /// <summary>Who the round is still waiting for.</summary>
+        public IEnumerable<uint> Missing(IEnumerable<uint> players, Func<uint, bool> isSuspended) =>
+            players.Where(p => !done.Contains(p) && !isSuspended(p));
 
         public void EnsureSession()
         {

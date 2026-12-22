@@ -225,6 +225,9 @@ namespace TeamBonk.Services
                 case DepartureStarted departureStarted:
                     Departure.OnStarted(departureStarted);
                     break;
+                case RoundWaiting roundWaiting:
+                    encounterService.OnWaiting(roundWaiting);
+                    break;
                 case ReviveProgress reviveProgress:
                     Scripts.Interactables.InteractableReviver.OnProgress(reviveProgress);
                     break;
@@ -519,6 +522,10 @@ namespace TeamBonk.Services
             if (encounterService.IsClosable())
             {
                 EventManager.OnReleaseBarrier();
+            }
+            else
+            {
+                encounterService.AnnounceWaiting();
             }
         }
 

@@ -1,3 +1,4 @@
+using TeamBonk.Common.Messages;
 using TeamBonk.Common.Net;
 using System;
 using System.Collections.Concurrent;
@@ -16,6 +17,14 @@ namespace TeamBonk.Services
 
         public void Close();
         public void Unclose();
+
+        /// <summary>Host only: tells everyone who is still choosing.</summary>
+        void AnnounceWaiting();
+
+        void OnWaiting(RoundWaiting waiting);
+
+        /// <summary>Their names; empty while unknown.</summary>
+        string WaitingFor { get; }
 
         /// <summary>Starts the failsafe clock for this round. Idempotent.</summary>
         public void BeginWaiting();
@@ -74,6 +83,28 @@ namespace TeamBonk.Services
         {
             round.Clear();
             waitingSince = -1f;
+            WaitingFor = "";
+        }
+
+        public string WaitingFor { get; private set; } = "";
+
+        public void AnnounceWaiting()
+        {
+            var waiting = new RoundWaiting
+            {
+                RoundId = round.RoundId,
+                WaitingFor = round.Missing(playerManagerService.GetAllPlayers().Select(p => p.ConnectionId), transport.IsSuspended).ToArray(),
+            };
+            transport.SendToAllClients(waiting, NetDelivery.ReliableOrdered);
+            OnWaiting(waiting);
+        }
+
+        public void OnWaiting(RoundWaiting waiting)
+        {
+            if (waiting.RoundId == round.RoundId)
+            {
+                WaitingFor = string.Join(", ", (waiting.WaitingFor ?? []).Select(id => playerManagerService.GetPlayer(id)?.Name).Where(n => !string.IsNullOrEmpty(n)));
+            }
         }
 
         public bool IsClosable() =>

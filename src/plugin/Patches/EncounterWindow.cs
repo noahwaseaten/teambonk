@@ -41,6 +41,19 @@ namespace TeamBonk.Patches
             roundStartedAt = -1f;
             owed = 0;
             carried.Clear();
+            announcement = null;
+        }
+
+        /// <summary>Why everyone is about to stop; shown under the window it opens here.</summary>
+        private static string announcement;
+
+        /// <param name="what">"opened a chest"</param>
+        internal static void Announce(uint player, string what)
+        {
+            var name = playerManagerService.GetPlayer(player)?.Name;
+            // Without a window (instant chests) nothing stops, and nothing would take the text away again.
+            var hasWindow = what != "opened a chest" || !lobbySettingsService.SkipsChestAnimation();
+            announcement = hasWindow && !string.IsNullOrEmpty(name) ? $"{name} {what}" : null;
         }
 
         private static EEncounter open;
@@ -73,6 +86,7 @@ namespace TeamBonk.Patches
             LeavePersonalWindow();
             roundStartedAt = -1f;
             owed = 0;
+            announcement = null;
             if (carried.Count > 0)
             {
                 Plugin.Log.LogInfo($"[rewards] {carried.Count} taken along to the next stage.");
@@ -189,8 +203,17 @@ namespace TeamBonk.Patches
                     roundStartedAt = windowOpenedAt;
                 }
 
+                // A level-up can come first in the queue; it needs no explanation.
+                if (announcement != null && open != EEncounter.Levelup)
+                {
+                    ScreenTextHelper.Show(announcement, MessagePosition, fade: false);
+                    announcement = null;
+                }
+
                 return;
             }
+
+            announcement = null;
 
             // Nobody else is left: windows pause again, as in the game itself.
             if (playerManagerService.IsAlone)
@@ -231,6 +254,11 @@ namespace TeamBonk.Patches
                 synchronizationService.ForceCloseEncounter(
                     $"no release after {encounterService.WaitFailsafeSeconds:F0}s");
                 return;
+            }
+
+            if (encounterService.IsWaiting && encounterService.WaitingFor != shownWaitingFor)
+            {
+                ShowWaiting();
             }
 
             if (carried.Count > 0 && __instance.rewardQueue.Count == 0 && !__instance.encounterInProgress && !synchronizationService.IsLoadingNextLevel()
@@ -343,7 +371,14 @@ namespace TeamBonk.Patches
         /// <summary>While down, "Watching ..." has the lower place.</summary>
         private static Vector2 MessagePosition => new(0, PlayerHealthPatches.IsLocalPlayerDown ? -260 : -350);
 
-        private static void ShowWaiting() => ScreenTextHelper.Show("Waiting for the others to choose...", MessagePosition);
+        private static string shownWaitingFor = "";
+
+        private static void ShowWaiting()
+        {
+            shownWaitingFor = encounterService.WaitingFor;
+            var who = shownWaitingFor.Length > 0 ? shownWaitingFor : "the others";
+            ScreenTextHelper.Show($"Waiting for {who} to choose...", MessagePosition);
+        }
 
         /// <summary>Reports the end of a reward to the shared-experience barrier.</summary>
         [HarmonyPrefix]

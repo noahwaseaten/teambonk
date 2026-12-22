@@ -2736,6 +2736,7 @@ namespace TeamBonk.Services
                 }
                 else
                 {
+                    Patches.EncounterWindowPatches.Announce(opened.OwnerId, "opened a chest");
                     AddChestWindow(EChest.Normal);
                 }
             }
@@ -3274,6 +3275,7 @@ namespace TeamBonk.Services
                         if (shrineBalance != null)
                         {
                             // Dead or alive: a dead player gets this reward once revived.
+                            Patches.EncounterWindowPatches.Announce(used.OwnerId, "used a shrine");
                             shrineBalance.Interact();
                             break;
                         }
@@ -3282,6 +3284,7 @@ namespace TeamBonk.Services
                         if (moai != null)
                         {
                             // Dead or alive: a dead player gets this reward once revived.
+                            Patches.EncounterWindowPatches.Announce(used.OwnerId, "used a shrine");
                             moai.Interact();
                             break;
                         }
@@ -3289,6 +3292,7 @@ namespace TeamBonk.Services
                         var chest = interactableObj.GetComponent<InteractableChest>();
                         if (chest != null)
                         {
+                            Patches.EncounterWindowPatches.Announce(used.OwnerId, "opened a chest");
                             OpenChestForMe(chest, interactableObj);
                             break;
                         }
@@ -5607,6 +5611,10 @@ namespace TeamBonk.Services
                 if (encounterService.IsClosable())
                 {
                     ReleaseBarrier();
+                }
+                else
+                {
+                    encounterService.AnnounceWaiting();
                 }
             }
             else

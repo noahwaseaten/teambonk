@@ -3,7 +3,8 @@
 ## 1.2.1
 
 - **Chests freeze the game for the whole team**, like level-ups and shrines: everyone opens their own chest at the same time and takes or
-  banishes their own item. The host can turn on "Instant chests" in the lobby options for items without a window or a freeze.
+  banishes their own item. The screen says who opened it. The host can turn on "Instant chests" in the lobby options for items without a window or a freeze.
+- While you wait for the others, you see who is still choosing.
 - Fixed: whoever left a chest unopened until the time was up could lose the item.
 
 ## 1.2.0
