@@ -103,6 +103,20 @@ namespace TeamBonk.Scripts.Bot
             AudioListener.volume = 0f;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = 30;
+            try
+            {
+                LogShrine();
+            }
+            catch (System.Exception ex) when (!shrineFailed)
+            {
+                shrineFailed = true;
+                Plugin.Log.LogWarning($"[look] {ex.Message}");
+            }
+            catch (System.Exception)
+            {
+                // said once
+            }
+
 
             BotFirstLaunch.Confirm();
             UpdateSessionState();
@@ -143,6 +157,8 @@ namespace TeamBonk.Scripts.Bot
 
             LogStatus();
         }
+
+        private static bool shrineFailed;
 
         private float nextEndPress;
 
@@ -380,7 +396,7 @@ namespace TeamBonk.Scripts.Bot
                 TickPauseMenuTest(); // before the check below: alone, this menu is what pauses the game
             }
 
-            if (synchronizationService.HasNetplaySessionStarted() && !MyTime.paused && (TickPingTour(me) || TickLookScene(me)))
+            if (synchronizationService.HasNetplaySessionStarted() && !MyTime.paused && (TickPingTour(me) || TickLookScene(me) || TickReviveScene(me)))
             {
                 return;
             }

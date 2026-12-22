@@ -10,6 +10,8 @@ namespace TeamBonk.Scripts.Bot
         /// <summary>Movement stick, x = right, y = forward, length at most 1.</summary>
         internal static Vector2 Move;
 
+        internal static bool Jump;
+
         private static bool interactLatched;
         private static int interactTargetId;
 

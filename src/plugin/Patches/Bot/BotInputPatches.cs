@@ -71,6 +71,12 @@ namespace TeamBonk.Patches.Bot
         public static bool GetButton_Prefix(string action, ref bool __result)
         {
             interact ??= MyInputManager.Interact;
+            if (BotInput.Jump && IsSteering() && action == MyInputManager.Jump)
+            {
+                __result = true;
+                return false;
+            }
+
             if (!IsSteering() || action != interact || !BotInput.HoldsForVote(down: false))
             {
                 return true;
