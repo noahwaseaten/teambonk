@@ -10,5 +10,8 @@ namespace TeamBonk.Common.Messages
         public byte Percent { get; set; }
         /// <summary>Players standing in the ring.</summary>
         public byte Helpers { get; set; }
+        /// <summary>Digs and souls so far, from 0 again after 255: a change is shown on every screen.</summary>
+        public byte Digs { get; set; }
+        public byte Souls { get; set; }
     }
 }

@@ -511,7 +511,7 @@ namespace TeamBonk.Scripts.Modal
             var data = DataManager.Instance.GetCharacterData((ECharacter)member.Character);
             if (data != null)
             {
-                row.Portrait.texture = data.icon;
+                row.Portrait.texture = Helpers.Skins.Icon((ECharacter)member.Character, member.Skin);
                 Text(row.Character, data.GetName());
             }
 

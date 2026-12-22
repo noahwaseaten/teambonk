@@ -1,3 +1,5 @@
+using TeamBonk.Services;
+using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -129,7 +131,8 @@ namespace TeamBonk.Scripts.Modal
                 background.raycastTarget = false;
             }
 
-            Portrait(row, DataManager.Instance.GetCharacterData((ECharacter)line.Character));
+            Portrait(row, DataManager.Instance.GetCharacterData((ECharacter)line.Character), Skins.Icon((ECharacter)line.Character,
+                Plugin.Services.GetRequiredService<IPlayerManagerService>().GetPlayer(stats.PlayerId)?.Skin));
 
             Label(row, line.IsMe ? $"{line.Name} (you)" : line.Name, left, 8f, 240f, 28f, 24f, colour);
             Label(row, honour, width - 184f, 11f, 170f, 26f, 19f, MenuKit.Orange, TextAlignmentOptions.TopRight);
@@ -162,7 +165,7 @@ namespace TeamBonk.Scripts.Modal
         };
 
         /// <summary>A copy of the framed picture with the name plate from the middle window.</summary>
-        private static void Portrait(Transform row, CharacterData data)
+        private static void Portrait(Transform row, CharacterData data, Texture icon)
         {
             if (portrait == null || data == null)
             {
@@ -177,7 +180,7 @@ namespace TeamBonk.Scripts.Modal
             var plate = copy.gameObject.RuntimeGetComponentsInChildren<TextMeshProUGUI>(true).FirstOrDefault();
             if (picture != null)
             {
-                picture.texture = data.icon;
+                picture.texture = icon;
             }
 
             if (plate != null)

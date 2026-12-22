@@ -53,9 +53,6 @@ namespace TeamBonk.Patches.Enemies
                     DynamicData.For(__instance).Set("targetId", host.ConnectionId);
                 }
 
-                // Whoever spawned it left their id here to stand in for the player; it must not outlive the spawn.
-                playerManagerService.TryGetGetNetplayerPosition(out _);
-
                 // PERF 1A: enemies are pooled; reuse the switcher instead of stacking another.
                 var switcher = __instance.gameObject.GetComponent<TargetSwitcher>();
                 if (switcher == null)
@@ -215,11 +212,12 @@ namespace TeamBonk.Patches.Enemies
             }
         }
 
-        /// <summary>Clients: the host drives enemy movement.</summary>
+        /// <summary>Clients: the host drives enemy movement. On the host it goes to the player it is after, not to a random one.</summary>
         [HarmonyPrefix]
         [HarmonyPatch(nameof(Enemy.TeleportToPlayer))]
         public static bool TeleportToPlayer_Prefix(Enemy __instance)
         {
+            SpawnPositionsPatches.Around = null;
             if (!synchronizationService.HasNetplaySessionStarted())
             {
                 return true;
@@ -231,12 +229,17 @@ namespace TeamBonk.Patches.Enemies
                 return false;
             }
 
+            SpawnPositionsPatches.Around = DynamicData.For(__instance).Get<uint?>("targetId");
             return true;
         }
 
+        [HarmonyFinalizer]
+        [HarmonyPatch(nameof(Enemy.TeleportToPlayer))]
+        public static void TeleportToPlayer_Finalizer() => SpawnPositionsPatches.Around = null;
+
         [HarmonyPrefix]
         [HarmonyPatch(nameof(Enemy.StartTeleporting))]
-        public static bool StartTeleporting_Prefix(Enemy __instance)
+        public static bool StartTeleporting_Prefix(Enemy __instance, ref Vector3 toPosition)
         {
             if (!synchronizationService.HasNetplaySessionStarted())
             {
@@ -247,6 +250,12 @@ namespace TeamBonk.Patches.Enemies
             if (!isServer)
             {
                 return false;
+            }
+
+            if (SpawnPositionsPatches.Around is { } target && Services.BossDiagnostics.IsBoss(__instance))
+            {
+                toPosition = enemyManagerService.PlaceBossInSight(target, toPosition);
+                Plugin.Log.LogInfo($"[boss] {__instance.enemyData?.enemyName} lost {target} and teleports from {__instance.transform.position} to {toPosition}.");
             }
 
             return true;

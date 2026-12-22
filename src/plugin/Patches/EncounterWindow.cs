@@ -1,3 +1,4 @@
+using Assets.Scripts.Inventory__Items__Pickups.Interactables;
 using Assets.Scripts.UI.InGame.Levelup;
 using Assets.Scripts.UI.InGame.Rewards;
 using Assets.Scripts.Utility;
@@ -35,6 +36,52 @@ namespace TeamBonk.Patches
 
         /// <summary>The open window is a shop: leaving it buys nothing.</summary>
         private static bool isShop;
+
+        /// <summary>Choosing alone what came while this player was down: the game stands still for everyone until it is done, see TeamBreak.</summary>
+        internal static bool IsCatchingUp { get; private set; }
+
+        private static float catchUpStartedAt;
+
+        private static void UpdateCatchingUp(EncounterWindows windows)
+        {
+            var hasWindow = windows.encounterInProgress && encounterService.IsPersonal && !isShop;
+            var isNext = IsCatchingUp && !windows.encounterInProgress && owed > 0 && windows.rewardQueue.Count > 0;
+            var now = Time.unscaledTime;
+            var isOn = (hasWindow || isNext) && synchronizationService.IsSharedExperienceEnabled() && !GameManager.Instance.player.IsDead();
+            if (isOn && !IsCatchingUp)
+            {
+                catchUpStartedAt = now;
+            }
+
+            // Whatever goes wrong with a window, it must not hold everybody forever.
+            IsCatchingUp = isOn && now < Mathf.Max(catchUpStartedAt, windowOpenedAt) + lobbySettingsService.ChoiceSeconds + 30f;
+        }
+
+        /// <summary>Instant chests stay instant for whoever was down when the team opened them.</summary>
+        private static void TakeInstantChests(EncounterWindows windows)
+        {
+            if (!lobbySettingsService.SkipsChestAnimation() || GameManager.Instance.player.IsDead())
+            {
+                return;
+            }
+
+            var queue = windows.rewardQueue;
+            var stillOwed = owed;
+            for (int i = 0, count = queue.Count; i < count; i++)
+            {
+                var reward = queue.Dequeue();
+                if (!IsChest(reward))
+                {
+                    queue.Enqueue(reward);
+                    continue;
+                }
+
+                stillOwed -= i < owed ? 1 : 0;
+                ChestUtility.OpenChestNoAnimation(ChestUtility.EncounterToChestType(reward));
+            }
+
+            owed = stillOwed;
+        }
 
         /// <summary>Later windows of a round that has used up its time.</summary>
         private const float LastChanceSeconds = 6f;
@@ -98,6 +145,7 @@ namespace TeamBonk.Patches
             roundStartedAt = -1f;
             IsAway = false;
             owed = 0;
+            IsCatchingUp = false;
             carried.Clear();
             announcement = null;
         }
@@ -147,6 +195,7 @@ namespace TeamBonk.Patches
             LeavePersonalWindow();
             roundStartedAt = -1f;
             owed = 0;
+            IsCatchingUp = false;
             announcement = null;
             if (carried.Count > 0)
             {
@@ -187,7 +236,7 @@ namespace TeamBonk.Patches
             }
 
             var player = GameManager.Instance.player;
-            if (!player.playerInput.CanInput() || player.IsDead() || __instance.rewardQueue.Count == 0 || IsBreathing() || TeamBreak.IsOn)
+            if (!player.playerInput.CanInput() || player.IsDead() || __instance.rewardQueue.Count == 0 || IsBreathing() || (TeamBreak.IsOn && !IsCatchingUp))
             {
                 return false;
             }
@@ -303,6 +352,14 @@ namespace TeamBonk.Patches
                 return;
             }
 
+            UpdateCatchingUp(UiManager.Instance.encounterWindows);
+            if (IsCatchingUp)
+            {
+                // It does not run out while the game stands still, so this is for the moment after.
+                Protection.Start(AfterPersonalWindowSeconds);
+                return;
+            }
+
             // Paused only while the others are choosing.
             if (roundStartedAt < 0f && !encounterService.IsWaiting)
             {
@@ -341,11 +398,15 @@ namespace TeamBonk.Patches
                 return;
             }
 
+            UpdateCatchingUp(__instance);
             if (TeamBreak.IsOn)
             {
                 // Time.time runs on while the game stands still. Used up in here, a level-up would close the menu and end the break.
                 breatheUntil += Time.deltaTime;
-                return;
+                if (!IsCatchingUp)
+                {
+                    return;
+                }
             }
 
             AnnounceLevelUp();
@@ -372,14 +433,19 @@ namespace TeamBonk.Patches
 
             if (__instance.encounterInProgress)
             {
-                if (!encounterService.IsWaiting && roundStartedAt >= 0f)
+                if (IsCatchingUp)
                 {
-                    LimitChoiceTime(__instance);
+                    LimitChoiceTime(__instance, catchUpStartedAt);
+                }
+                else if (!encounterService.IsWaiting && roundStartedAt >= 0f)
+                {
+                    LimitChoiceTime(__instance, roundStartedAt);
                 }
 
                 return;
             }
 
+            TakeInstantChests(__instance);
             if (!isDead && __instance.rewardQueue.Count > 0 && !IsBreathing() && GameManager.Instance.player.playerInput.CanInput())
             {
                 __instance.PopReward();
@@ -478,7 +544,7 @@ namespace TeamBonk.Patches
         }
 
         /// <summary>One slow player must not stop everyone: when the time is up, the first option is taken, so no reward is lost.</summary>
-        private static void LimitChoiceTime(EncounterWindows windows)
+        private static void LimitChoiceTime(EncounterWindows windows, float startedAt)
         {
             if (playerManagerService.IsAlone)
             {
@@ -486,7 +552,7 @@ namespace TeamBonk.Patches
             }
 
             var now = Time.unscaledTime;
-            var deadline = Mathf.Max(IsAway ? 0f : roundStartedAt + lobbySettingsService.ChoiceSeconds, windowOpenedAt + LastChanceSeconds);
+            var deadline = Mathf.Max(IsAway ? 0f : startedAt + lobbySettingsService.ChoiceSeconds, windowOpenedAt + LastChanceSeconds);
             var left = deadline - now;
             if (left > WarnSeconds)
             {
@@ -562,6 +628,7 @@ namespace TeamBonk.Patches
             ScreenTextHelper.Clear();
             Protection.WindowClosed(AfterPersonalWindowSeconds);
             windowClosedAt = Time.unscaledTime;
+            TakeInstantChests(__instance); // before the game looks whether there is another window to open
 
             if (!encounterService.IsSharedRound)
             {

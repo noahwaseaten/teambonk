@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.10.0
+
+It compiles, but has not been played yet. Everyone needs this version: it does not connect to older ones.
+
+- **Teammates' skins show.** Only a skin touched while already in a lobby was ever sent; now it is the one you wear. Also in the pictures in
+  the lobby, on the panels, in the pause menu and on the end screen.
+- **You dig yourself out of your grave** by tapping jump (holding is slower). It used to fill by itself, for no reason anyone could see.
+- **One ring at the grave, and it is what counts.** There were two of different sizes, and kills counted far outside both. It is bigger, a jump
+  no longer leaves it, and it beats while somebody stands in it.
+- **Souls:** an enemy killed in the ring sends its soul flying into the grave.
+- **The gravestone is in nobody's way** any more.
+- The texts at the grave and while you are down say what to do.
+- **Choosing after a revive stops the game for everyone.** What came while you were down used to open with the fight going on around it.
+  The others see who is choosing, and the usual time limit applies. The protection after a revive no longer runs out meanwhile.
+- **Instant chests are instant after a revive too.** Those the team opened while you were down still came with the whole animation.
+- **Minibosses:** after a teleport or a failed spawn, enemies could be told that they stood where a teammate stands, until the next enemy
+  appeared. Teleports also went to a random player. Now a boss that lost its target returns to that same player, in front of them and on
+  their level of the map, and none appears on top of a rock 150 m up any more. Each such teleport is in the log.
+- **The view while down** no longer snaps north when the camera is pressed against a wall.
+- The log no longer fills up during a break, and an enemy that dies twice in one moment is not a warning.
+
 ## 1.9.2
 
 Found in play with 1.9.1. It compiles, but has not been played yet.

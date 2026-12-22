@@ -1,3 +1,4 @@
+using Assets.Scripts.Utility;
 using Assets.Scripts.Actors.Enemies;
 using TeamBonk.Configuration;
 using System.Collections.Generic;
@@ -23,7 +24,7 @@ namespace TeamBonk.Services
         internal static void Sample(IEnumerable<KeyValuePair<uint, Enemy>> enemies, bool isHost)
         {
             var now = Time.unscaledTime;
-            if (now - lastReportTime < Tunables.DIAGNOSTIC_REPORT_INTERVAL_SECONDS)
+            if (MyTime.paused || now - lastReportTime < Tunables.DIAGNOSTIC_REPORT_INTERVAL_SECONDS)
             {
                 return;
             }

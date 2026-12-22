@@ -1,3 +1,4 @@
+using Assets.Scripts.Utility;
 using System.Collections;
 using UnityEngine;
 
@@ -60,7 +61,7 @@ namespace TeamBonk.Helpers
             var show = seconds >= WorthShowingSeconds;
             Show(null, Color.white);
 
-            for (secondsLeft = seconds; secondsLeft > 0f; secondsLeft -= Time.deltaTime)
+            for (secondsLeft = seconds; secondsLeft > 0f; secondsLeft -= MyTime.paused ? 0f : Time.deltaTime)
             {
                 if (show)
                 {

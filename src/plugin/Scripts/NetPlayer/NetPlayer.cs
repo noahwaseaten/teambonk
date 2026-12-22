@@ -233,25 +233,12 @@ namespace TeamBonk.Scripts.NetPlayer
             var playerRenderer = Model.AddComponent<PlayerRenderer>();
             playerRenderer.SetCharacter(characterData, inventory, Vector3.zero);
 
-            if (!string.IsNullOrEmpty(skin))
+            var currentSkin = Skins.Find(eCharacter, skin);
+            if (currentSkin != null)
             {
-                var allSkins = DataManager.Instance.GetSkins(eCharacter);
-                SkinData currentSkin = null;
-                foreach (var sk in allSkins)
-                {
-                    if (sk.name == skin)
-                    {
-                        currentSkin = sk;
-                        break;
-                    }
-                }
-
-                if (currentSkin != null)
-                {
-                    playerRenderer.SetSkin(currentSkin);
-                    var smr = Model.GetComponentInChildren<SkinnedMeshRenderer>();
-                    Il2CppFindHelper.RuntimeSetSharedMaterials(smr, playerRenderer.activeMaterials);
-                }
+                playerRenderer.SetSkin(currentSkin);
+                var smr = Model.GetComponentInChildren<SkinnedMeshRenderer>();
+                Il2CppFindHelper.RuntimeSetSharedMaterials(smr, playerRenderer.activeMaterials);
             }
 
             playerRenderer.rendererObject.SetActive(false);
@@ -555,6 +542,7 @@ namespace TeamBonk.Scripts.NetPlayer
                 nameplate.transform.SetParent(UiManager.Instance.encounterWindows.transform.parent, false);
                 nameplate.transform.SetAsFirstSibling(); // under windows
                 nameplateText.raycastTarget = false;
+                nameplateText.enableWordWrapping = false;
                 nameplateText.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
                 nameplateText.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
                 nameplateText.rectTransform.pivot = new Vector2(0.5f, 0.5f);
@@ -581,7 +569,10 @@ namespace TeamBonk.Scripts.NetPlayer
             {
                 var metres = Vector3.Distance(GameManager.Instance.player.transform.position, NameplateAnchor());
                 var grave = Interactables.InteractableReviver.Of(connectionId);
-                text = $"{player.Name} is down\n{(grave == null ? "" : $"{grave.Percent}%  ")}{metres:F0} m";
+                text = $"{player.Name} is down\n{(grave == null ? "" : $"{grave.Percent}%  ")}{metres:F0} m"
+                    + (grave == null || metres > 40f || Patches.PlayerHealthPatches.IsLocalPlayerDown ? ""
+                        : grave.IsInRing(GameManager.Instance.player.transform.position) ? "\nPulling them out! Kills in here help"
+                        : "\nStand in the ring to pull them out");
             }
 
             if (nameplateText.text != text)

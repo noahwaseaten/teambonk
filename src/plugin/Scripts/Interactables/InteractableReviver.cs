@@ -17,17 +17,22 @@ using UnityEngine;
 namespace TeamBonk.Scripts.Interactables
 {
     /// <summary>
-    /// A fallen player's grave. It charges like one of the game's charge shrines (rules in <see cref="ReviveCharge"/>) and brings
-    /// them back when full. The host charges it; the others are told how far it is. Nothing to press, and no extra enemy: the
-    /// last one standing already has enough of those.
+    /// A fallen player's grave with a ring around it (rules in <see cref="ReviveCharge"/>). They dig from below, teammates in the ring
+    /// pull, and enemies that die in the ring give their souls. The ring is the only border there is: what is inside counts. The
+    /// host does the counting; the others are told.
     /// </summary>
     public class InteractableReviver : BaseInteractable
     {
-        private const float HelpRadius = 7f;
-        private const float KillRadius = 14f;
+        private const float RingRadius = 9f;
+        /// <summary>A jump, or a step in the ground, does not leave the ring.</summary>
+        private const float RingAbove = 15f;
+        private const float RingBelow = 6f;
         private const float FreezeRadius = 14f;
         private const float FreezeSeconds = 3f;
         private const float SendSeconds = 0.25f;
+        private const float TapSeconds = 0.6f;
+        private const float HoldSeconds = 1.1f;
+        private const float ShakeSeconds = 0.25f;
 
         /// <summary>From the game's charge shrine: shows where to stand.</summary>
         private static Mesh domeMesh;
@@ -42,12 +47,19 @@ namespace TeamBonk.Scripts.Interactables
         private IEnemyManagerService enemyManagerService;
         private INetTransport transport;
         private Il2CppSystem.Action<Enemy, DamageContainer> enemyDiedDelegate;
-        private GameObject chargeFx;
         private GameObject explodeFx;
         private Material dome;
         private uint ownerId;
         private bool finished;
         private float nextSendAt;
+
+        private Quaternion rest;
+        private float shakeUntil;
+        private float dugAt;
+        private bool wasHeld;
+        private bool wantsToDig;
+        private byte digs;
+        private byte souls;
 
         /// <summary>0 to 100.</summary>
         internal int Percent { get; private set; }
@@ -75,6 +87,21 @@ namespace TeamBonk.Scripts.Interactables
             if (grave != null)
             {
                 grave.Show(progress.Percent, progress.Helpers);
+                if (grave.digs != progress.Digs)
+                {
+                    grave.digs = progress.Digs;
+                    grave.Shake();
+                }
+
+                // A few are enough to see what is happening. Over half of the range is an old message that came late.
+                var more = (byte)(progress.Souls - grave.souls);
+                for (var i = 0; i < (more < 128 ? Mathf.Min(more, 3) : 0); i++)
+                {
+                    var edge = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * (RingRadius * 0.8f);
+                    GraveSoul.Fly(grave.transform.position + edge + Vector3.up, grave.transform.position, domeMesh, domeMaterial);
+                }
+
+                grave.souls = progress.Souls;
             }
         }
 
@@ -86,11 +113,17 @@ namespace TeamBonk.Scripts.Interactables
             transport = Plugin.Services.GetService<INetTransport>();
         }
 
-        public void Initialize(GameObject chargeFxPrefab, GameObject explodeFxPrefab, uint owner)
+        public void Initialize(GameObject explodeFxPrefab, uint owner)
         {
             ownerId = owner;
-            chargeFx = GameObject.Instantiate(chargeFxPrefab, transform);
-            chargeFx.SetActive(false);
+            rest = transform.rotation;
+
+            // Nobody gets stuck on it, least of all the player who comes back in the middle of a crowd.
+            foreach (var solid in Il2CppFindHelper.RuntimeGetComponentsInChildren<Collider>(gameObject, true))
+            {
+                solid.enabled = false;
+            }
+
             explodeFx = GameObject.Instantiate(explodeFxPrefab, transform);
             explodeFx.SetActive(false);
 
@@ -141,12 +174,12 @@ namespace TeamBonk.Scripts.Interactables
             ring.transform.SetParent(transform, false);
             ring.transform.position = transform.position;
             ring.transform.rotation = Quaternion.identity;
-            ring.transform.localScale = Vector3.one * (HelpRadius * 2f / transform.lossyScale.x);
+            ring.transform.localScale = Vector3.one * (RingRadius / domeMesh.bounds.extents.x / transform.lossyScale.x);
             ring.AddComponent<MeshFilter>().sharedMesh = domeMesh;
             var renderer = ring.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = domeMaterial;
             dome = renderer.material; // a copy, so the shrines keep their colour
-            Show(0, 0);
+            Paint();
         }
 
         public override bool CanInteract() => false;
@@ -158,15 +191,33 @@ namespace TeamBonk.Scripts.Interactables
         /// <summary>Host.</summary>
         private void OnEnemyDied(Enemy enemy, DamageContainer dc)
         {
-            if (!finished && enemy != null && Vector3.Distance(enemy.transform.position, transform.position) <= KillRadius)
+            if (!finished && enemy != null && IsInRing(enemy.transform.position))
             {
+                souls++;
+                if (domeMaterial != null)
+                {
+                    GraveSoul.Fly(enemy.transform.position + Vector3.up, transform.position, domeMesh, domeMaterial);
+                }
+
                 charge.Kill((enemy.enemyFlag & EEnemyFlag.AnyBoss) != 0);
             }
         }
 
         protected void Update()
         {
-            if (finished || MyTime.paused || synchronizationService.IsServerMode() != true)
+            if (finished || MyTime.paused)
+            {
+                return;
+            }
+
+            Paint();
+            transform.rotation = Time.time < shakeUntil ? rest * Quaternion.Euler(0f, 5f * Mathf.Sin(Time.time * 60f), 0f) : rest;
+            if (playerManagerService.IsLocalConnectionId(ownerId))
+            {
+                ReadDigging();
+            }
+
+            if (synchronizationService.IsServerMode() != true)
             {
                 return;
             }
@@ -182,12 +233,57 @@ namespace TeamBonk.Scripts.Interactables
             else if (Time.time >= nextSendAt)
             {
                 nextSendAt = Time.time + SendSeconds;
-                transport.SendToAllClients(new ReviveProgress { OwnerId = ownerId, Percent = (byte)Percent, Helpers = (byte)Helpers }, NetDelivery.Unreliable);
+                transport.SendToAllClients(new ReviveProgress { OwnerId = ownerId, Percent = (byte)Percent, Helpers = (byte)Helpers, Digs = digs, Souls = souls }, NetDelivery.Unreliable);
             }
         }
 
+        internal bool IsInRing(Vector3 at)
+        {
+            var from = at - transform.position;
+            return from.y < RingAbove && from.y > -RingBelow && new Vector2(from.x, from.z).magnitude <= RingRadius;
+        }
+
+        /// <summary>Tapping is fastest, holding works too. A press that comes a little early is not lost.</summary>
+        private void ReadDigging()
+        {
+            var isFree = !UiManager.Instance.pause.IsPaused() && !UiManager.Instance.encounterWindows.encounterInProgress;
+            var isHeld = isFree && (MyInputManager.GetButton(MyInputManager.Jump) || MyInputManager.GetButton(MyInputManager.JumpBhop));
+            wantsToDig = isFree && (wantsToDig || (isHeld && !wasHeld));
+            wasHeld = isHeld;
+            if (!(wantsToDig && Time.time >= dugAt + TapSeconds) && !(isHeld && Time.time >= dugAt + HoldSeconds))
+            {
+                return;
+            }
+
+            wantsToDig = false;
+            dugAt = Time.time;
+            Shake();
+            Modal.MenuKit.PlaySelectSfx();
+            if (synchronizationService.IsServerMode() == true)
+            {
+                OnDug(ownerId);
+            }
+            else
+            {
+                transport.SendToHost(new GraveDug { OwnerId = ownerId }, NetDelivery.ReliableOrdered);
+            }
+        }
+
+        /// <summary>Host.</summary>
+        internal static void OnDug(uint owner)
+        {
+            var grave = Of(owner);
+            if (grave != null && !grave.finished && grave.charge.Dig())
+            {
+                grave.digs++;
+                grave.Shake();
+            }
+        }
+
+        private void Shake() => shakeUntil = Time.time + ShakeSeconds;
+
         private int CountHelpers() => playerManagerService.GetAllPlayersAlive().Count(p => p.ConnectionId != ownerId
-            && PositionOf(p.ConnectionId) is { } at && Vector3.Distance(at, transform.position) <= HelpRadius);
+            && PositionOf(p.ConnectionId) is { } at && IsInRing(at));
 
         private Vector3? PositionOf(uint player)
         {
@@ -204,14 +300,16 @@ namespace TeamBonk.Scripts.Interactables
         {
             Percent = percent;
             Helpers = helpers;
-            if (chargeFx != null && chargeFx.activeSelf != helpers > 0)
-            {
-                chargeFx.SetActive(helpers > 0);
-            }
+        }
 
+        /// <summary>Red when empty, green when full, and it beats while somebody stands in it.</summary>
+        private void Paint()
+        {
             if (dome != null)
             {
-                dome.SetColor("_MainColor", Color.Lerp(new Color(1f, 0.1f, 0.1f), new Color(0.2f, 1f, 0.3f), percent / 100f));
+                var light = Helpers > 0 ? 1f + (0.35f * Mathf.Sin(Time.time * 7f)) : 1f;
+                var colour = Color.Lerp(new Color(1f, 0.1f, 0.1f), new Color(0.2f, 1f, 0.3f), Percent / 100f);
+                dome.SetColor("_MainColor", new Color(colour.r * light, colour.g * light, colour.b * light, colour.a));
             }
         }
 
@@ -255,7 +353,7 @@ namespace TeamBonk.Scripts.Interactables
             // Everyone counts their own: whoever stood by the grave brought them back.
             var me = GameManager.Instance.player;
             if (!grave.playerManagerService.IsLocalConnectionId(owner) && !me.IsDead()
-                && Vector3.Distance(me.transform.position, grave.transform.position) <= HelpRadius)
+                && grave.IsInRing(me.transform.position))
             {
                 TeamStats.Revives++;
             }
@@ -334,6 +432,45 @@ namespace TeamBonk.Scripts.Interactables
         {
             var player = GameManager.Instance == null ? null : GameManager.Instance.player;
             return player == null || player.minimapCamera == null ? null : player.minimapCamera.GetComponent<MinimapCamera>();
+        }
+    }
+
+    /// <summary>What an enemy killed in the ring gives: a small light that flies into the grave.</summary>
+    internal static class GraveSoul
+    {
+        private const float Seconds = 0.7f;
+        private const float Radius = 0.35f;
+
+        internal static void Fly(Vector3 from, Vector3 to, Mesh mesh, Material look)
+        {
+            if (mesh != null && look != null)
+            {
+                CoroutineRunner.Instance.Run(Run(from, to, mesh, look));
+            }
+        }
+
+        private static System.Collections.IEnumerator Run(Vector3 from, Vector3 to, Mesh mesh, Material look)
+        {
+            var soul = new GameObject("TeamBonkGraveSoul");
+            soul.transform.localScale = Vector3.one * (Radius / mesh.bounds.extents.x);
+            soul.transform.position = from;
+            soul.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = soul.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = look;
+            var material = renderer.material; // a copy
+            material.SetColor("_MainColor", new Color(0.7f, 1f, 1f));
+            for (var t = 0f; t < 1f && soul != null; t += MyTime.paused ? 0f : Time.deltaTime / Seconds)
+            {
+                soul.transform.position = Vector3.Lerp(from, to, t * t) + (Vector3.up * (3f * Mathf.Sin(t * Mathf.PI)));
+                yield return null;
+            }
+
+            if (soul != null)
+            {
+                Object.Destroy(soul);
+            }
+
+            Object.Destroy(material);
         }
     }
 }

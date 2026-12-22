@@ -62,6 +62,7 @@ namespace TeamBonk.Scripts
             deathMessageText = AddLabel(deathMessageUI.transform, 0f, 60f, 46f, new Color(1f, 0.3f, 0.25f));
             deathMessageText.text = "You are down!";
             deathDetailText = AddLabel(deathMessageUI.transform, -60f, 40f, 24f, Color.white);
+            deathDetailText.alignment = TextAlignmentOptions.Top; // up to three lines, downwards
 
             spectatorInfoUI = new GameObject("SpectatorInfo");
             AddRect(spectatorInfoUI, parent, new Vector2(0.5f, 0f), new Vector2(0, 110), new Vector2(1000, 90));
@@ -128,8 +129,8 @@ namespace TeamBonk.Scripts
             var me = playerManager.GetLocalPlayer();
             var grave = me == null ? null : InteractableReviver.Of(me.ConnectionId);
             var how = grave == null ? "Your team can bring you back"
-                : grave.Helpers > 0 ? $"Coming back: {grave.Percent}%. Your team is at your grave!"
-                : $"Coming back: {grave.Percent}%. Faster with a teammate or a fight at your grave";
+                : $"{grave.Percent}%   Tap JUMP to dig yourself out\n"
+                    + (grave.Helpers > 0 ? "A teammate is pulling you out!" : "Faster: a teammate in the ring at your grave, or enemies killed in it");
 
             var waiting = UiManager.Instance.encounterWindows.rewardQueue?.Count ?? 0;
             return waiting == 0 ? how : $"{how}\n{waiting} {(waiting == 1 ? "reward waits" : "rewards wait")} for you";
@@ -428,8 +429,9 @@ namespace TeamBonk.Scripts
 
             Vector3 finalPosition = smoothedTargetPosition + cameraDirection * currentZ;
 
+            // Not worked out from the two positions: against a wall they are the same, and the view snapped north.
             // The rig too: damage numbers and health bars turn towards it.
-            var look = Quaternion.LookRotation(smoothedTargetPosition - finalPosition);
+            var look = rotation;
             GameManager.Instance.playerCamera.transform.SetPositionAndRotation(finalPosition, look);
             cameraTransform.SetPositionAndRotation(finalPosition, look);
             CentreMinimap(targetTransform.position);

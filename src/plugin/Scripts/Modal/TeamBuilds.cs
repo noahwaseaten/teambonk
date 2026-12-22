@@ -60,7 +60,7 @@ namespace TeamBonk.Scripts.Modal
                 var row = MenuKit.Box(panel.transform, "Player", 0f, y, Width, RowHeight, new Color(0f, 0f, 0f, 0.55f));
                 y += RowHeight + 8f;
                 MenuKit.Box(row, "Colour", 0f, 0f, 4f, RowHeight, colour);
-                Icon(row, DataManager.Instance.GetCharacterData((ECharacter)player.Character)?.icon, 12f, 6f, 30f, "", font);
+                Icon(row, Skins.Icon((ECharacter)player.Character, player.Skin), 12f, 6f, 30f, "", font);
                 var name = MenuKit.Label(font, row, player.Name, 50f, 6f, Width - 60f, 30f, 22f, colour, TextAlignmentOptions.Left);
                 name.richText = false; // players choose their names
                 name.enableWordWrapping = false;

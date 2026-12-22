@@ -42,6 +42,9 @@ namespace TeamBonk.Services
 
         /// <summary>OB-11. Host only.</summary>
         public Vector3 RecentreBossSpawnOnRandomPlayer(Vector3 pos);
+
+        /// <summary>Host only. In front of the player it is after and on their level of the map; without such a place, the given one.</summary>
+        public Vector3 PlaceBossInSight(uint playerId, Vector3 fallback);
     }
     internal class EnemyManagerService : IEnemyManagerService
     {
@@ -457,7 +460,8 @@ namespace TeamBonk.Services
                 logger.LogInfo(
                     $"OB-11: rotation reached the host's own slot ({pick} of {slots}); " +
                     "keeping the host-centred position.");
-                return pos;
+                return IsOnLevelOf(localPosition, pos) ? pos
+                    : TryPlaceAround(localPosition, Tunables.MIN_BOSS_RING_RADIUS, WIDE_BOSS_RING_BAND) is var place && !IsInvalid(place) ? place : pos;
             }
 
             var (targetId, target) = bossSpawnCandidates[pick];
@@ -502,15 +506,56 @@ namespace TeamBonk.Services
 
         private const float WIDE_BOSS_RING_BAND = 0.7f;
 
-        private static Vector3 TryPlaceAround(Vector3 target, float radius, float band)
+        /// <summary>The floors of a map are 20 apart. The game takes the highest thing it finds, once a rock 155 up, from where the boss fell down.</summary>
+        private const float SameLevelHeight = 12f;
+
+        private const int PlacesToTry = 12;
+
+        private static bool IsOnLevelOf(Vector3 target, Vector3 place) => Mathf.Abs(place.y - target.y) <= SameLevelHeight;
+
+        /// <param name="facing">Prefers a place in this direction.</param>
+        private static Vector3 TryPlaceAround(Vector3 target, float radius, float band, Vector3 facing = default)
         {
-            return SpawnPositions.GetEnemySpawnPositionAroundPoint(
-                target,
-                radius * (1f - band),
-                radius * (1f + band),
-                Tunables.BOSS_RING_ATTEMPTS,
-                false,
-                999f);
+            var best = SpawnPositions.INVALID_POS;
+            for (var i = 0; i < PlacesToTry; i++)
+            {
+                var place = SpawnPositions.GetEnemySpawnPositionAroundPoint(
+                    target,
+                    radius * (1f - band),
+                    radius * (1f + band),
+                    Tunables.BOSS_RING_ATTEMPTS,
+                    false,
+                    999f);
+                if (IsInvalid(place) || !IsOnLevelOf(target, place))
+                {
+                    continue;
+                }
+
+                best = place;
+                if (Vector3.Dot(place - target, facing) >= 0f)
+                {
+                    break;
+                }
+            }
+
+            return best;
+        }
+
+        private const float TeleportDistance = 30f;
+
+        public Vector3 PlaceBossInSight(uint playerId, Vector3 fallback)
+        {
+            var isLocal = playerManagerService.IsLocalConnectionId(playerId);
+            var body = isLocal ? GameManager.Instance.player.transform : playerManagerService.GetNetPlayerByNetplayId(playerId)?.Model?.transform;
+            if (body == null)
+            {
+                return fallback;
+            }
+
+            var facing = isLocal ? GameManager.Instance.playerCamera.transform.forward : body.forward;
+            facing.y = 0f;
+            var place = TryPlaceAround(body.position, TeleportDistance, Tunables.BOSS_RING_BAND, facing);
+            return IsInvalid(place) ? fallback : place;
         }
 
         /// <summary>OB-11: rejects anchors that cannot be on the map (e.g. a falling, unspawned avatar).</summary>

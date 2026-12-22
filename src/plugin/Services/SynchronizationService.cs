@@ -135,7 +135,6 @@ namespace TeamBonk.Services
         public bool OnStoppingChargingLamp(uint value);
         public void OnTimerStarted();
         public void OnHatChanged(EHat eHat);
-        public void OnSkinSelected(SkinData skin);
         public void OnRespawn(uint ownerId, Vector3 position);
         public bool IsSharedExperienceEnabled();
         public void PlayerXpAddXp(int xp, int amount, float leftOverXp);
@@ -704,6 +703,18 @@ namespace TeamBonk.Services
             currentState = State.Started;
             EventManager.OnGameStarted();
 
+            // Now it can be seen for certain.
+            var me = playerManagerService.GetLocalPlayer();
+            if (me != null)
+            {
+                var worn = Skins.Mine((ECharacter)me.Character);
+                logger.LogInfo($"[skin] wearing '{worn}', the team was told '{me.Skin}'.");
+                if (worn.Length > 0 && worn != me.Skin)
+                {
+                    OnSelectedCharacter();
+                }
+            }
+
 #if DEBUG
             // OB-45 test loadout. After Started, so the item-add postfix replicates each item.
             Helpers.TestLoadout.GrantOnce();
@@ -1222,6 +1233,7 @@ namespace TeamBonk.Services
             {
                 logger.LogWarning("Enemy targetId not found in DynamicData when processing OnSpawnedEnemy.");
                 EnemyManager.Instance.RemoveEnemy(enemy);
+                return;
             }
 
             var netplayId = enemyManagerService.AddSpawnedEnemy(enemy);
@@ -1949,6 +1961,7 @@ namespace TeamBonk.Services
 
             var localPlayer = playerManagerService.GetLocalPlayer();
             localPlayer.Character = (uint)character;
+            localPlayer.Skin = Skins.Mine(character);
             playerManagerService.UpdatePlayer(localPlayer);
 
             var isHost = IsServerMode() ?? false;
@@ -2192,7 +2205,8 @@ namespace TeamBonk.Services
             var enemySpawned = enemyManagerService.GetEnemyByReference(enemy);
             if (enemySpawned.Value == null)
             {
-                logger.LogWarning("Enemy not found in EnemyManagerService when processing OnEnemyDied.");
+                // Two hits in one moment kill it twice; the first one was sent.
+                logger.LogDebug($"[enemy] {enemy.enemyData?.enemyName} ({DynamicData.For(enemy).Get<uint?>("netplayId")}) died again, or was never registered.");
                 return;
             }
 
@@ -4625,7 +4639,6 @@ namespace TeamBonk.Services
             }
 
             var interactable = desertGraveInstance.GetComponent<InteractableDesertGrave>();
-            var chargeFx = GameObject.Instantiate(interactable.chargeFx, desertGraveInstance.transform);
             var explodeFx = GameObject.Instantiate(interactable.explodeFx, desertGraveInstance.transform);
 
             var isHost = IsServerMode() ?? false;
@@ -4650,7 +4663,7 @@ namespace TeamBonk.Services
             }
 
             var reviver = desertGraveInstance.AddComponent<InteractableReviver>();
-            reviver.Initialize(chargeFx, explodeFx, ownerConnectionId);
+            reviver.Initialize(explodeFx, ownerConnectionId);
 
 
             GameObject.Destroy(interactable);
@@ -5422,16 +5435,6 @@ namespace TeamBonk.Services
             {
                 netPlayer.SetHat(hatData);
             }
-        }
-
-        public void OnSkinSelected(SkinData skinData)
-        {
-            var localPlayer = playerManagerService.GetLocalPlayer();
-
-            if (localPlayer == null) return;
-
-            localPlayer.Skin = skinData.name;
-            playerManagerService.UpdatePlayer(localPlayer);
         }
 
         public void OnRespawn(uint ownerId, Vector3 position)

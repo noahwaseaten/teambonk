@@ -11,7 +11,7 @@ enemies, bosses, chests and shrines. Everyone builds their own character.
 - **What everyone gets, everyone gets together.** A level-up, chest or shrine freezes the game for the whole team, and each of you chooses from
   your own offers. If someone takes too long, the game picks for them. A shop is only for whoever visits it, so it freezes nobody.
 - **You see everything.** Teammates' models, weapons, auras, beams, projectiles and effects show on every screen.
-- **Revive each other.** Stand by a teammate's grave, or fight around it, to bring them back. Nobody near? They still return by themselves.
+- **Revive each other.** Stand in the ring at a teammate's grave to pull them out, and kill in it for more. Nobody near? They dig themselves out.
 - **Big decisions are a team vote.** Leaving the stage, summoning the boss, cursed and greed shrines: a small notice, F1 or F2, and the fight goes on. Your build is never voted on.
 - **Point at things.** The middle mouse button outlines an enemy, chest or shrine for the whole team, also while you are down.
 - **Everyone has a colour.** Panel, name, minimap, pings, votes, lobby and end screen: you always know who is who.
@@ -24,7 +24,7 @@ enemies, bosses, chests and shrines. Everyone builds their own character.
 
 Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 
-**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.9.2.zip` as a local mod. It needs
+**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.10.0.zip` as a local mod. It needs
 `BepInExPack_IL2CPP` 6.0.788.
 
 **By hand**
@@ -32,7 +32,7 @@ Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 1. Unpack [BepInEx 6 for IL2CPP, x64](https://builds.bepinex.dev/projects/bepinex_be) into the Megabonk folder, so that
    `winhttp.dll` sits next to `Megabonk.exe`.
 2. Start the game once and close it. The first start takes a few minutes.
-3. Unpack `TeamBonk-1.9.2.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
+3. Unpack `TeamBonk-1.10.0.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
 
 Everyone needs the same version of TeamBonk. Remove MegabonkTogether and OmniBonk first; they cannot run next to it.
 **MelonLoader** and BepInEx should not run in the same game folder either: if you have MelonLoader, rename its `version.dll`
@@ -64,12 +64,12 @@ In the lobby you see who is there and what they play. Everyone picks a **Charact
 the map, and its **Confirm** starts the run. After a defeat or a victory you all return to the same lobby for the next run.
 Leaving a run through the pause menu leaves the session.
 
-**When you go down** you watch your teammates (left and right switch between them) while your grave charges. A dome around it goes from red
-to green; at 100% you are back.
+**When you go down** you watch your teammates (left and right switch between them) and dig yourself out of your grave. The ring
+around it goes from red to green; at 100% you are back. The ring is the only border: what is inside counts, jumping included.
 
-- With nobody near it takes 45 seconds.
-- A teammate inside the dome cuts that to about 7 seconds, and more teammates are faster still. There is no button to hold: they can keep fighting.
-- Every enemy killed near the grave speeds it up, and a boss killed there fills it at once.
+- **You dig:** tap jump. That alone takes about 24 seconds, or 44 if you just hold it. Everyone sees the grave shake.
+- **Your team pulls:** a teammate in the ring needs about 7 seconds, more of them are faster still. There is no button to hold: they can keep fighting.
+- **Souls help:** every enemy killed in the ring sends its soul into the grave, for 2%. A boss killed in it fills it at once.
 - When you return, enemies around you freeze for 3 seconds and nothing can hurt you for 5.
 
 Rewards you missed are waiting for you. When everybody is down the run is over, unless a grave is at least half charged: then that player

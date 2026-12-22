@@ -84,6 +84,7 @@ namespace TeamBonk.Scripts.NetPlayer
 
             Icon = Object.Instantiate(iconTemplate, iconBorder.transform);
             Icon.name = $"Icon_{Player.ConnectionId}_{Character}";
+            Icon.texture = Skins.Icon((ECharacter)Player.Character, Player.Skin);
             var iconRect = Icon.GetComponent<RectTransform>();
             if (iconRect != null)
             {
@@ -396,6 +397,7 @@ namespace TeamBonk.Scripts.NetPlayer
                 : isDown ? (Interactables.InteractableReviver.Of(id) is { } grave && grave != null ? $"DOWN {grave.Percent}%" : "DOWN", new Color(1f, 0.35f, 0.3f))
                 : TeamBreak.Of(id) == Busy.Menu ? ("IN MENU", Color.white)
                 : TeamBreak.Of(id) == Busy.Shop ? ("SHOPPING", Color.white)
+                : TeamBreak.Of(id) == Busy.Choosing ? ("CHOOSING", Color.white)
                 : TeamBreak.Of(id) == Busy.Away ? ("AWAY", MenuKit.Orange)
                 : health != null && health.hp < health.maxHp * LowHealth ? ("LOW HEALTH", new Color(1f, 0.35f, 0.3f))
                 : ("", PlayerColor);

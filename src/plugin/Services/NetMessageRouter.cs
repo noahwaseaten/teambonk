@@ -423,6 +423,9 @@ namespace TeamBonk.Services
                     TeamBreak.OnBusy(playerBusy);
                     Transport.SendToAllClientsExcept(playerBusy.OwnerId, playerBusy);
                     break;
+                case GraveDug graveDug:
+                    Scripts.Interactables.InteractableReviver.OnDug(graveDug.OwnerId);
+                    break;
                 case VoteCast voteCast:
                     TeamVote.OnCast(voteCast);
                     break;

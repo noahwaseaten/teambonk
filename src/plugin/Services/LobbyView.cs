@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace TeamBonk.Services
 {
-    public readonly struct LobbyMemberView(uint connectionId, string name, bool isHost, bool isLocal, bool isReady, uint character)
+    public readonly struct LobbyMemberView(uint connectionId, string name, bool isHost, bool isLocal, bool isReady, uint character, string skin)
     {
         public uint ConnectionId { get; } = connectionId;
         public string Name { get; } = name;
@@ -15,6 +15,7 @@ namespace TeamBonk.Services
         /// <summary>Lobby readiness, not <c>Player.IsReady</c>, which is about loading a level. Of the host: choosing the map.</summary>
         public bool IsReady { get; } = isReady;
         public uint Character { get; } = character;
+        public string Skin { get; } = skin;
     }
 
     /// <summary>Lets the membership source (roster or Steam lobby) change without touching the panel.</summary>
@@ -117,7 +118,7 @@ namespace TeamBonk.Services
             return playerManagerService.GetAllPlayers()
                 .OrderByDescending(p => p.IsHost)
                 .ThenBy(p => p.ConnectionId)
-                .Select(p => new LobbyMemberView(p.ConnectionId, p.Name, p.IsHost, p.ConnectionId == localId, IsReady(p.ConnectionId), p.Character))
+                .Select(p => new LobbyMemberView(p.ConnectionId, p.Name, p.IsHost, p.ConnectionId == localId, IsReady(p.ConnectionId), p.Character, p.Skin))
                 .ToList();
         }
 
