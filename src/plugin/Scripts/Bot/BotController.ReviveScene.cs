@@ -59,7 +59,19 @@ namespace TeamBonk.Scripts.Bot
             if (!scenePlaced)
             {
                 scenePlaced = true;
-                var spot = GroundUnder(friend + (Vector3.forward * 17f), friend, 6f);
+                var spot = friend;
+                for (var i = 0; i < 16; i++)
+                {
+                    var side = Quaternion.Euler(0f, i * 22.5f, 0f) * Vector3.forward;
+                    var ground = GroundUnder(friend + (side * 16f), friend, 3f);
+                    if (ground != friend && !Physics.Raycast(friend + Vector3.up, side, 16f, GameManager.Instance.whatIsGround))
+                    {
+                        spot = ground;
+                        break;
+                    }
+                }
+
+                Plugin.Log.LogInfo($"[bot] scene: {Vector3.Distance(spot, friend):F0} m away.");
                 me.transform.position = spot;
                 me.playerMovement.rb.position = spot;
             }
@@ -70,7 +82,7 @@ namespace TeamBonk.Scripts.Bot
                 friend = theirs.transform.position;
                 if (Time.time - theyFellAt > 8f)
                 {
-                    SteerTo(me, friend + (Vector3.forward * 5f), friend);
+                    SteerTo(me, friend + ((me.transform.position - friend).normalized * 5f), friend);
                 }
             }
             else if (theyFellAt > 0f && sceneFalls == 0)
