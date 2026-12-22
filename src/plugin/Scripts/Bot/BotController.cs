@@ -95,11 +95,15 @@ namespace TeamBonk.Scripts.Bot
             if (!announced)
             {
                 announced = true;
-                // An unfocused player may pause; the FPS cap leaves the PC to the owner's copy.
+                // An unfocused player may pause.
                 Application.runInBackground = true;
-                Application.targetFrameRate = 30;
-                Plugin.Log.LogInfo($"[bot] BotMode on{(IsAutoHost ? " as auto-host" : "")}: runInBackground, 30 FPS cap.");
+                Plugin.Log.LogInfo($"[bot] BotMode on{(IsAutoHost ? " as auto-host" : "")}: runInBackground, muted, 30 FPS cap.");
             }
+
+            // Every frame: the game applies its own settings again on every scene.
+            AudioListener.volume = 0f;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 30;
 
             BotFirstLaunch.Confirm();
             UpdateSessionState();
@@ -126,6 +130,7 @@ namespace TeamBonk.Scripts.Bot
                 case BotState.Detouring:
                 case BotState.Reviving:
                     TickFrail();
+                    HelpAgainstBoss();
                     if (!TryEnterRewarding())
                     {
                         TickInRun();
@@ -480,6 +485,11 @@ namespace TeamBonk.Scripts.Bot
 
             // Reviving the host outranks everything but a reward window.
             if (TryStartRevive())
+            {
+                return;
+            }
+
+            if (TickPylons(me))
             {
                 return;
             }
@@ -892,7 +902,7 @@ namespace TeamBonk.Scripts.Bot
 
             nextLobbyActionTime = Time.unscaledTime + 1f;
 
-            if (IsAutoHost && TickHostLobby())
+            if (TickLobbyExits() || (IsAutoHost && TickHostLobby()))
             {
                 return;
             }
@@ -1006,7 +1016,7 @@ namespace TeamBonk.Scripts.Bot
 
             Plugin.Log.LogInfo(
                 $"[bot] {State}; owner {distance}u; rewards {RewardsPicked}, used {InteractablesUsed}, " +
-                $"revives {Revives}, teleports {Teleports}.");
+                $"revives {Revives}, teleports {Teleports}; bar {Object.FindObjectOfType<HealthUI>()?.t_hp?.text}, hp {me?.inventory?.playerHealth?.hp}/{me?.inventory?.playerHealth?.maxHp}.");
         }
     }
 }

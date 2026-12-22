@@ -240,9 +240,6 @@ namespace TeamBonk.Services
                 case LobbyRoster lobbyRoster:
                     EventManager.OnLobbyRoster(lobbyRoster);
                     break;
-                case CloseEncounter closeEncounter:
-                    EventManager.OnCloseEncounter(closeEncounter);
-                    break;
                 case GoldChanged goldChanged:
                     EventManager.OnGoldChanged(goldChanged);
                     break;
@@ -396,9 +393,6 @@ namespace TeamBonk.Services
                 case EncounterClosedStamped encounterClosedStamped:
                     OnEncounterClosedStamped(encounterClosedStamped);
                     break;
-                case EncounterClosed encounterClosed:
-                    OnEncounterClosed(encounterClosed);
-                    break;
                 case GoldChanged goldChanged:
                     EventManager.OnGoldChanged(goldChanged);
                     Transport.SendToAllClientsExcept(goldChanged.OwnerId, goldChanged);
@@ -505,21 +499,6 @@ namespace TeamBonk.Services
             logger.LogInfo(
                 $"[barrier] Report from {encounterClosedStamped.OwnerId} accepted for round " +
                 $"{encounterClosedStamped.RoundId}; barrier closable: {encounterService.IsClosable()}.");
-
-            if (encounterService.IsClosable())
-            {
-                EventManager.OnReleaseBarrier();
-            }
-        }
-
-        private void OnEncounterClosed(EncounterClosed encounterClosed)
-        {
-            // Older build: unstamped, accepted as before SE-5.
-            Plugin.Log.LogWarning(
-                $"Received an unstamped EncounterClosed from {encounterClosed.OwnerId}. That peer is " +
-                "on an older build; this report cannot be round-attributed (SE-5).");
-
-            encounterService.AddClosedEncounterForPlayer(encounterClosed.OwnerId);
 
             if (encounterService.IsClosable())
             {

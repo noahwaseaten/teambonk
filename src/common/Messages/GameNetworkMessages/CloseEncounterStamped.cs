@@ -4,7 +4,6 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
     /// <summary>
     /// OB-4: round-stamped barrier release, so a stale repeat cannot close the next window.
-    /// New type rather than new fields on <see cref="CloseEncounter"/> (tag 66): adding fields breaks the wire.
     /// </summary>
     [MemoryPackable]
     public partial class CloseEncounterStamped : IGameNetworkMessage

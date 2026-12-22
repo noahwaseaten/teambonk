@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -42,6 +42,10 @@ namespace TeamBonk.Patches.Inventories
             {
                 return;
             }
+
+#if DEBUG
+            Plugin.Log.LogInfo($"[gold] {amount:+#;-#;0} -> {__instance.goldInt}{(Plugin.CAN_SEND_MESSAGES ? "" : " (applied from the network)")}");
+#endif
 
             if (!Plugin.CAN_SEND_MESSAGES)
             {

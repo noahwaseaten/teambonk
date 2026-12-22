@@ -231,6 +231,12 @@ namespace TeamBonk.Scripts.Interactables
                 return;
             }
 
+            // Or the next boss made from this pooled enemy would carry the ghost's name.
+            if (coffin.spawned != null)
+            {
+                coffin.enemyManagerService.RemoveReviverEnemy_Name(coffin.spawned);
+            }
+
             if (coffin.explodeFx != null)
             {
                 coffin.explodeFx.transform.SetParent(null, true);
@@ -277,11 +283,6 @@ namespace TeamBonk.Scripts.Interactables
             var respawnPosition = this.gameObject.transform.position + new Vector3(0, 2f, 0);
 
             synchronizationService.OnRespawn(ownerId, respawnPosition);
-            if (spawned != null)
-            {
-                enemyManagerService.RemoveReviverEnemy_Name(spawned);
-            }
-
             FreezeNearbyEnemies();
             Open(ownerId);
         }

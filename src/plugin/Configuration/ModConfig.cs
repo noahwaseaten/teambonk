@@ -40,6 +40,7 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<int> TestSpawnEnemies { get; private set; }
         public static ConfigEntry<float> TestFrailSeconds { get; private set; }
         public static ConfigEntry<int> TestMapTier { get; private set; }
+        public static ConfigEntry<bool> TestLobbyExits { get; private set; }
         public static ConfigEntry<bool> TestOpenPauseMenu { get; private set; }
         public static ConfigEntry<bool> TestSeekShadyGuy { get; private set; }
         public static ConfigEntry<bool> TestSeekEverything { get; private set; }
@@ -188,6 +189,12 @@ namespace TeamBonk.Configuration
                 false,
                 "Developer tool, leave off for normal play. The auto-host opens the lobby's Netplay Options view for a " +
                 "few seconds before starting, so its layout can be checked and screenshotted."
+            );
+            TestLobbyExits = config.Bind(
+                "Testing",
+                "TestLobbyExits",
+                false,
+                "Developer tool, leave off for normal play. The auto-host removes a player from the lobby and then leaves while the others choose a character."
             );
             TestMapTier = config.Bind(
                 "Testing",

@@ -40,7 +40,6 @@ namespace TeamBonk.Services
         /// <summary>Idempotent, main thread only.</summary>
         public NetPlayer EnsureNetPlayerSpawned(uint connectionId);
 
-        public NetPlayer GetRandomNetPlayer();
         public void AddProjectileToSpawn(uint connectionId);
         public void AddGetNetplayerPosition(uint connectionId);
         public void AddGetNetplayerPositionRequest(uint connectionId);
@@ -132,13 +131,11 @@ namespace TeamBonk.Services
 
         public bool IsRemotePlayerHealth(PlayerHealth instance)
         {
-            var player = GameManager.Instance.player;
-            if (player == null || player.inventory == null)
-            {
-                logger.LogWarning("Local player or inventory is null when checking remote PlayerHealth.");
-                return false;
-            }
-            return instance != player.inventory.playerHealth;
+            var player = GameManager.Instance == null ? null : GameManager.Instance.player;
+            var own = player == null || player.inventory == null ? null : player.inventory.playerHealth;
+
+            // By native pointer: one native object may have several managed wrappers.
+            return own != null && instance != null && instance.Pointer != own.Pointer;
         }
 
         public bool IsRemoteTomeInventory(TomeInventory instance)
@@ -528,18 +525,6 @@ namespace TeamBonk.Services
         public IEnumerable<NetPlayer> GetAllSpawnedNetPlayers()
         {
             return [.. spawnedPlayers.Values];
-        }
-
-        public NetPlayer GetRandomNetPlayer()
-        {
-            if (spawnedPlayers.Count == 0)
-            {
-                logger.LogWarning("No spawned players available to select.");
-                return null;
-            }
-            var randomIndex = UnityEngine.Random.Range(0, spawnedPlayers.Count);
-            return spawnedPlayers.ElementAt(randomIndex).Value;
-
         }
 
         public void AddProjectileToSpawn(uint connectionId)

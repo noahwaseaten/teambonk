@@ -435,7 +435,8 @@ namespace TeamBonk.Services
 
         public void AddReviverEnemy_Name(Enemy enemy, string netplayName)
         {
-            reviverEnemies_NetplayNames.TryAdd(enemy, netplayName);
+            // Enemies are pooled: this one may have been somebody else's ghost before.
+            reviverEnemies_NetplayNames[enemy] = netplayName;
         }
 
         public string GetReviverEnemy_Name(Enemy enemy)

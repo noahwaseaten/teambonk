@@ -42,7 +42,7 @@ foreach ($p in Get-Process Megabonk -ErrorAction SilentlyContinue) {
     # 2 = PW_RENDERFULLCONTENT, needed for a DirectX window.
     [TeamBonkCapture]::PrintWindow($p.MainWindowHandle, $hdc, 2) | Out-Null
     $g.ReleaseHdc($hdc)
-    $name = if ($p.Path -like "$HostPath*") { "host" } else { "client" }
+    $name = if ($p.Path -like "$HostPath*") { "host" } elseif ($p.Path -like "*3\Megabonk.exe") { "client2" } else { "client" }
     $file = Join-Path $OutDir "$name-$stamp.png"
     $bmp.Save($file)
     $g.Dispose(); $bmp.Dispose()

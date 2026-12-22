@@ -80,7 +80,6 @@ namespace TeamBonk.Services
         private static event Action<SpawnedReviver> SpawnedReviverEvents;
         private static event Action<PlayerRespawned> PlayerRespawnedEvents;
         private static event Action<AddXp> AddXpEvents;
-        private static event Action<CloseEncounter> CloseEncounterEvents;
         private static event Action<CloseEncounterStamped> CloseEncounterStampedEvents;
         private static event Action ReleaseBarrierEvents;
         private static event Action<ReadinessRoundStarted> ReadinessRoundStartedEvents;
@@ -1002,19 +1001,6 @@ namespace TeamBonk.Services
             MainThreadDispatcher.Enqueue(() =>
             {
                 AddXpEvents?.Invoke(addXp);
-            });
-        }
-
-        public static void SubscribeCloseEncounterEvents(Action<CloseEncounter> action)
-        {
-            CloseEncounterEvents += action;
-        }
-
-        public static void OnCloseEncounter(CloseEncounter closeEncounter)
-        {
-            MainThreadDispatcher.Enqueue(() =>
-            {
-                CloseEncounterEvents?.Invoke(closeEncounter);
             });
         }
 

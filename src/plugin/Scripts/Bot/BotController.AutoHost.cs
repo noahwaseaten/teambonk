@@ -113,6 +113,53 @@ namespace TeamBonk.Scripts.Bot
         private bool wroteInvite;
 
         /// <summary>Start and the map confirm. True when it acted, so the shared ready and character steps wait.</summary>
+        private int exitStep;
+        private float exitStepAt;
+
+        /// <summary>Test only (TestLobbyExits): guests go back to the character screen; the host removes the last player, then leaves.</summary>
+        private bool TickLobbyExits()
+        {
+            var panel = Modal.LobbyPanel.Current;
+            if (!ModConfig.TestLobbyExits.Value || panel == null)
+            {
+                return false;
+            }
+
+            if (!IsAutoHost)
+            {
+                if (exitStep == 0 && lobbyViewService.IsLocalPlayerReady && !panel.IsAway)
+                {
+                    exitStep = 1;
+                    Plugin.Log.LogInfo("[bot] exits: choosing a character again.");
+                    panel.ChooseCharacter();
+                }
+
+                return exitStep > 0;
+            }
+
+            var players = playerManagerService.GetAllPlayers().Select(p => p.ConnectionId).ToList();
+            if (exitStep == 0 && !panel.IsAway && characterChosen && players.Count >= ModConfig.AutoHostPlayers.Value)
+            {
+                exitStep = 1;
+                exitStepAt = Time.unscaledTime + 15f;
+            }
+            else if (exitStep == 1 && Time.unscaledTime >= exitStepAt)
+            {
+                exitStep = 2;
+                exitStepAt = Time.unscaledTime + 15f;
+                Plugin.Log.LogInfo($"[bot] exits: removing {players.Max()}.");
+                panel.TestRemove(players.Max());
+            }
+            else if (exitStep == 2 && Time.unscaledTime >= exitStepAt)
+            {
+                exitStep = 3;
+                Plugin.Log.LogInfo($"[bot] exits: leaving with {players.Count} players.");
+                panel.TestLeave();
+            }
+
+            return exitStep > 0;
+        }
+
         private bool TickHostLobby()
         {
             var now = Time.unscaledTime;
@@ -278,7 +325,7 @@ namespace TeamBonk.Scripts.Bot
                 return;
             }
 
-            if (TickShareShrine(me, position))
+            if (TickPylons(me) || TickShareShrine(me, position))
             {
                 return;
             }
@@ -338,17 +385,65 @@ namespace TeamBonk.Scripts.Bot
             return best;
         }
 
+        private float nextPylonLookup;
+        private BossPylon pylon;
+
+        /// <summary>The final boss heals until its pylons are charged. Everyone starts at the first; the host steps off again after 2 seconds.</summary>
+        private bool TickPylons(MyPlayer me)
+        {
+            if (Time.time >= nextPylonLookup)
+            {
+                nextPylonLookup = Time.time + 1f;
+                pylon = null;
+                var pylons = Object.FindObjectOfType<FinalFightController>()?.pylons;
+                for (var i = 0; pylons != null && pylon == null && i < pylons.Length; i++)
+                {
+                    if (pylons[i] != null && pylons[i].gameObject.activeInHierarchy && !pylons[i].completed && !pylons[i].burying)
+                    {
+                        pylon = pylons[i];
+                    }
+                }
+
+                if (pylon != null)
+                {
+                    Plugin.Log.LogInfo($"[bot] pylon {pylon.name}: {pylon.chargeProgress:P0}, charging {pylon.charging}.");
+                }
+            }
+
+            if (pylon == null)
+            {
+                return false;
+            }
+
+            var away = IsAutoHost && Time.time % 8f > 2f;
+            var spot = pylon.transform.position + new Vector3(away ? 30f : 2f, 0f, IsAutoHost ? 1f : -1f);
+            spot = GroundUnder(spot, spot, 15f);
+            BotInput.Move = Vector2.zero;
+            if (Vector3.Distance(me.transform.position, spot) > 3f)
+            {
+                me.transform.position = spot;
+                if (me.playerMovement.rb != null)
+                {
+                    me.playerMovement.rb.position = spot;
+                    me.playerMovement.rb.velocity = Vector3.zero;
+                }
+            }
+
+            DropTarget();
+            return true;
+        }
+
         private float nextBossHelp;
 
-        /// <summary>Test tiers only: young bots cannot beat a tier 3 boss, so it is weakened every 20 seconds. They still have to kill it.</summary>
+        /// <summary>Test tiers only: young bots cannot beat a tier 3 boss, so it is weakened every 10 seconds. They still have to kill it.</summary>
         private void HelpAgainstBoss()
         {
-            if (ModConfig.TestMapTier.Value == 0 || Time.time < nextBossHelp)
+            if (!IsAutoHost || ModConfig.TestMapTier.Value == 0 || Time.time < nextBossHelp)
             {
                 return;
             }
 
-            nextBossHelp = Time.time + 20f;
+            nextBossHelp = Time.time + 10f;
             foreach (var (_, enemy) in Plugin.Services.GetRequiredService<IEnemyManagerService>().GetAllRegisteredEnemies())
             {
                 if (enemy != null && (enemy.IsStageBoss() || enemy.IsFinalBoss()) && !enemy.IsDead())
@@ -362,7 +457,6 @@ namespace TeamBonk.Scripts.Bot
         /// <summary>The press goes through <see cref="BotInput"/>, so the normal interact path syncs the stage change.</summary>
         private bool TickLeaveStage(MyPlayer me)
         {
-            HelpAgainstBoss();
             if (leavingThrough == null)
             {
                 // The way to the final boss, and the way out after it.

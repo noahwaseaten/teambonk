@@ -69,8 +69,6 @@ namespace TeamBonk.Common.Messages
     [MemoryPackUnion(62, typeof(SpawnedReviver))]
     [MemoryPackUnion(63, typeof(PlayerRespawned))]
     [MemoryPackUnion(64, typeof(AddXp))]
-    [MemoryPackUnion(65, typeof(EncounterClosed))]
-    [MemoryPackUnion(66, typeof(CloseEncounter))]
     [MemoryPackUnion(67, typeof(GoldChanged))]
     [MemoryPackUnion(68, typeof(PlayersStateUpdate))]
     [MemoryPackUnion(69, typeof(EncounterClosedStamped))]

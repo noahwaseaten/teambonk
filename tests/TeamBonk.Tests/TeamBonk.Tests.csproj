@@ -17,6 +17,8 @@
     <ProjectReference Include="..\..\src\common\TeamBonk.Common.csproj" />
     <!-- Plugin code that needs nothing of the game but a log. -->
     <Compile Include="..\..\src\plugin\Services\ReadinessService.cs" Link="ReadinessService.cs" />
+    <Compile Include="..\..\src\plugin\Services\EnemyDamageAggregator.cs" Link="EnemyDamageAggregator.cs" />
+    <Compile Include="..\..\src\plugin\Configuration\Tunables.cs" Link="Tunables.cs" />
   </ItemGroup>
 
 </Project>

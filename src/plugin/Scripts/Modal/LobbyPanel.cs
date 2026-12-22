@@ -1050,6 +1050,12 @@ namespace TeamBonk.Scripts.Modal
 #if DEBUG
         internal void TestLeave() => GoBack();
 
+        internal void TestRemove(uint id)
+        {
+            RemovePlayer(id);
+            RemovePlayer(id);
+        }
+
         /// <summary>Test harness only: checks the invite survives a clipboard round trip.</summary>
         internal void TestClipboardRoundTrip()
         {

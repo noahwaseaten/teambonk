@@ -306,6 +306,13 @@ namespace TeamBonk.Common.Net
                     }
                 }
 
+                // Closing a connection throws away what is still queued on it, and to relayed peers the frame is all there is.
+                if (remotes.Values.Any(remote => remote.Link is { Relayed: true }))
+                {
+                    net.TriggerUpdate();
+                    Thread.Sleep(50);
+                }
+
                 // Said twice on purpose: the frame reaches relayed peers, the disconnect data covers a lost frame.
                 var goodbye = new NetDataWriter();
                 goodbye.Put(reason);
@@ -667,14 +674,19 @@ namespace TeamBonk.Common.Net
         private void OnNatSuccess(IPEndPoint target, NatAddressType type, string token)
         {
             // Only the client dials; the host's half of the punch just opened its NAT.
-            if (!IsHost && !RelayOnly && !helloOnRelay && directPeer == null && State is SessionState.Connecting or SessionState.Reconnecting)
+            if (net != null && !IsHost && !RelayOnly && !helloOnRelay && directPeer == null && State is (SessionState.Connecting or SessionState.Reconnecting))
             {
-                net!.Connect(target, PeerKey());
+                net.Connect(target, PeerKey());
             }
         }
 
         private void OnPeerDisconnected(NetPeer peer, DisconnectInfo info)
         {
+            if (net == null)
+            {
+                return;
+            }
+
             if (ReferenceEquals(peer, server))
             {
                 OnServerLost(info);
@@ -742,6 +754,12 @@ namespace TeamBonk.Common.Net
 
         private void OnReceive(NetPeer peer, NetPacketReader reader, byte channel, DeliveryMethod method)
         {
+            // Left over from a session that an earlier packet of this poll has ended.
+            if (net == null)
+            {
+                return;
+            }
+
             try
             {
                 var data = reader.GetRemainingBytesSegment();

@@ -61,6 +61,7 @@ param(
     # Vulnerable copies only: down to 1 health every so many seconds.
     [int] $FrailSeconds = 0,
     [int] $Tier = 0,
+    [switch] $LobbyExits,
     [switch] $NoBuild,
     [switch] $KeepConfigs
 )
@@ -170,6 +171,7 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Testing" "TestShareShrines" $(if ($ShareShrines) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestShowLobbyOptions" $(if ($ShowLobbyOptions -and $copy.AutoHost -eq "true") { "true" } else { "false" })
     Set-CfgValue $cfg "Gameplay" "SharedExperience" $(if ($OwnXp) { "false" } else { "true" })
+    Set-CfgValue $cfg "Testing" "TestLobbyExits" $LobbyExits.IsPresent.ToString().ToLower()
     Set-CfgValue $cfg "Testing" "TestMapTier" ([string]$Tier)
     Set-CfgValue $cfg "Testing" "TestSeekEverything" $(if ($SeekEverything) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestSeekShadyGuy" $(if ($SeekShadyGuy) { "true" } else { "false" })
@@ -207,6 +209,7 @@ try {
         $exe = Join-Path $copy.Path "Megabonk.exe"
         Write-Host "Launching the $($copy.Name) copy: $exe"
         $processes += Start-Process $exe -ArgumentList $windowArgs -WorkingDirectory $copy.Path -PassThru
+        $processes[-1].PriorityClass = "BelowNormal"
         Start-Sleep 20
         if (Select-String -Path (Join-Path $copy.Path "BepInEx\LogOutput.log") -Pattern "Error loading \[TeamBonk" -Quiet) {
             throw "TeamBonk did not load in the $($copy.Name) copy; see its LogOutput.log."

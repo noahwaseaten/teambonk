@@ -39,6 +39,20 @@ namespace TeamBonk.Patches
             }
         }
 
+        /// <summary>A teammate's health comes from the network; healing them here as well would only play effects on the wrong player.</summary>
+        [HarmonyPrefix]
+        [HarmonyPatch(nameof(PlayerHealth.Heal))]
+        public static bool Heal_Prefix(PlayerHealth __instance, ref int __result)
+        {
+            if (!synchronizationService.HasNetplaySessionStarted() || !playerManagerService.IsRemotePlayerHealth(__instance))
+            {
+                return true;
+            }
+
+            __result = 0;
+            return false;
+        }
+
         [HarmonyPrefix]
         [HarmonyPatch(nameof(PlayerHealth.Tick))]
         public static bool Tick_Prefix(PlayerHealth __instance)
@@ -56,5 +70,20 @@ namespace TeamBonk.Patches
 
             return true;
         }
+    }
+
+    /// <summary>The bar listens to every player's health, and showed a teammate's numbers whenever theirs changed.</summary>
+    [HarmonyPatch(typeof(HealthUI))]
+    internal static class HealthUIPatches
+    {
+        private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
+
+        [HarmonyPrefix]
+        [HarmonyPatch(nameof(HealthUI.UpdateBars))]
+        [HarmonyPatch(nameof(HealthUI.OnHeal))]
+        [HarmonyPatch(nameof(HealthUI.OnDamageTaken))]
+        [HarmonyPatch(nameof(HealthUI.OnMaxValuesChanged))]
+        [HarmonyPatch(nameof(HealthUI.OnOverhealChanged))]
+        public static bool OwnHealthOnly(PlayerHealth ph) => ph == null || !playerManagerService.IsRemotePlayerHealth(ph);
     }
 }

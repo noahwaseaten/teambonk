@@ -127,6 +127,23 @@ public class TransportTests
     }
 
     [Fact]
+    public void Leaving_and_closing_are_noticed_at_once_through_the_relay()
+    {
+        using var server = Server(nat: false);
+        using var host = Host("Host", "127.0.0.1", server.Port);
+        Wait.For("a room code", () => host.Net.RoomCode.Length == 6, 4_000, server, host);
+        using var a = JoinRoom(server, host, host.Net.RoomCode);
+        using var b = JoinRoom(server, host, host.Net.RoomCode, a);
+        Assert.Equal("relay", b.Net.LinkKind(1));
+
+        a.Net.Stop();
+        Wait.For("the host to see A leave", () => host.Left.Count == 1, 1_500, server, host, b);
+        host.Net.Stop();
+        Wait.For("B to see the host close", () => b.Net.State == SessionState.Failed, 1_500, server, b);
+        Assert.Equal("The host closed the game.", b.Net.Error);
+    }
+
+    [Fact]
     public void A_locked_run_and_a_full_lobby_refuse_with_a_reason()
     {
         using var host = Host();

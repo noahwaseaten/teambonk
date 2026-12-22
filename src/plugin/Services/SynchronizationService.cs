@@ -317,7 +317,6 @@ namespace TeamBonk.Services
             EventManager.SubscribeSpawnedReviverEvents(OnReceivedSpawnedReviver);
             EventManager.SubscribePlayerRespawnedEvents(OnReceivedPlayerRespawned);
             EventManager.SubscribeAddXpEvents(OnReceivedAddXp);
-            EventManager.SubscribeCloseEncounterEvents(OnReceivedCloseEncounter);
             EventManager.SubscribeCloseEncounterStampedEvents(OnReceivedCloseEncounterStamped);
             EventManager.SubscribeReadinessRoundStartedEvents(OnReceivedReadinessRoundStarted);
             EventManager.SubscribeReadinessRoundReAskEvents(BroadcastReadinessRound);
@@ -393,6 +392,7 @@ namespace TeamBonk.Services
 
             shrineChargingPlayers.Clear();
             pylonChargingPlayers.Clear();
+            lampsChargingPlayers.Clear();
 
             // OB-9: leak only; enemy ids are never reused.
             pendingRescaledHp.Clear();
@@ -3692,8 +3692,8 @@ namespace TeamBonk.Services
                 + $"x{changed.SpeedMultiplier:F2}, required {shrine.currentChargeTime:F2}s.");
         }
 
-        /// <summary>A disconnected player never sends a stop, so their shrine would keep them as a charger.</summary>
-        private void RemoveShrineCharger(uint connectionId)
+        /// <summary>A disconnected player never sends a stop, so whatever they were charging would charge on without them.</summary>
+        private void RemoveCharger(uint connectionId)
         {
             foreach (var entry in shrineChargingPlayers)
             {
@@ -3701,6 +3701,22 @@ namespace TeamBonk.Services
                 {
                     logger.LogInfo($"Shrine {entry.Key}: removed disconnected charger {connectionId}. Remaining: [{string.Join(", ", entry.Value)}].");
                     BroadcastShrineChargerCount(entry.Key);
+                }
+            }
+
+            foreach (var entry in pylonChargingPlayers)
+            {
+                if (entry.Value != null && entry.Value.Contains(connectionId))
+                {
+                    OnReceivedStoppingChargingPylon(new StoppingChargingPylon { PylonNetplayId = entry.Key, PlayerChargingId = connectionId });
+                }
+            }
+
+            foreach (var entry in lampsChargingPlayers)
+            {
+                if (entry.Value != null && entry.Value.Contains(connectionId))
+                {
+                    OnReceivedStoppingChargingLamp(new StoppingChargingLamp { LampNetplayId = entry.Key, PlayerChargingId = connectionId });
                 }
             }
         }
@@ -4022,6 +4038,12 @@ namespace TeamBonk.Services
                 if (pylonChargingPlayers.TryGetValue(pylon.PylonNetplayId, out var chargers)
                     && chargers != null && chargers.Count > 0)
                 {
+                    // Recorded, or it would stop when the first one steps off while this one still stands in it.
+                    if (!chargers.Contains(pylon.PlayerChargingId))
+                    {
+                        chargers.Add(pylon.PlayerChargingId);
+                    }
+
                     return;
                 }
 
@@ -4096,6 +4118,12 @@ namespace TeamBonk.Services
                 if (lampsChargingPlayers.TryGetValue(lamp.LampNetplayId, out var chargers)
                     && chargers != null && chargers.Count > 0)
                 {
+                    // Recorded, or it would stop when the first one steps off while this one still stands in it.
+                    if (!chargers.Contains(lamp.PlayerChargingId))
+                    {
+                        chargers.Add(lamp.PlayerChargingId);
+                    }
+
                     return;
                 }
 
@@ -4839,7 +4867,7 @@ namespace TeamBonk.Services
             // Or the readiness round waits forever on them (cf. SE-6).
             readinessService.RemoveParticipant(disconnected.ConnectionId);
 
-            RemoveShrineCharger(disconnected.ConnectionId);
+            RemoveCharger(disconnected.ConnectionId);
             InteractableReviver.RemoveOf(disconnected.ConnectionId);
 
             var isHost = IsServerMode() ?? false;
@@ -5485,7 +5513,9 @@ namespace TeamBonk.Services
             }
 
             Patches.PlayerHealthPatches.IsLocalPlayerDown = false;
-            player.inventory.playerHealth.hp = player.inventory.playerHealth.maxHp;
+            var health = player.inventory.playerHealth;
+            health.hp = health.maxHp;
+            PlayerHealth.A_MaxValuesChanged?.Invoke(health); // the health bar only redraws on an event
 
             var localPlayer = playerManagerService.GetLocalPlayer();
             if (localPlayer != null)
@@ -5677,17 +5707,6 @@ namespace TeamBonk.Services
             }
 
             logger.LogInfo($"[barrier] Applied release for round {close.RoundId} (session {close.SessionId}).");
-
-            encounterService.Close();
-            OnCloseEncounter();
-        }
-
-        /// <summary>Legacy, for builds without union tag 70. Unstamped (SE-5 hazard); this build never sends it.</summary>
-        private void OnReceivedCloseEncounter(CloseEncounter close)
-        {
-            logger.LogWarning(
-                "Received an unstamped CloseEncounter. The sending peer is on an older build; the " +
-                "barrier cannot be round-attributed for this release (SE-5).");
 
             encounterService.Close();
             OnCloseEncounter();
