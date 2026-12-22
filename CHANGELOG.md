@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.8.0
+
+Not played yet: this version compiles, but no part of it has been seen in a running game.
+
+- **One colour per player**, the same on every screen: panel, name, minimap arrow, pings, votes, lobby and end screen. Two players can no longer
+  end up with the same colour, and nobody is red like the enemies.
+- **Team break:** when everyone has the pause menu open, the game stops until the first one closes it. The menu says how many are there, and
+  reminds the host that leaving ends the run for everyone.
+- **Your teammates' builds in the pause menu:** weapons, tomes and all their items.
+- **Away players no longer hold up the team.** After missing one choice, the others wait 6 seconds for them instead of 30, until they touch
+  something.
+- **Votes show who said what,** with faces instead of nameless squares, how far away the shrine is, and an arrow to it on the minimap.
+- **Teammates' panels say what is going on:** DOWN with the progress of the grave, LOW HEALTH, SHOPPING, IN MENU, AWAY. The connection time shows only when it is bad,
+  the shield bar only for those who have one.
+- **While you are down you can still point at things** for your team. Pointing at what a teammate just pointed at adds your name to it.
+
 ## 1.7.1
 
 - One player can have three questions waiting in the vote line, so that nobody can fill it up.

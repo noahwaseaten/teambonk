@@ -547,7 +547,7 @@ namespace TeamBonk.Scripts.NetPlayer
                 nameplateText.text = player.Name;
                 nameplateText.fontSize = 24;
                 nameplateText.alignment = TextAlignmentOptions.Center;
-                nameplateText.color = Color.white;
+                nameplateText.color = PlayerColours.Of(connectionId);
                 nameplateText.outlineColor = Color.black;
                 nameplateText.outlineWidth = 0.2f;
                 nameplateText.fontStyle = FontStyles.Bold;
@@ -585,7 +585,7 @@ namespace TeamBonk.Scripts.NetPlayer
             if (nameplateText.text != text)
             {
                 nameplateText.text = text;
-                nameplateText.color = isDead ? new Color(1f, 0.35f, 0.3f) : Color.white;
+                nameplateText.color = isDead ? new Color(1f, 0.35f, 0.3f) : PlayerColours.Of(connectionId);
             }
         }
 
@@ -649,7 +649,7 @@ namespace TeamBonk.Scripts.NetPlayer
             var meshRenderer = minimapIcon.GetComponent<MeshRenderer>();
             if (meshRenderer != null)
             {
-                var uiColor = Plugin.Instance.NetPlayersDisplayer.GetPlayerColor(connectionId);
+                var uiColor = PlayerColours.Of(connectionId);
                 var material = new Material(meshRenderer.material);
                 material.color = uiColor;
 

@@ -114,9 +114,13 @@ namespace TeamBonk.Scripts
             }
 
             spectatorNameText.text = $"Watching {targetPlayerName}";
-            spectatorHintText.enabled = Watchable().Count > 1;
+            spectatorHintText.text = (Watchable().Count > 1 ? "Move left or right to watch someone else.   " : "")
+                + (MyInputManager.IsUsingController() ? "" : $"{PingKeyName()}: point at something for your team");
             deathDetailText.text = DeathDetail();
         }
+
+        private static string PingKeyName() =>
+            Configuration.ModConfig.PingKey.Value == KeyCode.Mouse2 ? "Middle mouse button" : Configuration.ModConfig.PingKey.Value.ToString();
 
         /// <summary>What has to happen before this player is back.</summary>
         private string DeathDetail()

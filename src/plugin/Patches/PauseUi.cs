@@ -23,6 +23,14 @@ namespace TeamBonk.Patches
             }
 
             MyTime.Unpause();
+            try
+            {
+                Scripts.Modal.TeamBuilds.Show(__instance);
+            }
+            catch (System.Exception ex)
+            {
+                Plugin.Log.LogWarning($"[pause-menu] no team builds: {ex}"); // the menu itself must always work
+            }
         }
 
     }

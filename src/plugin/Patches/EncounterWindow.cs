@@ -47,6 +47,29 @@ namespace TeamBonk.Patches
         private const float BreatherSecondsPerLevel = 0.15f;
         private const float LongestBreatherSeconds = 20f;
 
+        /// <summary>
+        /// Nobody at the keyboard: one round ran out of time without them. Until they touch something the team waits only a moment for
+        /// them, or every level-up would cost everyone the whole time.
+        /// </summary>
+        internal static bool IsAway { get; private set; }
+
+        private static Vector3 mouseWas;
+
+        private static void NoticeReturn()
+        {
+            // The game itself moves the cursor when a window opens or closes, which must not count.
+            var mouse = Input.mousePosition;
+            var hasMoved = mouse != mouseWas && UiManager.Instance.encounterWindows.encounterInProgress && Time.unscaledTime > windowOpenedAt + 1f;
+            if (IsAway && (Input.anyKey || hasMoved || MyInputManager.GetPlayer().GetAnyButton()
+                || Mathf.Abs(MyInputManager.GetAxis(MyInputManager.MoveHorizontal)) > 0.5f))
+            {
+                IsAway = false;
+                ScreenTextHelper.Clear(); // the countdown
+            }
+
+            mouseWas = mouse;
+        }
+
         private static void Breathe() => breatheUntil = Time.time
             + Mathf.Min(BreatherSeconds + (BreatherSecondsPerLevel * GameManager.Instance.player.inventory.playerXp.level), LongestBreatherSeconds);
 
@@ -57,6 +80,7 @@ namespace TeamBonk.Patches
         {
             breatheUntil = 0f;
             roundStartedAt = -1f;
+            IsAway = false;
             owed = 0;
             carried.Clear();
             announcement = null;
@@ -272,6 +296,8 @@ namespace TeamBonk.Patches
                 return;
             }
 
+            NoticeReturn();
+
             // First: a stuck peer is paused or dead, so the early returns below would skip it.
             if (synchronizationService.IsSharedExperienceEnabled() && encounterService.HasWaitedTooLong())
             {
@@ -357,7 +383,7 @@ namespace TeamBonk.Patches
             }
 
             var now = Time.unscaledTime;
-            var deadline = Mathf.Max(roundStartedAt + lobbySettingsService.ChoiceSeconds, windowOpenedAt + LastChanceSeconds);
+            var deadline = Mathf.Max(IsAway ? 0f : roundStartedAt + lobbySettingsService.ChoiceSeconds, windowOpenedAt + LastChanceSeconds);
             var left = deadline - now;
             if (left > WarnSeconds)
             {
@@ -380,6 +406,7 @@ namespace TeamBonk.Patches
             if (now >= nextAutoPickTime)
             {
                 nextAutoPickTime = now + 0.5f;
+                IsAway = true;
                 // A window that broke has nothing to pick, and must not hold everybody forever.
                 if (isShop || left < -GiveUpSeconds)
                 {

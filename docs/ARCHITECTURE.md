@@ -68,6 +68,8 @@ its character.
 - **Teammates' attacks** (`Helpers/TeammateLook.cs`) can be faded with see-through copies of their materials. The game's particle
   shaders cannot be see-through (opacity only removes pixels), so those effects are drawn with `Sprites/Default`; models get their opacity
   from the game's `ParticleOpacity`, which would overwrite any other. The game reuses these objects for everybody, so the fade comes off whenever one returns to its pool or is taken from it.
+- **What a player is busy with** (`PlayerBusy`, `Helpers/TeamBreak.cs`) goes to everyone when it changes. The teammates' panels show it, and
+  when all are in the pause menu each game pauses by itself; nobody decides it for the others.
 - **Votes** (`Helpers/TeamVote.cs`, rules in `TeamDecision`) are only for what changes the run for all. The host counts and sends the
   whole vote each time; whoever asked then uses the portal, altar or shrine on their own machine, through the usual path. One vote is open at a time; the
   host keeps the rest in line (`VoteLine`) and sends what comes next along with the open vote.

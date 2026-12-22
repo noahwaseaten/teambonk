@@ -362,7 +362,7 @@ namespace TeamBonk.Scripts.Modal
         {
             public GameObject Root;
             public GameObject Filled;
-            public RawImage Portrait;
+            public RawImage Portrait, Colour;
             public TextMeshProUGUI Name, Character, Status, Ping, Empty;
             public CustomButton Remove;
             public uint Id;
@@ -391,7 +391,7 @@ namespace TeamBonk.Scripts.Modal
 
             MenuKit.Box(right, "Rule", 30f, 283f, 440f, 2f, new Color(1f, 1f, 1f, 0.12f));
             kit.Label(right, "This run", 30f, 300f, 250f, 32f, 24f, MenuKit.Yellow);
-            rulesLabel = kit.Label(right, "", 30f, 334f, 440f, 96f, 22f, Color.white);
+            rulesLabel = kit.Label(right, "", 30f, 334f, 440f, 100f, 20f, Color.white);
             optionsButton = Add(kit.Button(right, "NetplayOptionsButton", "Options", 380f, 510f, () => SetOptions(true), fontSize: 28f));
 
             lobbyStatus = kit.Label(right, "", 25f, 432f, 450f, 70f, 24f, MenuKit.Green, TextAlignmentOptions.Center);
@@ -409,6 +409,7 @@ namespace TeamBonk.Scripts.Modal
             row.Empty = kit.Label(box, "", 20f, 0f, 535f, 111f, 24f, new Color(1f, 1f, 1f, 0.35f), TextAlignmentOptions.Center);
             row.Filled = MenuKit.Group(box, "Filled");
             var filled = row.Filled.transform;
+            row.Colour = MenuKit.Box(filled, "Colour", 0f, 0f, 5f, 111f, Color.white).GetComponent<RawImage>();
             row.Portrait = kit.Portrait(filled, 8f, 8f, 95f);
             row.Name = kit.Label(filled, "", 120f, 16f, 270f, 40f, 30f, Color.white);
             row.Name.enableWordWrapping = false;
@@ -459,7 +460,8 @@ namespace TeamBonk.Scripts.Modal
             copyButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(hasReply ? 120f : 250f, -190f);
 
             var shared = isHost ? ModConfig.EnabledSharedExperience.Value : Plugin.Instance.Mode.EnabledSharedExperience ?? true;
-            Text(rulesLabel, $"{(shared ? "Shared XP and levels" : "Everyone levels alone")}\nEveryone makes their own build\nUnlocks count for the whole team");
+            var sameStart = isHost ? ModConfig.SameStart.Value : Plugin.Services.GetRequiredService<ILobbySettingsService>().SameStart;
+            Text(rulesLabel, $"{(shared ? "Shared XP and levels" : "Everyone levels alone")}\nEveryone makes their own build\nUnlocks count for the whole team{(shared && sameStart ? "\nSame level-ups for all in stage 1" : "")}");
 
             Show(mapButton, isHost);
             Enable(mapButton, lobby.AreGuestsReady);
@@ -484,7 +486,7 @@ namespace TeamBonk.Scripts.Modal
         {
             row.Id = member.ConnectionId;
             Text(row.Name, member.IsLocal ? $"{member.Name} (you)" : member.Name);
-            row.Name.color = member.IsLocal ? MenuKit.Yellow : Color.white;
+            row.Name.color = row.Colour.color = Helpers.PlayerColours.Of(member.ConnectionId);
 
             var data = DataManager.Instance.GetCharacterData((ECharacter)member.Character);
             if (data != null)

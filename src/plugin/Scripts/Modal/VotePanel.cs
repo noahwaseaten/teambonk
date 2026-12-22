@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using Assets.Scripts._Data;
+using Assets.Scripts.Camera;
 using TeamBonk.Common.Messages;
 using TeamBonk.Configuration;
 using TeamBonk.Helpers;
@@ -29,6 +30,8 @@ namespace TeamBonk.Scripts.Modal
         private const float BarHeight = 5f;
         private const float KeyRow = 63f;
         private const float KeySize = 26f;
+        private const float FaceSize = 22f;
+        private const float FacesWidth = 118f;
         private const float BelowMinimap = 430f;
         internal const float SlideSeconds = 0.3f;
         internal const float ResultSeconds = 1.2f;
@@ -36,7 +39,8 @@ namespace TeamBonk.Scripts.Modal
         private const float StripHeight = 28f;
         private const float UnfoldSeconds = 0.2f;
 
-        private static readonly Color Undecided = new(1f, 1f, 1f, 0.25f);
+        /// <summary>A face that has not answered yet.</summary>
+        private static readonly Color Undecided = new(0.35f, 0.35f, 0.35f);
         private static readonly Color Red = new(0.95f, 0.3f, 0.25f);
 
         private static GameObject template;
@@ -44,6 +48,9 @@ namespace TeamBonk.Scripts.Modal
         private readonly float openedAt = Time.unscaledTime;
         private GameObject panel;
         private Transform body;
+        private GameObject place;
+        private MinimapCamera minimap;
+        private int shownMetres = -1;
         private string shownText;
         private int shownNext = -1;
         private float stripOpen;
@@ -68,7 +75,8 @@ namespace TeamBonk.Scripts.Modal
 
                 for (var i = 0; i < Slots; i++)
                 {
-                    MenuKit.Box(window, "Voter" + i, Width - Margin - 14f - (i * 19f), KeyRow + 6f, 14f, 14f, Undecided);
+                    var face = MenuKit.Box(window, "Voter" + i, 0f, KeyRow, FaceSize, FaceSize, Undecided);
+                    MenuKit.Box(face, "Answer", 0f, FaceSize, FaceSize, 3f, Color.clear);
                 }
 
                 MenuKit.Box(window, "TimeBack", Margin, 94f, BarWidth, BarHeight, new Color(0f, 0f, 0f, 0.5f));
@@ -122,8 +130,19 @@ namespace TeamBonk.Scripts.Modal
 
                 for (var i = 0; i < Slots; i++)
                 {
-                    body.Find("Voter" + i).gameObject.SetActive(i < vote.Voters.Length);
+                    var face = body.Find("Voter" + i);
+                    face.gameObject.SetActive(i < vote.Voters.Length);
+                    if (i < vote.Voters.Length)
+                    {
+                        // Side by side, and overlapping like cards in a hand when there are many.
+                        var step = Mathf.Min(FaceSize + 4f, (FacesWidth - FaceSize) / Mathf.Max(1, vote.Voters.Length - 1));
+                        face.GetComponent<RectTransform>().anchoredPosition = new Vector2(Width - Margin - FaceSize - (i * step), -KeyRow);
+                        ShowFace("Voter" + i, vote.Voters[i]);
+                    }
                 }
+
+                Text("Name").color = PlayerColours.Of(vote.AskedBy);
+                MarkOnMinimap(vote);
 
                 ShowNext(vote);
                 Slide(0f);
@@ -135,6 +154,35 @@ namespace TeamBonk.Scripts.Modal
             {
                 GiveUp(ex);
             }
+        }
+
+        /// <summary>Where the thing is that everybody is asked about.</summary>
+        private void MarkOnMinimap(VoteState vote)
+        {
+            var player = GameManager.Instance.player;
+            minimap = player.minimapCamera == null ? null : player.minimapCamera.GetComponent<MinimapCamera>();
+            place = new GameObject("TeamBonkVotePlace");
+            place.transform.position = new Vector3(vote.X, player.transform.position.y, vote.Z);
+            if (minimap != null)
+            {
+                minimap.AddArrow(place.transform, PlayerColours.Of(vote.AskedBy));
+            }
+        }
+
+        private void RemoveMark()
+        {
+            if (place == null)
+            {
+                return;
+            }
+
+            if (minimap != null)
+            {
+                minimap.RemoveArrow(place.transform);
+            }
+
+            UnityEngine.Object.Destroy(place);
+            place = null;
         }
 
         private void ShowFace(string image, uint player)
@@ -220,6 +268,7 @@ namespace TeamBonk.Scripts.Modal
                 Slide((Time.unscaledTime - openedAt) / SlideSeconds);
                 ShowVotes(vote);
                 ShowNext(vote);
+                ShowDistance(vote);
                 Text("Prompt").text = canAnswer ? "" : "Waiting...";
                 body.Find("Keys").gameObject.SetActive(canAnswer);
                 Bar("Time", timeLeft);
@@ -228,6 +277,17 @@ namespace TeamBonk.Scripts.Modal
             catch (Exception ex)
             {
                 GiveUp(ex);
+            }
+        }
+
+        private void ShowDistance(VoteState vote)
+        {
+            var at = GameManager.Instance.player.transform.position;
+            var metres = Mathf.RoundToInt(Vector2.Distance(new Vector2(at.x, at.z), new Vector2(vote.X, vote.Z)));
+            if (metres != shownMetres)
+            {
+                shownMetres = metres;
+                Text("Question").text = $"{TeamVote.Question(vote.Topic)}  {metres} m";
             }
         }
 
@@ -245,6 +305,7 @@ namespace TeamBonk.Scripts.Modal
 
         private IEnumerator ShowResult(VoteState vote, bool passed)
         {
+            RemoveMark();
             var text = passed ? "The team agrees!" : "The team said no";
             if (panel == null)
             {
@@ -289,8 +350,11 @@ namespace TeamBonk.Scripts.Modal
         {
             for (var i = 0; i < Mathf.Min(vote.Voters.Length, Slots); i++)
             {
-                body.Find("Voter" + i).GetComponent<RawImage>().color =
-                    i < vote.Yes.Length ? MenuKit.Green : i < vote.Yes.Length + vote.No.Length ? Red : Undecided;
+                var yes = vote.Yes.Contains(vote.Voters[i]);
+                var no = vote.No.Contains(vote.Voters[i]);
+                var face = body.Find("Voter" + i);
+                face.GetComponent<RawImage>().color = yes || no ? Color.white : Undecided;
+                face.Find("Answer").GetComponent<RawImage>().color = yes ? MenuKit.Green : no ? Red : Color.clear;
             }
         }
 
@@ -311,6 +375,7 @@ namespace TeamBonk.Scripts.Modal
 
         internal void Close()
         {
+            RemoveMark();
             if (panel != null)
             {
                 UnityEngine.Object.Destroy(panel);

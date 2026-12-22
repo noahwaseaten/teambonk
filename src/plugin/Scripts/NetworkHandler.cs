@@ -104,6 +104,7 @@ namespace TeamBonk.Scripts
                     if (inRun)
                     {
                         gameMaximumDeltaTime = Time.maximumDeltaTime;
+                        Helpers.PlayerColours.StartRun();
                     }
 
                     Time.maximumDeltaTime = inRun ? 0.1f : gameMaximumDeltaTime;
@@ -145,6 +146,7 @@ namespace TeamBonk.Scripts
                 if (inRun)
                 {
                     Helpers.Ping.Tick();
+                    Helpers.TeamBreak.Tick();
                 }
 
                 desyncDetectorService?.Tick(Time.deltaTime);
@@ -231,6 +233,8 @@ namespace TeamBonk.Scripts
             Helpers.ProjectileSizeDiagnostics.Reset();
             Helpers.ItemVisualSync.Reset();
             Helpers.TeamStats.Reset();
+            Helpers.TeamBreak.Reset();
+            Helpers.PlayerColours.EndRun();
             Helpers.ReplayedHitDiagnostics.Reset();
             Patches.Items.EventListenerOwnership.ResetKillers();
 

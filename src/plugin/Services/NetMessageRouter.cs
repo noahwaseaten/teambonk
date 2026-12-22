@@ -225,6 +225,9 @@ namespace TeamBonk.Services
                 case PlayerPinged playerPinged:
                     Ping.Show(playerPinged);
                     break;
+                case PlayerBusy playerBusy:
+                    TeamBreak.OnBusy(playerBusy);
+                    break;
                 case VoteState voteState:
                     TeamVote.OnState(voteState);
                     break;
@@ -415,6 +418,10 @@ namespace TeamBonk.Services
                 case PlayerPinged playerPinged:
                     Ping.Show(playerPinged);
                     Transport.SendToAllClientsExcept(playerPinged.OwnerId, playerPinged);
+                    break;
+                case PlayerBusy playerBusy:
+                    TeamBreak.OnBusy(playerBusy);
+                    Transport.SendToAllClientsExcept(playerBusy.OwnerId, playerBusy);
                     break;
                 case VoteCast voteCast:
                     TeamVote.OnCast(voteCast);

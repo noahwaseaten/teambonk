@@ -143,29 +143,6 @@ namespace TeamBonk.Scripts.NetPlayer
         public void OnUpdate(PlayerUpdate playerUpdate)
         {
             UpdatePlayerInventory(playerUpdate.ConnectionId, playerUpdate.Inventory);
-            UpdatePlayerName(playerUpdate.ConnectionId, playerUpdate.Name);
-        }
-
-        public Color GetPlayerColor(uint playerId)
-        {
-            var card = playerCards.FirstOrDefault(c => c.Player.ConnectionId == playerId);
-            if (card != null)
-            {
-                return card.PlayerColor;
-            }
-
-            return Color.cyan;
-        }
-
-        private void UpdatePlayerName(uint playerId, string newName)
-        {
-            foreach (var playerCard in playerCards)
-            {
-                if (playerCard.Player.ConnectionId == playerId)
-                {
-                    playerCard.UpdatePlayerName(newName);
-                }
-            }
         }
 
         private void UpdatePlayerInventory(uint playerId, InventoryInfo inventoryInfo)

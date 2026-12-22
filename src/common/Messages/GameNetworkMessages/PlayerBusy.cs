@@ -1,0 +1,24 @@
+using MemoryPack;
+
+namespace TeamBonk.Common.Messages
+{
+    public enum Busy : byte
+    {
+        No,
+        /// <summary>The pause menu.</summary>
+        Menu,
+        /// <summary>A window that only this player has, such as a shop.</summary>
+        Shop,
+        /// <summary>Did not choose in time and has not touched anything since.</summary>
+        Away,
+    }
+
+    /// <summary>What keeps a player from fighting, sent when it changes. Everyone needs it: see TeamBreak.</summary>
+    [MemoryPackable]
+    public partial class PlayerBusy : IGameNetworkMessage, IFromPlayer
+    {
+        public uint OwnerId { get; set; }
+        public Busy With { get; set; }
+        uint IFromPlayer.Sender { set => OwnerId = value; }
+    }
+}

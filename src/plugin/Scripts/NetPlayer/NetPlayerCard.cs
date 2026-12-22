@@ -1,6 +1,8 @@
 using Assets.Scripts._Data.Tomes;
+using TeamBonk.Common.Messages;
 using TeamBonk.Common.Models;
 using TeamBonk.Helpers;
+using TeamBonk.Scripts.Modal;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Linq;
@@ -39,6 +41,7 @@ namespace TeamBonk.Scripts.NetPlayer
         private const float SPACING = 0.02f;
         private const float BORDER_THICKNESS = 3f;
         private const float BAR_LATENCY_GAP_RATIO = 0.04f;
+        private const int BadLatency = 150;
 
         // The seam: latency comes from whichever transport is carrying the session.
         private INetTransport udpClientService;
@@ -52,7 +55,7 @@ namespace TeamBonk.Scripts.NetPlayer
         {
             Player = player;
             Character = (ECharacter)player.Character;
-            PlayerColor = GeneratePlayerColor(player.ConnectionId);
+            PlayerColor = PlayerColours.Of(player.ConnectionId);
             currentCardHeight = cardHeight;
 
             float iconSize = GetIconSize(cardHeight);
@@ -105,7 +108,8 @@ namespace TeamBonk.Scripts.NetPlayer
             playerNameText.alignment = TextAlignmentOptions.Left;
             playerNameText.fontSize = nameTextHeight * 0.8f;
             playerNameText.enableAutoSizing = false;
-            playerNameText.color = Color.white;
+            playerNameText.color = PlayerColor;
+            playerNameText.richText = false; // players choose their names
             playerNameText.fontStyle = FontStyles.Bold;
             playerNameText.overflowMode = TextOverflowModes.Overflow;
             playerNameText.enableWordWrapping = false;
@@ -313,6 +317,7 @@ namespace TeamBonk.Scripts.NetPlayer
 
             float currentShield = Inventory.playerHealth.shield;
             float maxShield = Inventory.playerHealth.maxShield;
+            shieldBar.GetRectTransform().gameObject.SetActive(maxShield > 0f); // most builds have none
 
             if (isImmediate)
             {
@@ -349,9 +354,9 @@ namespace TeamBonk.Scripts.NetPlayer
             UpdateDisplayBars(false);
             UpdateLatency();
 
-            if (Inventory == null) return;
+            ShowState();
 
-            ShowState(Inventory.playerHealth.hp <= 0, udpClientService?.IsSuspended(Player.ConnectionId) == true);
+            if (Inventory == null) return;
 
             if (previousHp < Inventory.playerHealth.hp)
             {
@@ -374,24 +379,37 @@ namespace TeamBonk.Scripts.NetPlayer
             previousShield = Inventory.playerHealth.shield;
         }
 
-        private bool isDown;
-        private bool isLinkLost;
+        private const float LowHealth = 0.3f;
 
-        private void ShowState(bool down, bool linkLost)
+        private string shownName = "";
+
+        /// <summary>Why this teammate is not fighting, or that they need help, behind their name.</summary>
+        private void ShowState()
         {
-            if (isDown == down && isLinkLost == linkLost)
+            var id = Player.ConnectionId;
+            var health = Inventory?.playerHealth;
+            var isLinkLost = udpClientService?.IsSuspended(id) == true;
+            var isDown = health != null && health.hp <= 0;
+            var (state, color) = isLinkLost ? ("RECONNECTING", MenuKit.Orange)
+                : isDown ? (Interactables.InteractableReviver.Of(id) is { } grave && grave != null ? $"DOWN {grave.Percent}%" : "DOWN", new Color(1f, 0.35f, 0.3f))
+                : TeamBreak.Of(id) == Busy.Menu ? ("IN MENU", Color.white)
+                : TeamBreak.Of(id) == Busy.Shop ? ("SHOPPING", Color.white)
+                : TeamBreak.Of(id) == Busy.Away ? ("AWAY", MenuKit.Orange)
+                : health != null && health.hp < health.maxHp * LowHealth ? ("LOW HEALTH", new Color(1f, 0.35f, 0.3f))
+                : ("", PlayerColor);
+
+            var text = state.Length == 0 ? Player.Name : $"{Player.Name} - {state}";
+            if (playerNameText == null || text == shownName)
             {
                 return;
             }
 
-            isDown = down;
-            isLinkLost = linkLost;
+            shownName = playerNameText.text = text;
+            playerNameText.color = color;
             if (Icon != null)
             {
-                Icon.color = down || linkLost ? new Color(0.3f, 0.3f, 0.3f, 1f) : Color.white;
+                Icon.color = isDown || isLinkLost ? new Color(0.3f, 0.3f, 0.3f, 1f) : Color.white;
             }
-
-            UpdatePlayerName(Player.Name);
         }
 
         private void UpdateLatency()
@@ -400,30 +418,13 @@ namespace TeamBonk.Scripts.NetPlayer
 
             int latency = udpClientService.GetLatency(Player.ConnectionId);
 
-            if (latency <= 0)
+            // Only worth the space when it explains why this teammate jerks about.
+            var isBad = latency >= BadLatency;
+            latencyText.gameObject.SetActive(isBad);
+            if (isBad)
             {
-                latencyText.gameObject.SetActive(false);
-                return;
-            }
-
-            latencyText.gameObject.SetActive(true);
-            latencyText.text = $"{latency}ms";
-
-            if (latency < 50)
-            {
-                latencyText.color = Color.green;
-            }
-            else if (latency < 100)
-            {
-                latencyText.color = new Color(0.5f, 1f, 0f);
-            }
-            else if (latency < 200)
-            {
-                latencyText.color = Color.yellow;
-            }
-            else
-            {
-                latencyText.color = Color.red;
+                latencyText.text = $"{latency}ms";
+                latencyText.color = latency < 2 * BadLatency ? Color.yellow : Color.red;
             }
         }
 
@@ -467,15 +468,6 @@ namespace TeamBonk.Scripts.NetPlayer
             }
         }
 
-        public void UpdatePlayerName(string newName)
-        {
-            if (playerNameText != null)
-            {
-                playerNameText.text = isLinkLost ? $"{newName} - RECONNECTING" : isDown ? $"{newName} - DOWN" : newName;
-                playerNameText.color = isLinkLost ? new Color(1f, 0.65f, 0.2f) : isDown ? new Color(1f, 0.35f, 0.3f) : Color.white;
-            }
-        }
-
         public void hide()
         {
             if (cardContainer != null)
@@ -490,21 +482,6 @@ namespace TeamBonk.Scripts.NetPlayer
             {
                 cardContainer.SetActive(true);
             }
-        }
-
-        private Color GeneratePlayerColor(uint connectionId)
-        {
-            Color[] distinctColors =
-            [
-                new Color(Color.cyan.r, Color.cyan.g, Color.cyan.b, 0.5f),
-                new Color(Color.white.r, Color.white.g, Color.white.b, 0.5f),
-                new Color(Color.clear.r, Color.green.g, Color.green.b, 0.5f),
-                new Color(Color.magenta.r, Color.clear.g, Color.clear.b, 0.5f),
-                new Color(Color.blue.r, Color.blue.g, Color.blue.b, 0.5f),
-                new Color(Color.gray.r, Color.gray.g, Color.gray.b, 0.5f),
-            ];
-
-            return distinctColors[connectionId % distinctColors.Length];
         }
 
         private void UpdateLatencyPosition()

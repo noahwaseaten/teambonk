@@ -735,7 +735,7 @@ namespace TeamBonk.Services
             {
                 Plugin.Instance.NetPlayersDisplayer.AddPlayer(netPlayer);
                 var spawnedPlayer = playerManagerService.EnsureNetPlayerSpawned(netPlayer.ConnectionId);
-                var playerColor = Plugin.Instance.NetPlayersDisplayer.GetPlayerColor(netPlayer.ConnectionId);
+                var playerColor = PlayerColours.Of(netPlayer.ConnectionId);
 
                 // Both null checks are load-bearing: a throw here kills StartGame and WaitForLobbyReady.
                 if (spawnedPlayer == null)

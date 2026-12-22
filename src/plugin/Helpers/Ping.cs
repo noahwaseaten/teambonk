@@ -44,7 +44,7 @@ namespace TeamBonk.Helpers
 
         private static readonly Color EnemyColour = new(1f, 0.35f, 0.3f);
 
-        private static readonly Dictionary<uint, (GameObject Spot, uint EnemyId)> shown = [];
+        private static readonly Dictionary<uint, (GameObject Spot, uint EnemyId, string Who)> shown = [];
 
         /// <summary>By the name of the object in the game's files, where that name would not say enough.</summary>
         private static readonly Dictionary<string, string> names = new()
@@ -107,7 +107,7 @@ namespace TeamBonk.Helpers
                 return true;
             }
 #endif
-            if (Input.GetKeyDown(ModConfig.PingKey.Value) && TeamVote.IsPlaying())
+            if (Input.GetKeyDown(ModConfig.PingKey.Value) && (TeamVote.IsPlaying() || IsWatching()))
             {
                 return true;
             }
@@ -118,6 +118,10 @@ namespace TeamBonk.Helpers
             wasFree = isFree;
             return isPressed;
         }
+
+        /// <summary>Down, and looking through a teammate's eyes: they can still be a lookout.</summary>
+        private static bool IsWatching() => !MyTime.paused && GameManager.Instance.player.IsDead()
+            && !UiManager.Instance.encounterWindows.encounterInProgress && !UiManager.Instance.pause.IsPaused();
 
         private static (Vector3 Position, uint EnemyId)? Target()
         {
@@ -217,6 +221,7 @@ namespace TeamBonk.Helpers
             }
 
             var position = Quantizer.Dequantize(ping.Position);
+            var who = Players.GetPlayer(ping.OwnerId)?.Name ?? "";
             foreach (var (owner, old) in shown)
             {
                 // One per player, and one per target: two labels in the same place cannot be read.
@@ -224,18 +229,23 @@ namespace TeamBonk.Helpers
                     && (ping.EnemyId != 0 || Vector3.Distance(old.Spot.transform.position, position) < SamePlaceMetres))))
                 {
                     UnityEngine.Object.Destroy(old.Spot);
+
+                    // Pointing at what a teammate just pointed at says "me too".
+                    if (owner != ping.OwnerId)
+                    {
+                        who = old.Who.Contains(who) ? old.Who : $"{old.Who} + {who}";
+                    }
                 }
             }
 
             var spot = new GameObject("TeamBonkPing");
             spot.transform.position = position;
-            shown[ping.OwnerId] = (spot, ping.EnemyId);
+            shown[ping.OwnerId] = (spot, ping.EnemyId, who);
 
             var enemy = ping.EnemyId == 0 ? null : Enemies.GetEnemyById(ping.EnemyId);
             var thing = ping.EnemyId == 0 ? ThingAt(spot.transform.position) : null;
             var what = enemy != null ? enemy.enemyData.GetName() : thing != null ? NameOf(thing) : "";
-            var who = Players.GetPlayer(ping.OwnerId)?.Name;
-            CoroutineRunner.Instance.Run(Run(spot, who, what, thing, enemy, ping.EnemyId));
+            CoroutineRunner.Instance.Run(Run(spot, who, what, thing, enemy, ping.EnemyId, PlayerColours.Of(ping.OwnerId)));
         }
 
         /// <summary>The boss portal and the portal to the next stage stand in the same place: the one that can be used is meant.</summary>
@@ -275,9 +285,9 @@ namespace TeamBonk.Helpers
             return names.TryGetValue(name, out var better) ? better : Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", " ");
         }
 
-        private static IEnumerator Run(GameObject spot, string who, string what, BaseInteractable thing, Enemy enemy, uint enemyId)
+        private static IEnumerator Run(GameObject spot, string who, string what, BaseInteractable thing, Enemy enemy, uint enemyId, Color owner)
         {
-            var colour = enemyId != 0 ? EnemyColour : thing != null ? MenuKit.Yellow : Color.white;
+            var colour = enemyId != 0 ? EnemyColour : thing != null ? MenuKit.Yellow : owner;
             var isEnemy = enemy != null;
             var isThing = thing != null;
             var couldBeUsed = isThing && IsUsable(thing);
@@ -306,7 +316,7 @@ namespace TeamBonk.Helpers
             var minimap = GameManager.Instance.player.minimapCamera == null ? null : GameManager.Instance.player.minimapCamera.GetComponent<MinimapCamera>();
             if (minimap != null)
             {
-                minimap.AddArrow(spot.transform, colour);
+                minimap.AddArrow(spot.transform, owner);
             }
 
             MenuKit.PlaySelectSfx();

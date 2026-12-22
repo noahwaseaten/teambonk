@@ -111,6 +111,7 @@ namespace TeamBonk.Scripts.Modal
             const float left = 118f;
             const float barWidth = width - left - 14f;
             var stats = line.Stats;
+            var colour = PlayerColours.Of(stats.PlayerId);
             var row = MenuKit.Box(list, "Player", 0f, 0f, width, RowHeight, Color.clear);
             var size = row.gameObject.AddComponent<LayoutElement>();
             size.minHeight = size.preferredHeight = RowHeight;
@@ -130,11 +131,11 @@ namespace TeamBonk.Scripts.Modal
 
             Portrait(row, DataManager.Instance.GetCharacterData((ECharacter)line.Character));
 
-            Label(row, line.Name, left, 8f, 240f, 28f, 24f, line.IsMe ? MenuKit.Yellow : Color.white);
+            Label(row, line.IsMe ? $"{line.Name} (you)" : line.Name, left, 8f, 240f, 28f, 24f, colour);
             Label(row, honour, width - 184f, 11f, 170f, 26f, 19f, MenuKit.Orange, TextAlignmentOptions.TopRight);
 
             MenuKit.Box(row, "Bar", left, 38f, barWidth, 24f, new Color(1f, 1f, 1f, 0.08f));
-            MenuKit.Box(row, "Damage", left, 38f, (float)(barWidth * length), 24f, new Color(0.62f, 0.2f, 0.16f));
+            MenuKit.Box(row, "Damage", left, 38f, (float)(barWidth * length), 24f, colour * new Color(0.55f, 0.55f, 0.55f)); // darker: white numbers stand on it
             Label(row, $"{stats.Damage:N0} damage", left + 8f, 38f, 260f, 24f, 18f, Color.white, TextAlignmentOptions.Left);
             Label(row, $"{share:P0}", left, 38f, barWidth - 8f, 24f, 18f, Color.white, TextAlignmentOptions.Right);
 
