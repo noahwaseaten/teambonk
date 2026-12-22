@@ -16,7 +16,6 @@ namespace TeamBonk.Scripts.Bot
         private int sceneFalls;
         private float sceneAt = -1f;
         private bool scenePlaced;
-        private int sceneDigs;
 
         private bool TickReviveScene(MyPlayer me)
         {
@@ -33,7 +32,7 @@ namespace TeamBonk.Scripts.Bot
             if (mine != null)
             {
                 sceneAt = -1f;
-                BotInput.Jump = !IsAutoHost && PressesNow(mine.Marker - mine.Zone, mine.IsReady);
+                BotInput.Jump = !IsAutoHost && Time.time * 4.5f % 1f < 0.5f;
                 return true;
             }
 
@@ -109,19 +108,6 @@ namespace TeamBonk.Scripts.Bot
             health.shield = 0f;
             health.hp = 0;
             health.PlayerDied();
-        }
-
-        /// <summary>Times it like a player who is good at it: now and then a press goes wrong.</summary>
-        private bool PressesNow(float off, bool isReady)
-        {
-            var aims = sceneFalls < 2 && sceneDigs % 6 == 4 ? Mathf.Abs(off) > 0.25f : Mathf.Abs(off) < 0.1f;
-            if (!isReady || !aims)
-            {
-                return false;
-            }
-
-            sceneDigs++;
-            return true;
         }
 
         private static bool loggedShrine;

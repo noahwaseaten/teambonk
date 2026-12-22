@@ -17,7 +17,7 @@ namespace TeamBonk.Services
             { ("TeamBonk", "PlayerDisconnected"), "Player left" },
             { ("TeamBonk", "PlayerDisconnected_Description"), "{0} left the game" },
             { ("TeamBonk", "PlayerDown"), "Teammate down" },
-            { ("TeamBonk", "PlayerDown_Description"), "Stand in the ring at {0}'s grave to pull them out. Kills in it help too, and rescuing heals you" },
+            { ("TeamBonk", "PlayerDown_Description"), "Stand in the ring at {0}'s grave to pull them out." },
             { ("TeamBonk", "PlayerRevived"), "Teammate back" },
             { ("TeamBonk", "PlayerRevived_Description"), "{0} is back in the fight" },
             { ("TeamBonk", "PlayerLinkLost"), "Connection lost" },

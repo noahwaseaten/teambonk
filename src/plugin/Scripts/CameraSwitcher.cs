@@ -26,6 +26,7 @@ namespace TeamBonk.Scripts
         private float positionSmoothSpeed = 0.03f;
 
         private Transform targetTransform = null;
+        private uint targetPlayer;
         private string targetPlayerName = "";
         private bool isFollowingTarget = false;
 
@@ -48,11 +49,11 @@ namespace TeamBonk.Scripts
         private IPlayerManagerService playerManager;
         private bool isUIInitialized = false;
 
-        private const float DigBarWidth = 420f;
-        private RectTransform digBar;
-        private RectTransform digZone;
-        private RectTransform digMarker;
-        private RectTransform digDone;
+        private const float CircleSize = 120f;
+        private const float GraveDistance = 17f; // the stone fills the screen from close by
+        private RectTransform circlePlace;
+        private UnityEngine.UI.Image circleFill;
+        private TextMeshProUGUI circleText;
 
         private void Awake()
         {
@@ -67,11 +68,9 @@ namespace TeamBonk.Scripts
             AddRect(deathMessageUI, parent, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(1000, 130));
             deathMessageText = AddLabel(deathMessageUI.transform, 0f, 60f, 46f, new Color(1f, 0.3f, 0.25f));
             deathMessageText.text = "You are down!";
-            digBar = Modal.MenuKit.Box(deathMessageUI.transform, "DigBar", (1000f - DigBarWidth) / 2f, 66f, DigBarWidth, 20f, new Color(0f, 0f, 0f, 0.65f));
-            digZone = Modal.MenuKit.Box(digBar, "Zone", 0f, 0f, DigBarWidth * InteractableReviver.ZoneWidth, 20f, Modal.MenuKit.Green);
-            digMarker = Modal.MenuKit.Box(digBar, "Marker", 0f, -5f, 6f, 30f, Color.white);
-            digDone = Modal.MenuKit.Box(digBar, "Done", 0f, 26f, 0f, 6f, Modal.MenuKit.Blue);
-            deathDetailText = AddLabel(deathMessageUI.transform, -104f, 40f, 24f, Color.white);
+            circlePlace = AddRect(new GameObject("Circle"), deathMessageUI.transform, new Vector2(0.5f, 1f), new Vector2(0f, -70f), Vector2.one * CircleSize);
+            circleText = AddLabel(circlePlace, -(CircleSize - 40f) / 2f, 40f, 26f, Color.white);
+            deathDetailText = AddLabel(deathMessageUI.transform, -204f, 40f, 30f, Color.white);
             deathDetailText.alignment = TextAlignmentOptions.Top; // up to three lines, downwards
 
             spectatorInfoUI = new GameObject("SpectatorInfo");
@@ -133,33 +132,37 @@ namespace TeamBonk.Scripts
         private static string PingKeyName() =>
             Configuration.ModConfig.PingKey.Value == KeyCode.Mouse2 ? "Middle mouse button" : Configuration.ModConfig.PingKey.Value.ToString();
 
-        /// <summary>Every frame: the marker is what the player times their jumps by.</summary>
-        private void UpdateDigBar()
+        /// <summary>Every frame, so that the circle runs smoothly.</summary>
+        private void UpdateCircle()
         {
-            if (digBar == null || !deathMessageUI.activeSelf)
+            if (deathMessageUI == null || !deathMessageUI.activeSelf)
             {
                 return;
             }
 
             var me = playerManager.GetLocalPlayer();
             var grave = me == null ? null : InteractableReviver.Of(me.ConnectionId);
-            digBar.gameObject.SetActive(grave != null);
-            var title = InteractableReviver.LastStandLeft > 0f ? $"LAST STAND  {Mathf.CeilToInt(InteractableReviver.LastStandLeft)}"
-                : grave != null && grave.Streak > 1 ? $"{grave.Streak} in a row!" : "You are down!";
-            if (deathMessageText.text != title)
+            SetText(deathMessageText, InteractableReviver.LastStandLeft > 0f ? $"LAST STAND  {Mathf.CeilToInt(InteractableReviver.LastStandLeft)}" : "You are down!");
+            SetText(circleText, grave == null ? "" : $"{grave.Percent}%");
+            if (circleFill == null && grave != null)
             {
-                deathMessageText.text = title;
+                // Not before: on a guest the first shrine of the run may have come only just now.
+                circleFill = ShrineParts.AddCircle(circlePlace, CircleSize);
+                circleText.transform.SetAsLastSibling();
             }
 
-            if (grave == null)
+            if (circleFill != null)
             {
-                return;
+                circleFill.fillAmount = grave == null ? 0f : grave.Shown;
             }
+        }
 
-            digZone.anchoredPosition = new Vector2((grave.Zone - (InteractableReviver.ZoneWidth / 2f)) * DigBarWidth, 0f);
-            digMarker.anchoredPosition = new Vector2((grave.Marker * DigBarWidth) - 3f, 5f);
-            digMarker.GetComponent<UnityEngine.UI.RawImage>().color = grave.IsReady ? Color.white : new Color(0.5f, 0.5f, 0.5f);
-            digDone.sizeDelta = new Vector2(DigBarWidth * grave.Percent / 100f, 6f);
+        private static void SetText(TextMeshProUGUI label, string text)
+        {
+            if (label.text != text)
+            {
+                label.text = text;
+            }
         }
 
         /// <summary>What has to happen before this player is back.</summary>
@@ -168,11 +171,9 @@ namespace TeamBonk.Scripts
             var me = playerManager.GetLocalPlayer();
             var grave = me == null ? null : InteractableReviver.Of(me.ConnectionId);
             var how = grave == null ? "Your team can bring you back"
-                : $"{grave.Percent}%   JUMP on the green to dig. {TeamBonk.Common.ReviveCharge.HitsPerBonk} in a row: BONK, enemies at your grave freeze\n"
-                    + (InteractableReviver.LastStandLeft > 0f ? "Everybody is down! Digging counts double: one of you has to get out"
-                        : grave.Helpers > 0 ? "A teammate is pulling you out: you return with full health!"
-                        : "Alone you return with half your health. Better: a teammate in the ring, or enemies killed in it")
-                    + (grave.Fall > 1 ? $"\nFall {grave.Fall} on this stage: the grave is deeper" : "");
+                : InteractableReviver.LastStandLeft > 0f ? "Everybody is down! Tap JUMP: one of you has to get out"
+                : grave.Helpers > 0 ? "A teammate is pulling you out!"
+                : "Tap JUMP to dig yourself out";
 
             var waiting = UiManager.Instance.encounterWindows.rewardQueue?.Count ?? 0;
             return waiting == 0 ? how : $"{how}\n{waiting} {(waiting == 1 ? "reward waits" : "rewards wait")} for you";
@@ -262,6 +263,7 @@ namespace TeamBonk.Scripts
             }
 
             targetTransform = target.Model.transform;
+            targetPlayer = targetId;
             isFollowingTarget = true;
 
             if (GameManager.Instance?.playerCamera?.camera != null)
@@ -317,7 +319,8 @@ namespace TeamBonk.Scripts
             currentZ = cameraDistance;
             deathMessageText = null;
             deathDetailText = null;
-            digBar = digZone = digMarker = digDone = null;
+            circleFill = null;
+            circleText = null;
             spectatorNameText = null;
             spectatorHintText = null;
             isUIInitialized = false;
@@ -426,7 +429,7 @@ namespace TeamBonk.Scripts
                 UpdateUI();
             }
 
-            UpdateDigBar();
+            UpdateCircle();
         }
 
         /// <summary>The game's own movement axis, so it follows rebinding and works on a controller; and the mouse buttons.</summary>
@@ -461,8 +464,11 @@ namespace TeamBonk.Scripts
 
             var cameraTransform = GameManager.Instance.playerCamera.camera.transform;
 
-            Vector3 rawTargetPosition = targetTransform.position;
-            rawTargetPosition.y += Plugin.PLAYER_FEET_OFFSET_Y + 2.5f;
+            // A fallen player's body slides away under the map; their grave stays.
+            var grave = targetTransform.gameObject.activeSelf ? null : InteractableReviver.Of(targetPlayer);
+            var target = grave != null ? grave.transform.position : targetTransform.position;
+            Vector3 rawTargetPosition = target;
+            rawTargetPosition.y += Plugin.PLAYER_FEET_OFFSET_Y + (grave != null ? 4f : 2.5f);
 
             if (smoothedTargetPosition == Vector3.zero)
             {
@@ -477,7 +483,7 @@ namespace TeamBonk.Scripts
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 cameraDirection = rotation * Vector3.back;
 
-            float safeDistance = GetSafeDistance(smoothedTargetPosition, cameraDirection, cameraDistance);
+            float safeDistance = GetSafeDistance(smoothedTargetPosition, cameraDirection, grave != null ? GraveDistance : cameraDistance);
 
             float speed = Mathf.Clamp01(Time.deltaTime * smoothSpeed);
             currentZ = Mathf.Lerp(currentZ, safeDistance, speed);
@@ -489,7 +495,7 @@ namespace TeamBonk.Scripts
             var look = rotation;
             GameManager.Instance.playerCamera.transform.SetPositionAndRotation(finalPosition, look);
             cameraTransform.SetPositionAndRotation(finalPosition, look);
-            CentreMinimap(targetTransform.position);
+            CentreMinimap(target);
         }
 
         private Camera minimap;
