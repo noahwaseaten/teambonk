@@ -20,7 +20,7 @@ namespace TeamBonk.Patches
                 return true;
             }
 
-            if (!Plugin.CAN_SEND_MESSAGES)
+            if (!Plugin.CAN_SEND_MESSAGES || __instance.completed) // used up: nothing to tell the others
             {
                 return true;
             }

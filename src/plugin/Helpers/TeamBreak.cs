@@ -45,7 +45,13 @@ namespace TeamBonk.Helpers
             // Alone, the menu pauses by itself, as in the game.
             if (players.IsAlone)
             {
+                if (IsOn && !ui.encounterWindows.encounterInProgress && !ui.pause.IsPaused())
+                {
+                    MyTime.Unpause(); // whoever the game waited for has left
+                }
+
                 IsOn = false;
+                reason = -1;
                 Say(null);
                 return;
             }
@@ -87,14 +93,15 @@ namespace TeamBonk.Helpers
                 IsOn = false;
                 reason = -1;
                 Plugin.Log.LogInfo("[break] Over.");
-                if (!inWindow) // a reward ends its own pause
+                // A reward that everyone chooses ends its own pause; the fight goes on around a shop.
+                if (!inWindow || Plugin.Services.GetRequiredService<IEncounterService>().IsPersonal)
                 {
                     MyTime.Unpause();
                 }
             }
 
             var others = string.Join(", ", choosing.Where(id => id != me.ConnectionId).Select(id => players.GetPlayer(id)?.Name));
-            Say(others.Length > 0 && now != Busy.Choosing ? $"{others} is back and choosing. The game waits"
+            Say(others.Length > 0 && now != Busy.Choosing ? $"The game waits: {others} is choosing what they missed"
                 : now != Busy.Menu ? null
                 : IsOn ? "Team break: the game is paused"
                 : $"The game goes on! It pauses when everyone opens this menu ({inMenu}/{team.Count})"

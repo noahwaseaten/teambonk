@@ -37,9 +37,9 @@ namespace TeamBonk.Patches.Projectiles
             return true;
         }
 
-        [HarmonyPostfix]
+        [HarmonyFinalizer] // also when the game's own code fails, or the host would keep standing where a teammate is
         [HarmonyPatch(nameof(ProjectileBanana.MyFixedUpdate))]
-        private static void MyFixedUpdate_Postfix(ProjectileBanana __instance)
+        private static void MyFixedUpdate_Finalizer(ProjectileBanana __instance)
         {
             if (!synchronizationService.HasNetplaySessionStarted())
             {

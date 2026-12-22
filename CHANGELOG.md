@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.10.1
+
+Found by reading 1.10.0 again. It compiles, but has not been played yet.
+
+- **The game no longer stays frozen** when a teammate leaves for good while everybody waits for their choice, or when somebody is in a shop as
+  that choice ends.
+- **With three or more players**, one player's action that sets off another player's no longer mixes up where the two stand.
+- "Protected" is not shown over a window while the game stands still.
+- A used-up charge shrine no longer reports who walks through it.
+
 ## 1.10.0
 
 It compiles, but has not been played yet. Everyone needs this version: it does not connect to older ones.

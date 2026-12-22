@@ -65,7 +65,8 @@ namespace TeamBonk.Helpers
             {
                 if (show)
                 {
-                    Show($"{reason} {Mathf.CeilToInt(secondsLeft)}", Color.white);
+                    // Nothing to protect from while the game stands still, and a window is in its place.
+                    Show(MyTime.paused ? null : $"{reason} {Mathf.CeilToInt(secondsLeft)}", Color.white);
                 }
 
                 yield return null;

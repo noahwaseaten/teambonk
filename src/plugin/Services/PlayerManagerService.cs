@@ -110,7 +110,8 @@ namespace TeamBonk.Services
         private ConcurrentQueue<uint> projectileToSpawnQueue = new();
         private ConcurrentQueue<uint> getNetplayerPositionQueue = new();
         // FIX P1-11: frame-stamped so an unpopped request can be dropped.
-        private ConcurrentQueue<(uint ConnectionId, int Frame)> getNetplayerPositionRequestQueue = new();
+        /// <summary>A stack: one teammate's action can set off another's, and that inner one counts until it is over.</summary>
+        private ConcurrentStack<(uint ConnectionId, int Frame)> getNetplayerPositionRequests = new();
         private ConcurrentDictionary<uint, PlayerInventory> playerInventories = new();
 
         private const float STALE_REQUEST_REPORT_INTERVAL_SECONDS = 5f;
@@ -339,7 +340,7 @@ namespace TeamBonk.Services
 
             CleanQueue(projectileToSpawnQueue, connectionId);
             CleanQueue(getNetplayerPositionQueue, connectionId);
-            CleanPositionRequestQueue(connectionId);
+            CleanPositionRequests(connectionId);
         }
 
         private static void CleanQueue(ConcurrentQueue<uint> queue, uint connectionId)
@@ -352,13 +353,13 @@ namespace TeamBonk.Services
             }
         }
 
-        private void CleanPositionRequestQueue(uint connectionId)
+        private void CleanPositionRequests(uint connectionId)
         {
-            var kept = getNetplayerPositionRequestQueue.Where(r => r.ConnectionId != connectionId).ToList();
-            getNetplayerPositionRequestQueue.Clear();
+            var kept = getNetplayerPositionRequests.Where(r => r.ConnectionId != connectionId).Reverse().ToList();
+            getNetplayerPositionRequests.Clear();
             foreach (var request in kept)
             {
-                getNetplayerPositionRequestQueue.Enqueue(request);
+                getNetplayerPositionRequests.Push(request);
             }
             UpdateGetterGate();
         }
@@ -709,18 +710,18 @@ namespace TeamBonk.Services
 
         public void UnqueueNetplayerPositionRequest()
         {
-            getNetplayerPositionRequestQueue.TryDequeue(out _);
+            getNetplayerPositionRequests.TryPop(out _);
             UpdateGetterGate();
         }
 
         /// <summary>To be called after every change to the two queues: the hooks on Unity's getters only run while it is open.</summary>
         private void UpdateGetterGate() =>
-            Patches.NativeGate.Redirecting = !getNetplayerPositionQueue.IsEmpty || !getNetplayerPositionRequestQueue.IsEmpty;
+            Patches.NativeGate.Redirecting = !getNetplayerPositionQueue.IsEmpty || !getNetplayerPositionRequests.IsEmpty;
 
         public void AddGetNetplayerPositionRequest(uint connectionId)
         {
             // FIX P1-11: see PeakNetplayerPositionRequest.
-            getNetplayerPositionRequestQueue.Enqueue((connectionId, Time.frameCount));
+            getNetplayerPositionRequests.Push((connectionId, Time.frameCount));
             UpdateGetterGate();
         }
 
@@ -732,21 +733,21 @@ namespace TeamBonk.Services
         public uint? PeakNetplayerPositionRequest()
         {
             // PERF: hottest path in the mod; IsEmpty before the native Time.frameCount call.
-            if (getNetplayerPositionRequestQueue.IsEmpty)
+            if (getNetplayerPositionRequests.IsEmpty)
             {
                 return null;
             }
 
             var currentFrame = Time.frameCount;
 
-            while (getNetplayerPositionRequestQueue.TryPeek(out var request))
+            while (getNetplayerPositionRequests.TryPeek(out var request))
             {
                 if (request.Frame == currentFrame)
                 {
                     return request.ConnectionId;
                 }
 
-                if (!getNetplayerPositionRequestQueue.TryDequeue(out var stale))
+                if (!getNetplayerPositionRequests.TryPop(out var stale))
                 {
                     break;
                 }
@@ -794,7 +795,7 @@ namespace TeamBonk.Services
             spawnedPlayers.Clear();
             projectileToSpawnQueue.Clear();
             getNetplayerPositionQueue.Clear();
-            getNetplayerPositionRequestQueue.Clear();
+            getNetplayerPositionRequests.Clear();
             UpdateGetterGate();
             ResetStalePositionRequestDiagnostics();
         }
@@ -888,7 +889,7 @@ namespace TeamBonk.Services
             spawnedPlayers.Clear();
             projectileToSpawnQueue.Clear();
             getNetplayerPositionQueue.Clear();
-            getNetplayerPositionRequestQueue.Clear();
+            getNetplayerPositionRequests.Clear();
             UpdateGetterGate();
             ResetStalePositionRequestDiagnostics();
             // FIX P1-7.
