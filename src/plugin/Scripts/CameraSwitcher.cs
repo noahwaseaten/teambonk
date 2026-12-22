@@ -51,6 +51,7 @@ namespace TeamBonk.Scripts
 
         private const float CircleSize = 120f;
         private const float GraveDistance = 17f; // the stone fills the screen from close by
+        private RectTransform circlePlace;
         private UnityEngine.UI.Image circleFill;
         private TextMeshProUGUI circleText;
 
@@ -67,9 +68,8 @@ namespace TeamBonk.Scripts
             AddRect(deathMessageUI, parent, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(1000, 130));
             deathMessageText = AddLabel(deathMessageUI.transform, 0f, 60f, 46f, new Color(1f, 0.3f, 0.25f));
             deathMessageText.text = "You are down!";
-            var place = AddRect(new GameObject("Circle"), deathMessageUI.transform, new Vector2(0.5f, 1f), new Vector2(0f, -70f), Vector2.one * CircleSize);
-            circleFill = ShrineParts.AddCircle(place, CircleSize);
-            circleText = AddLabel(place, -(CircleSize - 40f) / 2f, 40f, 26f, Color.white);
+            circlePlace = AddRect(new GameObject("Circle"), deathMessageUI.transform, new Vector2(0.5f, 1f), new Vector2(0f, -70f), Vector2.one * CircleSize);
+            circleText = AddLabel(circlePlace, -(CircleSize - 40f) / 2f, 40f, 26f, Color.white);
             deathDetailText = AddLabel(deathMessageUI.transform, -204f, 40f, 30f, Color.white);
             deathDetailText.alignment = TextAlignmentOptions.Top; // up to three lines, downwards
 
@@ -144,6 +144,13 @@ namespace TeamBonk.Scripts
             var grave = me == null ? null : InteractableReviver.Of(me.ConnectionId);
             SetText(deathMessageText, InteractableReviver.LastStandLeft > 0f ? $"LAST STAND  {Mathf.CeilToInt(InteractableReviver.LastStandLeft)}" : "You are down!");
             SetText(circleText, grave == null ? "" : $"{grave.Percent}%");
+            if (circleFill == null && grave != null)
+            {
+                // Not before: on a guest the first shrine of the run may have come only just now.
+                circleFill = ShrineParts.AddCircle(circlePlace, CircleSize);
+                circleText.transform.SetAsLastSibling();
+            }
+
             if (circleFill != null)
             {
                 circleFill.fillAmount = grave == null ? 0f : grave.Shown;
