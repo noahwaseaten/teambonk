@@ -222,8 +222,8 @@ namespace TeamBonk.Services
                 case SpawnedReviver spawnedReviver:
                     EventManager.OnSpawnedReviver(spawnedReviver);
                     break;
-                case DepartureStarted departureStarted:
-                    Departure.OnStarted(departureStarted);
+                case VoteState voteState:
+                    TeamVote.OnState(voteState);
                     break;
                 case RoundWaiting roundWaiting:
                     encounterService.OnWaiting(roundWaiting);
@@ -408,6 +408,9 @@ namespace TeamBonk.Services
                 // OB-6. A client whose bar filled first; the host decides and broadcasts.
                 case ChargeShrineCompleted chargeShrineCompleted:
                     EventManager.OnChargeShrineCompleted(chargeShrineCompleted);
+                    break;
+                case VoteCast voteCast:
+                    TeamVote.OnCast(voteCast);
                     break;
                 case EncounterClosedStamped encounterClosedStamped:
                     OnEncounterClosedStamped(encounterClosedStamped);

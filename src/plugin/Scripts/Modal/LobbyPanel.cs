@@ -119,6 +119,7 @@ namespace TeamBonk.Scripts.Modal
             BuildWorking();
             BuildLobby();
             BuildOptions();
+            VotePanel.Prepare(kit, root.transform);
 
             HideMainMenu();
 

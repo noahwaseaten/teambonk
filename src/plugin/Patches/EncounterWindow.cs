@@ -126,7 +126,7 @@ namespace TeamBonk.Patches
             }
 
             var player = GameManager.Instance.player;
-            if (!player.playerInput.CanInput() || player.IsDead() || __instance.rewardQueue.Count == 0)
+            if (!player.playerInput.CanInput() || player.IsDead() || __instance.rewardQueue.Count == 0 || TeamVote.IsOpen)
             {
                 return false;
             }
@@ -306,7 +306,7 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            if (!isDead && __instance.rewardQueue.Count > 0 && GameManager.Instance.player.playerInput.CanInput())
+            if (!isDead && !TeamVote.IsOpen && __instance.rewardQueue.Count > 0 && GameManager.Instance.player.playerInput.CanInput())
             {
                 __instance.PopReward();
             }

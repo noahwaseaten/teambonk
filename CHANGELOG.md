@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- **Team votes** for what changes the run for everybody: leaving the stage, summoning the boss, cursed shrines and greed shrines. The game
+  stops for 12 seconds at most, in a window made of the game's own parts that shows who voted what. This replaces the portal countdown.
+- What you pick for your own build is never voted on.
+
 ## 1.2.1
 
 - **Chests freeze the game for the whole team**, like level-ups and shrines: everyone opens their own chest at the same time and takes or

@@ -11,6 +11,7 @@ enemies, bosses, chests and shrines. Everyone builds their own character.
   your own offers. If someone takes too long, the game picks for them. A shop is only for whoever visits it, so it freezes nobody.
 - **You see everything.** Teammates' models, weapons, auras, beams, projectiles and effects show on every screen.
 - **Revive each other.** Stand by a teammate's grave, or fight around it, to bring them back. Nobody near? They still return by themselves.
+- **Big decisions are a team vote.** Leaving the stage, summoning the boss, cursed and greed shrines. Your build is never voted on.
 - **Safe while you shop.** Nothing can hurt you while a window that only you have is open.
 - **See who did what.** The end screen compares everyone's damage, boss damage, kills, crits, biggest hit, revives and more.
 
@@ -18,7 +19,7 @@ enemies, bosses, chests and shrines. Everyone builds their own character.
 
 Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 
-**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.2.1.zip` as a local mod. It needs
+**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.3.0.zip` as a local mod. It needs
 `BepInExPack_IL2CPP` 6.0.788.
 
 **By hand**
@@ -26,7 +27,7 @@ Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 1. Unpack [BepInEx 6 for IL2CPP, x64](https://builds.bepinex.dev/projects/bepinex_be) into the Megabonk folder, so that
    `winhttp.dll` sits next to `Megabonk.exe`.
 2. Start the game once and close it. The first start takes a few minutes.
-3. Unpack `TeamBonk-1.2.1.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
+3. Unpack `TeamBonk-1.3.0.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
 
 Everyone needs the same version of TeamBonk. Remove MegabonkTogether and OmniBonk first; they cannot run next to it.
 **MelonLoader** and BepInEx should not run in the same game folder either: if you have MelonLoader, rename its `version.dll`
@@ -69,7 +70,17 @@ to green; at 100% you are back.
 Rewards you missed are waiting for you. When everybody is down the run is over, unless a grave is at least half charged: then that player
 gets a last chance.
 
-**Portals** take the whole team. Unless everybody already stands next to it, using one starts a countdown of 10 seconds that all can see.
+**What stops the game, and for whom**
+
+| What | Who decides | Does the game stop? |
+|---|---|---|
+| Level-up, chest, reward shrine | Everyone picks for their own build | Yes, for all, until everyone has picked (30 seconds at most) |
+| Leaving the stage, summoning the boss, cursed shrine, greed shrine | The team votes | Yes, for all, 12 seconds at most |
+| Shop, microwave | Only you | No, but nothing can hurt you in there |
+
+**Voting:** move left or left-click for yes, move right or right-click for no. It ends as soon as the result is clear. More than half must agree;
+with two players, one no is enough. Not answering blocks nobody. After a no, the same player can ask again 15 seconds later.
+
 Rewards you had not chosen yet come along to the next stage.
 
 **If your connection drops**, the game keeps your place for two minutes and reconnects by itself; nothing can hurt you meanwhile. If

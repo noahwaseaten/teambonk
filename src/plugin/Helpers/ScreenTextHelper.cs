@@ -37,6 +37,15 @@ namespace TeamBonk.Helpers
             }
         }
 
+        /// <summary>Leaves a newer text alone.</summary>
+        public static void ClearIf(string text)
+        {
+            if (textComponent != null && textComponent.text == text)
+            {
+                Clear();
+            }
+        }
+
         public static void Clear()
         {
             StopFadeRoutine();

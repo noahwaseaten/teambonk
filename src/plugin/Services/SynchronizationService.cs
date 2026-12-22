@@ -407,6 +407,7 @@ namespace TeamBonk.Services
             encounterService.ResetSession();
             Patches.PlayerHealthPatches.IsLocalPlayerDown = false;
             EncounterWindowPatches.Reset();
+            TeamVote.Stop();
             Patches.ConstantAttacks.AimSync.Reset();
 
             cancellationTokenSource.Cancel();
@@ -886,7 +887,7 @@ namespace TeamBonk.Services
                 case GameEvent.PortalOpened:
                     currentState = State.LoadingNextLevel;
 
-                    Departure.Stop();
+                    TeamVote.Stop();
                     EncounterWindowPatches.BeforeNextLevel();
 
                     // Before ResetForNextLevel, so the previous round cannot read as satisfied mid-transition.

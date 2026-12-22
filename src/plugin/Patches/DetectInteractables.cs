@@ -38,7 +38,7 @@ namespace TeamBonk.Patches
                 return true;
             }
 
-            if (Departure.Delays(__instance.currentInteractable))
+            if (TeamVote.Asks(__instance.currentInteractable))
             {
                 return false;
             }

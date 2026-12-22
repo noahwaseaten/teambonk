@@ -370,10 +370,17 @@ namespace TeamBonk.Scripts
         }
 
         /// <summary>The game's own movement axis, so it follows rebinding and works on a controller; and the mouse buttons.</summary>
-        private void ReadSwitching()
+        /// <returns>-1 left, 1 right, 0 neither.</returns>
+        [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
+        internal static int ReadDirection()
         {
             var axis = MyInputManager.GetAxis(MyInputManager.MoveHorizontal);
-            var direction = axis > 0.5f || Input.GetKey(KeyCode.Mouse1) ? 1 : axis < -0.5f || Input.GetKey(KeyCode.Mouse0) ? -1 : 0;
+            return axis > 0.5f || Input.GetKey(KeyCode.Mouse1) ? 1 : axis < -0.5f || Input.GetKey(KeyCode.Mouse0) ? -1 : 0;
+        }
+
+        private void ReadSwitching()
+        {
+            var direction = ReadDirection();
             if (direction != 0 && heldDirection == 0)
             {
                 Step(direction);

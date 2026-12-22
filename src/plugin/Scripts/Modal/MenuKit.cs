@@ -256,7 +256,7 @@ namespace TeamBonk.Scripts.Modal
             wrapper.Refresh();
         }
 
-        private static void PlaySelectSfx()
+        internal static void PlaySelectSfx()
         {
             var audio = AudioManager.Instance;
             if (audio != null && audio.uiSelect != null && audio.uiSelect.sounds.Count > 0)
