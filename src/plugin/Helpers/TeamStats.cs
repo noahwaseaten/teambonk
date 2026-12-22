@@ -43,6 +43,9 @@ namespace TeamBonk.Helpers
             if ((enemy.enemyFlag & Assets.Scripts.Actors.Enemies.EEnemyFlag.AnyBoss) != 0)
             {
                 bossDamage += dealt;
+#if DEBUG
+                Plugin.Log.LogInfo($"[summary] boss hit: {enemy.enemyFlag} {dealt:F0}, hp now {enemy.hp:F0}, total {bossDamage:F0}");
+#endif
             }
         }
 

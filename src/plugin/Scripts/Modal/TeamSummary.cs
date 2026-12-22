@@ -14,7 +14,7 @@ namespace TeamBonk.Scripts.Modal
     /// <summary>The team's results on the end screen: the first rows of the list that shows finished quests, which follow below.</summary>
     internal static class TeamSummary
     {
-        private const float RowWidth = 520f;
+        private const float RowWidth = 506f;
         private const float RowHeight = 130f;
 
         private static Transform list;
@@ -79,13 +79,7 @@ namespace TeamBonk.Scripts.Modal
             }
 
             rows.Clear();
-            var quests = 0;
-            for (var i = 0; i < list.childCount; i++)
-            {
-                quests += list.GetChild(i).gameObject.activeSelf ? 1 : 0;
-            }
-
-            title.text = quests > 0 ? "Team & Quests" : "Team";
+            title.text = "Team & Quests"; // the game adds finished quests below, one by one
 
             var ranking = TeamStats.Ranking;
             var total = Math.Max(1d, ranking.Sum(l => l.Stats.Damage));
@@ -152,7 +146,7 @@ namespace TeamBonk.Scripts.Modal
             {
                 for (var i = 0; i < cells.Length; i++)
                 {
-                    Label(parent, $"<color=#FFFFFF99>{cells[i].Name}</color> {cells[i].Value}", left + (i * 130f), top, 126f, 22f, 17f, Color.white);
+                    Label(parent, $"<color=#FFFFFF99>{cells[i].Name}</color> {cells[i].Value}", left + (i * 125f), top, 122f, 22f, 17f, Color.white);
                 }
             }
         }
@@ -197,6 +191,9 @@ namespace TeamBonk.Scripts.Modal
             var label = MenuKit.Label(font, parent, text, x, y, width, height, size, color, align);
             label.enableWordWrapping = false;
             label.overflowMode = TextOverflowModes.Ellipsis;
+            label.enableAutoSizing = true; // long names shrink before they are cut off
+            label.fontSizeMin = 12f;
+            label.fontSizeMax = size;
             return label;
         }
 

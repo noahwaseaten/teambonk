@@ -6,6 +6,8 @@
   depends on both internet connections allowing that.
 - **Team table on the end screen.** Damage and share, boss damage, kills, elites, bosses, crits, biggest hit, revives, downs and best weapon
   of every player, with a title for whoever stood out. Finished quests are listed below it.
+- **The host copes with big swarms.** With 400 enemies and three players the host's game used to collapse to 3 FPS. In the same test, with
+  three copies of the game sharing one PC, it now stays between 8 and 12, and around 20 when the host has most of the processor to itself.
 
 ## 1.0.0
 
