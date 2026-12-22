@@ -113,6 +113,31 @@ namespace TeamBonk.Scripts.Modal
             return image.rectTransform;
         }
 
+        /// <summary>What the player has to press for one of the game's actions, on what they are playing with.</summary>
+        internal static string ButtonName(string action, string otherwise)
+        {
+            var kind = MyInputManager.IsUsingController() ? Rewired.ControllerType.Joystick : Rewired.ControllerType.Keyboard;
+            var map = MyInputManager.GetPlayer().controllers.maps.GetFirstElementMapWithAction(kind, action, true);
+            return map == null ? otherwise : map.elementIdentifierName;
+        }
+
+        internal static RectTransform KeyCap(TMP_FontAsset font, Transform parent, float x, float y, float size, out TextMeshProUGUI name)
+        {
+            var cap = Box(parent, "Cap", x, y, size, size, Color.white);
+            name = Label(font, cap, "", 0f, 0f, size, size, size * 0.7f, Color.black, TextAlignmentOptions.Center);
+            name.enableWordWrapping = false;
+            return cap;
+        }
+
+        /// <summary>Returns how wide it is.</summary>
+        internal static float SetKey(RectTransform cap, TextMeshProUGUI name, string key, float size)
+        {
+            name.text = key;
+            var width = Mathf.Max(size, name.GetPreferredValues(key).x + 10f);
+            cap.sizeDelta = name.rectTransform.sizeDelta = new Vector2(width, size);
+            return width;
+        }
+
         internal TextMeshProUGUI Label(Transform parent, string text, float x, float y, float width, float height, float size, Color color,
             TextAlignmentOptions align = TextAlignmentOptions.TopLeft)
             => Label(menu.btnPlay.GetComponentInChildren<TextMeshProUGUI>().font, parent, text, x, y, width, height, size, color, align);

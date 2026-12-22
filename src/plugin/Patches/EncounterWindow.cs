@@ -661,6 +661,11 @@ namespace TeamBonk.Patches
             }
 
             shownWaitingFor = encounterService.WaitingFor;
+            if (Plugin.Instance.CameraSwitcher.IsFollowingTarget)
+            {
+                return; // their cards say so (DownedPanel)
+            }
+
             var who = shownWaitingFor.Length > 0 ? shownWaitingFor : "the others";
             ScreenTextHelper.Show($"Waiting for {who} to choose...\n<size=60%>You can open the map", MessagePosition);
         }

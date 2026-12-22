@@ -93,7 +93,7 @@ namespace TeamBonk.Helpers
 
             var metres = grave == null ? Vector3.Distance(me, over) : Vector3.Distance(me, grave.transform.position);
             Set(detail, $"{metres:F0} m" + (grave == null || metres > HintMetres ? ""
-                : grave.IsInRing(me) ? "\nPulling them out!"
+                : grave.IsInRing(me) ? $"\nPulling them out!{grave.BonusText}"
                 : "\nStand in the ring"));
 
             Set(arrow, side < 0 ? "<" : side > 0 ? ">" : "");

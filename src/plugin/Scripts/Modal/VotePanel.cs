@@ -239,11 +239,7 @@ namespace TeamBonk.Scripts.Modal
         private float AddKey(Transform row, float x, string key, string meaning, Color color)
         {
             var font = Text("Prompt").font;
-            var cap = MenuKit.Box(row, "Cap", x, 0f, KeySize, KeySize, Color.white);
-            var name = MenuKit.Label(font, cap, key, 0f, 0f, KeySize, KeySize, 18f, Color.black, TextAlignmentOptions.Center);
-            name.enableWordWrapping = false;
-            var width = Mathf.Max(KeySize, name.GetPreferredValues(key).x + 10f);
-            cap.sizeDelta = name.rectTransform.sizeDelta = new Vector2(width, KeySize);
+            var width = MenuKit.SetKey(MenuKit.KeyCap(font, row, x, 0f, KeySize, out var name), name, key, KeySize);
 
             x += width + 6f;
             var label = MenuKit.Label(font, row, meaning, x, 0f, 60f, KeySize, 20f, color, TextAlignmentOptions.Left);

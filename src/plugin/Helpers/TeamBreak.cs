@@ -104,7 +104,8 @@ namespace TeamBonk.Helpers
             }
 
             var others = string.Join(", ", choosing.Where(id => id != me.ConnectionId).Select(id => players.GetPlayer(id)?.Name));
-            Say(others.Length > 0 && now != Busy.Choosing ? $"The game waits: {others} is choosing what they missed\n<size=60%>You can open the map"
+            Say(others.Length > 0 && Plugin.Instance.CameraSwitcher.IsFollowingTarget ? null // DownedPanel
+                : others.Length > 0 && now != Busy.Choosing ? $"The game waits: {others} is choosing what they missed\n<size=60%>You can open the map"
                 : now != Busy.Menu || Plugin.Services.GetRequiredService<IEncounterService>().IsWaiting ? null
                 : IsOn ? "Team break: the game is paused"
                 : $"The game goes on! It pauses when everyone opens this menu ({inMenu}/{team.Count})"

@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Inventory__Items__Pickups.Items;
+using Assets.Scripts.Inventory__Items__Pickups.Items;
 using HarmonyLib;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,6 +27,10 @@ namespace TeamBonk.Patches.Inventories
             }
 
             synchronizationService.OnItemAdded(eItem);
+            if (eItem == EItem.Medkit)
+            {
+                Helpers.ReviveSpeed.NoteMedkit();
+            }
         }
 
         [HarmonyPostfix]

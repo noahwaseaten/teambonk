@@ -182,6 +182,7 @@ namespace TeamBonk.Scripts.Interactables
         {
             lastStands = 0;
             LastStandLeft = 0f;
+            ReviveSpeed.Reset();
         }
 
         /// <summary>The charge shrine's dome, circle and sounds.</summary>
@@ -316,7 +317,7 @@ namespace TeamBonk.Scripts.Interactables
             }
 
             var helpers = CountHelpers();
-            charge.Tick(Time.deltaTime, helpers);
+            charge.Tick(Time.deltaTime, helpers, HelpSpeed());
             Show(Mathf.FloorToInt(charge.Progress * 100f), helpers);
 
             if (charge.IsFull)
@@ -363,7 +364,7 @@ namespace TeamBonk.Scripts.Interactables
         internal static void OnDug(uint owner)
         {
             var grave = Of(owner);
-            if (grave != null && !grave.finished && grave.charge.Dig(LastStandLeft > 0f))
+            if (grave != null && !grave.finished && grave.charge.Dig(LastStandLeft > 0f, ReviveSpeed.Of(owner)))
             {
                 grave.digs++;
                 grave.Shake();
@@ -380,8 +381,40 @@ namespace TeamBonk.Scripts.Interactables
             }
         }
 
-        private int CountHelpers() => playerManagerService.GetAllPlayersAlive().Count(p => p.ConnectionId != ownerId
-            && PositionOf(p.ConnectionId) is { } at && IsInRing(at));
+        private int CountHelpers()
+        {
+            var count = 0;
+            foreach (var player in playerManagerService.GetAllPlayersAlive())
+            {
+                count += IsHelping(player.ConnectionId) ? 1 : 0;
+            }
+
+            return count;
+        }
+
+        private bool IsHelping(uint player) => player != ownerId && PositionOf(player) is { } at && IsInRing(at);
+
+        /// <summary>Of the fastest one in the ring.</summary>
+        private float HelpSpeed()
+        {
+            var best = 1f;
+            foreach (var player in playerManagerService.GetAllPlayersAlive())
+            {
+                best = IsHelping(player.ConnectionId) ? Mathf.Max(best, ReviveSpeed.Of(player.ConnectionId)) : best;
+            }
+
+            return best;
+        }
+
+        /// <summary>What revive speed adds at this moment.</summary>
+        internal string BonusText
+        {
+            get
+            {
+                var speed = Helpers > 0 ? HelpSpeed() : LastStandLeft > 0f ? 1f : ReviveSpeed.Of(ownerId);
+                return speed > 1f ? $"  +{(speed - 1f) * 100f:F0}% speed" : "";
+            }
+        }
 
         private Vector3? PositionOf(uint player)
         {

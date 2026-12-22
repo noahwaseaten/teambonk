@@ -57,6 +57,7 @@ namespace TeamBonk.Services
             (int)EStat.Thorns,                    // 3  -- OB-43, WeaponUtility.GetWeaponDamage
             BaseDamageKey,
             ChestPriceKey,
+            ReviveSpeedKey,
         ];
 
         /// <summary>OB-38: <c>MyPlayer.baseDamage</c>, a raw field not an EStat, under a key no EStat uses.</summary>
@@ -64,6 +65,9 @@ namespace TeamBonk.Services
 
         /// <summary>What a chest would cost this player alone.</summary>
         internal const int ChestPriceKey = 1001;
+
+        /// <summary><see cref="Helpers.ReviveSpeed"/>.</summary>
+        internal const int ReviveSpeedKey = 1002;
 
         /// <summary>Set while this player's own figures are read, before the team shares them.</summary>
         internal static bool ReadingOwn { get; private set; }
@@ -159,6 +163,10 @@ namespace TeamBonk.Services
                     }
 
                     value = MoneyUtility.GetChestPrice();
+                }
+                else if (stat == ReviveSpeedKey)
+                {
+                    value = Helpers.ReviveSpeed.Own;
                 }
                 else
                 {

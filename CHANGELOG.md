@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.15.0
+
+It compiles, but has not been played yet. It connects to 1.14.2 and 1.14.3, but Revive Speed needs it on the host.
+
+- **Revive Speed, a new upgrade.** In a team about one charge shrine in four has it as its last option: 10% for a common one, up to 50% for a
+  legendary one. Every Medkit adds 10%. It counts for pulling teammates out and for digging yourself out, up to twice as fast, and the grave
+  says so while it does. Not in a last stand, which can be won without.
+- **A new screen for when you are down.** Your face in the circle that fills, green while somebody helps. Under it cards in place of three
+  sentences: the key to press, which moves as you press it; the nearest teammate's face and distance; and how many upgrades you can pick later.
+- **You see it when the team gets an upgrade.** The number jumps with a sound, and while the game waits a card shows who is choosing and the key for
+  the map. The long "Waiting for ..." text is gone from this screen.
+- Who you watch has their face at the bottom. The hint about pinging goes away after a few seconds.
+
 ## 1.14.3
 
 Found in the log of the first evening with 1.14.2. It compiles, but has not been played yet. It connects to 1.14.2.

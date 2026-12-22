@@ -51,6 +51,22 @@ public class ReviveChargeTests
     }
 
     [Fact]
+    public void Revive_speed_helps_but_not_in_a_last_stand()
+    {
+        var plain = new ReviveCharge();
+        var fast = new ReviveCharge();
+        plain.Tick(1f, 1);
+        fast.Tick(1f, 1, 2f);
+        Assert.Equal(plain.Progress * 2f, fast.Progress, 3);
+
+        var before = fast.Progress;
+        fast.Dig(true, 2f);
+        Assert.Equal(before + (ReviveCharge.PerDig * ReviveCharge.LastStandPower), fast.Progress, 3);
+        Assert.Equal(1f, ReviveCharge.LimitSpeed(float.NaN));
+        Assert.Equal(ReviveCharge.MaxSpeed, ReviveCharge.LimitSpeed(50f));
+    }
+
+    [Fact]
     public void A_last_stand_can_be_won_and_runs_out()
     {
         for (var before = 0; before < ReviveCharge.LastStands; before++)

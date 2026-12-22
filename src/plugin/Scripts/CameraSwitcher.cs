@@ -5,7 +5,6 @@ using TeamBonk.Scripts.Interactables;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Linq;
-using TMPro;
 using UnityEngine;
 
 namespace TeamBonk.Scripts
@@ -38,166 +37,35 @@ namespace TeamBonk.Scripts
 
         private Vector3 smoothedTargetPosition = Vector3.zero;
 
-        private GameObject deathMessageUI;
-        private GameObject spectatorInfoUI;
-        private TextMeshProUGUI deathMessageText;
-        private TextMeshProUGUI deathDetailText;
-        private TextMeshProUGUI spectatorNameText;
-        private TextMeshProUGUI spectatorHintText;
+        private DownedPanel downed;
 
         public bool IsFollowingTarget => isFollowingTarget;
 
         private IPlayerManagerService playerManager;
-        private bool isUIInitialized = false;
-
-        private const float CircleSize = 120f;
         private const float GraveDistance = 17f; // the stone fills the screen from close by
         private const float LowestStart = 20f; // degrees; over the heads of the enemies around the watched player
-        private RectTransform circlePlace;
-        private UnityEngine.UI.Image circleFill;
-        private TextMeshProUGUI circleText;
 
         private void Awake()
         {
             playerManager = Plugin.Services.GetService<IPlayerManagerService>();
         }
 
-        private void CreateUI()
-        {
-            var parent = UiManager.Instance.encounterWindows.transform;
-
-            deathMessageUI = new GameObject("DeathMessage");
-            AddRect(deathMessageUI, parent, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(1000, 130));
-            deathMessageText = AddLabel(deathMessageUI.transform, 0f, 60f, 46f, new Color(1f, 0.3f, 0.25f));
-            deathMessageText.text = "You are down!";
-            circlePlace = AddRect(new GameObject("Circle"), deathMessageUI.transform, new Vector2(0.5f, 1f), new Vector2(0f, -70f), Vector2.one * CircleSize);
-            circleText = AddLabel(circlePlace, -(CircleSize - 40f) / 2f, 40f, 26f, Color.white);
-            deathDetailText = AddLabel(deathMessageUI.transform, -204f, 40f, 30f, Color.white);
-            deathDetailText.richText = false; // names
-            deathDetailText.alignment = TextAlignmentOptions.Top; // up to three lines, downwards
-
-            spectatorInfoUI = new GameObject("SpectatorInfo");
-            AddRect(spectatorInfoUI, parent, new Vector2(0.5f, 0f), new Vector2(0, 110), new Vector2(1000, 90));
-            spectatorNameText = AddLabel(spectatorInfoUI.transform, 0f, 45f, 32f, Color.white);
-            spectatorHintText = AddLabel(spectatorInfoUI.transform, -45f, 30f, 20f, new Color(1f, 1f, 1f, 0.75f));
-            spectatorHintText.text = "Move left or right to watch someone else";
-        }
-
-        private static RectTransform AddRect(GameObject go, Transform parent, Vector2 anchor, Vector2 position, Vector2 size)
-        {
-            go.transform.SetParent(parent, false);
-            var rect = go.GetComponent<RectTransform>() ?? go.AddComponent<RectTransform>();
-            rect.anchorMin = anchor;
-            rect.anchorMax = anchor;
-            rect.pivot = anchor;
-            rect.anchoredPosition = position;
-            rect.sizeDelta = size;
-            return rect;
-        }
-
-        private static TextMeshProUGUI AddLabel(Transform parent, float y, float height, float fontSize, Color color)
-        {
-            var go = new GameObject("Label");
-            var label = go.AddComponent<TextMeshProUGUI>();
-            AddRect(go, parent, new Vector2(0.5f, 1f), new Vector2(0, y), new Vector2(1000, height));
-            label.fontSize = fontSize;
-            label.color = color;
-            label.alignment = TextAlignmentOptions.Center;
-            label.enableWordWrapping = false;
-            label.outlineColor = Color.black;
-            label.outlineWidth = 0.2f;
-            return label;
-        }
-
         private void UpdateUI()
         {
-            if (!isUIInitialized)
-            {
-                CreateUI();
-                isUIInitialized = true;
-            }
-
             // A window (the last seconds of a shop, the pause menu) has the screen to itself.
             var show = isFollowingTarget && !UiManager.Instance.pause.IsPaused();
-            deathMessageUI.SetActive(show);
-            spectatorInfoUI.SetActive(show);
-            if (!show)
+            downed = downed == null || downed.IsGone ? null : downed;
+            if (downed == null && !show)
             {
                 return;
             }
 
-            spectatorNameText.text = $"Watching {targetPlayerName}";
-            spectatorHintText.text = (Watchable().Count > 1 ? "Move left or right to watch someone else.   " : "")
-                + (MyInputManager.IsUsingController() ? "" : $"{PingKeyName()}: point at something for your team");
-            deathDetailText.text = DeathDetail();
-        }
-
-        private static string PingKeyName() =>
-            Configuration.ModConfig.PingKey.Value == KeyCode.Mouse2 ? "Middle mouse button" : Configuration.ModConfig.PingKey.Value.ToString();
-
-        /// <summary>Every frame, so that the circle runs smoothly.</summary>
-        private void UpdateCircle()
-        {
-            if (deathMessageUI == null || !deathMessageUI.activeSelf)
+            downed ??= new DownedPanel(UiManager.Instance.encounterWindows.transform);
+            downed.SetShown(show);
+            if (show)
             {
-                return;
+                downed.Refresh(targetPlayer, Watchable());
             }
-
-            var me = playerManager.GetLocalPlayer();
-            var grave = me == null ? null : InteractableReviver.Of(me.ConnectionId);
-            SetText(deathMessageText, InteractableReviver.LastStandLeft > 0f ? $"LAST STAND  {Mathf.CeilToInt(InteractableReviver.LastStandLeft)}" : "You are down!");
-            SetText(circleText, grave == null ? "" : $"{grave.Percent}%");
-            if (circleFill == null && grave != null)
-            {
-                // Not before: on a guest the first shrine of the run may have come only just now.
-                circleFill = ShrineParts.AddCircle(circlePlace, CircleSize);
-                circleText.transform.SetAsLastSibling();
-            }
-
-            if (circleFill != null)
-            {
-                circleFill.fillAmount = grave == null ? 0f : grave.Shown;
-            }
-        }
-
-        private static void SetText(TextMeshProUGUI label, string text)
-        {
-            if (label.text != text)
-            {
-                label.text = text;
-            }
-        }
-
-        /// <summary>What has to happen before this player is back.</summary>
-        private string DeathDetail()
-        {
-            var me = playerManager.GetLocalPlayer();
-            var grave = me == null ? null : InteractableReviver.Of(me.ConnectionId);
-            var how = grave == null ? "Your team can bring you back"
-                : InteractableReviver.LastStandLeft > 0f ? $"Everybody is down! Tap JUMP: one of you has to get out\n{InteractableReviver.LastStandCount}"
-                : grave.Helpers > 0 ? "A teammate is pulling you out!"
-                : $"Tap JUMP to dig yourself out{NearestTeammate(grave.transform.position)}";
-
-            var waiting = UiManager.Instance.encounterWindows.rewardQueue?.Count ?? 0;
-            return waiting == 0 ? how : $"{how}\n{waiting} {(waiting == 1 ? "reward waits" : "rewards wait")} for you";
-        }
-
-        /// <summary>Whether help is on its way.</summary>
-        private string NearestTeammate(Vector3 grave)
-        {
-            var name = "";
-            var nearest = float.MaxValue;
-            foreach (var teammate in Watchable())
-            {
-                var metres = Vector3.Distance(teammate.Model.transform.position, grave);
-                if (metres < nearest)
-                {
-                    nearest = metres;
-                    name = playerManager.GetPlayer(teammate.ConnectionId)?.Name ?? "";
-                }
-            }
-
-            return name.Length == 0 ? "" : $"\n{name} is {nearest:F0} m away";
         }
 
         private void AddRotation(float deltaYaw, float deltaPitch)
@@ -341,15 +209,8 @@ namespace TeamBonk.Scripts
             lastPlayerRotation = null;
             smoothedTargetPosition = Vector3.zero;
             currentZ = cameraDistance;
-            deathMessageText = null;
-            deathDetailText = null;
-            circleFill = null;
-            circleText = null;
-            spectatorNameText = null;
-            spectatorHintText = null;
-            isUIInitialized = false;
-            Destroy(deathMessageUI);
-            Destroy(spectatorInfoUI);
+            downed?.Remove();
+            downed = null;
         }
 
         public void StopFollowing()
@@ -455,7 +316,10 @@ namespace TeamBonk.Scripts
                 UpdateUI();
             }
 
-            UpdateCircle();
+            if (downed != null && downed.IsShown)
+            {
+                downed.Animate();
+            }
         }
 
         /// <summary>The game's own movement axis, so it follows rebinding and works on a controller; and the mouse buttons.</summary>

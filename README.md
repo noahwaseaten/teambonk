@@ -24,7 +24,7 @@ enemies, bosses, chests and shrines. Everyone builds their own character.
 
 Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 
-**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.14.3.zip` as a local mod. It needs
+**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.15.0.zip` as a local mod. It needs
 `BepInExPack_IL2CPP` 6.0.788.
 
 **By hand**
@@ -32,7 +32,7 @@ Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 1. Unpack [BepInEx 6 for IL2CPP, x64](https://builds.bepinex.dev/projects/bepinex_be) into the Megabonk folder, so that
    `winhttp.dll` sits next to `Megabonk.exe`.
 2. Start the game once and close it. The first start takes a few minutes.
-3. Unpack `TeamBonk-1.14.3.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
+3. Unpack `TeamBonk-1.15.0.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
 
 Everyone needs the same version of TeamBonk. Remove MegabonkTogether and OmniBonk first; they cannot run next to it.
 **MelonLoader** and BepInEx should not run in the same game folder either: if you have MelonLoader, rename its `version.dll`
@@ -70,6 +70,8 @@ counts, jumping included.
 
 - **You dig:** tap jump. Alone that takes about 18 seconds. Holding it works too, but slower.
 - **Your team pulls:** a teammate in the ring needs about 6 seconds, more of them are faster still. There is no button to hold: they can keep fighting.
+- **Revive Speed:** a charge shrine offers it now and then (10% to 50% by rarity), and every Medkit adds 10%. You pull teammates out faster and dig
+  yourself out faster, up to twice as fast. It does not count in a last stand.
 - **Souls help:** every enemy killed in the ring sends its soul into the grave, for 2%. A boss killed in it fills it at once.
 - When you return, it is with full health; enemies around you freeze for 3 seconds and nothing can hurt you for 5.
 

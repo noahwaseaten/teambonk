@@ -10,10 +10,10 @@ namespace TeamBonk.Common
         public const float PerDig = 0.012f;
         /// <summary>Less than a hand needs, because two may arrive together.</summary>
         public const float DigSecondsLimit = 0.12f;
-        /// <summary>When everybody is down every dig counts this much more.</summary>
         /// <summary>In a run.</summary>
         public const int LastStands = 3;
 
+        /// <summary>When everybody is down every dig counts this much more.</summary>
         public const float LastStandPower = 2.5f;
         /// <summary>A charge shrine takes 5.</summary>
         public const float HelperSeconds = 6f;
@@ -24,6 +24,9 @@ namespace TeamBonk.Common
         public const float KillsPerSecondLimit = 0.12f;
         private const float MaxSaved = 0.3f;
 
+        /// <summary>A shrine takes 5 seconds; twice as fast is a grave in 3.</summary>
+        public const float MaxSpeed = 2f;
+
         private float saved;
         private float sinceDig = DigSecondsLimit;
 
@@ -31,7 +34,8 @@ namespace TeamBonk.Common
         public bool IsFull => Progress >= 1f;
 
         /// <summary>False when it came too soon after the last one.</summary>
-        public bool Dig(bool isLastStand)
+        /// <param name="speed">Does not count in a last stand, which can be won without.</param>
+        public bool Dig(bool isLastStand, float speed = 1f)
         {
             if (sinceDig < DigSecondsLimit)
             {
@@ -39,7 +43,7 @@ namespace TeamBonk.Common
             }
 
             sinceDig = 0f;
-            Progress = Math.Min(1f, Progress + (PerDig * (isLastStand ? LastStandPower : 1f)));
+            Progress = Math.Min(1f, Progress + (PerDig * (isLastStand ? LastStandPower : speed)));
             return true;
         }
 
@@ -55,14 +59,18 @@ namespace TeamBonk.Common
             saved = Math.Min(MaxSaved, saved + PerKill);
         }
 
-        public void Tick(float seconds, int helpers)
+        /// <param name="speed">Of the fastest helper.</param>
+        public void Tick(float seconds, int helpers, float speed = 1f)
         {
             sinceDig += seconds;
             var fromKills = Math.Min(saved, KillsPerSecondLimit * seconds);
             saved -= fromKills;
-            var fromHelpers = helpers <= 0 ? 0f : (1f + ((helpers - 1) * ExtraHelper)) / HelperSeconds;
+            var fromHelpers = helpers <= 0 ? 0f : speed * (1f + ((helpers - 1) * ExtraHelper)) / HelperSeconds;
             Progress = Math.Min(1f, Progress + fromKills + (seconds * fromHelpers));
         }
+
+        /// <summary>It comes from other machines, too.</summary>
+        public static float LimitSpeed(float speed) => float.IsFinite(speed) ? Math.Clamp(speed, 1f, MaxSpeed) : 1f;
 
         /// <summary>The time a team has to dig somebody out once everybody is down: 10, 9 and 8 seconds in a run, then none. From
         /// nothing it takes about 7 of fast tapping, so every one of them can be won.</summary>
