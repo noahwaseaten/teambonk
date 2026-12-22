@@ -6,6 +6,7 @@ enemies, bosses, chests and shrines. Everyone builds their own character.
 - **Play how you like.** Send one invite code to play over the internet: no server, no router settings. Or LAN, an IP address, or your own
   server. No Steamworks involved.
 - **Your own build.** XP and gold are shared, so you level up together, and each of you picks your own rewards. Your own XP and gold bonuses still count for you.
+- **A fair start.** On the first stage everyone is offered the same level-ups and shrine rewards, and picks their own from them. After that everyone has their own luck. Chests are always a surprise of your own.
 - **Pooled unlocks.** What any of you has unlocked can turn up for all of you during the run. Nobody's save is changed.
 - **What everyone gets, everyone gets together.** A level-up, chest or shrine freezes the game for the whole team, and each of you chooses from
   your own offers. If someone takes too long, the game picks for them. A shop is only for whoever visits it, so it freezes nobody.
@@ -21,7 +22,7 @@ enemies, bosses, chests and shrines. Everyone builds their own character.
 
 Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 
-**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.5.2.zip` as a local mod. It needs
+**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.6.0.zip` as a local mod. It needs
 `BepInExPack_IL2CPP` 6.0.788.
 
 **By hand**
@@ -29,7 +30,7 @@ Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 1. Unpack [BepInEx 6 for IL2CPP, x64](https://builds.bepinex.dev/projects/bepinex_be) into the Megabonk folder, so that
    `winhttp.dll` sits next to `Megabonk.exe`.
 2. Start the game once and close it. The first start takes a few minutes.
-3. Unpack `TeamBonk-1.5.2.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
+3. Unpack `TeamBonk-1.6.0.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
 
 Everyone needs the same version of TeamBonk. Remove MegabonkTogether and OmniBonk first; they cannot run next to it.
 **MelonLoader** and BepInEx should not run in the same game folder either: if you have MelonLoader, rename its `version.dll`
@@ -108,6 +109,7 @@ votes and pointing, and the rest, are in `BepInEx\config\TeamBonk.cfg`.
 |---|---|---|
 | `Gameplay/SharedExperience` | on | Shared XP and gold, choosing at the same time. Off: everyone earns their own, and nothing pauses |
 | `Gameplay/ChoiceSeconds` | 30 | How long a choice may take (10 to 120) |
+| `Gameplay/SameStart` | on | On the first stage everyone is offered the same ("Same start" in the lobby) |
 | `Gameplay/ShareUnlocks` | on | Pool everyone's unlocks for the run |
 | `Lobby/InstantChests` | off | On: chests give everyone their item without a window or a freeze |
 | `Gameplay/AllowSavesDuringNetplay` | off | "Save progress": quests, silver and statistics earned together are saved. Off: your save stays as it was |

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.0
+
+- **Same start:** on the first stage everyone is offered the same. Your third level-up, Moai or shrine is the same roll as your
+  friends' third, and each of you still picks for your own build. What you already have changes what comes next, so offers drift apart as
+  builds do; from the second stage on everyone has their own luck. The host can switch it off in the lobby options.
+- Characters with more luck still get better rarities out of the same roll. Chests stay random for
+  each player, and Shady Guy and microwave stay each player's own.
+- Pointing at the way to the next stage after the boss is dead says "Portal", no longer "Boss Portal".
+
 ## 1.5.2
 
 - **Teammates' attacks are now really see-through** with the option on, instead of having another colour. It is called "Fade teammates'

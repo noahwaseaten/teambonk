@@ -25,6 +25,7 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<bool> NoProjectileCap { get; private set; }
         public static ConfigEntry<bool> NoEnemyCap { get; private set; }
         public static ConfigEntry<bool> ShareUnlocks { get; private set; }
+        public static ConfigEntry<bool> SameStart { get; private set; }
         public static ConfigEntry<bool> SkipChestAnimation { get; private set; }
         public static ConfigEntry<bool> ShrineDuoBoost { get; private set; }
         public static ConfigEntry<bool> EndlessRun { get; private set; }
@@ -394,6 +395,13 @@ namespace TeamBonk.Configuration
                     "How long a player may hold up the others while the game is paused for rewards. After that their first option " +
                     "is taken for them. Only the host's setting counts.",
                     new AcceptableValueRange<int>(10, 120))
+            );
+            SameStart = config.Bind(
+                "Gameplay",
+                "SameStart",
+                true,
+                "On the first stage everyone is offered the same level-ups and shrine rewards, and picks their own from them. " +
+                "Chests are always random for each player. From the second stage on everyone has their own luck. Only the host's setting counts."
             );
             ShareUnlocks = config.Bind(
                 "Gameplay",

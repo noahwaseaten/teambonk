@@ -266,6 +266,12 @@ namespace TeamBonk.Helpers
         private static string NameOf(BaseInteractable thing)
         {
             var name = Regex.Replace(thing.gameObject.name, @"\(.*|\s*\d+$", "").Trim();
+            // Once the boss is dead, the way on stands in the same arch.
+            if (thing.GetComponent<InteractableBossSpawner>() is { } arch && arch != null && arch.portal != null && arch.portal.gameObject.activeInHierarchy)
+            {
+                return "Portal";
+            }
+
             return names.TryGetValue(name, out var better) ? better : Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", " ");
         }
 
@@ -304,7 +310,7 @@ namespace TeamBonk.Helpers
             }
 
             MenuKit.PlaySelectSfx();
-            var outline = new PingOutline(thing, enemy, colour);
+            var outline = new PingOutline(isThing ? ShapeOf(thing) : thing, enemy, colour);
 
             // Over its head; on a thing also over the sign the game hangs there.
             var height = isEnemy ? enemy.GetHeight() + 0.5f : isThing && outline.IsShown ? HeightOver(outline.Top - spot.transform.position.y) : 1f;
@@ -364,6 +370,10 @@ namespace TeamBonk.Helpers
                 UnityEngine.Object.Destroy(spot);
             }
         }
+
+        /// <summary>A portal is a flat disc without an edge to draw; what one sees of it is the arch it opens in, the boss portal's.</summary>
+        private static BaseInteractable ShapeOf(BaseInteractable thing) =>
+            thing.GetComponent<InteractablePortal>() != null ? thing.GetComponentInParent<InteractableBossSpawner>() ?? thing : thing;
 
         /// <summary>The game hangs a sign over tall things only.</summary>
         private static float HeightOver(float thing) => thing + (thing > 1.5f ? 2f : 1.2f);

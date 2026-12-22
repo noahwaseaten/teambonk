@@ -9,10 +9,11 @@ using UnityEngine;
 
 namespace TeamBonk.Scripts.Bot
 {
-    /// <summary>TB_PINGTOUR: the host goes to one of every kind of thing on the map, looks at it and points, through the real aiming.</summary>
+    /// <summary>TB_PINGTOUR=1, or a part of a name: the host goes to one of every kind of thing on the map, looks at it and points, through the real aiming.</summary>
     public partial class BotController
     {
-        private static readonly bool pingTour = System.Environment.GetEnvironmentVariable("TB_PINGTOUR") == "1";
+        private static readonly string tourOf = System.Environment.GetEnvironmentVariable("TB_PINGTOUR");
+        private static readonly bool pingTour = !string.IsNullOrEmpty(tourOf);
         private readonly HashSet<string> pointedAt = [];
         private BaseInteractable tourTarget;
         private float tourPingAt;
@@ -30,7 +31,7 @@ namespace TeamBonk.Scripts.Bot
             if (tourTarget == null || now >= tourNextAt)
             {
                 tourTarget = Il2CppFindHelper.FindAll<BaseInteractable>()
-                    .FirstOrDefault(t => t.GetComponent<InteractablePot>() == null && (t.CanInteract() || t.GetComponent<ChargeShrine>() != null) && !pointedAt.Contains(Kind(t)));
+                    .FirstOrDefault(t => t.GetComponent<InteractablePot>() == null && (t.CanInteract() || t.GetComponent<ChargeShrine>() != null) && !pointedAt.Contains(Kind(t)) && (tourOf == "1" || Kind(t).Contains(tourOf)));
                 if (tourTarget == null)
                 {
                     return false;

@@ -18,6 +18,8 @@ namespace TeamBonk.Services
 
         int ChoiceSeconds { get; }
 
+        bool SameStart { get; }
+
         /// <summary>What any player can be offered this run; empty when unlocks are not shared.</summary>
         UnlockSet TeamUnlocks { get; }
 
@@ -56,6 +58,8 @@ namespace TeamBonk.Services
 
         public int ChoiceSeconds => current.ChoiceSeconds;
 
+        public bool SameStart => current.SameStart;
+
         public UnlockSet TeamUnlocks => current.TeamUnlocks;
 
         public bool SkipsChestAnimation()
@@ -84,6 +88,7 @@ namespace TeamBonk.Services
                 SkipChestAnimation = ModConfig.SkipChestAnimation.Value,
                 ShrineDuoBoost = ModConfig.ShrineDuoBoost.Value,
                 ChoiceSeconds = ModConfig.ChoiceSeconds.Value,
+                SameStart = ModConfig.SameStart.Value,
             };
 
             if (ModConfig.ShareUnlocks.Value)
@@ -95,6 +100,7 @@ namespace TeamBonk.Services
                 }
             }
 
+            SameStartPatches.Reset();
             // At run start: the toggle lives in the open lobby.
             Plugin.Instance.Mode.EnabledSharedExperience = current.SharedExperience;
             Patches.Enemies.EnemyPoolSize.Apply(current.NoEnemyCap);
@@ -106,6 +112,7 @@ namespace TeamBonk.Services
         private void OnReceivedLobbySettings(LobbySettings settings)
         {
             current = settings ?? new LobbySettings();
+            SameStartPatches.Reset();
             Plugin.Instance.Mode.EnabledSharedExperience = current.SharedExperience;
             Patches.Enemies.EnemyPoolSize.Apply(current.NoEnemyCap);
             logger.LogInfo($"[lobby-settings] Applying the host's settings: {Describe(current)}.");
@@ -121,7 +128,7 @@ namespace TeamBonk.Services
         private static string Describe(LobbySettings settings)
             => $"no projectile cap {(settings.NoProjectileCap ? "ON" : "off")}, endless {(settings.EndlessEnabled ? "ON" : "off")}, "
                + $"shared experience {(settings.SharedExperience ? "ON" : "off")}, no enemy cap {(settings.NoEnemyCap ? "ON" : "off")}, "
-               + $"skip chest animation {(settings.SkipChestAnimation ? "ON" : "off")}, duo shrines {(settings.ShrineDuoBoost ? "ON" : "off")}, "
+               + $"skip chest animation {(settings.SkipChestAnimation ? "ON" : "off")}, duo shrines {(settings.ShrineDuoBoost ? "ON" : "off")}, same start {(settings.SameStart ? "ON" : "off")}, "
                + $"{settings.ChoiceSeconds}s to choose, shared unlocks: {settings.TeamUnlocks.Weapons.Count} weapons, "
                + $"{settings.TeamUnlocks.Tomes.Count} tomes, {settings.TeamUnlocks.Items.Count} items";
     }

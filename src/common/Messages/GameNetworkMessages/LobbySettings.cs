@@ -31,6 +31,9 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
 
         /// <summary>Everything any player has unlocked; empty when the host does not share unlocks.</summary>
         public UnlockSet TeamUnlocks { get; set; } = new();
+
+        /// <summary>On the first stage everyone is offered the same.</summary>
+        public bool SameStart { get; set; }
     }
 
     /// <summary>Weapon, tome and item ids that can turn up in a run.</summary>

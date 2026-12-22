@@ -571,7 +571,7 @@ namespace TeamBonk.Scripts.Modal
         /// <summary>For the host the rules of the run and their own settings; for guests only their own.</summary>
         private void BuildOptions()
         {
-            var body = kit.Window(Screen(View.Options), "Lobby Options", 0f, 0f, 760f, 870f, () => SetOptions(false), out _);
+            var body = kit.Window(Screen(View.Options), "Lobby Options", 0f, 0f, 760f, 965f, () => SetOptions(false), out _);
             var y = 20f;
             void Toggle(string name, string title, string help, BepInEx.Configuration.ConfigEntry<bool> setting)
             {
@@ -591,6 +591,7 @@ namespace TeamBonk.Scripts.Modal
                 ModConfig.FadeTeammateAttacks);
 
             Toggle("SharedExpToggleButton", "Shared XP", "The team levels up together", ModConfig.EnabledSharedExperience);
+            Toggle("SameStartToggleButton", "Same start", "Same level-ups and shrines for all in stage 1", ModConfig.SameStart);
             Toggle("DuoShrineToggleButton", "Duo shrines", "Two players charge a shrine faster", ModConfig.ShrineDuoBoost);
             Toggle("EndlessToggleButton", "Endless", "The run goes on after the last stage", ModConfig.EndlessRun);
             Toggle("ChestSkipToggleButton", "Instant chests", "Items without a window or a freeze", ModConfig.SkipChestAnimation);

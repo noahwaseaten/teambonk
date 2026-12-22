@@ -18,6 +18,9 @@ namespace TeamBonk.Helpers
         /// <summary>Meshes that the game's component, or this class, has made ready.</summary>
         private static readonly HashSet<int> prepared = [];
 
+        /// <summary>Signs that only the minimap shows, and the part of the boss portal that is under the ground.</summary>
+        private static readonly string[] hidden = ["Minimap", "BottomPiece"];
+
         private readonly List<Renderer> renderers = [];
         private readonly Material mask;
         private readonly Material fill;
@@ -28,7 +31,7 @@ namespace TeamBonk.Helpers
         internal PingOutline(Component thing, Enemy enemy, Color colour)
         {
             var found = enemy != null ? [enemy.renderer] : thing != null ? thing.RuntimeGetComponentsInChildren<Renderer>() : [];
-            var meshes = found.Where(r => r != null && r.RuntimeGetSharedMaterial() != null
+            var meshes = found.Where(r => r != null && r.enabled && !hidden.Any(r.name.StartsWith) && r.RuntimeGetSharedMaterial() != null
                 && (r.GetComponent<MeshRenderer>() != null || r.GetComponent<SkinnedMeshRenderer>() != null)).ToArray();
             var solid = meshes.Where(r => r.RuntimeGetSharedMaterial().renderQueue <= LastSolidQueue).ToArray(); // not glows, domes and signs
             renderers.AddRange(solid.Length > 0 ? solid : meshes);
