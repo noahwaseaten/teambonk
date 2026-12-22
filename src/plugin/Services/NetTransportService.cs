@@ -95,15 +95,43 @@ namespace TeamBonk.Services
             Session.Stop();
         }
 
-        private void OnWelcomed(byte[] payload)
+        /// <summary>After a run: the same people meet in the same lobby. Players come back one by one; see <see cref="Introduce"/>.</summary>
+        public void ReopenLobby()
         {
-            var welcome = MemoryPackSerializer.Deserialize<SessionWelcome>(payload);
-            playerManagerService.SetSeed(welcome.Seed);
+            selectedCharacter.Clear();
+            if (Session.IsHost)
+            {
+                Session.Locked = false;
+                playerManagerService.SetSeed(Random.Shared.Next(1, int.MaxValue));
+                playerManagerService.AddPlayer(Session.LocalId, isHost: true, isSelf: true);
+                foreach (var id in Session.PeerIds)
+                {
+                    playerManagerService.AddPlayer(id, isHost: false, isSelf: false, Session.NameOf(id));
+                }
+
+                // Guests who are back already tell us their character when they see this.
+                SendRoster();
+            }
+            else
+            {
+                AddHostAndSelf();
+            }
+        }
+
+        private void AddHostAndSelf()
+        {
             playerManagerService.AddPlayer(SessionTransport.HostId, isHost: true, isSelf: false, Session.NameOf(SessionTransport.HostId));
             playerManagerService.AddPlayer(Session.LocalId, isHost: false, isSelf: true);
 
             // The host settles duplicate names.
             playerManagerService.GetLocalPlayer().Name = Session.LocalName;
+        }
+
+        private void OnWelcomed(byte[] payload)
+        {
+            var welcome = MemoryPackSerializer.Deserialize<SessionWelcome>(payload);
+            playerManagerService.SetSeed(welcome.Seed);
+            AddHostAndSelf();
             Plugin.Instance.Mode.EnabledSharedExperience = welcome.SharedExperience;
         }
 
@@ -111,14 +139,21 @@ namespace TeamBonk.Services
         {
             playerManagerService.AddPlayer(id, isHost: false, isSelf: false, name);
             SendRoster();
+            Introduce(id);
+            Plugin.StartNotification(("TeamBonk", "PlayerJoined"), ("TeamBonk", "PlayerJoined_Description"), [name]);
+        }
 
-            // Characters chosen before this player came.
-            foreach (var other in playerManagerService.GetAllPlayers().Where(p => p.ConnectionId != id))
+        /// <summary>Host: a player came into the lobby and has yet to hear of the others' characters and readiness.</summary>
+        internal event Action Introduced;
+
+        private void Introduce(uint id)
+        {
+            foreach (var other in playerManagerService.GetAllPlayers().Where(p => p.ConnectionId != id && (p.IsHost || selectedCharacter.Contains(p.ConnectionId))))
             {
                 SendToClient(id, new SelectedCharacter { ConnectionId = other.ConnectionId, Character = other.Character, Skin = other.Skin });
             }
 
-            Plugin.StartNotification(("TeamBonk", "PlayerJoined"), ("TeamBonk", "PlayerJoined_Description"), [name]);
+            Introduced?.Invoke();
         }
 
         private void OnPeerLeft(uint id, string reason)
@@ -221,13 +256,18 @@ namespace TeamBonk.Services
                 return;
             }
 
-            selectedCharacter.Add(selected.ConnectionId);
+            var isNew = selectedCharacter.Add(selected.ConnectionId);
             player.Character = selected.Character;
             player.Skin = selected.Skin;
             player.Unlocks = selected.Unlocks;
             playerManagerService.UpdatePlayer(player);
 
             SendToAllClientsExcept(selected.ConnectionId, selected);
+
+            if (isNew && !Session.Locked)
+            {
+                Introduce(selected.ConnectionId);
+            }
         }
 
         // ---------------------------------------------------------------- INetTransport

@@ -32,6 +32,38 @@ namespace TeamBonk.Scripts.Interactables
         /// <summary>The ghost can fall out of the world or be cleared away without dying.</summary>
         private const float GhostMissingSeconds = 5f;
 
+        /// <summary>
+        /// The ghost fades on its own in this time. Beating it is faster, but a weak or busy team must not leave somebody watching
+        /// for minutes: early in a run the fight alone took a single teammate 85 seconds.
+        /// </summary>
+        private const float FadeSeconds = 30f;
+
+        private float nextFadeStep;
+
+        /// <summary>At most this long until the owner is back; 0 before the ghost is there.</summary>
+        internal int SecondsLeft => spawned == null || spawned.maxHp <= 0f ? 0 : Mathf.CeilToInt(FadeSeconds * spawned.hp / spawned.maxHp);
+
+        /// <summary>Host. Health reaches the others with the usual enemy updates.</summary>
+        private void Fade()
+        {
+            if (Time.time < nextFadeStep || synchronizationService.IsServerMode() != true)
+            {
+                return;
+            }
+
+            nextFadeStep = Time.time + 1f;
+            var left = spawned.hp - (spawned.maxHp / FadeSeconds);
+            if (left <= 0f)
+            {
+                spawned.EnemyDied(new DamageContainer(0f, "Revive"));
+                return;
+            }
+
+            spawned.hp = left;
+            spawned.controlHp = left;
+            Enemy.A_HealthChange?.Invoke(spawned);
+        }
+
         /// <summary>The coffins on this map, by the player they belong to.</summary>
         private static readonly System.Collections.Generic.Dictionary<uint, InteractableReviver> byOwner = new();
 
@@ -132,6 +164,11 @@ namespace TeamBonk.Scripts.Interactables
             if (!hasInteracted || finished || ghostIsOut)
             {
                 usedAt = Time.time;
+                if (hasInteracted && !finished)
+                {
+                    Fade();
+                }
+
                 return;
             }
 

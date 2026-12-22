@@ -58,6 +58,9 @@ param(
     # Bots teleport to every kind of interactable and use it.
     [switch] $SeekEverything,
     [int] $TestSpawnEnemies = 0,
+    # Vulnerable copies only: down to 1 health every so many seconds.
+    [int] $FrailSeconds = 0,
+    [int] $Tier = 0,
     [switch] $NoBuild,
     [switch] $KeepConfigs
 )
@@ -156,6 +159,7 @@ foreach ($copy in Get-Copies) {
     $cfg = Join-Path $copy.Path "BepInEx\config\TeamBonk.cfg"
     Set-CfgValue $cfg "Bot" "BotMode" "true"
     Set-CfgValue $cfg "Bot" "BotInvincible" $(if (($ClientVulnerable -and $copy.Name -like "client*") -or ($HostVulnerable -and $copy.Name -notlike "client*")) { "false" } else { "true" })
+    Set-CfgValue $cfg "Testing" "TestFrailSeconds" $(if (($ClientVulnerable -and $copy.Name -like "client*") -or ($HostVulnerable -and $copy.Name -notlike "client*")) { [string]$FrailSeconds } else { "0" })
     Set-CfgValue $cfg "Bot" "AutoHost" $copy.AutoHost
     Set-CfgValue $cfg "Bot" "AutoHostPlayers" ([string]@(Get-Copies).Count)
     Set-CfgValue $cfg "Testing" "TestSeekBurgers" $(if ($SeekBurgers) { "true" } else { "false" })
@@ -166,6 +170,7 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Testing" "TestShareShrines" $(if ($ShareShrines) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestShowLobbyOptions" $(if ($ShowLobbyOptions -and $copy.AutoHost -eq "true") { "true" } else { "false" })
     Set-CfgValue $cfg "Gameplay" "SharedExperience" $(if ($OwnXp) { "false" } else { "true" })
+    Set-CfgValue $cfg "Testing" "TestMapTier" ([string]$Tier)
     Set-CfgValue $cfg "Testing" "TestSeekEverything" $(if ($SeekEverything) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestSeekShadyGuy" $(if ($SeekShadyGuy) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestOpenPauseMenu" $(if ($OpenPauseMenu -and $copy.AutoHost -ne "true") { "true" } else { "false" })

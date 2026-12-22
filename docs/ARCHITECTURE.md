@@ -33,6 +33,19 @@ The host overwrites the sender id in every message a client sends (`IFromPlayer`
 
 A different mod version is refused with a message that says so.
 
+## From the menu to a run and back
+
+`LobbyPanel` (built with `MenuKit` out of clones of the game's own windows) is a hub. Choosing a character or a map opens the
+game's own screen; `MainMenuPatches` lead its CONFIRM and its X back to the lobby. The host's CONFIRM on the map screen locks the
+session and sends `RunStarted` with the map and its seed.
+
+A stage starts only when every player reports it loaded (`ReadinessService`). A guest repeats its report until the host answers,
+and somebody who leaves is no longer waited for.
+
+When the run is over for the whole team, opening the menu resets the game state but keeps the connections
+(`NetworkHandler.ResetNetworking(keepLobby: true)`). The host sends the roster again, and each guest that is back answers with
+its character.
+
 ## Shared progress, separate builds
 
 - XP and gold are shared, so everyone levels up at the same moment. The game pauses for all, each player chooses from their own

@@ -139,6 +139,21 @@ public class TransportTests
         Assert.Equal("That run has already started.", RefusalOf(host, a));
     }
 
+    [Fact]
+    public void After_a_run_the_same_session_is_a_lobby_again()
+    {
+        using var host = Host();
+        using var a = JoinDirect(host.Net.Port, "A", host);
+        host.Net.Locked = true;
+        Assert.Equal("That run has already started.", RefusalOf(host, a));
+
+        host.Net.Locked = false;
+        using var b = JoinDirect(host.Net.Port, "B", host, a);
+        host.Say(a.Net.LocalId, 7);
+        Wait.For("the first guest to be still connected", () => a.Got.Count == 1, 4_000, host, a, b);
+        Assert.Equal(2, host.Net.PeerIds.Count());
+    }
+
     private static string RefusalOf(Peer host, Peer other)
     {
         using var late = new Peer();

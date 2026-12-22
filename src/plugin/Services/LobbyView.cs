@@ -38,6 +38,9 @@ namespace TeamBonk.Services
 
         void ResetReadyState();
 
+        /// <summary>Guest: goes up when the host opens or changes the lobby, and wants our character again.</summary>
+        int RosterVersion { get; }
+
         /// <summary>What to give to friends: a code with its server, or an address. Empty for guests.</summary>
         string Invite { get; }
 
@@ -72,8 +75,7 @@ namespace TeamBonk.Services
             EventManager.SubscribeLobbyReadyStateEvents(OnLobbyReadyState);
             EventManager.SubscribeLobbyRosterEvents(OnLobbyRoster);
 
-            // After the roster, which the transport sends first.
-            netTransport.Session.PeerJoined += (_, _) => BroadcastReadyState();
+            netTransport.Introduced += BroadcastReadyState;
         }
 
         private void OnLobbyReadyChanged(Common.Messages.GameNetworkMessages.LobbyReadyChanged changed) =>
@@ -85,6 +87,7 @@ namespace TeamBonk.Services
         /// <summary>Client: who is here, from the host. Leavers arrive as <c>PlayerDisconnected</c>.</summary>
         private void OnLobbyRoster(Common.Messages.GameNetworkMessages.LobbyRoster roster)
         {
+            RosterVersion++;
             foreach (var entry in roster.Entries)
             {
                 var isHost = entry.ConnectionId == Common.Net.SessionTransport.HostId;
@@ -94,6 +97,8 @@ namespace TeamBonk.Services
                 }
             }
         }
+
+        public int RosterVersion { get; private set; }
 
         public bool IsInLobby => netTransport.HasAllPeersConnected();
 

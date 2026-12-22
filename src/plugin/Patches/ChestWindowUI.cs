@@ -38,7 +38,6 @@ namespace TeamBonk.Patches
     {
         private static readonly Services.ISynchronizationService synchronizationService = Plugin.Services.GetService<Services.ISynchronizationService>();
         private static readonly Services.IEncounterService encounterService = Plugin.Services.GetService<Services.IEncounterService>();
-        private static MyButton openButton;
 
         // SE-12 diagnostic; null = not sampled yet.
         private static bool? itemCallbacksWereSet;
@@ -89,7 +88,7 @@ namespace TeamBonk.Patches
                 "chests only offering banish after the first one.");
         }
 
-        /// <summary>Auto-opens and hides the open button (restored in OnClose_Postfix), unless everyone is choosing together.</summary>
+        /// <summary>Opens itself, unless everyone is choosing together.</summary>
         [HarmonyPostfix]
         [HarmonyPatch(nameof(ChestWindowUi.Open))]
         public static void Open_Postfix(ChestWindowUi __instance)
@@ -104,14 +103,14 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            if (openButton == null && __instance.b_open != null)
-            {
-                openButton = __instance.b_open;
-            }
-
             __instance.OpenButton();
-            __instance.b_open = null;
         }
+
+        /// <summary>The game shows the open button a moment after the window; by then this chest is open already.</summary>
+        [HarmonyPrefix]
+        [HarmonyPatch(nameof(ChestWindowUi.ShowOpenButton))]
+        public static bool ShowOpenButton_Prefix() =>
+            !synchronizationService.HasNetplaySessionStarted() || encounterService.IsSharedRound;
 
         /// <summary>5 s of invulnerability after opening a chest, when not in shared experience.</summary>
         [HarmonyPostfix]
@@ -148,19 +147,12 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            // FIX #93: restore b_open before the early return below. Unity's == also rejects a destroyed button.
-            if (openButton != null)
-            {
-                __instance.b_open = openButton;
-            }
-
             Protection.WindowClosed(0.3f);
         }
 
-        /// <summary>Clears session statics; a kept <c>openButton</c> would be destroyed next session (#93).</summary>
+        /// <summary>Clears session statics.</summary>
         internal static void Reset()
         {
-            openButton = null;
             itemCallbacksWereSet = null;
             reportedStrandedItemCallbacks = false;
         }

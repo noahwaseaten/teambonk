@@ -72,9 +72,6 @@ namespace TeamBonk.Configuration
         /// <summary>Delay between readiness re-reports, seconds. Needed even on clean links.</summary>
         internal const float READY_RETRY_SECONDS = 2f;
 
-        /// <summary>Readiness re-report attempts. Lowering this turns hiccups into hangs.</summary>
-        internal const int READY_RETRY_ATTEMPTS = 15;
-
         #endregion
 
         #region Spawn fairness (OB-11)

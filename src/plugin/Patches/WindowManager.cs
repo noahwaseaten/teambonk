@@ -35,10 +35,11 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            if (newWindow.name == "Menu")
+            if (newWindow.name == "Menu" && !Scripts.Modal.LobbyPanel.Reopening)
             {
+                var keepLobby = synchronizationService.HasRunEnded() && udpClientService.HasAllPeersConnected();
                 EnemyPatch.EnemiesDistanceThrottler.ClearAll();
-                Plugin.Instance.NetworkHandler.ResetNetworking();
+                Plugin.Instance.NetworkHandler.ResetNetworking(keepLobby);
                 Plugin.Instance.NetPlayersDisplayer.ResetCards();
                 Plugin.Instance.HideModal();
                 Plugin.Instance.ResetWorldSize();
@@ -56,6 +57,14 @@ namespace TeamBonk.Patches
                 if (SpawnPlayerPortalPatches.WaitForLobbyCoroutine != null)
                 {
                     CoroutineRunner.Instance.Stop(SpawnPlayerPortalPatches.WaitForLobbyCoroutine);
+
+                    // Left set, the next session would never report that it has loaded.
+                    SpawnPlayerPortalPatches.WaitForLobbyCoroutine = null;
+                }
+
+                if (keepLobby)
+                {
+                    Scripts.Modal.LobbyPanel.Reopen();
                 }
             }
         }

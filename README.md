@@ -8,7 +8,7 @@ enemies, bosses, chests and shrines. Everyone builds their own character.
 - **Pooled unlocks.** What any of you has unlocked can turn up for all of you during the run. Nobody's save is changed.
 - **Nobody holds you up.** If someone takes too long to choose, the game picks for them. Shops pause nobody.
 - **You see everything.** Teammates' models, weapons, auras, beams, projectiles and effects show on every screen.
-- **Revive each other** at the coffin.
+- **Revive each other.** Open a teammate's coffin and beat their ghost.
 
 ## Install
 
@@ -30,16 +30,23 @@ Everyone needs the same version of TeamBonk. Remove MegabonkTogether and OmniBon
 
 ## Play
 
-Choose **TeamBonk** in the main menu.
+Choose **Multiplayer** in the main menu, right under Play.
 
 | You want to | Host | Everyone else |
 |---|---|---|
-| Play on one network | **Host Game** | The game appears in the list: choose **Join** |
-| Play by IP address | **Host Game**, then **Copy Invite**. Forward UDP port 27015 on your router | **Join by Code or IP**, paste |
-| Play with a room code | Set a server under **Server** ([run your own](docs/SERVER.md)), **Host Game**, **Copy Invite** | **Join by Code or IP**, paste |
+| Play on one network | **Host Game** | The game appears under "Games on your network": choose it |
+| Play by IP address | **Host Game**, then **Copy**. Forward UDP port 27015 on your router | **Join Game**, **Paste**, **Join** |
+| Play with a room code | Set a server under "Online server" ([run your own](docs/SERVER.md)), **Host Game**, **Copy** | **Join Game**, **Paste**, **Join** |
 
-There is no public server: room codes need one that you or a friend runs. Everybody presses **Ready**, the host presses
-**Start**, and each player picks a character.
+There is no public server: room codes need one that you or a friend runs.
+
+In the lobby you see who is there and what they play. Everyone picks a **Character** and presses **Ready**; then the host picks
+the map, and its **Confirm** starts the run. After a defeat or a victory you all return to the same lobby for the next run.
+Leaving a run through the pause menu leaves the session.
+
+**When you go down** you watch your teammates (left and right switch between them) until one of them opens your coffin. That
+lets out your ghost. You are back as soon as it is beaten, or after 30 seconds at the latest, since it fades by itself.
+Rewards you missed are waiting for you. When everybody is down, the run is over.
 
 If your connection drops, the game keeps your place and reconnects by itself. If the **host** leaves, the run ends for everyone.
 
@@ -53,6 +60,7 @@ The host's lobby has an **Options** page; only the host's choices count. The res
 | `Gameplay/ChoiceSeconds` | 30 | How long a choice may take (10 to 120) |
 | `Gameplay/ShareUnlocks` | on | Pool everyone's unlocks for the run |
 | `Lobby/SkipChestAnimation` | on | Chests give their item without a window |
+| `Gameplay/AllowSavesDuringNetplay` | off | "Save progress": quests, silver and statistics earned together are saved. Off: your save stays as it was |
 | `Network/ServerAddress` | empty | Server for room codes |
 | `Network/RelayOnly` | off | As a guest, never show the host your IP address |
 

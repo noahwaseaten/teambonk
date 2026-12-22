@@ -59,6 +59,7 @@ namespace TeamBonk.Scripts.Modal
         private int preparedFrames;
         private bool prepared;
         private bool wasInLobby;
+        private int seenRoster;
         private float nextRefresh;
 
         private string notice = "";
@@ -74,6 +75,27 @@ namespace TeamBonk.Scripts.Modal
             }
 
             return Current;
+        }
+
+        /// <summary>The run is over and the lobby is about to open again.</summary>
+        internal static bool Reopening { get; private set; }
+
+        internal static void Reopen()
+        {
+            Reopening = true;
+            CoroutineRunner.Instance.Run(OpenWhenMenuIsReady());
+        }
+
+        private static System.Collections.IEnumerator OpenWhenMenuIsReady()
+        {
+            // The menu's own first frames: its buttons, camera and character stage.
+            for (var frames = 0; frames < 10; frames++)
+            {
+                yield return null;
+            }
+
+            Reopening = false;
+            Open(Plugin.Instance.GetMainMenu());
         }
 
         public void Awake()
@@ -860,9 +882,10 @@ namespace TeamBonk.Scripts.Modal
             nextRefresh = Time.unscaledTime + RefreshIntervalSeconds;
 
             var inLobby = lobby.IsInLobby;
-            if (inLobby && !wasInLobby)
+            if (inLobby && (!wasInLobby || seenRoster != lobby.RosterVersion))
             {
-                showingOptions = false;
+                seenRoster = lobby.RosterVersion;
+                showingOptions &= wasInLobby;
                 if (prepared)
                 {
                     synchronization.OnSelectedCharacter();

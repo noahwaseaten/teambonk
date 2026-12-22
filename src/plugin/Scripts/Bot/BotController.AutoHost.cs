@@ -5,6 +5,8 @@ using Assets.Scripts._Data.MapsAndStages;
 using Assets.Scripts.Actors.Player;
 using Assets.Scripts.Inventory__Items__Pickups.Interactables;
 using TeamBonk.Configuration;
+using TeamBonk.Services;
+using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
 namespace TeamBonk.Scripts.Bot
@@ -30,8 +32,9 @@ namespace TeamBonk.Scripts.Bot
         private float wanderPointTime;
         private float stageStartTime = -1f;
         private int stagesAdvanced;
-        private InteractablePortal leavingThrough;
-        private bool pressedPortal;
+        private BaseInteractable leavingThrough;
+        private float nextPortalPress;
+        private bool summonedBoss;
         private bool loggedNoPortal;
         private bool mapChosen;
         private int mapSelectTries;
@@ -44,17 +47,24 @@ namespace TeamBonk.Scripts.Bot
             stageStartTime = -1f;
             stagesAdvanced = 0;
             leavingThrough = null;
-            pressedPortal = false;
+            nextPortalPress = 0f;
+            summonedBoss = false;
             loggedNoPortal = false;
         }
 
         /// <summary>Between stages: the next stage's clock starts when the host has a player again.</summary>
         private void OnStageGone()
         {
+            if (stageStartTime >= 0f)
+            {
+                stagesAdvanced++;
+            }
+
             wanderPoint = null;
             stageStartTime = -1f;
             leavingThrough = null;
-            pressedPortal = false;
+            nextPortalPress = 0f;
+            summonedBoss = false;
             loggedNoPortal = false;
         }
 
@@ -151,6 +161,11 @@ namespace TeamBonk.Scripts.Bot
                 if (confirm != null && confirm.button != null && now >= nextMapConfirmTime)
                 {
                     nextMapConfirmTime = now + 2f;
+                    if (ModConfig.TestMapTier.Value > 0)
+                    {
+                        mapSelection.runConfig.mapTierIndex = ModConfig.TestMapTier.Value - 1;
+                    }
+
                     confirm.button.onClick.Invoke();
                     Plugin.Log.LogInfo("[bot] confirmed the map.");
                 }
@@ -323,11 +338,44 @@ namespace TeamBonk.Scripts.Bot
             return best;
         }
 
+        private float nextBossHelp;
+
+        /// <summary>Test tiers only: young bots cannot beat a tier 3 boss, so it is weakened every 20 seconds. They still have to kill it.</summary>
+        private void HelpAgainstBoss()
+        {
+            if (ModConfig.TestMapTier.Value == 0 || Time.time < nextBossHelp)
+            {
+                return;
+            }
+
+            nextBossHelp = Time.time + 20f;
+            foreach (var (_, enemy) in Plugin.Services.GetRequiredService<IEnemyManagerService>().GetAllRegisteredEnemies())
+            {
+                if (enemy != null && (enemy.IsStageBoss() || enemy.IsFinalBoss()) && !enemy.IsDead())
+                {
+                    enemy.hp = Mathf.Max(1f, enemy.hp * 0.1f);
+                    enemy.controlHp = enemy.hp;
+                }
+            }
+        }
+
         /// <summary>The press goes through <see cref="BotInput"/>, so the normal interact path syncs the stage change.</summary>
         private bool TickLeaveStage(MyPlayer me)
         {
+            HelpAgainstBoss();
             if (leavingThrough == null)
             {
+                // The way to the final boss, and the way out after it.
+                BaseInteractable final = Object.FindObjectOfType<InteractablePortalFinal>();
+                final = final != null ? final : Object.FindObjectOfType<InteractableBossSpawnerFinal>();
+                if (final != null && final.CanInteract())
+                {
+                    nextPortalPress = 0f;
+                    leavingThrough = final;
+                    Plugin.Log.LogInfo($"[bot] heading for {final.gameObject.name}.");
+                    return true;
+                }
+
                 // Not every stage's spawner is registered with the spawned-object service on the host.
                 var spawner = spawnedObjectManagerService.GetSpecific<InteractableBossSpawner>()
                     ?? Object.FindObjectOfType<InteractableBossSpawner>();
@@ -344,7 +392,23 @@ namespace TeamBonk.Scripts.Bot
 
                 if (!spawner.portal.activeSelf)
                 {
-                    spawner.portal.SetActive(true);
+                    // As a player would: summon the boss, then fight around the altar until the portal opens.
+                    if (!summonedBoss && IsCurrentInteractable(spawner))
+                    {
+                        BotInput.PressInteract(spawner.GetInstanceID());
+                        BotInput.Move = Vector2.zero;
+                        summonedBoss = true;
+                        Plugin.Log.LogInfo("[bot] summoned the boss.");
+                        return true;
+                    }
+
+                    if (!summonedBoss)
+                    {
+                        SteerTo(me, spawner.transform.position, spawner.transform.position);
+                        return true;
+                    }
+
+                    return false;
                 }
 
                 leavingThrough = spawner.portal.GetComponent<InteractablePortal>();
@@ -353,18 +417,17 @@ namespace TeamBonk.Scripts.Bot
                     return false;
                 }
 
-                pressedPortal = false;
+                nextPortalPress = 0f;
                 DropTarget();
-                Plugin.Log.LogInfo($"[bot] stage time up after {ModConfig.AutoHostStageMinutes.Value:0.#} min; heading to the portal.");
+                Plugin.Log.LogInfo($"[bot] the portal is open after {(Time.time - stageStartTime) / 60f:0.#} min; heading there.");
             }
 
-            if (!pressedPortal && IsCurrentInteractable(leavingThrough))
+            if (Time.time >= nextPortalPress && IsCurrentInteractable(leavingThrough))
             {
                 BotInput.PressInteract(leavingThrough.GetInstanceID());
                 BotInput.Move = Vector2.zero;
-                pressedPortal = true;
-                stagesAdvanced++;
-                Plugin.Log.LogInfo($"[bot] entering the portal (stage change {stagesAdvanced}).");
+                nextPortalPress = Time.time + 5f;
+                Plugin.Log.LogInfo("[bot] entering the portal.");
                 return true;
             }
 

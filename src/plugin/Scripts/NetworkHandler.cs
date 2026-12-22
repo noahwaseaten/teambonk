@@ -193,9 +193,10 @@ namespace TeamBonk.Scripts
             }
         }
 
-        public void ResetNetworking()
+        /// <param name="keepLobby">The run is over but the players stay connected, for another one.</param>
+        public void ResetNetworking(bool keepLobby = false)
         {
-            Plugin.Instance.Mode = new();
+            isGameStarted = false;
             Plugin.Services.GetService<IItemProjectileVisualService>()?.Reset();
             Patches.Projectiles.RocketPatches.Reset();
             Patches.Projectiles.ProjectileBasePatches.ResetReceived();
@@ -205,7 +206,6 @@ namespace TeamBonk.Scripts
             Helpers.ItemVisualSync.Reset();
             Helpers.ReplayedHitDiagnostics.Reset();
             Patches.Items.EventListenerOwnership.ResetKillers();
-            isHost = false;
 
             // FIX P0-5: ~40 patches (SaveManager included) gate on this; left set, singleplayer takes netplay paths.
             hasSession = false;
@@ -239,7 +239,12 @@ namespace TeamBonk.Scripts
             Services.BandwidthDiagnostics.Reset();
             Services.EncounterPauseDiagnostics.Reset();
 
-            transport.Reset();
+            if (!keepLobby)
+            {
+                Plugin.Instance.Mode = new();
+                isHost = false;
+                transport.Reset();
+            }
 
             try
             {
@@ -268,6 +273,12 @@ namespace TeamBonk.Scripts
             }
 
             playerManagerService?.Reset();
+
+            if (keepLobby)
+            {
+                transport.ReopenLobby();
+                BeginSession(isHost);
+            }
         }
     }
 }

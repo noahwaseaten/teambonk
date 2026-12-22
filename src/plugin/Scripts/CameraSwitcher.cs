@@ -58,7 +58,7 @@ namespace TeamBonk.Scripts
             var parent = UiManager.Instance.encounterWindows.transform;
 
             deathMessageUI = new GameObject("DeathMessage");
-            AddRect(deathMessageUI, parent, new Vector2(0.5f, 1f), new Vector2(0, -170), new Vector2(1000, 130));
+            AddRect(deathMessageUI, parent, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(1000, 130));
             deathMessageText = AddLabel(deathMessageUI.transform, 0f, 60f, 46f, new Color(1f, 0.3f, 0.25f));
             deathMessageText.text = "You are down!";
             deathDetailText = AddLabel(deathMessageUI.transform, -60f, 40f, 24f, Color.white);
@@ -124,7 +124,7 @@ namespace TeamBonk.Scripts
             var me = playerManager.GetLocalPlayer();
             var coffin = me == null ? null : InteractableReviver.Of(me.ConnectionId);
             var how = coffin != null && coffin.IsFightRunning
-                ? "Your ghost is out! You are back when your team beats it"
+                ? $"Your ghost is out! You are back when your team beats it{(coffin.SecondsLeft > 0 ? $", or in {coffin.SecondsLeft} s" : "")}"
                 : "A teammate can bring you back at your coffin";
 
             var waiting = UiManager.Instance.encounterWindows.rewardQueue?.Count ?? 0;
@@ -229,7 +229,6 @@ namespace TeamBonk.Scripts
         public void ResetToLocalPlayer()
         {
             RestoreOriginalCamera();
-            RestoreMinimap();
 
             var playerCam = GameManager.Instance?.playerCamera;
             if (playerCam != null)
@@ -387,6 +386,11 @@ namespace TeamBonk.Scripts
         {
             if (!isFollowingTarget || targetTransform == null)
             {
+                if (minimap != null && GameManager.Instance?.player != null)
+                {
+                    CentreMinimap(GameManager.Instance.player.transform.position);
+                }
+
                 return;
             }
 
@@ -427,30 +431,28 @@ namespace TeamBonk.Scripts
             CentreMinimap(targetTransform.position);
         }
 
-        private Vector3? minimapHome;
+        private Camera minimap;
+        private float minimapHeight;
 
-        /// <summary>Otherwise it keeps showing the place where this player went down.</summary>
+        /// <summary>
+        /// Otherwise it keeps showing the place where this player went down. Once taken over it stays ours: after a death the game no
+        /// longer moves it along with the player.
+        /// </summary>
         private void CentreMinimap(Vector3 position)
         {
-            var minimap = GameManager.Instance.player.minimapCamera;
-            if (minimap == null)
+            var current = GameManager.Instance.player.minimapCamera;
+            if (current == null)
             {
                 return;
             }
 
-            minimapHome ??= minimap.transform.localPosition;
-            minimap.transform.position = new Vector3(position.x, minimap.transform.position.y, position.z);
-        }
-
-        private void RestoreMinimap()
-        {
-            var player = GameManager.Instance == null ? null : GameManager.Instance.player;
-            if (minimapHome.HasValue && player != null && player.minimapCamera != null)
+            if (minimap != current)
             {
-                player.minimapCamera.transform.localPosition = minimapHome.Value;
+                minimap = current;
+                minimapHeight = current.transform.position.y - GameManager.Instance.player.transform.position.y;
             }
 
-            minimapHome = null;
+            minimap.transform.position = position + new Vector3(0f, minimapHeight, 0f);
         }
 
         private void SaveOriginalCamera()

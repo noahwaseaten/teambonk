@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Utility;
+using Assets.Scripts.Utility;
 using HarmonyLib;
 using TeamBonk.Helpers;
 using TeamBonk.Services;
@@ -53,7 +53,8 @@ namespace TeamBonk.Patches
             synchronizeText.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             synchronizeText.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             synchronizeText.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            synchronizeText.rectTransform.anchoredPosition = new Vector2(0, 0);
+            synchronizeText.rectTransform.anchoredPosition = new Vector2(0, 250);
+            synchronizeText.rectTransform.sizeDelta = new Vector2(1200, 100);
             synchronizeText.alignment = TMPro.TextAlignmentOptions.Center;
             synchronizeText.text = "Waiting for other players";
             synchronizeText.fontSize = 48;
@@ -73,8 +74,6 @@ namespace TeamBonk.Patches
                     string dots = new string('.', dotCount);
                     synchronizeText.text = $"Waiting for other players {dots}";
                 }
-
-                Plugin.Log.LogInfo("Lobby not ready yet, waiting...");
 
                 yield return new WaitForSeconds(0.17f);
             }

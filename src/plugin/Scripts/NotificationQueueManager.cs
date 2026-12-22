@@ -107,7 +107,11 @@ namespace TeamBonk.Scripts
                     return false;
                 }
 
-                var achievementData = data.GetUnlockRequirement();
+                // A copy: writing into the game's own quest would rename it in the Quests menu. Some items have no quest; any will do.
+                var quest = data.GetUnlockRequirement() ?? DataManager.Instance.itemData[EItem.Key].GetUnlockRequirement();
+                var achievementData = Object.Instantiate(quest);
+                Object.Destroy(achievementData, 60f);
+                achievementData.SetUnlockable(data);
                 achievementData.localizedName = new LocalizedString() { TableReference = localizedName.tableReference, TableEntryReference = localizedName.tableEntryReference };
                 achievementData.localizedDescription = new LocalizedString()
                 {

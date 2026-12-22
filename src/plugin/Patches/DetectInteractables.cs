@@ -116,7 +116,7 @@ namespace TeamBonk.Patches
                 }
             }
 
-            var portal = __instance.currentInteractable.GetComponentInChildren<InteractablePortal>();
+            var portal = __instance.currentInteractable.GetComponent<InteractablePortal>();
             if (portal != null)
             {
                 if (Plugin.Instance.IS_MANUAL_INVINCIBLE)

@@ -2,6 +2,7 @@
 #if DEBUG
 using System.Linq;
 using TeamBonk.Helpers;
+using Assets.Scripts.Managers;
 using Assets.Scripts.Utility;
 using Assets.Scripts.Inventory__Items__Pickups.Interactables;
 using Assets.Scripts.Actors.Player;
@@ -102,6 +103,7 @@ namespace TeamBonk.Scripts.Bot
 
             BotFirstLaunch.Confirm();
             UpdateSessionState();
+            TickRunEnd();
 
             switch (State)
             {
@@ -123,6 +125,7 @@ namespace TeamBonk.Scripts.Bot
                 case BotState.Following:
                 case BotState.Detouring:
                 case BotState.Reviving:
+                    TickFrail();
                     if (!TryEnterRewarding())
                     {
                         TickInRun();
@@ -135,6 +138,61 @@ namespace TeamBonk.Scripts.Bot
             }
 
             LogStatus();
+        }
+
+        private float nextEndPress;
+
+        /// <summary>Clicks through the game's own end screens, back to the menu.</summary>
+        private void TickRunEnd()
+        {
+            if (!synchronizationService.HasRunEnded() || Time.unscaledTime < nextEndPress)
+            {
+                return;
+            }
+
+            nextEndPress = Time.unscaledTime + 4f;
+            var selected = ButtonManager.selectedButton2;
+            MyButton press = selected != null && selected.gameObject.activeInHierarchy ? selected : null;
+            var window = WindowManager.activeWindow;
+            if (window != null)
+            {
+                foreach (var button in window.allButtons)
+                {
+                    if (button != null && button.gameObject.activeInHierarchy
+                        && (press == null || button.gameObject.name.Contains("Menu") || button.gameObject.name.Contains("Confirm")))
+                    {
+                        press = button;
+                    }
+                }
+            }
+
+            Plugin.Log.LogInfo($"[bot] end screen {window?.name ?? "(no window)"}: pressing {press?.gameObject.name ?? "nothing"}.");
+            if (press != null && press.button != null)
+            {
+                press.button.onClick.Invoke();
+            }
+        }
+
+        private float nextFrailTime = -1f;
+
+        /// <summary>Test setting: the next hit of an enemy goes through the game's own death.</summary>
+        private void TickFrail()
+        {
+            var health = GameManager.Instance?.player?.inventory?.playerHealth;
+            if (ModConfig.TestFrailSeconds.Value <= 0f || health == null || health.hp <= 0 || nextFrailTime < 0f
+                || !synchronizationService.HasNetplaySessionStarted())
+            {
+                nextFrailTime = Time.time + (ModConfig.TestFrailSeconds.Value * (IsAutoHost ? 2.4f : 1f));
+                return;
+            }
+
+            if (Time.time >= nextFrailTime)
+            {
+                nextFrailTime = Time.time + (ModConfig.TestFrailSeconds.Value * (IsAutoHost ? 2.4f : 1f));
+                health.shield = 0f;
+                health.hp = 1;
+                Plugin.Log.LogInfo("[bot] down to 1 health.");
+            }
         }
 
         /// <summary>On the main menu, joins the room the host's copy wrote to the room-code file.</summary>
@@ -242,6 +300,13 @@ namespace TeamBonk.Scripts.Bot
             else if (State == BotState.Joining)
             {
                 CheckJoinTimeout();
+            }
+
+            if (State > BotState.InLobby && Modal.LobbyPanel.Current != null)
+            {
+                Plugin.Log.LogInfo("[bot] back in the lobby after the run.");
+                ResetRun();
+                State = BotState.InLobby;
             }
 
             if (State == BotState.InLobby && started)

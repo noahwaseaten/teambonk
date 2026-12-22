@@ -38,6 +38,8 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<string> TestCharacter { get; private set; }
         public static ConfigEntry<bool> TestSeekBurgers { get; private set; }
         public static ConfigEntry<int> TestSpawnEnemies { get; private set; }
+        public static ConfigEntry<float> TestFrailSeconds { get; private set; }
+        public static ConfigEntry<int> TestMapTier { get; private set; }
         public static ConfigEntry<bool> TestOpenPauseMenu { get; private set; }
         public static ConfigEntry<bool> TestSeekShadyGuy { get; private set; }
         public static ConfigEntry<bool> TestSeekEverything { get; private set; }
@@ -186,6 +188,19 @@ namespace TeamBonk.Configuration
                 false,
                 "Developer tool, leave off for normal play. The auto-host opens the lobby's Netplay Options view for a " +
                 "few seconds before starting, so its layout can be checked and screenshotted."
+            );
+            TestMapTier = config.Bind(
+                "Testing",
+                "TestMapTier",
+                0,
+                "Developer tool, leave 0 for normal play. The auto-host starts this tier of the map (1 to 3). Higher tiers have more stages."
+            );
+            TestFrailSeconds = config.Bind(
+                "Testing",
+                "TestFrailSeconds",
+                0f,
+                "Developer tool, leave 0 for normal play. Every so many seconds the bot is left with 1 health and no shield, so that " +
+                "the next hit kills it."
             );
             TestSpawnEnemies = config.Bind(
                 "Testing",

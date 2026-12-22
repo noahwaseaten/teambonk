@@ -74,6 +74,9 @@ namespace TeamBonk.Services
         public void StartGame();
 
         public bool HasNetplaySessionStarted();
+
+        /// <summary>The whole team lost or won, as opposed to somebody leaving a run that goes on.</summary>
+        public bool HasRunEnded();
         public bool HasNetplaySessionInitialized();
 
         /// <summary>OB-9. Host only. Replicates an enemy's HP after a post-spawn rescale.</summary>
@@ -202,7 +205,6 @@ namespace TeamBonk.Services
         private const float ReadyRetrySeconds = Tunables.READY_RETRY_SECONDS;
 
         /// <summary>~30 s of re-reporting, then it gives up and says who.</summary>
-        private const int ReadyRetryAttempts = Tunables.READY_RETRY_ATTEMPTS;
         private const int MAX_ENEMY_SPAWNS_PER_FRAME = Tunables.MAX_ENEMY_SPAWNS_PER_FRAME;
         private readonly ConcurrentDictionary<uint, ICollection<uint>> shrineChargingPlayers = new();
 
@@ -1029,7 +1031,7 @@ namespace TeamBonk.Services
 
             acknowledgedRoundId = 0;
 
-            for (var attempt = 1; attempt <= ReadyRetryAttempts; attempt++)
+            for (var attempt = 1; ; attempt++)
             {
                 if (generation != readyGeneration || currentState != State.Ready)
                 {
@@ -1065,12 +1067,12 @@ namespace TeamBonk.Services
                     {
                         logger.LogInfo(
                             $"[readiness] Re-reporting for round {readinessService.RoundId} " +
-                            $"(attempt {attempt}/{ReadyRetryAttempts}).");
+                            $"(attempt {attempt}).");
                     }
                 }
                 else if (attempt > 1)
                 {
-                    logger.LogInfo($"[readiness] Still waiting for the host to name a round (attempt {attempt}/{ReadyRetryAttempts}).");
+                    logger.LogInfo($"[readiness] Still waiting for the host to name a round (attempt {attempt}).");
                 }
 
                 // WaitForSeconds stalls at timeScale 0; WaitForSecondsRealtime under IL2CPP is unverified.
@@ -1105,12 +1107,6 @@ namespace TeamBonk.Services
                     }
                 }
             }
-
-            logger.LogWarning(
-                $"[readiness] Peer {connectionId} gave up after {ReadyRetryAttempts} attempts over " +
-                $"~{ReadyRetryAttempts * ReadyRetrySeconds:F0}s. Stamp held: {readinessService.HasStamp} " +
-                $"(session {readinessService.SessionId}, round {readinessService.RoundId}). The host " +
-                "has not acknowledged this peer as ready and the run will not start without it.");
         }
 
         private IEnumerator NewObjectToSpawnRoutine() //TODO: add a auto cancel after X seconds
@@ -1206,6 +1202,8 @@ namespace TeamBonk.Services
         {
             return currentState == State.Started;
         }
+
+        public bool HasRunEnded() => currentState is State.GameOver or State.Endgame;
 
         public bool HasNetplaySessionInitialized()
         {
@@ -2348,9 +2346,6 @@ namespace TeamBonk.Services
             }
             hasHandledBossDefeatedThisStage = true;
 
-            var cam = GameManager.Instance.player.minimapCamera.GetComponent<MinimapCamera>();
-            cam.arrowDict.Clear(); //Prevent sometimes double add for portal arrow
-
             // OB-46: CanSpawnPortal (VA 0x1804C5540); the tier's last stage raises A_BossDefeated(false).
             var bossSpawner = spawnedObjectManagerService.GetSpecific<InteractableBossSpawner>();
             var canSpawnPortal = bossSpawner == null || bossSpawner.CanSpawnPortal();
@@ -3020,7 +3015,8 @@ namespace TeamBonk.Services
                 }
             }
 
-            var isPortal = instance.GetComponentInChildren<InteractablePortal>() != null;
+            // Not "in children": the portal is a child of the boss altar, and using the altar once the portal is open is not leaving.
+            var isPortal = instance.GetComponent<InteractablePortal>() != null;
             var isFinalPortal = instance.GetComponentInChildren<InteractablePortalFinal>() != null;
             var isCryptKey = instance.GetComponentInChildren<InteractableCageKey>() != null && instance.name.Contains("CryptKeyPickup");
 
@@ -4584,6 +4580,12 @@ namespace TeamBonk.Services
 
         private void NotifyAbout(string what, uint playerId, EItem item)
         {
+            // Asking a dead player for help would be a taunt.
+            if (what == "PlayerDown" && Patches.PlayerHealthPatches.IsLocalPlayerDown)
+            {
+                return;
+            }
+
             var player = playerManagerService.GetPlayer(playerId);
             if (player != null)
             {
@@ -4643,20 +4645,25 @@ namespace TeamBonk.Services
 
         }
 
-        /// <summary>OB-53. Moves a death point that is under a surface up to that surface.</summary>
+        /// <summary>OB-53. Puts a coffin where a teammate can walk to it: on the ground under the death point, or just above it.</summary>
         private Vector3 SnapCoffinToSurface(Vector3 position, uint ownerConnectionId)
         {
-            // 1. Standing on something: a normal death, even under a tree canopy. Leave it.
-            if (Physics.Raycast(position + Vector3.up, Vector3.down, 6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            // Terrain and objects only. With every layer, a boss overhead counted as ground and the coffin hung in the air.
+            int ground = GameManager.Instance.whatIsGroundAndObjects;
+
+            // 1. Ground below: stay when standing on it, come down when it is a death in mid-air.
+            const float standing = 2.5f;
+            const float maxDrop = 60f;
+            if (Physics.Raycast(position + Vector3.up, Vector3.down, out var below, maxDrop, ground, QueryTriggerInteraction.Ignore))
             {
-                return position;
+                return below.distance <= standing + 1f ? position : below.point + Vector3.up * 0.2f;
             }
 
             // 2. Just below a surface: lift a little only; a high ray could land on an unclimbable peak.
             const float rayHeight = 120f;
             const float maxLift = 6f;
             var origin = position + Vector3.up * rayHeight;
-            if (Physics.Raycast(origin, Vector3.down, out var hit, rayHeight * 2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+            if (Physics.Raycast(origin, Vector3.down, out var hit, rayHeight * 2f, ground, QueryTriggerInteraction.Ignore)
                 && hit.point.y > position.y + 1f && hit.point.y <= position.y + maxLift)
             {
                 logger.LogInfo($"[revive] OB-53: {ownerConnectionId} died just under the surface at {position}; coffin moved up to {hit.point}.");
@@ -4669,10 +4676,10 @@ namespace TeamBonk.Services
             {
                 var target = beside.Value;
                 var spot = target + new Vector3(2f, 0f, 0f);
-                if (Physics.Raycast(spot + Vector3.up * 3f, Vector3.down, out var ground, 6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-                    && Mathf.Abs(ground.point.y - target.y) <= 2f)
+                if (Physics.Raycast(spot + Vector3.up * 3f, Vector3.down, out var floor, 6f, ground, QueryTriggerInteraction.Ignore)
+                    && Mathf.Abs(floor.point.y - target.y) <= 2f)
                 {
-                    target = ground.point;
+                    target = floor.point;
                 }
 
                 logger.LogInfo($"[revive] OB-53: {ownerConnectionId} died off the walkable map at {position}; coffin placed beside the nearest living player at {target}.");
@@ -4766,7 +4773,8 @@ namespace TeamBonk.Services
                 StageData = runConfig.stageData.name,
                 MapTierIndex = runConfig.mapTierIndex,
                 MusicTrackIndex = runConfig.musicTrackIndex,
-                ChallengeName = runConfig.challenge?.name ?? ""
+                ChallengeName = runConfig.challenge?.name ?? "",
+                Seed = playerManagerService.GetSeed(),
             };
 
             var isHost = IsServerMode() ?? false;
@@ -4809,6 +4817,7 @@ namespace TeamBonk.Services
                 runConfig.challenge = currentChallenge;
             }
 
+            playerManagerService.SetSeed(started.Seed);
             Scripts.Modal.LobbyPanel.CloseForRun();
             logger.LogInfo($"Received RunStarted message. Starting new map {mapData} with stage {stageDataName} at index {runConfig.mapTierIndex} with challenge {started.ChallengeName}.");
 
