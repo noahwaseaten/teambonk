@@ -9,7 +9,7 @@ namespace TeamBonk.Services
 {
     /// <summary>
     /// Steers <c>LoadNextStage</c> (VA 0x180421DF0) / <c>LoadFinalStage</c> (0x180421C00) via <c>currentMap</c>/<c>index</c>.
-    /// Only the host rolls the route and sends each room one change ahead. <b>UNVERIFIED, not run in-game.</b>
+    /// The host sends each room one change ahead. <b>UNVERIFIED, not run in-game.</b>
     /// </summary>
     public interface IEndlessRunService
     {
@@ -53,11 +53,7 @@ namespace TeamBonk.Services
         private bool graveyardActivationPending;
 
         // Host only.
-        private int regularCompleted;
-        private System.Random random = new();
-        private readonly List<EndlessRoom> regularQueue = [];
-        private readonly List<EndlessRoom> bossQueue = [];
-        private readonly Dictionary<int, (EndlessRoom Room, int RegularCompleted)> planned = [];
+        private readonly Dictionary<int, EndlessRoom> planned = [];
 
         // Client only, by stage-change sequence.
         private readonly Dictionary<int, EndlessRoom> received = [];
@@ -102,7 +98,7 @@ namespace TeamBonk.Services
 
             Active = true;
             current = start.Value;
-            logger.LogInfo($"[endless] Endless Run on; starting room {current} ({(isHost ? "host rolls the route" : "following the host")}).");
+            logger.LogInfo($"[endless] Endless Run on; starting room {current} ({(isHost ? "host leads the route" : "following the host")}).");
 
             if (isHost)
             {
@@ -119,16 +115,12 @@ namespace TeamBonk.Services
 
             var sequence = transitions + 1;
             EndlessRoom room;
-            var regularAfter = regularCompleted;
             if (isHost)
             {
-                if (!planned.Remove(sequence, out var plan))
+                if (!planned.Remove(sequence, out room))
                 {
-                    plan = Plan(sequence);
+                    room = EndlessRooms.After(current);
                 }
-
-                room = plan.Room;
-                regularAfter = plan.RegularCompleted;
             }
             else if (!received.Remove(sequence, out room))
             {
@@ -166,7 +158,6 @@ namespace TeamBonk.Services
 
             transitions = sequence;
             current = room;
-            regularCompleted = regularAfter;
             logger.LogInfo($"[endless] Stage change {sequence}: {room}.");
 
             if (isHost)
@@ -204,33 +195,9 @@ namespace TeamBonk.Services
 
         private void PlanAndSend(int sequence)
         {
-            var plan = Plan(sequence);
-            planned[sequence] = plan;
-            transport.SendToAllClients(new EndlessNextRoom { Sequence = sequence, Room = (int)plan.Room }, NetDelivery.ReliableOrdered);
-        }
-
-        private (EndlessRoom Room, int RegularCompleted) Plan(int sequence)
-        {
-            var leavingBoss = EndlessRooms.IsBoss(current);
-            var regularDone = regularCompleted + (leavingBoss ? 0 : 1);
-            var bossNext = !leavingBoss && regularDone % EndlessRooms.RegularRoomsPerBoss == 0;
-
-            // The first three stages get harder the way the game's own do, on whichever map.
-            if (!bossNext && regularDone < EndlessRooms.RegularRoomsPerBoss)
-            {
-                var next = System.Array.FindAll(EndlessRooms.Regular, r => EndlessRooms.Stage(r) == regularDone);
-                return (next[random.Next(next.Length)], regularDone);
-            }
-
-            var queue = bossNext ? bossQueue : regularQueue;
-            if (queue.Count == 0)
-            {
-                EndlessRooms.Refill(queue, bossNext ? EndlessRooms.Bosses : EndlessRooms.Later, random, current);
-            }
-
-            var room = queue[0];
-            queue.RemoveAt(0);
-            return (room, regularDone);
+            var room = EndlessRooms.After(current);
+            planned[sequence] = room;
+            transport.SendToAllClients(new EndlessNextRoom { Sequence = sequence, Room = (int)room }, NetDelivery.ReliableOrdered);
         }
 
         private void OnReceivedNextRoom(EndlessNextRoom message)
@@ -278,15 +245,11 @@ namespace TeamBonk.Services
             Active = false;
             transitions = 0;
             CompletedLoops = 0;
-            regularCompleted = 0;
             redirecting = false;
             graveyardPreparedFor = -1;
             graveyardActivationPending = false;
-            regularQueue.Clear();
-            bossQueue.Clear();
             planned.Clear();
             received.Clear();
-            random = new System.Random();
         }
     }
 }

@@ -446,7 +446,7 @@ namespace TeamBonk.Configuration
                 "Lobby",
                 "EndlessRun",
                 false,
-                "Endless Run: the run never ends at the tier's last stage. Every stage change goes to a shuffled Forest, Desert or Graveyard room " +
+                "Endless Run: the run never ends at the tier's last stage. It goes through Forest, Desert and Graveyard in turn, each in its own order " +
                 "(the Graveyard's crypts and surface count as rooms), with a boss (Ent, Pharaoh or the Ghost King) after every three; only death ends it. " +
                 "Start the run on Forest, Desert or Graveyard. " +
                 "Only the host's setting counts: it applies to everyone in the session."

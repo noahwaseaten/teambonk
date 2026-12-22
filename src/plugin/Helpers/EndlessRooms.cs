@@ -1,5 +1,4 @@
 using Assets.Scripts._Data.MapsAndStages;
-using System.Collections.Generic;
 
 namespace TeamBonk.Helpers
 {
@@ -22,26 +21,17 @@ namespace TeamBonk.Helpers
 
     internal static class EndlessRooms
     {
-        internal static readonly EndlessRoom[] Regular =
+        /// <summary>A run goes through these from wherever it starts and then around again: every map in the game's own order, up to its big boss.</summary>
+        private static readonly EndlessRoom[] Route =
         [
-            EndlessRoom.Forest1, EndlessRoom.Forest2, EndlessRoom.Forest3,
-            EndlessRoom.Desert1, EndlessRoom.Desert2, EndlessRoom.Desert3,
-            EndlessRoom.Crypt1, EndlessRoom.Graveyard, EndlessRoom.Crypt2,
+            EndlessRoom.Forest1, EndlessRoom.Forest2, EndlessRoom.Forest3, EndlessRoom.Ent,
+            EndlessRoom.Desert1, EndlessRoom.Desert2, EndlessRoom.Desert3, EndlessRoom.Pharaoh,
+            EndlessRoom.Crypt1, EndlessRoom.Graveyard, EndlessRoom.Crypt2, EndlessRoom.GhostKing,
         ];
 
-        /// <summary>
-        /// For after the first big boss. Without the first stages of the forest and the desert: the game's enemies there are fifty times weaker
-        /// than on a second stage, and a run went back to them from one stage to the next.
-        /// </summary>
-        internal static readonly EndlessRoom[] Later =
-        [
-            EndlessRoom.Forest2, EndlessRoom.Forest3, EndlessRoom.Desert2, EndlessRoom.Desert3,
-            EndlessRoom.Crypt1, EndlessRoom.Graveyard, EndlessRoom.Crypt2,
-        ];
+        internal const int RoomsPerMap = 4;
 
-        internal static readonly EndlessRoom[] Bosses = [EndlessRoom.Ent, EndlessRoom.Pharaoh, EndlessRoom.GhostKing];
-
-        internal const int RegularRoomsPerBoss = 3;
+        internal static EndlessRoom After(EndlessRoom room) => Route[(System.Array.IndexOf(Route, room) + 1) % Route.Length];
 
         internal static bool IsBoss(EndlessRoom room) => room is EndlessRoom.Ent or EndlessRoom.Pharaoh or EndlessRoom.GhostKing;
 
@@ -66,19 +56,11 @@ namespace TeamBonk.Helpers
             _ => 0,
         };
 
-        /// <summary>"Endless - Stage 5: Forest", and when the next big boss is.</summary>
-        internal static string Describe(EndlessRoom room, int roomsBefore)
-        {
-            var place = room switch
-            {
-                EndlessRoom.Crypt1 or EndlessRoom.Crypt2 => "Crypt",
-                _ when IsBoss(room) => "Big boss",
-                _ => Map(room).ToString(),
-            };
-            var untilBoss = RegularRoomsPerBoss - (roomsBefore % (RegularRoomsPerBoss + 1));
-            return $"Endless - Stage {roomsBefore + 1}: {place}"
-                + (untilBoss == 0 ? "" : untilBoss == 1 ? ", big boss next" : $", big boss in {untilBoss} stages");
-        }
+        /// <summary>"Endless - Stage 6: Desert 2 of 4", and what comes after a big boss.</summary>
+        internal static string Describe(EndlessRoom room, int roomsBefore) =>
+            $"Endless - Stage {roomsBefore + 1}: {Map(room)} " + (IsBoss(room)
+                ? $"big boss, then {Map(After(room))}"
+                : $"{(System.Array.IndexOf(Route, room) % RoomsPerMap) + 1} of {RoomsPerMap}" + (IsBoss(After(room)) ? ", big boss next" : ""));
 
         internal static string Goal(EndlessRoom room) => room switch
         {
@@ -107,22 +89,6 @@ namespace TeamBonk.Helpers
             }
 
             return null;
-        }
-
-        /// <summary>Never puts <paramref name="avoidFirst"/> at the front, so a room does not follow itself.</summary>
-        internal static void Refill(List<EndlessRoom> queue, EndlessRoom[] pool, System.Random random, EndlessRoom? avoidFirst)
-        {
-            queue.AddRange(pool);
-            for (var i = queue.Count - 1; i > 0; i--)
-            {
-                var j = random.Next(i + 1);
-                (queue[i], queue[j]) = (queue[j], queue[i]);
-            }
-
-            if (queue.Count > 1 && avoidFirst.HasValue && queue[0] == avoidFirst.Value)
-            {
-                (queue[0], queue[1]) = (queue[1], queue[0]);
-            }
         }
     }
 }

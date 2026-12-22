@@ -43,7 +43,7 @@ namespace TeamBonk.Patches
             => !InEndless || endlessRunService.OnStageLoadRequested(finalStageRequested: true);
     }
 
-    /// <summary>Says at the start of a room which stage of the run it is, and what that does to the enemies.</summary>
+    /// <summary>Says at the start of a room which stage of the run it is.</summary>
     [HarmonyPatch(typeof(GameManager))]
     internal static class EndlessArrivalPatches
     {
@@ -51,7 +51,6 @@ namespace TeamBonk.Patches
 
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
         private static readonly IEndlessRunService endlessRunService = Plugin.Services.GetService<IEndlessRunService>();
-        private static readonly IGameBalanceService gameBalanceService = Plugin.Services.GetService<IGameBalanceService>();
 
         private static int announced = -1;
 
@@ -72,10 +71,24 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            var health = gameBalanceService.GetEndlessHealth();
-            var enemies = health <= 1f || EndlessRooms.IsGraveyard(endlessRunService.CurrentRoom) ? ""
-                : $"\nEnemies: x{health:0.#} health, x{gameBalanceService.GetEnemyDamageMultiplier():0.#} damage";
-            ScreenTextHelper.ShowNews($"{EndlessRooms.Describe(endlessRunService.CurrentRoom, rooms)}\n<size=70%>{EndlessRooms.Goal(endlessRunService.CurrentRoom)}{enemies}</size>", EncounterInputGrace.TextPosition, Seconds);
+            ScreenTextHelper.ShowNews($"{EndlessRooms.Describe(endlessRunService.CurrentRoom, rooms)}\n<size=70%>{EndlessRooms.Goal(endlessRunService.CurrentRoom)}</size>", EncounterInputGrace.TextPosition, Seconds);
+        }
+    }
+
+    /// <summary>The game's title card names the tier, a second number that has nothing to do with the stage.</summary>
+    [HarmonyPatch(typeof(MapTitle))]
+    internal static class EndlessTitlePatches
+    {
+        private static readonly IEndlessRunService endlessRunService = Plugin.Services.GetService<IEndlessRunService>();
+
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(MapTitle.SetMapText))]
+        public static void SetMapText_Postfix(MapTitle __instance)
+        {
+            if (endlessRunService.Active && __instance.t_tier != null)
+            {
+                __instance.t_tier.text = $"Stage {endlessRunService.Transitions + 1}";
+            }
         }
     }
 

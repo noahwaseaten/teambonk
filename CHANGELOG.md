@@ -4,13 +4,14 @@
 
 It compiles, but has not been played yet. Everyone needs it: it does not connect to older versions.
 
-- **Endless gets harder from stage to stage.** The game makes enemies about 50 times tougher from a map's first stage to its second and 15
-  times more to the third, and Endless picked its stages at random, so the fifth could be a first stage again. Now the first three are a
-  first, a second and a third stage like in any run, from whichever map, then comes the first big boss. After it the first stages of forest
-  and desert no longer come up, and the graveyard's enemies are as tough as on a second stage. From the sixth stage on every stage adds
-  40% health and 10% damage (it was 50% and 25% per big boss).
-- **Endless says that it is Endless.** At the start of every room, and in the pause menu: which stage it is, how many are left until the next
-  big boss and how to go on. The votes at the portals ask for the next stage; they spoke of "the final boss" and "the last portal".
+- **Endless goes through whole maps.** It used to jump between single stages of all three maps, so a third stage could be followed by a first
+  one. Now a run plays its map in the game's own order up to its big boss, then the next map: forest, desert, graveyard, and around again.
+- **Every stage of Endless is harder than the one before.** The game starts every map with weak enemies again. The first map is as the game
+  has it; from the second on every stage starts out as tough as a third one, and each adds 40% health and 10% damage (it was 50% and 25%
+  per big boss).
+- **One stage number.** Every stage says which one it is, which part of the map, what to do, and when the big boss comes; so does the pause
+  menu. The game's title card shows the same number instead of the tier. The votes at the portals ask for the next stage; they spoke of
+  "the final boss" and "the last portal".
 - **The first two bosses in the graveyard's coffins have more health** in Endless: 4 and 2 times, on top of that. Late in a run they fell at
   once, when the fourth was a fight.
 - **A boss that a teammate wakes is announced** to everyone by name, and a coffin's also with what they guard.

@@ -1,4 +1,5 @@
 using Assets.Scripts.Actors.Enemies;
+using Assets.Scripts.Game.Combat;
 using Assets.Scripts.Inventory.Stats;
 using HarmonyLib;
 using TeamBonk.Helpers;
@@ -37,7 +38,7 @@ namespace TeamBonk.Patches.Enemies
 
             if ((enemy.enemyFlag & EEnemyFlag.AnyBoss) != 0)
             {
-                Plugin.Log.LogInfo($"[balance] boss ({enemy.enemyFlag}): {__result:F0} by the game, x{multiplier:F2} by us.");
+                Plugin.Log.LogInfo($"[balance] boss ({enemy.enemyFlag}): {__result:F0} by the game, x{multiplier:F2} by us; the game's stage: health {CombatScaling.GetStageHpMultiplier():F2}, damage {CombatScaling.GetStageDamageMultiplier():F2}.");
             }
 
             __result *= multiplier;
