@@ -57,6 +57,21 @@ public class VoteLineTests
     }
 
     [Fact]
+    public void Nobody_can_flood_the_line()
+    {
+        var line = new VoteLine();
+        Assert.False(line.Add(Ask(1, Greed, float.NaN)));
+        Assert.False(line.Add(Ask(1, Greed, float.PositiveInfinity)));
+        for (var i = 0; i < 100; i++) Assert.Equal(i < VoteLine.MaxPerPlayer, line.Add(Ask(1, Greed, i * 50f)));
+        Assert.False(line.Add(Ask(1, Greed, 0f))); // pressed again: nothing new to tell the others
+        Assert.True(line.Add(Ask(2, Boss, 0f)));
+
+        var open = new VoteState();
+        line.Describe(open);
+        Assert.Equal(VoteLine.MaxPerPlayer + 1, open.Waiting);
+    }
+
+    [Fact]
     public void Nobody_is_asked_when_only_one_player_is_left()
     {
         var line = new VoteLine();

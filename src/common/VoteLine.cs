@@ -10,6 +10,9 @@ namespace TeamBonk.Common
         /// <summary>Shrines stand further apart than this, and a thing stands in the same place in everybody's game.</summary>
         private const float SamePlaceMetres = 3f;
 
+        /// <summary>Questions come from other people's games: nobody can fill the line, by accident or on purpose.</summary>
+        public const int MaxPerPlayer = 3;
+
         private readonly List<VoteState> waiting = new();
 
         public static bool IsSame(VoteState a, VoteState b)
@@ -19,17 +22,34 @@ namespace TeamBonk.Common
         }
 
         /// <summary>A second player who wants the same thing says yes to it instead of asking again.</summary>
-        public void Add(VoteState question)
+        /// <returns>Whether anything changed.</returns>
+        public bool Add(VoteState question)
         {
+            // Not a number is never the same place as anything, not even itself.
+            if (!float.IsFinite(question.X) || !float.IsFinite(question.Z))
+            {
+                return false;
+            }
+
             var same = waiting.FirstOrDefault(other => IsSame(other, question));
             if (same == null)
             {
+                if (waiting.Count(other => other.AskedBy == question.AskedBy) >= MaxPerPlayer)
+                {
+                    return false;
+                }
+
                 waiting.Add(question);
+                return true;
             }
-            else if (!same.Yes.Contains(question.AskedBy))
+
+            if (same.Yes.Contains(question.AskedBy))
             {
-                same.Yes = same.Yes.Append(question.AskedBy).ToArray();
+                return false;
             }
+
+            same.Yes = same.Yes.Append(question.AskedBy).ToArray();
+            return true;
         }
 
         /// <summary>The next question for these voters. Whoever died or left meanwhile cannot do what they asked for any more.</summary>

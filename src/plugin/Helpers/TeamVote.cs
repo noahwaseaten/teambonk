@@ -206,7 +206,7 @@ namespace TeamBonk.Helpers
         {
             if (cast.VoteId == 0)
             {
-                if (!Session.HasNetplaySessionStarted())
+                if (!Session.HasNetplaySessionStarted() || cast.Topic == (byte)Topic.None || !Enum.IsDefined((Topic)cast.Topic))
                 {
                     return;
                 }
@@ -214,8 +214,8 @@ namespace TeamBonk.Helpers
                 var question = new VoteState { Topic = cast.Topic, AskedBy = cast.OwnerId, X = cast.X, Z = cast.Z, Yes = [cast.OwnerId] };
                 if (!IsOpen || !VoteLine.IsSame(current, question))
                 {
-                    line.Add(question);
-                    if (IsOpen && outcome == null)
+                    var isNews = line.Add(question);
+                    if (isNews && IsOpen && outcome == null)
                     {
                         Publish(current, timeUp: false); // shows what comes next
                     }

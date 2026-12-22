@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.1
+
+- One player can have three questions waiting in the vote line, so that nobody can fill it up.
+
 ## 1.7.0
 
 - **Every cursed and greed shrine is a vote of its own.** One yes no longer counts for all of them on the stage.
