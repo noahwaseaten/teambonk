@@ -31,6 +31,7 @@ namespace TeamBonk.Patches
         /// <summary>Later windows of a round that has used up its time.</summary>
         private const float LastChanceSeconds = 6f;
 
+        private const float GiveUpSeconds = 5f;
         private const float WarnSeconds = 10f;
 
         internal static void Reset()
@@ -129,9 +130,10 @@ namespace TeamBonk.Patches
             return true;
         }
 
-        [HarmonyPostfix]
+        /// <summary>A finalizer: also when opening the window failed, or the time limit would never start.</summary>
+        [HarmonyFinalizer]
         [HarmonyPatch(nameof(EncounterWindows.PopReward))]
-        public static void PopReward_Postfix(bool __runOriginal)
+        public static void PopReward_Finalizer(bool __runOriginal)
         {
             if (!__runOriginal || !synchronizationService.HasNetplaySessionStarted())
             {
@@ -227,7 +229,8 @@ namespace TeamBonk.Patches
             if (now >= nextAutoPickTime)
             {
                 nextAutoPickTime = now + 0.5f;
-                if (isShop)
+                // A window that broke has nothing to pick, and must not hold everybody forever.
+                if (isShop || left < -GiveUpSeconds)
                 {
                     windows.RewardFinished();
                 }
@@ -238,7 +241,8 @@ namespace TeamBonk.Patches
             }
         }
 
-        private static readonly Vector2 MessagePosition = new(0, -350);
+        /// <summary>While down, "Watching ..." has the lower place.</summary>
+        private static Vector2 MessagePosition => new(0, PlayerHealthPatches.IsLocalPlayerDown ? -260 : -350);
 
         private static void ShowWaiting() => ScreenTextHelper.Show("Waiting for the others to choose...", MessagePosition);
 

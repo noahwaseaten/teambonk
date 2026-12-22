@@ -25,7 +25,7 @@ namespace TeamBonk.Helpers
             textComponent.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             textComponent.rectTransform.anchoredPosition = anchoredPosition;
             textComponent.alignment = TMPro.TextAlignmentOptions.Center;
-            textComponent.rectTransform.sizeDelta = new Vector2(600, 200);
+            textComponent.rectTransform.sizeDelta = new Vector2(1200, 200);
             textComponent.fontSize = 40;
             textComponent.color = Color.white;
 
