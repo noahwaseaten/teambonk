@@ -12,6 +12,8 @@ namespace TeamBonk.Patches
 
         private const float OwnArrowSize = 1.8f;
 
+        private static int begunOn;
+
         private static UnityEngine.Transform ownArrow;
         private static UnityEngine.Vector3 ownArrowScale;
 
@@ -51,13 +53,23 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            if (!GameManager.Instance.player.playerInput.CanInput()) return; //Just to wait a bit if not we can reveal not final players positions
+            // Only until the stage has begun, before which nobody stands where they will. Later it is also locked for whoever is down or has a
+            // window open, and what the team explored in the meantime stayed dark for them.
+            if (begunOn != __instance.GetInstanceID())
+            {
+                if (!GameManager.Instance.player.playerInput.CanInput())
+                {
+                    return;
+                }
+
+                begunOn = __instance.GetInstanceID();
+            }
 
             var netPlayers = playerManagerService.GetAllSpawnedNetPlayers();
 
             foreach (var netPlayer in netPlayers)
             {
-                if (netPlayer?.Model != null)
+                if (netPlayer?.Model != null && netPlayer.Model.activeSelf)
                 {
                     // Push and pop in one method, so try/finally (P1-11).
                     playerManagerService.AddGetNetplayerPositionRequest(netPlayer.ConnectionId);

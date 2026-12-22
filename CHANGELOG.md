@@ -26,6 +26,7 @@ It compiles, but has not been played yet. Everyone needs it: it does not connect
   asking.
 - **The lamps in the Ghost King's arena are the same for everyone.** Each machine put them out at its own random moment, so the players saw
   different lamps burning and a different shield. The host decides now.
+- **The map uncovers the same for everyone.** What teammates explored while you were down or had a window open stayed dark on yours.
 - **Two players charge a lamp twice as fast**, like a shrine and a pylon.
 - **Watching a teammate with large projectiles:** the camera took them for walls and jumped right up to the player.
 - **Endless:** a teammate who took the exit of the second crypt could leave the host behind. The game builds two crypts there, and the exit
