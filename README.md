@@ -24,7 +24,7 @@ enemies, bosses, chests and shrines. Everyone builds their own character.
 
 Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 
-**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.12.2.zip` as a local mod. It needs
+**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.13.0.zip` as a local mod. It needs
 `BepInExPack_IL2CPP` 6.0.788.
 
 **By hand**
@@ -32,7 +32,7 @@ Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 1. Unpack [BepInEx 6 for IL2CPP, x64](https://builds.bepinex.dev/projects/bepinex_be) into the Megabonk folder, so that
    `winhttp.dll` sits next to `Megabonk.exe`.
 2. Start the game once and close it. The first start takes a few minutes.
-3. Unpack `TeamBonk-1.12.2.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
+3. Unpack `TeamBonk-1.13.0.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
 
 Everyone needs the same version of TeamBonk. Remove MegabonkTogether and OmniBonk first; they cannot run next to it.
 **MelonLoader** and BepInEx should not run in the same game folder either: if you have MelonLoader, rename its `version.dll`

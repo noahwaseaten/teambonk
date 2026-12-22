@@ -10,6 +10,37 @@ namespace TeamBonk.Patches
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetRequiredService<ISynchronizationService>();
         private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetRequiredService<IPlayerManagerService>();
 
+        private const float OwnArrowSize = 1.8f;
+
+        private static UnityEngine.Transform ownArrow;
+        private static UnityEngine.Vector3 ownArrowScale;
+
+        /// <summary>Among the teammates' arrows, which are copies of it, the own one is the big one. Only here: the small map is centred on it.</summary>
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(FullMap.Update))]
+        public static void Update_Postfix(FullMap __instance)
+        {
+            if (!synchronizationService.HasNetplaySessionStarted())
+            {
+                return;
+            }
+
+            if (ownArrow == null)
+            {
+                var player = GameManager.Instance == null ? null : GameManager.Instance.player;
+                var camera = player == null || player.minimapCamera == null ? null : player.minimapCamera.GetComponent<Assets.Scripts.Camera.MinimapCamera>();
+                if (camera == null || camera.playerIcon == null || __instance.IsMapOpen())
+                {
+                    return;
+                }
+
+                ownArrow = camera.playerIcon;
+                ownArrowScale = ownArrow.localScale;
+            }
+
+            ownArrow.localScale = __instance.IsMapOpen() ? ownArrowScale * OwnArrowSize : ownArrowScale;
+        }
+
         /// <summary>Reveal fog around all NetPlayers too.</summary>
         [HarmonyPostfix]
         [HarmonyPatch(nameof(FullMap.FixedUpdate))]

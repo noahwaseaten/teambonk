@@ -1,3 +1,4 @@
+using Assets.Scripts.Inventory__Items__Pickups.GoldAndMoney;
 using Assets.Scripts.Inventory.Stats;
 using Assets.Scripts.Menu.Shop;
 using TeamBonk.Common.Messages;
@@ -10,6 +11,7 @@ namespace TeamBonk.Services
     public interface IPlayerStatsSyncService
     {
         void SendIfChanged();
+        int GetTeamChestPrice(int own);
 
         void ApplyRemote(PlayerStatsChanged message);
 
@@ -53,10 +55,21 @@ namespace TeamBonk.Services
             (int)EStat.PoisonDamageMultiplier,    // 56
             (int)EStat.Thorns,                    // 3  -- OB-43, WeaponUtility.GetWeaponDamage
             BaseDamageKey,
+            ChestPriceKey,
         ];
 
         /// <summary>OB-38: <c>MyPlayer.baseDamage</c>, a raw field not an EStat, under a key no EStat uses.</summary>
         internal const int BaseDamageKey = 1000;
+
+        /// <summary>What a chest would cost this player alone.</summary>
+        internal const int ChestPriceKey = 1001;
+
+        /// <summary>Set while the game's own price is asked for.</summary>
+        internal static bool ReadingOwnChestPrice { get; private set; }
+
+        private int chestPriceFrame = -1;
+        private int chestPriceOwn;
+        private int chestPrice;
 
         private readonly INetTransport transport;
         private readonly IPlayerManagerService playerManagerService;
@@ -100,6 +113,23 @@ namespace TeamBonk.Services
                     }
 
                     value = me.baseDamage;
+                }
+                else if (stat == ChestPriceKey)
+                {
+                    if (Assets.Scripts.Actors.Player.MyPlayer.Instance == null)
+                    {
+                        continue;
+                    }
+
+                    ReadingOwnChestPrice = true;
+                    try
+                    {
+                        value = MoneyUtility.GetChestPrice();
+                    }
+                    finally
+                    {
+                        ReadingOwnChestPrice = false;
+                    }
                 }
                 else
                 {
@@ -150,12 +180,20 @@ namespace TeamBonk.Services
             remoteStats.TryGetValue(message.OwnerId, out var previous);
             remoteStats[message.OwnerId] = new Dictionary<int, float>(message.Stats);
 
+            if (message.Stats.TryGetValue(ChestPriceKey, out var price)
+                && (previous == null || !previous.TryGetValue(ChestPriceKey, out var oldPrice) || oldPrice != price))
+            {
+                chestPriceFrame = -1;
+                Plugin.Log.LogInfo($"[chest-price] {message.OwnerId} alone would pay {price}, this player {lastSent.GetValueOrDefault(ChestPriceKey)}.");
+                MoneyUtility.A_ChestPriceIncreased?.Invoke(); // the price under the gold is written only then
+            }
+
             // Constant attacks that cache stats (Chunkers, Aegis) refresh only in OnStatUpdate, never called on a remote avatar.
             var changed = new List<int>();
             foreach (var stat in message.Stats)
             {
                 // Not an EStat; OnStatUpdate below must never see it.
-                if (stat.Key == BaseDamageKey)
+                if (stat.Key >= BaseDamageKey)
                 {
                     continue;
                 }
@@ -186,6 +224,29 @@ namespace TeamBonk.Services
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// The least that anyone would pay alone, so that a chest costs the same for all. Everyone's price rises with every chest of the team,
+        /// but not when a Key opened it for free, and that each machine rolls for itself: with the same gold only one could afford the next.
+        /// </summary>
+        public int GetTeamChestPrice(int own)
+        {
+            var frame = UnityEngine.Time.frameCount;
+            if (frame == chestPriceFrame && own == chestPriceOwn)
+            {
+                return chestPrice;
+            }
+
+            var least = (float)own; // as rounded as it arrives at the others
+            foreach (var player in playerManagerService.GetAllPlayersExceptLocal())
+            {
+                least = System.Math.Min(least, GetRemoteStat(player.ConnectionId, ChestPriceKey) ?? least);
+            }
+
+            chestPriceFrame = frame;
+            chestPriceOwn = own;
+            return chestPrice = (int)least;
         }
 
         /// <summary>Mean: HP already scales with player count. Uses the sampled local value: runs inside <c>PlayerStatsNew.GetStat</c>.</summary>
@@ -246,6 +307,7 @@ namespace TeamBonk.Services
             lastSent.Clear();
             remoteStats.Clear();
             teamDifficultyFrame = -1;
+            chestPriceFrame = -1;
             lastLoggedTeamDifficulty = float.NaN;
             lastLoggedCount = 0;
         }

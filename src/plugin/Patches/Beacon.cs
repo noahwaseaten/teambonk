@@ -1,5 +1,8 @@
+using Assets.Scripts.Inventory.Stats;
 using Assets.Scripts.Inventory__Items__Pickups.Items;
+using Assets.Scripts.Menu.Shop;
 using HarmonyLib;
+using TeamBonk.Patches.Items;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Linq;
@@ -16,8 +19,8 @@ namespace TeamBonk.Patches
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
         private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
 
-        /// <summary>The items of the teammate with more Beacons than anyone, this player included. Null if there is none.</summary>
-        private static ItemInventory BetterBeacons()
+        /// <summary>The teammate whose Beacons count, the same on every machine. Null if they are this player's own, or nobody has one.</summary>
+        private static (uint Id, ItemInventory Items)? TeammateWithBeacons()
         {
             var own = GameManager.Instance?.player?.inventory?.itemInventory;
             if (own == null || !synchronizationService.HasNetplaySessionStarted())
@@ -26,45 +29,60 @@ namespace TeamBonk.Patches
             }
 
             var best = playerManagerService.GetAllPlayers().ToList()
-                .Where(p => !playerManagerService.IsLocalConnectionId(p.ConnectionId))
-                .Select(p => playerManagerService.FindPlayerInventory(p.ConnectionId)?.itemInventory)
-                .Where(items => items != null)
-                .OrderByDescending(items => items.GetAmount(EItem.Beacon)).FirstOrDefault();
-            return best != null && best.GetAmount(EItem.Beacon) > own.GetAmount(EItem.Beacon) ? best : null;
+                .Select(p => (Id: p.ConnectionId, Items: playerManagerService.IsLocalConnectionId(p.ConnectionId)
+                    ? own
+                    : playerManagerService.FindPlayerInventory(p.ConnectionId)?.itemInventory))
+                .Where(p => p.Items != null && p.Items.GetAmount(EItem.Beacon) > 0)
+                .OrderByDescending(p => p.Items.GetAmount(EItem.Beacon)).ThenBy(p => p.Id).FirstOrDefault();
+            return best.Items == null || playerManagerService.IsLocalConnectionId(best.Id) ? null : best;
         }
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(ChargeShrine), nameof(ChargeShrine.Complete))]
         public static void Complete_Postfix(ChargeShrine __instance, bool __runOriginal)
         {
-            if (__runOriginal && __instance.healingZone != null && !__instance.healingZone.activeSelf && BetterBeacons() != null)
+            if (__runOriginal && __instance.healingZone != null && !__instance.healingZone.activeSelf && TeammateWithBeacons() != null)
             {
                 __instance.healingZone.SetActive(true);
             }
         }
 
-        /// <summary>Size and healing are worked out here from the player's items, so for this one call those are the teammate's.</summary>
+        /// <summary>
+        /// Healing goes by the Beacons, the ring's width by its owner's Size too. For this one call both are the teammate's: with this
+        /// player's Size the ring was as wide as their own build, and nobody saw the same one.
+        /// </summary>
         [HarmonyPrefix]
         [HarmonyPatch(typeof(HealingZone), nameof(HealingZone.RefreshStats))]
         public static void RefreshStats_Prefix(out ItemInventory __state)
         {
             __state = null;
-            var better = BetterBeacons();
-            if (better != null)
+            var teammate = TeammateWithBeacons();
+            if (teammate != null)
             {
                 var inventory = GameManager.Instance.player.inventory;
                 __state = inventory.itemInventory;
-                inventory.itemInventory = better;
+                inventory.itemInventory = teammate.Value.Items;
+                TeammateCombatStats.SizeOwner = teammate.Value.Id;
             }
         }
 
         [HarmonyFinalizer]
         [HarmonyPatch(typeof(HealingZone), nameof(HealingZone.RefreshStats))]
-        public static void RefreshStats_Finalizer(ItemInventory __state)
+        public static void RefreshStats_Finalizer(HealingZone __instance, ItemInventory __state)
         {
+            if (!synchronizationService.HasNetplaySessionStarted())
+            {
+                return;
+            }
+
+            var inventory = GameManager.Instance.player.inventory;
+            Plugin.Log.LogInfo($"[beacon] ring: radius {__instance.radius:F1}, heals {__instance.healPerInterval:F3} every {__instance.healInterval:F1} s, "
+                + $"{inventory.itemInventory.GetAmount(EItem.Beacon)} Beacon(s) of {TeammateCombatStats.SizeOwner?.ToString() ?? "this player"}, "
+                + $"size {PlayerStats.GetStat(EStat.SizeMultiplier):F2}, scale {__instance.transform.lossyScale.x:F1}.");
+            TeammateCombatStats.SizeOwner = null;
             if (__state != null)
             {
-                GameManager.Instance.player.inventory.itemInventory = __state;
+                inventory.itemInventory = __state;
             }
         }
     }

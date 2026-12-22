@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Scripts._Data;
+using Assets.Scripts.Inventory__Items__Pickups.Items;
+using Assets.Scripts.Utility;
 using TeamBonk.Helpers;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -60,7 +62,7 @@ namespace TeamBonk.Scripts.Modal
                 var row = MenuKit.Box(panel.transform, "Player", 0f, y, Width, RowHeight, new Color(0f, 0f, 0f, 0.55f));
                 y += RowHeight + 8f;
                 MenuKit.Box(row, "Colour", 0f, 0f, 4f, RowHeight, colour);
-                Icon(row, Skins.Icon((ECharacter)player.Character, player.Skin), 12f, 6f, 30f, "", font);
+                Icon(row, Skins.Icon((ECharacter)player.Character), 12f, 6f, 30f, "", font);
                 var name = MenuKit.Label(font, row, player.Name, 50f, 6f, Width - 60f, 30f, 22f, colour, TextAlignmentOptions.Left);
                 name.richText = false; // players choose their names
                 name.enableWordWrapping = false;
@@ -82,17 +84,22 @@ namespace TeamBonk.Scripts.Modal
                     Icon(row, gear[i].Item1, 12f + (i * (GearSize + 3f)), 42f, GearSize, gear[i].Item2, font);
                 }
 
-                var items = new List<(Texture, int)>();
+                var items = new List<(Texture, int, EItemRarity)>();
                 foreach (var item in inventory.itemInventory.items.Keys)
                 {
-                    items.Add((DataManager.Instance.GetItem(item)?.GetIcon(), inventory.itemInventory.items[item].amount));
+                    var data = DataManager.Instance.GetItem(item);
+                    if (data != null)
+                    {
+                        items.Add((data.GetIcon(), inventory.itemInventory.items[item].amount, data.rarity));
+                    }
                 }
 
-                // The most collected first: that is what the build is about.
-                var shown = items.OrderByDescending(i => i.Item2).Take(items.Count > MostItems ? MostItems - 1 : MostItems).ToList();
+                // The rarest first, of those the most collected: that is what the build is about.
+                var shown = items.OrderByDescending(i => i.Item3).ThenByDescending(i => i.Item2).Take(items.Count > MostItems ? MostItems - 1 : MostItems).ToList();
                 for (var i = 0; i < shown.Count; i++)
                 {
                     var (x, top) = Slot(i);
+                    MenuKit.Box(row, "Rarity", x, top, ItemSize, ItemSize, MyColorUtility.GetRarityColorBackground(shown[i].Item3));
                     Icon(row, shown[i].Item1, x, top, ItemSize, shown[i].Item2 > 1 ? $"x{shown[i].Item2}" : "", font);
                 }
 

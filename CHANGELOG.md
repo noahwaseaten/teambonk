@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.13.0
+
+It compiles, but has not been played yet. Everyone needs it: it does not connect to older versions.
+
+- **A chest costs everyone the same**, the least that anyone would pay alone (with shared gold). Every machine rolled for itself whether a
+  Key opens a chest for free, which does not raise the price, so the prices drifted apart. A chest the team opened while you were down
+  counts for your price too.
+- **Fast chests sound like what is in them:** the game's own four sounds for a skipped chest, common to legendary. Of several at once
+  the best one is heard.
+- **The map opens while the others are still choosing.** It closes by itself when the game goes on.
+- **Your own arrow on the big map is almost twice as large** as your teammates'.
+- **A teammate's Beacon ring has its owner's size on every screen.** It took each player's own Size, so with a build for size it was huge.
+- **Guests: lifesteal, heals on crits and items that count hits work for every single hit.** Several hits on one enemy at once arrived as one.
+- Portraits show the character and not the round sample of the skin's colours.
+- The teammates' items in the pause menu lie on the colour of their rarity, the rarest first.
+
 ## 1.12.2
 
 It compiles, but has not been played yet. It connects to 1.12.0 and 1.12.1.

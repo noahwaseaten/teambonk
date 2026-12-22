@@ -102,7 +102,7 @@ namespace TeamBonk.Helpers
 
             var others = string.Join(", ", choosing.Where(id => id != me.ConnectionId).Select(id => players.GetPlayer(id)?.Name));
             Say(others.Length > 0 && now != Busy.Choosing ? $"The game waits: {others} is choosing what they missed"
-                : now != Busy.Menu ? null
+                : now != Busy.Menu || Plugin.Services.GetRequiredService<IEncounterService>().IsWaiting ? null
                 : IsOn ? "Team break: the game is paused"
                 : $"The game goes on! It pauses when everyone opens this menu ({inMenu}/{team.Count})"
                     + (isHost ? "\nYou are the host: if you exit, the run ends for everyone" : ""));

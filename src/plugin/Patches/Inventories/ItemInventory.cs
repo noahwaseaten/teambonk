@@ -15,6 +15,7 @@ namespace TeamBonk.Patches.Inventories
         [HarmonyPatch(nameof(ItemInventory.AddItem), [typeof(EItem)])]
         public static void AddItem_Postfix(EItem eItem)
         {
+            Interactables.ChestAnimationSkipPatches.NoteItem(eItem);
             if (!synchronizationService.HasNetplaySessionStarted())
             {
                 return;

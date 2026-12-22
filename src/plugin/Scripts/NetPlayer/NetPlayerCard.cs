@@ -84,7 +84,7 @@ namespace TeamBonk.Scripts.NetPlayer
 
             Icon = Object.Instantiate(iconTemplate, iconBorder.transform);
             Icon.name = $"Icon_{Player.ConnectionId}_{Character}";
-            Icon.texture = Skins.Icon((ECharacter)Player.Character, Player.Skin);
+            Icon.texture = Skins.Icon((ECharacter)Player.Character);
             var iconRect = Icon.GetComponent<RectTransform>();
             if (iconRect != null)
             {

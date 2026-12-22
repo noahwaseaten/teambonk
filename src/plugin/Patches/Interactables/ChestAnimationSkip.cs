@@ -1,5 +1,6 @@
 using Assets.Scripts.Inventory__Items__Pickups.Chests;
 using Assets.Scripts.Inventory__Items__Pickups.Interactables;
+using Assets.Scripts.Inventory__Items__Pickups.Items;
 using Assets.Scripts.Utility;
 using HarmonyLib;
 using Microsoft.Extensions.DependencyInjection;
@@ -60,6 +61,41 @@ namespace TeamBonk.Patches.Interactables
         [HarmonyFinalizer, HarmonyPatch(typeof(InteractableChest), "OpenChestImplementation")]
         public static void OpenChestImplementation_Finalizer(int __state) => Restore(__state);
 
+        private static EItem? got;
+        private static EItemRarity lastRarity;
+        private static float lastSoundAt;
+
+        internal static void NoteItem(EItem item) => got = item;
+
+        [HarmonyPrefix, HarmonyPatch(typeof(ChestUtility), nameof(ChestUtility.OpenChestNoAnimation))]
+        public static void OpenChestNoAnimation_Prefix() => got = null;
+
+        /// <summary>The game's own sounds for a chest whose animation was skipped: one for each rarity.</summary>
+        private static void PlayRarity()
+        {
+            var opening = UiManager.Instance?.encounterWindows?.chestWindow?.GetComponent<ChestWindowUi>()?.chestOpening;
+            if (!got.HasValue || opening == null)
+            {
+                return;
+            }
+
+            var rarity = DataManager.Instance.GetItem(got.Value).rarity;
+            if (Time.unscaledTime < lastSoundAt + 1f && rarity < lastRarity)
+            {
+                return; // several chests at once: the best one is heard
+            }
+
+            lastRarity = rarity;
+            lastSoundAt = Time.unscaledTime;
+            AudioManager.Instance.PlaySfx(rarity switch
+            {
+                EItemRarity.Common => opening.skipCommon,
+                EItemRarity.Rare => opening.skipRare,
+                EItemRarity.Epic => opening.skipEpic,
+                _ => opening.skipLegendary,
+            });
+        }
+
         private static int skippedChests;
         private static float nextSkipLogTime;
 
@@ -70,6 +106,15 @@ namespace TeamBonk.Patches.Interactables
             if (!synchronizationService.HasNetplaySessionStarted())
             {
                 return;
+            }
+
+            try
+            {
+                PlayRarity();
+            }
+            catch (System.Exception ex)
+            {
+                Plugin.Log.LogWarning($"[chest-skip] no sound: {ex.Message}"); // the item is there already
             }
 
             skippedChests++;

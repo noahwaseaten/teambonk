@@ -2077,7 +2077,8 @@ namespace TeamBonk.Services
                     (int)damageContainer.element,
                     (int)damageContainer.flags,
                     damageContainer.knockback,
-                    damageContainer.crit);
+                    damageContainer.crit,
+                    apart: !playerManagerService.IsLocalConnectionId(attackerId));
                 return;
             }
 
@@ -3190,6 +3191,11 @@ namespace TeamBonk.Services
             if (GameManager.Instance.player.IsDead())
             {
                 AddChestWindow(chest.chestType);
+                if (chest.GetPrice() > 0)
+                {
+                    Assets.Scripts.Inventory__Items__Pickups.GoldAndMoney.MoneyUtility.IncreaseChestPrice();
+                }
+
                 GameObject.Destroy(chestObject);
                 return;
             }

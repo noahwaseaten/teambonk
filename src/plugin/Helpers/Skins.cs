@@ -49,10 +49,7 @@ namespace TeamBonk.Helpers
             return null;
         }
 
-        internal static Texture Icon(ECharacter character, string skin)
-        {
-            var found = Find(character, skin);
-            return found != null && found.icon != null ? found.icon : DataManager.Instance.GetCharacterData(character)?.icon;
-        }
+        /// <summary>The face, as in the character menu. A skin's own picture is only a round sample of its colours.</summary>
+        internal static Texture Icon(ECharacter character) => DataManager.Instance.GetCharacterData(character)?.icon;
     }
 }

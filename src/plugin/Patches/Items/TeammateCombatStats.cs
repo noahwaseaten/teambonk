@@ -52,6 +52,9 @@ namespace TeamBonk.Patches.Items
         /// <summary>Set while reading the host's own value on purpose.</summary>
         internal static bool Bypass;
 
+        /// <summary>On every machine: whose Size counts right now, for something of a teammate's that is worked out here.</summary>
+        internal static uint? SizeOwner;
+
         private static bool loggedSubstitution = false;
 
         internal readonly struct WeaponScope(bool active, uint? owner)
@@ -242,6 +245,12 @@ namespace TeamBonk.Patches.Items
         {
             if (TeammateCombatStats.Bypass)
             {
+                return;
+            }
+
+            if (TeammateCombatStats.SizeOwner.HasValue && stat == EStat.SizeMultiplier)
+            {
+                __result = TeammateCombatStats.RemoteStat(TeammateCombatStats.SizeOwner.Value, (int)stat) ?? __result;
                 return;
             }
 

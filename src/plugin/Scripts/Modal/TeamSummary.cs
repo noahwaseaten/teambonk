@@ -131,8 +131,7 @@ namespace TeamBonk.Scripts.Modal
                 background.raycastTarget = false;
             }
 
-            Portrait(row, DataManager.Instance.GetCharacterData((ECharacter)line.Character), Skins.Icon((ECharacter)line.Character,
-                Plugin.Services.GetRequiredService<IPlayerManagerService>().GetPlayer(stats.PlayerId)?.Skin));
+            Portrait(row, DataManager.Instance.GetCharacterData((ECharacter)line.Character), Skins.Icon((ECharacter)line.Character));
 
             Label(row, line.IsMe ? $"{line.Name} (you)" : line.Name, left, 8f, 240f, 28f, 24f, colour);
             Label(row, honour, width - 184f, 11f, 170f, 26f, 19f, MenuKit.Orange, TextAlignmentOptions.TopRight);

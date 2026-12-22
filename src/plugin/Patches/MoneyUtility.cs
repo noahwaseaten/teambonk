@@ -12,6 +12,7 @@ namespace TeamBonk.Patches
     {
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
         private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
+        private static readonly IPlayerStatsSyncService playerStatsSyncService = Plugin.Services.GetService<IPlayerStatsSyncService>();
         private static readonly ITrackerService trackerService = Plugin.Services.GetService<ITrackerService>();
 
         /// <summary>Skips money flying when another player made the kill.</summary>
@@ -36,5 +37,16 @@ namespace TeamBonk.Patches
             return true;
         }
 
+        /// <summary>With shared gold a chest costs everyone the same.</summary>
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(MoneyUtility.GetChestPrice))]
+        public static void GetChestPrice_Postfix(ref int __result)
+        {
+            if (!PlayerStatsSyncService.ReadingOwnChestPrice && synchronizationService.HasNetplaySessionStarted()
+                && synchronizationService.IsSharedExperienceEnabled())
+            {
+                __result = playerStatsSyncService.GetTeamChestPrice(__result);
+            }
+        }
     }
 }

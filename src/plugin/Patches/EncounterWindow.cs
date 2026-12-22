@@ -126,6 +126,7 @@ namespace TeamBonk.Patches
         /// <summary>Everyone chose. On every machine at the same moment, dead or alive, so that all of them wait equally long for the next.</summary>
         internal static void RoundOver()
         {
+            PauseUiPatches.WaitingOver();
             roundStartedAt = -1f;
             owed = UiManager.Instance.encounterWindows.rewardQueue.Count;
             Breathe();
@@ -389,6 +390,7 @@ namespace TeamBonk.Patches
             }
 
             NoticeReturn();
+            PauseUiPatches.TickMap();
 
             // First: a stuck peer is paused or dead, so the early returns below would skip it.
             if (synchronizationService.IsSharedExperienceEnabled() && encounterService.HasWaitedTooLong())
@@ -613,7 +615,7 @@ namespace TeamBonk.Patches
 
             shownWaitingFor = encounterService.WaitingFor;
             var who = shownWaitingFor.Length > 0 ? shownWaitingFor : "the others";
-            ScreenTextHelper.Show($"Waiting for {who} to choose...", MessagePosition);
+            ScreenTextHelper.Show($"Waiting for {who} to choose...\n<size=60%>You can open the map", MessagePosition);
         }
 
         /// <summary>Reports the end of a reward to the shared-experience barrier.</summary>

@@ -89,6 +89,21 @@ namespace TeamBonk.Tests
         }
 
         [Fact]
+        public void A_guests_hits_arrive_one_by_one()
+        {
+            var damage = new EnemyDamageAggregator();
+            for (var i = 0; i < 3; i++)
+            {
+                damage.Add(7, 1, "Bone", 10, 0, 0, 1f, 0, 0, 0f, false);
+                damage.Add(7, 2, "Bone", 10, 0, 0, 1f, 0, 0, 0f, false, apart: true);
+            }
+
+            var hits = 0;
+            damage.Flush(batch => hits += batch.EnemyIds.Count);
+            Assert.Equal(1 + 3, hits);
+        }
+
+        [Fact]
         public void A_failed_send_does_not_repeat_the_damage()
         {
             var damage = new EnemyDamageAggregator();

@@ -35,25 +35,28 @@ namespace TeamBonk.Services
             public readonly uint AttackerId;
             public readonly string DamageSource;
             public readonly int DamageFlags;
+            public readonly int Hit;
 
-            public Key(uint enemyId, uint attackerId, string damageSource, int damageFlags)
+            public Key(uint enemyId, uint attackerId, string damageSource, int damageFlags, int hit)
             {
                 EnemyId = enemyId;
                 AttackerId = attackerId;
                 DamageSource = damageSource;
                 DamageFlags = damageFlags;
+                Hit = hit;
             }
 
             public bool Equals(Key other) =>
                 EnemyId == other.EnemyId &&
                 AttackerId == other.AttackerId &&
                 DamageFlags == other.DamageFlags &&
+                Hit == other.Hit &&
                 string.Equals(DamageSource, other.DamageSource, StringComparison.Ordinal);
 
             public override bool Equals(object obj) => obj is Key other && Equals(other);
 
             public override int GetHashCode() =>
-                HashCode.Combine(EnemyId, AttackerId, DamageFlags, StringComparer.Ordinal.GetHashCode(DamageSource ?? string.Empty));
+                HashCode.Combine(EnemyId, AttackerId, DamageFlags, Hit, StringComparer.Ordinal.GetHashCode(DamageSource ?? string.Empty));
         }
 
         /// <summary>A struct, so a hit allocates nothing.</summary>
@@ -71,6 +74,7 @@ namespace TeamBonk.Services
 
         private readonly Dictionary<Key, Bucket> pending = new();
         private readonly HashSet<uint> pendingEnemies = new();
+        private int lastHit;
 
         // Reused across batches: send serializes before it returns.
         private readonly EnemyDamagedBatch batch = new();
@@ -82,6 +86,7 @@ namespace TeamBonk.Services
         private bool warnedNarrowing;
 
         /// <summary>Sums damage and armor, ORs crit, keeps max knockback; other fields are the first hit's.</summary>
+        /// <param name="apart">For a guest's own hits: their lifesteal, crit heals and hit counters go by the hit, on their machine.</param>
         public void Add(
             uint enemyId,
             uint attackerId,
@@ -93,10 +98,11 @@ namespace TeamBonk.Services
             int damageElement,
             int damageFlags,
             float damageKnockback,
-            bool damageIsCrit)
+            bool damageIsCrit,
+            bool apart = false)
         {
             ref var bucket = ref CollectionsMarshal.GetValueRefOrAddDefault(
-                pending, new Key(enemyId, attackerId, damageSource, damageFlags), out var exists);
+                pending, new Key(enemyId, attackerId, damageSource, damageFlags, apart ? ++lastHit : 0), out var exists);
 
             if (!exists)
             {
