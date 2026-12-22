@@ -175,8 +175,10 @@ namespace TeamBonk.Scripts.NetPlayer
 
             var originalInventoryHud = Il2CppFindHelper.FindAllGameObjects()
                 .FirstOrDefault(go => go.GetComponent<InventoryHud>() != null)?.GetComponent<InventoryHud>();
+            var itemPrefab = originalInventoryHud != null && originalInventoryHud.itemContainerPrefab != null ? originalInventoryHud.itemContainerPrefab
+                : UiManager.Instance?.pause?.inventory?.itemContainerPrefab; // early in a stage the other is not there yet
 
-            if (originalInventoryHud != null && originalInventoryHud.itemContainerPrefab != null)
+            if (itemPrefab != null)
             {
                 var inventoryHudObj = new GameObject("CustomInventoryHud");
                 inventoryHudObj.transform.SetParent(cardContainer.transform, false);
@@ -184,7 +186,7 @@ namespace TeamBonk.Scripts.NetPlayer
                 customInventoryHud.Initialize(
                     weaponParentObj.transform,
                     tomeParentObj.transform,
-                    originalInventoryHud.itemContainerPrefab,
+                    itemPrefab,
                     inventoryIconSize
                 );
 

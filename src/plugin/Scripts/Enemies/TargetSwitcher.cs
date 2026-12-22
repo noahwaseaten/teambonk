@@ -11,11 +11,10 @@ namespace TeamBonk.Scripts.Enemies
         private Enemy enemy;
         private float timer = 0f;
         private float delay = 0f;
-        private float switchMaxDistance = 100f;
         private (Transform transform, Rigidbody rigidBody) currentTarget = (null, null);
 
         private uint currentTargetNetplayId = 0;
-        private (float min, float max) switchIntervalRange = (2f, 6f);
+        private (float min, float max) switchIntervalRange = (3f, 6f);
         private IPlayerManagerService playerManagerService;
         private ISynchronizationService synchronizationService;
         private DynamicData enemyData;
@@ -28,26 +27,30 @@ namespace TeamBonk.Scripts.Enemies
             synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
         }
 
-        public uint StartSwitching(Enemy targetEnemy, bool pickACloseTarget = false)
+        /// <summary>The nearest player from the start. Enemies used to begin with the host, wherever they appeared, and stayed for up to a minute.</summary>
+        public void StartSwitching(Enemy targetEnemy)
         {
             enemy = targetEnemy;
             enemyData = DynamicData.For(enemy);
             enemyTransform = targetEnemy.transform;
-            ResetTimer();
+            timer = 0f;
+            delay = Random.Range(0.3f, 1f); // it may not stand in its place yet
 
             // PERF 1A: also registered here in case Il2CppInterop never fires OnEnable (unverified). Idempotent.
             TargetSwitcherManager.Register(this);
 
-            if (pickACloseTarget)
-            {
-                PickACloseTarget();
-            }
-            else
-            {
-                PickANewTarget();
-            }
+            currentTarget = (null, null); // pooled: this may be from its last life
+            PickACloseTarget();
+            Aim();
+        }
 
-            return currentTargetNetplayId;
+        private void Aim()
+        {
+            if (currentTarget.transform != null)
+            {
+                enemyData.Set("targetId", currentTargetNetplayId);
+                enemy.target = currentTarget.rigidBody;
+            }
         }
 
         public void UpdateSwitchIntervalRange(float minSeconds, float maxSeconds)
@@ -55,41 +58,9 @@ namespace TeamBonk.Scripts.Enemies
             switchIntervalRange = (minSeconds, maxSeconds);
         }
 
-        public void UpdateSwitchMaxDistance(float distance)
-        {
-            switchMaxDistance = distance;
-        }
-
-        private void PickANewTarget()
-        {
-            // FIX P1-4: shared buffer, no allocation. Safe: main thread, nothing below re-enters it.
-            var alives = playerManagerService.GetAllPlayersAliveNonAlloc();
-            if (alives.Count == 0) return;
-
-            var selectedPlayer = alives[Random.Range(0, alives.Count)];
-
-            if (playerManagerService.IsRemoteConnectionId(selectedPlayer.ConnectionId))
-            {
-                // Alive does not imply spawned (e.g. mid-disconnect).
-                var netplayer = playerManagerService.GetNetPlayerByNetplayId(selectedPlayer.ConnectionId);
-                if (netplayer == null || netplayer.Model == null)
-                {
-                    return; // keep the existing target rather than clearing it
-                }
-
-                currentTarget = (netplayer.Model.transform, netplayer.Rigidbody);
-            }
-            else
-            {
-                currentTarget = (GameManager.Instance.player.transform, GameManager.Instance.player.playerMovement.rb);
-            }
-
-            currentTargetNetplayId = selectedPlayer.ConnectionId;
-        }
-
         private void PickACloseTarget()
         {
-            // FIX P1-4: as above.
+            // FIX P1-4: shared buffer, no allocation. Safe: main thread, nothing below re-enters it.
             var alives = playerManagerService.GetAllPlayersAliveNonAlloc();
             if (alives.Count == 0) return;
 
@@ -110,7 +81,7 @@ namespace TeamBonk.Scripts.Enemies
                 (Transform transform, Rigidbody rigidBody) target;
                 if (playerManagerService.IsRemoteConnectionId(player.ConnectionId))
                 {
-                    // Same guard as PickANewTarget: alive does not imply spawned.
+                    // Alive does not imply spawned (e.g. mid-disconnect).
                     var netplayer = playerManagerService.GetNetPlayerByNetplayId(player.ConnectionId);
                     if (netplayer == null || netplayer.Model == null)
                     {
@@ -147,8 +118,7 @@ namespace TeamBonk.Scripts.Enemies
 
         internal uint CurrentTargetNetplayId => currentTargetNetplayId;
 
-        /// <summary>Bypasses <see cref="CanSwitch"/>: a distant target beats a destroyed Rigidbody.
-        /// <b>UNVERIFIED:</b> that the game tolerates a null <c>Enemy.target</c>.</summary>
+        /// <summary><b>UNVERIFIED:</b> that the game tolerates a null <c>Enemy.target</c>.</summary>
         internal bool RetargetAwayFromDepartedPlayer()
         {
             if (enemy == null)
@@ -158,7 +128,7 @@ namespace TeamBonk.Scripts.Enemies
 
             var departedId = currentTargetNetplayId;
 
-            PickANewTarget();
+            PickACloseTarget();
 
             if (currentTarget.transform == null || currentTargetNetplayId == departedId)
             {
@@ -167,8 +137,7 @@ namespace TeamBonk.Scripts.Enemies
                 return false;
             }
 
-            enemyData.Set("targetId", currentTargetNetplayId);
-            enemy.target = currentTarget.rigidBody;
+            Aim();
             return true;
         }
 
@@ -199,28 +168,10 @@ namespace TeamBonk.Scripts.Enemies
             {
                 if (!synchronizationService.HasNetplaySessionStarted()) return;
 
-                PickANewTarget();
-                if (currentTarget.transform == null)
-                {
-                    ResetTimer();
-                    return;
-                }
-                if (CanSwitch())
-                {
-                    enemyData.Set("targetId", currentTargetNetplayId);
-                    enemy.target = currentTarget.rigidBody;
-                }
+                PickACloseTarget();
+                Aim();
                 ResetTimer();
             }
-        }
-
-        private bool CanSwitch()
-        {
-            if (enemyTransform == null) return false;
-
-            // PERF 1C: cached transform, squared comparison.
-            float sqrDistance = (enemyTransform.position - currentTarget.transform.position).sqrMagnitude;
-            return sqrDistance <= switchMaxDistance * switchMaxDistance;
         }
 
         private void ResetTimer()

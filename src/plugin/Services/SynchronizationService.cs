@@ -2706,6 +2706,9 @@ namespace TeamBonk.Services
                 logger.LogWarning("Chest not found in ChestManagerService when processing OnChestOpened.");
                 return;
             }
+
+            // Two players can touch it at the same moment; then both have opened it, and neither gets it twice.
+            chestManagerService.RemoveChest(chestSpawned.Key);
             IGameNetworkMessage message = new ChestOpened
             {
                 ChestId = chestSpawned.Key,
@@ -2726,10 +2729,15 @@ namespace TeamBonk.Services
         private void OnReceivedChestOpened(ChestOpened opened)
         {
             var chestObject = chestManagerService.GetChest(opened.ChestId);
+            if (chestManagerService.WasOpened(opened.ChestId))
+            {
+                return;
+            }
+
             if (chestObject == null)
             {
-                logger.LogWarning("Chest object not found in ChestManagerService when processing OnReceivedChestOpened.");
-                return;
+                // The item is still due: without it this player falls behind, and the team waits for a choice that never comes.
+                logger.LogWarning($"[chest] {opened.OwnerId} opened chest {opened.ChestId}, which is not here; its item is given anyway.");
             }
 
             if (IsSharedExperienceEnabled())
@@ -2746,7 +2754,11 @@ namespace TeamBonk.Services
                 }
             }
 
-            GameObject.DestroyImmediate(chestObject);
+            if (chestObject != null)
+            {
+                GameObject.DestroyImmediate(chestObject);
+            }
+
             chestManagerService.RemoveChest(opened.ChestId);
         }
 
@@ -3169,7 +3181,7 @@ namespace TeamBonk.Services
             var encounter = ChestUtility.ChestTypeToEncounter(type);
             if (GameManager.Instance.player.IsDead() && lobbySettingsService.SkipsChestAnimation())
             {
-                windows.rewardQueue.Enqueue(encounter);
+                Patches.EncounterWindowPatches.Owe(encounter);
                 return;
             }
 
@@ -5702,8 +5714,13 @@ namespace TeamBonk.Services
 
             // OB-21: clear FIRST; the branch below can create next-round state a later clear would wipe.
             encounterService.ClearClosedEncounters();
+            if (encounterWindows != null)
+            {
+                EncounterWindowPatches.RoundOver();
+            }
 
-            if (encounterWindows != null && encounterWindows.encounterInProgress)
+            // A window only this player has stays open: the round was not about it.
+            if (encounterWindows != null && encounterWindows.encounterInProgress && encounterService.IsSharedRound)
             {
                 // Forced so the re-entrant RewardFinished_Prefix closes the window instead of reporting again.
                 encounterService.Close();

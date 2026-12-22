@@ -553,6 +553,8 @@ namespace TeamBonk.Scripts.NetPlayer
                 nameplateText.fontStyle = FontStyles.Bold;
 
                 nameplate.transform.SetParent(UiManager.Instance.encounterWindows.transform.parent, false);
+                nameplate.transform.SetAsFirstSibling(); // under windows
+                nameplateText.raycastTarget = false;
                 nameplateText.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
                 nameplateText.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
                 nameplateText.rectTransform.pivot = new Vector2(0.5f, 0.5f);
@@ -600,8 +602,8 @@ namespace TeamBonk.Scripts.NetPlayer
         {
             if (nameplate == null || nameplateText == null || GameManager.Instance?.playerCamera == null || Model == null) return;
 
-            // Hidden outside play, or it draws over end and loading screens.
-            if (!synchronizationService.HasNetplaySessionStarted())
+            // Hidden outside play, or it draws over end and loading screens; and over a window it would cover what there is to choose.
+            if (!synchronizationService.HasNetplaySessionStarted() || UiManager.Instance.encounterWindows.encounterInProgress || UiManager.Instance.pause.IsPaused())
             {
                 nameplate.SetActive(false);
                 return;

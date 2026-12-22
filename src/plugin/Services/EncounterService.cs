@@ -26,6 +26,9 @@ namespace TeamBonk.Services
         /// <summary>Their names; empty while unknown.</summary>
         string WaitingFor { get; }
 
+        /// <summary>For how long the others have been done and waiting for this player. Negative while they are not.</summary>
+        float AwaitedSeconds { get; }
+
         /// <summary>Starts the failsafe clock for this round. Idempotent.</summary>
         public void BeginWaiting();
 
@@ -74,6 +77,9 @@ namespace TeamBonk.Services
 
         // Unscaled: the game is paused while the barrier is up.
         private float waitingSince = -1f;
+        private float awaitedSince = -1f;
+
+        public float AwaitedSeconds => awaitedSince < 0f ? -1f : Time.unscaledTime - awaitedSince;
 
         public float WaitFailsafeSeconds => lobbySettingsService.ChoiceSeconds + 30f;
 
@@ -83,6 +89,7 @@ namespace TeamBonk.Services
         {
             round.Clear();
             waitingSince = -1f;
+            awaitedSince = -1f;
             WaitingFor = "";
         }
 
@@ -103,6 +110,8 @@ namespace TeamBonk.Services
         {
             if (waiting.RoundId == round.RoundId)
             {
+                var isAwaited = (waiting.WaitingFor ?? []).Any(playerManagerService.IsLocalConnectionId);
+                awaitedSince = !isAwaited ? -1f : awaitedSince < 0f ? Time.unscaledTime : awaitedSince;
                 WaitingFor = string.Join(", ", (waiting.WaitingFor ?? []).Select(id => playerManagerService.GetPlayer(id)?.Name).Where(n => !string.IsNullOrEmpty(n)));
             }
         }
@@ -141,6 +150,7 @@ namespace TeamBonk.Services
         public void ResetSession()
         {
             IsPersonal = false;
+            ClearClosedEncounters();
             round.ResetSession();
         }
 

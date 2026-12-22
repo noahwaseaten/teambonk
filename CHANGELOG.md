@@ -1,17 +1,41 @@
 # Changelog
 
-## 1.8.1
+## 1.9.0
 
-From a first evening of real play. These fixes compile, but have not been played yet.
+Everything here comes from a first evening of real play and its log. It compiles, but has not been played yet.
+
+**Dying and rewards**
+
+- **Nobody waits for a player who is down, in a shop or catching up.** The team chooses, the game goes on, and that player picks their share
+  when they can. Before, a player who was down could stop the game while the others had nothing to choose yet (up to 20 seconds), and after a
+  revive everybody waited until the whole pile was chosen.
+- **"Waiting for you" with nothing to choose** ends by itself after a moment. It used to last until a revive, or a minute.
+- **A chest that is missing on your side still gives you its item.** It was lost, and the team waited for a choice that never came.
+- Two players who touch the same chest at once each get its item once.
+- A game that others are still choosing in no longer runs on after somebody closes the pause menu.
+
+**Fairness**
+
+- **Enemies and bosses go for the nearest player.** They all started on the host, and could stay there for a minute.
+- **Bosses have 50% more health per extra player and ordinary enemies 25%, nothing else.** Hidden extras made it almost double for two players.
+- **A Beacon's healing ring at a charge shrine is there for the whole team**, not only for its owner.
+- **Duo shrines** charge twice as fast instead of 1.5 times, and say so on screen when the second player steps in.
+
+**Windows and sound**
 
 - **"... opened a chest" no longer blocks the button to open it.** Messages now stand above the window and let clicks through.
-- **Bunny hopping no longer picks a random reward.** A new window takes no choice for the first second, and not before you let go of jump and the
-  mouse. This used to be a third of a second, and only for level-ups and chests, not for shrines.
-- **Charge shrines hum exactly while they charge.** After a pause, a chest or a level-up at the wrong moment the sound could go on
-  forever or stay away.
-- **Duo shrines** charge twice as fast instead of 1.5 times, and say so on screen when the second player steps in.
+- **Bunny hopping no longer picks a random reward.** A new window takes no choice for the first second, and not before you let go of jump and
+  the mouse. This used to be a third of a second, and only for level-ups and chests, not for shrines.
+- **"Choosing for you in ..." can be heard**: when it starts, and on each of the last five seconds.
+- **Teammates' names** are hidden while a window or the pause menu is open.
 - **The vote notice is 40% bigger.**
+- **Charge shrines hum exactly while they charge.** After a pause at the wrong moment the sound could go on forever or stay away.
 - The level-up sound plays again when several level-ups follow each other.
+- The end screen shows the silver of this run and, beside it, all you own.
+
+**Lobby**
+
+- **Unlocks, Quests and Shop** open from the lobby and lead back to it. What you unlock or switch off there counts for the next run.
 
 ## 1.8.0
 

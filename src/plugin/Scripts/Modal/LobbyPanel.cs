@@ -27,7 +27,7 @@ namespace TeamBonk.Scripts.Modal
         private enum Entry { Join, Name, Server }
 
         /// <summary>Which of the game's own screens is open in place of the lobby.</summary>
-        private enum Away { No, Preparing, Character, Map }
+        private enum Away { No, Preparing, Character, Map, Menu }
 
         /// <summary>Unity null on purpose: a destroyed panel reads as null.</summary>
         internal static LobbyPanel Current { get; private set; }
@@ -208,6 +208,22 @@ namespace TeamBonk.Scripts.Modal
             root.SetActive(false);
         }
 
+        /// <summary>
+        /// Something to do while the others get ready. READY stays: if the host starts meanwhile, the run begins from there.
+        /// </summary>
+        [HideFromIl2Cpp]
+        private void Visit(Action open)
+        {
+            if (away != Away.No || !lobby.IsInLobby)
+            {
+                return;
+            }
+
+            away = Away.Menu;
+            open();
+            root.SetActive(false);
+        }
+
         private ECharacter chosenCharacter;
 
         /// <summary>CONFIRM on the character screen.</summary>
@@ -382,7 +398,7 @@ namespace TeamBonk.Scripts.Modal
                 rows.Add(BuildRow(left, 15f + i * 121f));
             }
 
-            var right = kit.Panel(screen, "Details", 600f, 0f, 500f, 760f);
+            var right = kit.Panel(screen, "Details", 600f, 0f, 500f, 840f);
             codeCaption = kit.Label(right, "", 20f, 20f, 460f, 32f, 24f, MenuKit.Yellow, TextAlignmentOptions.Top);
             codeLabel = kit.Label(right, "", 10f, 52f, 480f, 80f, 68f, Color.white, TextAlignmentOptions.Center);
             codeHint = kit.Label(right, "", 25f, 136f, 450f, 58f, 20f, MenuKit.Soft, TextAlignmentOptions.Top);
@@ -396,8 +412,11 @@ namespace TeamBonk.Scripts.Modal
 
             lobbyStatus = kit.Label(right, "", 25f, 432f, 450f, 70f, 24f, MenuKit.Green, TextAlignmentOptions.Center);
             characterButton = Add(kit.Button(right, "CharacterButton", "Character", 150f, 510f, ChooseCharacter, fontSize: 28f));
-            readyButton = Add(kit.Button(right, "LobbyReadyButton", "Ready", 250f, 625f, ToggleReady, primary: true, fontSize: 40f));
-            mapButton = Add(kit.Button(right, "ChooseMapButton", "Choose Map", 250f, 625f, ChooseMap, primary: true, fontSize: 40f));
+            Add(kit.Button(right, "UnlocksButton", "Unlocks", 95f, 615f, () => Visit(mainMenu.GoToUnlocks), fontSize: 22f));
+            Add(kit.Button(right, "QuestsButton", "Quests", 250f, 615f, () => Visit(mainMenu.GoToQuests), fontSize: 22f));
+            Add(kit.Button(right, "ShopButton", "Shop", 405f, 615f, () => Visit(mainMenu.GoToShop), fontSize: 22f));
+            readyButton = Add(kit.Button(right, "LobbyReadyButton", "Ready", 250f, 710f, ToggleReady, primary: true, fontSize: 40f));
+            mapButton = Add(kit.Button(right, "ChooseMapButton", "Choose Map", 250f, 710f, ChooseMap, primary: true, fontSize: 40f));
         }
 
         [HideFromIl2Cpp]

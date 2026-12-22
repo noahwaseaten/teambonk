@@ -14,6 +14,9 @@ namespace TeamBonk.Services
         public uint? SetNextChest(Object chestObject);
         public Object? GetChest(uint chestId);
         public void RemoveChest(uint chestId);
+
+        /// <summary>Somebody opened it before, so everyone had their item from it.</summary>
+        public bool WasOpened(uint chestId);
         public KeyValuePair<uint, Object> GetChestByReference(OpenChest instance);
         public void ResetForNextLevel();
     }
@@ -21,6 +24,7 @@ namespace TeamBonk.Services
     {
         private readonly ConcurrentDictionary<uint, Object> chests = [];
         private readonly ConcurrentQueue<uint> nextIds = [];
+        private readonly HashSet<uint> opened = [];
         private uint nextChestId = 0;
         public uint AddChest(Object chestObject)
         {
@@ -58,7 +62,10 @@ namespace TeamBonk.Services
         public void RemoveChest(uint chestId)
         {
             chests.TryRemove(chestId, out _);
+            opened.Add(chestId);
         }
+
+        public bool WasOpened(uint chestId) => opened.Contains(chestId);
 
         public KeyValuePair<uint, Object> GetChestByReference(OpenChest instance)
         {
@@ -77,6 +84,7 @@ namespace TeamBonk.Services
         {
             nextChestId = 0;
             nextIds.Clear();
+            opened.Clear();
             chests.Clear();
         }
     }

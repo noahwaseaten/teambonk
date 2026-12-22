@@ -37,7 +37,7 @@ namespace TeamBonk.Services
         public uint? RemoveEnemyByInstance(Enemy enemy);
         public void ResetForNextLevel();
         public void ApplyRetargetedEnemies(IEnumerable<(uint, uint)> enemy_NewTargetids, IEnumerable<(uint, Rigidbody)> playerId_rigidbody);
-        public void InitializeSwitcher(TargetSwitcher switcher, EEnemyFlag enemyFlag, EEnemy enemyName);
+        public void InitializeSwitcher(TargetSwitcher switcher, EEnemyFlag enemyFlag);
 
 
         /// <summary>OB-11. Host only.</summary>
@@ -377,36 +377,11 @@ namespace TeamBonk.Services
         }
 
         //TODO: the applied values should be stored in GameBalanceService
-        public void InitializeSwitcher(TargetSwitcher switcher, EEnemyFlag enemyFlag, EEnemy enemyName)
+        /// <summary>A boss stays with its target for longer, so that the others get their time to shoot at it.</summary>
+        public void InitializeSwitcher(TargetSwitcher switcher, EEnemyFlag enemyFlag)
         {
-            switch (enemyName)
-            {
-                case EEnemy.GhostGrave1:
-                case EEnemy.GhostGrave2:
-                case EEnemy.GhostGrave3:
-                case EEnemy.GhostGrave4:
-                    switcher.UpdateSwitchIntervalRange(7f, 12f);
-                    switcher.UpdateSwitchMaxDistance(30f);
-                    return;
-                default:
-                    break;
-            }
-
-            switch (enemyFlag)
-            {
-                case EEnemyFlag.FinalBoss:
-                    switcher.UpdateSwitchIntervalRange(30f, 50f);
-                    switcher.UpdateSwitchMaxDistance(300f);
-                    break;
-                case EEnemyFlag.StageBoss:
-                    switcher.UpdateSwitchIntervalRange(20f, 40f);
-                    switcher.UpdateSwitchMaxDistance(300f);
-                    break;
-                default:
-                    switcher.UpdateSwitchIntervalRange(40f, 60f);
-                    switcher.UpdateSwitchMaxDistance(50f);
-                    break;
-            }
+            var isBoss = (enemyFlag & EEnemyFlag.AnyBoss) != 0;
+            switcher.UpdateSwitchIntervalRange(isBoss ? 8f : 3f, isBoss ? 14f : 6f);
         }
 
         #region OB-11 — miniboss spawns are host-centred

@@ -32,6 +32,19 @@ namespace TeamBonk.Patches
                 Plugin.Log.LogWarning($"[summary] No team table: {ex}");
             }
 
+            try
+            {
+                // The game shows only this run's silver here. With what the player owns beside it, neither number looks like a mistake.
+                var owned = SaveManager.Instance.progression.silver;
+                Plugin.Log.LogInfo($"[silver] end screen '{__instance.t_silver.text}', owned {owned}.");
+                __instance.t_silver.enableWordWrapping = false;
+                __instance.t_silver.text += $" <size=60%>({owned} in total)</size>";
+            }
+            catch (System.Exception ex)
+            {
+                Plugin.Log.LogWarning($"[silver] {ex.Message}");
+            }
+
             if (!endlessRunService.Active)
             {
                 return;

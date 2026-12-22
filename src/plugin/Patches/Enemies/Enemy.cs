@@ -26,7 +26,7 @@ namespace TeamBonk.Patches.Enemies
 
         public static readonly DistanceThrottler EnemiesDistanceThrottler = new();
 
-        /// <summary>Host: target a random player and attach a TargetSwitcher.</summary>
+        /// <summary>Host: every enemy goes for the nearest player.</summary>
         [HarmonyPostfix]
         [HarmonyPatch(nameof(Enemy.InitEnemy))]
         public static void init_PostFix(Enemy __instance)
@@ -46,35 +46,15 @@ namespace TeamBonk.Patches.Enemies
             var isServer = synchronizationService.IsServerMode();
             if (isServer.HasValue && isServer.Value)
             {
-                // FIX P0-4: null only during teardown; leave targetId unset. Not logged (per spawn).
+                // Until the nearest is known, which can be nobody while everyone is down. FIX P0-4: null only during teardown.
                 var host = playerManagerService.GetLocalPlayer();
-
-                if (playerManagerService.TryGetGetNetplayerPosition(out uint id)) //TODO: this could be simplifed but too lazy
-                {
-                    if (host != null && host.ConnectionId == id)
-                    {
-                        DynamicData.For(__instance).Set("targetId", host.ConnectionId);
-                    }
-                    else
-                    {
-                        var randomPlayer = playerManagerService.GetNetPlayerByNetplayId(id);
-
-                        if (randomPlayer != null)
-                        {
-                            __instance.target = randomPlayer.Rigidbody;
-                            DynamicData.For(__instance).Set("targetId", randomPlayer.ConnectionId);
-                        }
-                        else if (host != null)
-                        {
-                            // FIX P0-4: peer disconnected; fall back to the host.
-                            DynamicData.For(__instance).Set("targetId", host.ConnectionId);
-                        }
-                    }
-                }
-                else if (host != null)
+                if (host != null)
                 {
                     DynamicData.For(__instance).Set("targetId", host.ConnectionId);
                 }
+
+                // Whoever spawned it left their id here to stand in for the player; it must not outlive the spawn.
+                playerManagerService.TryGetGetNetplayerPosition(out _);
 
                 // PERF 1A: enemies are pooled; reuse the switcher instead of stacking another.
                 var switcher = __instance.gameObject.GetComponent<TargetSwitcher>();
@@ -82,21 +62,8 @@ namespace TeamBonk.Patches.Enemies
                 {
                     switcher = __instance.gameObject.AddComponent<TargetSwitcher>();
                 }
-                if (__instance.enemyData.enemyName == Actors.Enemies.EEnemy.GhostGrave1
-                    || __instance.enemyData.enemyName == Actors.Enemies.EEnemy.GhostGrave2
-                    || __instance.enemyData.enemyName == Actors.Enemies.EEnemy.GhostGrave3
-                    || __instance.enemyData.enemyName == Actors.Enemies.EEnemy.GhostGrave4)
-                {
-                    var targetId = switcher.StartSwitching(__instance, true);
-
-                    DynamicData.For(__instance).Set("targetId", targetId);
-                }
-                else
-                {
-                    switcher.StartSwitching(__instance);
-                }
-
-                enemyManagerService.InitializeSwitcher(switcher, __instance.enemyFlag, __instance.enemyData.enemyName);
+                switcher.StartSwitching(__instance);
+                enemyManagerService.InitializeSwitcher(switcher, __instance.enemyFlag);
             }
             else
             {

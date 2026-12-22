@@ -115,31 +115,13 @@ namespace TeamBonk.Services
 
         public float GetEnemyHpMultiplier(EEnemyFlag enemyFlag)
         {
-            float baseMultiplier = enemyFlag switch
-            {
-                EEnemyFlag.Boss => 1.2f,
-                EEnemyFlag.Elite => 1.05f,
-                EEnemyFlag.FinalBoss => 1.25f,
-                EEnemyFlag.SummonerMiniboss => 1.1f,
-                EEnemyFlag.AnyBoss => 1.1f,
-                EEnemyFlag.Challenge => 1.15f,
-                _ => 1f
-            };
-
+            // Only the number of players: the game itself already makes enemies tougher with the kind, the stage, the tier and the time.
             var perPlayer = (enemyFlag & EEnemyFlag.AnyBoss) != 0
                 ? Tunables.BOSS_HP_SCALING_PER_ADDITIONAL_PLAYER
                 : Tunables.HP_SCALING_PER_ADDITIONAL_PLAYER;
-            float playerScaling = 1f + (PlayersCount - 1) * perPlayer;
+            var playerScaling = 1f + (System.Math.Max(0, PlayersCount - 1) * perPlayer);
 
-            float stageMultiplier = BalanceStageIndex switch
-            {
-                0 => 1.0f,
-                1 => 1.1f,
-                2 => 1.2f,
-                _ => 1.0f
-            };
-
-            return baseMultiplier * playerScaling * stageMultiplier * LoopFactor(Tunables.ENDLESS_LOOP_HP_MULTIPLIER);
+            return playerScaling * LoopFactor(Tunables.ENDLESS_LOOP_HP_MULTIPLIER);
         }
 
         public float GetFreeChestSpawnRateMultiplier()
