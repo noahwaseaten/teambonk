@@ -1,8 +1,9 @@
 # Changelog
 
-## 1.14.0
+## 1.14.1
 
 It compiles, but has not been played yet. Everyone needs it: it does not connect to older versions.
+1.14.0 was replaced by this before anyone played it.
 
 - **Endless goes through whole maps.** It used to jump between single stages of all three maps, so a third stage could be followed by a first
   one. Now a run plays its map in the game's own order up to its big boss, then the next map: forest, desert, graveyard, and around again.
@@ -41,6 +42,7 @@ It compiles, but has not been played yet. Everyone needs it: it does not connect
 ## 1.13.0
 
 It compiles, but has not been played yet. Everyone needs it: it does not connect to older versions.
+1.14.0 was replaced by this before anyone played it.
 
 - **A chest costs everyone the same**, the least that anyone would pay alone (with shared gold). Every machine rolled for itself whether a
   Key opens a chest for free, which does not raise the price, so the prices drifted apart. A chest the team opened while you were down
