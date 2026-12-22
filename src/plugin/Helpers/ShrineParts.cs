@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace TeamBonk.Helpers
 {
@@ -14,7 +15,7 @@ namespace TeamBonk.Helpers
 
         internal static Mesh Dome { get; private set; }
         internal static Material DomeLook { get; private set; }
-        internal static GameObject Circle { get; private set; }
+        private static Sprite circle;
         internal static GameObject Start { get; private set; }
         internal static GameObject Loop { get; private set; }
         internal static GameObject Abort { get; private set; }
@@ -35,7 +36,8 @@ namespace TeamBonk.Helpers
             Dome.hideFlags |= HideFlags.DontUnloadUnusedAsset;
             DomeLook.hideFlags |= HideFlags.DontUnloadUnusedAsset;
             Burst.hideFlags |= HideFlags.DontUnloadUnusedAsset;
-            Circle = Keep(shrine.circleProgress.transform.parent.gameObject);
+            circle = shrine.circleProgress.sprite;
+            circle.hideFlags |= HideFlags.DontUnloadUnusedAsset;
             Start = Keep(shrine.audioStart.gameObject);
             Loop = Keep(shrine.audioLoop.gameObject);
             Abort = Keep(shrine.audioAbort.gameObject);
@@ -66,30 +68,38 @@ namespace TeamBonk.Helpers
             return sound;
         }
 
-        /// <summary>The circle that fills up, this wide in the units of its parent. Its first child is what fills.</summary>
-        internal static UnityEngine.UI.Image AddCircle(Transform parent, float size)
+        /// <summary>
+        /// The circle that fills up, this wide in the units of its parent. Built from the shrine's picture: a copy of its own keeps
+        /// turning towards the camera, which on the screen shows only its edge.
+        /// </summary>
+        internal static Image AddCircle(Transform parent, float size)
         {
-            if (Circle == null)
+            if (circle == null)
             {
                 return null;
             }
 
-            var copy = Object.Instantiate(Circle);
-            copy.SetActive(true);
-            var rect = copy.GetComponent<RectTransform>();
-            rect.SetParent(parent, false);
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = Vector2.zero;
-            rect.localRotation = Quaternion.identity;
-            rect.localScale = Vector3.one * (size / rect.rect.width);
-            foreach (var group in Il2CppFindHelper.RuntimeGetComponentsInChildren<CanvasGroup>(copy, true))
-            {
-                group.alpha = 1f; // a shrine fades its circle in when somebody comes
-            }
-
-            var fill = rect.GetChild(0).GetComponent<UnityEngine.UI.Image>();
+            var back = Add(parent, Color.black);
+            var fill = Add(back.transform, Color.white);
+            fill.type = Image.Type.Filled;
+            fill.fillMethod = Image.FillMethod.Radial360;
+            fill.fillOrigin = (int)Image.Origin360.Top;
             fill.fillAmount = 0f;
             return fill;
+
+            Image Add(Transform to, Color color)
+            {
+                var image = new GameObject("TeamBonkCircle").AddComponent<Image>();
+                image.sprite = circle;
+                image.color = color;
+                image.raycastTarget = false;
+                var rect = image.rectTransform;
+                rect.SetParent(to, false);
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+                rect.anchoredPosition = Vector2.zero;
+                rect.sizeDelta = Vector2.one * size;
+                return image;
+            }
         }
     }
 }

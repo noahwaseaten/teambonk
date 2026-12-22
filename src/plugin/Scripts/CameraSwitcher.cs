@@ -26,6 +26,7 @@ namespace TeamBonk.Scripts
         private float positionSmoothSpeed = 0.03f;
 
         private Transform targetTransform = null;
+        private uint targetPlayer;
         private string targetPlayerName = "";
         private bool isFollowingTarget = false;
 
@@ -49,7 +50,7 @@ namespace TeamBonk.Scripts
         private bool isUIInitialized = false;
 
         private const float CircleSize = 120f;
-        private const float GraveDistance = 22f;
+        private const float GraveDistance = 17f; // the stone fills the screen from close by
         private UnityEngine.UI.Image circleFill;
         private TextMeshProUGUI circleText;
 
@@ -255,6 +256,7 @@ namespace TeamBonk.Scripts
             }
 
             targetTransform = target.Model.transform;
+            targetPlayer = targetId;
             isFollowingTarget = true;
 
             if (GameManager.Instance?.playerCamera?.camera != null)
@@ -455,9 +457,11 @@ namespace TeamBonk.Scripts
 
             var cameraTransform = GameManager.Instance.playerCamera.camera.transform;
 
-            Vector3 rawTargetPosition = targetTransform.position;
-            var isWatchingGrave = !targetTransform.gameObject.activeSelf; // the stone fills the screen from close by
-            rawTargetPosition.y += Plugin.PLAYER_FEET_OFFSET_Y + (isWatchingGrave ? 7f : 2.5f);
+            // A fallen player's body slides away under the map; their grave stays.
+            var grave = targetTransform.gameObject.activeSelf ? null : InteractableReviver.Of(targetPlayer);
+            var target = grave != null ? grave.transform.position : targetTransform.position;
+            Vector3 rawTargetPosition = target;
+            rawTargetPosition.y += Plugin.PLAYER_FEET_OFFSET_Y + (grave != null ? 4f : 2.5f);
 
             if (smoothedTargetPosition == Vector3.zero)
             {
@@ -472,7 +476,7 @@ namespace TeamBonk.Scripts
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 cameraDirection = rotation * Vector3.back;
 
-            float safeDistance = GetSafeDistance(smoothedTargetPosition, cameraDirection, isWatchingGrave ? GraveDistance : cameraDistance);
+            float safeDistance = GetSafeDistance(smoothedTargetPosition, cameraDirection, grave != null ? GraveDistance : cameraDistance);
 
             float speed = Mathf.Clamp01(Time.deltaTime * smoothSpeed);
             currentZ = Mathf.Lerp(currentZ, safeDistance, speed);
@@ -484,7 +488,7 @@ namespace TeamBonk.Scripts
             var look = rotation;
             GameManager.Instance.playerCamera.transform.SetPositionAndRotation(finalPosition, look);
             cameraTransform.SetPositionAndRotation(finalPosition, look);
-            CentreMinimap(targetTransform.position);
+            CentreMinimap(target);
         }
 
         private Camera minimap;
