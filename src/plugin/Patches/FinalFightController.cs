@@ -26,6 +26,7 @@ namespace TeamBonk.Patches
                 return;
             }
 
+            synchronizationService.ForgetPylonChargers();
             UnityEngine.Random.InitState(playerManagerService.GetSeed());
         }
 
@@ -71,6 +72,26 @@ namespace TeamBonk.Patches
             }
 
             Plugin.Log.LogInfo($"OB-7: registered {pylons.Length} pylon(s) with fixed ids {PYLON_ID_BASE}+.");
+            ScreenTextHelper.ShowNews("The pylons heal the boss! Charge them all", EncounterInputGrace.TextPosition, 4f);
+        }
+
+        /// <summary>The team splits up for them, so everyone hears how many are left.</summary>
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(FinalFightController.OnPylonCharged))]
+        public static void OnPylonCharged_Postfix(FinalFightController __instance, BossPylon pylon)
+        {
+            if (!synchronizationService.HasNetplaySessionStarted() || __instance.activePylons == null)
+            {
+                return;
+            }
+
+            var left = 0;
+            foreach (var other in __instance.activePylons)
+            {
+                left += other != null && other != pylon && !other.completed ? 1 : 0;
+            }
+
+            TeamVote.Say(left == 0 ? "All pylons charged!" : $"Pylon charged, {left} to go");
         }
 
         /// <summary>

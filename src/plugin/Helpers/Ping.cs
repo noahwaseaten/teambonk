@@ -388,8 +388,8 @@ namespace TeamBonk.Helpers
         /// <summary>The game hangs a sign over tall things only.</summary>
         private static float HeightOver(float thing) => thing + (thing > 1.5f ? 2f : 1.2f);
 
-        /// <summary>Over the spot, or at the edge of the screen that is nearest to it.</summary>
-        private static void Place(TextMeshProUGUI label, Vector3 world)
+        /// <summary>The spot, or the edge of the free part of the screen that is nearest to it. Side: -1 or 1 while it is out of view there.</summary>
+        internal static Vector2 OnScreen(Vector3 world, out float top, out int side)
         {
             var at = GameManager.Instance.playerCamera.camera.WorldToScreenPoint(world);
             if (at.z < 0f)
@@ -401,8 +401,15 @@ namespace TeamBonk.Helpers
 
             var unit = Screen.height / 1080f;
             var x = Mathf.Clamp(at.x, LeftMargin * unit, Screen.width - (EdgeMargin * 1.5f * unit));
-            var top = Screen.height - ((x > Screen.width - (MinimapWidth * unit) ? MinimapMargin : TopMargin) * unit);
-            var y = Mathf.Clamp(at.y, EdgeMargin * unit, top);
+            top = Screen.height - ((x > Screen.width - (MinimapWidth * unit) ? MinimapMargin : TopMargin) * unit);
+            side = at.x < 0f || (at.z < 0f && at.x <= 0f) ? -1 : at.x > Screen.width || at.z < 0f ? 1 : 0;
+            return new Vector2(x, Mathf.Clamp(at.y, EdgeMargin * unit, top));
+        }
+
+        private static void Place(TextMeshProUGUI label, Vector3 world)
+        {
+            var spot = OnScreen(world, out var top, out _);
+            var (x, y) = (spot.x, spot.y);
 
             // Never over another label: above it, or under it where there is no room above.
             var step = 1f;

@@ -17,6 +17,7 @@ namespace TeamBonk.Scripts.NetPlayer
         private GameObject cardContainer;
         private RawImage Icon { get; set; }
         private GameObject iconBorder;
+        private Image borderImage;
         private ECharacter Character { get; set; }
         public Player Player { get; private set; }
         private PlayerInventory Inventory { get; set; }
@@ -79,7 +80,7 @@ namespace TeamBonk.Scripts.NetPlayer
             borderRect.anchoredPosition = new Vector2(0, -nameTextHeight - spacing);
             borderRect.sizeDelta = new Vector2(iconSize, iconSize);
 
-            var borderImage = iconBorder.AddComponent<Image>();
+            borderImage = iconBorder.AddComponent<Image>();
             borderImage.color = PlayerColor;
 
             Icon = Object.Instantiate(iconTemplate, iconBorder.transform);
@@ -401,6 +402,11 @@ namespace TeamBonk.Scripts.NetPlayer
                 : TeamBreak.Of(id) == Busy.Away ? ("AWAY", MenuKit.Orange)
                 : health != null && health.hp < health.maxHp * LowHealth ? ("LOW HEALTH", new Color(1f, 0.35f, 0.3f))
                 : ("", PlayerColor);
+
+            if (borderImage != null)
+            {
+                borderImage.color = isDown ? Color.Lerp(PlayerColor, Color.red, Mathf.PingPong(Time.unscaledTime * 2f, 1f)) : PlayerColor;
+            }
 
             var text = state.Length == 0 ? Player.Name : $"{Player.Name} - {state}";
             if (playerNameText == null || text == shownName)

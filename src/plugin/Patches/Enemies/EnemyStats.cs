@@ -29,6 +29,11 @@ namespace TeamBonk.Patches.Enemies
             }
 
             var multiplier = gameBalanceService.GetEnemyHpMultiplier(enemy.enemyFlag);
+            if ((enemy.enemyFlag & EEnemyFlag.AnyBoss) != 0)
+            {
+                Plugin.Log.LogInfo($"[balance] boss ({enemy.enemyFlag}): {__result:F0} by the game, x{multiplier:F2} by us.");
+            }
+
             __result *= multiplier;
         }
 

@@ -619,8 +619,8 @@ namespace TeamBonk.Scripts.Modal
 
             Toggle("SharedExpToggleButton", "Shared XP", "You all get the same XP and gold and level up together. The game waits while you pick. Off: everyone levels alone.", ModConfig.EnabledSharedExperience);
             Toggle("SameStartToggleButton", "Same start", "In stage 1 you all get the same level-up and shrine choices. Chests stay random. Needs Shared XP.", ModConfig.SameStart);
-            Toggle("DuoShrineToggleButton", "Duo shrines", "A charge shrine fills twice as fast while two players stand in it. A third player adds nothing.", ModConfig.ShrineDuoBoost);
-            Toggle("EndlessToggleButton", "Endless", "The run has no last stage: new ones keep coming, with a boss after every three, until the whole team is down.", ModConfig.EndlessRun);
+            Toggle("DuoShrineToggleButton", "Duo shrines", "A charge shrine or a final boss's pylon fills twice as fast while two players stand in it. A third player adds nothing.", ModConfig.ShrineDuoBoost);
+            Toggle("EndlessToggleButton", "Endless", "The run has no last stage: new ones keep coming, each harder than the last, with a boss after every three, until the whole team is down.", ModConfig.EndlessRun);
             Toggle("ChestSkipToggleButton", "Instant chests", "Chest items go straight into your build, without a window and without stopping the game.", ModConfig.SkipChestAnimation);
             Toggle("ProjectileCapToggleButton", "No projectile limit", "A weapon can fire more than 80 projectiles at once. Only very strong builds get there. Can cost frame rate.", ModConfig.NoProjectileCap);
             Toggle("EnemyCapToggleButton", "No enemy limit", "More than the usual 500 to 600 enemies can be alive at once. Harder, and can cost a lot of frame rate.", ModConfig.NoEnemyCap);

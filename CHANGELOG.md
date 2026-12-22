@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.14.0
+
+It compiles, but has not been played yet. Everyone needs it: it does not connect to older versions.
+
+- **Endless gets harder with every room.** The game only knows a room's place in its own map, so the fifth room could be a "stage 1" again,
+  with enemies as weak as there. Now every room counts as the next stage of the run: for each stage the game leaves out, enemies have 1.6 times
+  the health and deal 1.2 times the damage. The first big boss stays where the game puts it. This replaces the one step per boss (1.5 and
+  1.25). The start of a room says which stage it is and what that does to the enemies.
+- **More health per extra player:** ordinary enemies +50% (was +25%), bosses +75% (was +50%), in every mode.
+- **Pylons in the final fight charge twice as fast with two players in one**, like shrines, and the same lobby setting turns it off.
+- **The final fight explains itself:** the pylons heal the boss, and with every charged one it says how many are left.
+- **A teammate who is down is always on your screen.** Their name, percent and distance used to vanish when the grave was behind you; now
+  they stay at the edge with the side to turn to. Their portrait's frame pulses red.
+- **Whoever is down sees how far away the nearest teammate is.**
+- Whoever goes down in a shrine, pylon or lamp no longer keeps charging it, and nobody is still counted as standing in one on the next stage.
+
 ## 1.13.0
 
 It compiles, but has not been played yet. Everyone needs it: it does not connect to older versions.

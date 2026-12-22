@@ -1,5 +1,6 @@
 using Assets.Scripts.Managers;
 using HarmonyLib;
+using TeamBonk.Common;
 using TeamBonk.Helpers;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,6 +41,42 @@ namespace TeamBonk.Patches
         [HarmonyPatch(nameof(MapController.LoadFinalStage))]
         public static bool LoadFinalStage_Prefix()
             => !InEndless || endlessRunService.OnStageLoadRequested(finalStageRequested: true);
+    }
+
+    /// <summary>Says at the start of a room which stage of the run it is, and what that does to the enemies.</summary>
+    [HarmonyPatch(typeof(GameManager))]
+    internal static class EndlessArrivalPatches
+    {
+        private const float Seconds = 5f;
+
+        private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
+        private static readonly IEndlessRunService endlessRunService = Plugin.Services.GetService<IEndlessRunService>();
+        private static readonly IGameBalanceService gameBalanceService = Plugin.Services.GetService<IGameBalanceService>();
+
+        private static int announced;
+
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(GameManager.Update))]
+        public static void Update_Postfix(GameManager __instance)
+        {
+            var rooms = endlessRunService.Active ? endlessRunService.Transitions : 0;
+            if (rooms == announced || (rooms > 0
+                && (!synchronizationService.HasNetplaySessionStarted() || !__instance.IsPlaying() || ScreenTextHelper.Shown != null)))
+            {
+                return;
+            }
+
+            announced = rooms;
+            if (rooms == 0)
+            {
+                return;
+            }
+
+            var ahead = gameBalanceService.StagesAhead;
+            var enemies = ahead == 0 ? "" : $"\n<size=70%>Enemies: x{EndlessScaling.Factor(EndlessScaling.HealthPerStage, ahead):0.#} health, "
+                + $"x{gameBalanceService.GetEnemyDamageMultiplier():0.#} damage</size>";
+            ScreenTextHelper.ShowNews($"Stage {rooms + 1}{(EndlessRooms.IsBoss(endlessRunService.CurrentRoom) ? ": boss" : "")}{enemies}", EncounterInputGrace.TextPosition, Seconds);
+        }
     }
 
     /// <summary>OB-46: every regular room gets a portal after its boss (<c>CanSpawnPortal</c> 0x1804C5540).</summary>

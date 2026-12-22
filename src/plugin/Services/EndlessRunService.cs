@@ -160,7 +160,7 @@ namespace TeamBonk.Services
             if (EndlessRooms.IsBoss(current))
             {
                 CompletedLoops++;
-                logger.LogInfo($"[endless] Boss loop {CompletedLoops} cleared; enemies now x{System.Math.Pow(Configuration.Tunables.ENDLESS_LOOP_HP_MULTIPLIER, CompletedLoops):0.##} HP, x{System.Math.Pow(Configuration.Tunables.ENDLESS_LOOP_DAMAGE_MULTIPLIER, CompletedLoops):0.##} damage.");
+                logger.LogInfo($"[endless] Boss loop {CompletedLoops} cleared.");
             }
 
             transitions = sequence;

@@ -112,6 +112,9 @@ namespace TeamBonk.Services
         public bool IsLoadingNextLevel();
         public bool OnStartingToChargingPylon(uint pylonNetplayId);
         public bool OnStoppingChargingPylon(uint pylonNetplayId);
+
+        /// <summary>A new round of pylons: whoever was in one that sank away never left it.</summary>
+        public void ForgetPylonChargers();
         public void OnFinalBossOrbsSpawned(Orb orb);
         public void OnFinalBossOrbDestroyed(uint removed);
         public void OnSwarmEvent(TimelineEvent currentEvent);
@@ -943,6 +946,9 @@ namespace TeamBonk.Services
             hasHandledBossDefeatedThisStage = false;
 
             spawnedObjectManagerService.ResetForNextLevel();
+            shrineChargingPlayers.Clear(); // their ids start over
+            pylonChargingPlayers.Clear();
+            lampsChargingPlayers.Clear();
             enemyManagerService.ResetForNextLevel();
             enemyDamageAggregator.Clear();
             projectileManagerService.ResetForNextLevel();
@@ -3639,16 +3645,16 @@ namespace TeamBonk.Services
             };
 
             var shouldRunVanilla = HandleChargingStart(shrineNetplayId, shrineChargingPlayers, message, "shrine", replayOnEveryPeer: true);
-            BroadcastShrineChargerCount(shrineNetplayId);
+            BroadcastChargerCount(shrineNetplayId, shrineChargingPlayers);
 
             return shouldRunVanilla;
         }
 
         /// <summary>
-        /// Duo Shrines, host only. Must be sent after StartingChargingShrine (both ReliableOrdered): a
+        /// Duo Shrines (and pylons), host only. Must be sent after StartingChargingShrine (both ReliableOrdered): a
         /// replayed OnTriggerEnter resets the required time, so the count has to land second.
         /// </summary>
-        private void BroadcastShrineChargerCount(uint shrineNetplayId)
+        private void BroadcastChargerCount(uint shrineNetplayId, ConcurrentDictionary<uint, ICollection<uint>> chargingPlayers)
         {
             if (!(IsServerMode() ?? false) || !lobbySettingsService.ShrineDuoBoost)
             {
@@ -3656,7 +3662,7 @@ namespace TeamBonk.Services
             }
 
             var count = 0;
-            if (shrineChargingPlayers.TryGetValue(shrineNetplayId, out var chargers) && chargers != null)
+            if (chargingPlayers.TryGetValue(shrineNetplayId, out var chargers) && chargers != null)
             {
                 count = chargers.Count;
             }
@@ -3687,39 +3693,48 @@ namespace TeamBonk.Services
         {
             var spawnedObj = spawnedObjectManagerService.GetSpawnedObject(changed.ShrineNetplayId);
             var shrine = spawnedObj != null ? spawnedObj.GetComponent<ChargeShrine>() : null;
-            if (shrine == null)
+            var pylon = spawnedObj != null && shrine == null ? spawnedObj.GetComponent<BossPylon>() : null;
+            if (shrine == null && pylon == null)
             {
                 return;
             }
 
-            shrine.FindChargeTime();
+            // The same code in both, but nothing they share by type.
+            shrine?.FindChargeTime();
+            pylon?.FindChargeTime();
 
             if (changed.SpeedMultiplier > 1f)
             {
-                shrine.currentChargeTime /= changed.SpeedMultiplier;
+                if (shrine != null)
+                {
+                    shrine.currentChargeTime /= changed.SpeedMultiplier;
+                }
+                else
+                {
+                    pylon.currentChargeTime /= changed.SpeedMultiplier;
+                }
 
                 // Seconds saved are hard to see, so whoever stands there is told.
                 var me = GameManager.Instance == null ? null : GameManager.Instance.player;
-                if (!shrine.completed && me != null && Vector3.Distance(me.transform.position, shrine.transform.position) < DuoTextMetres)
+                if (!(shrine != null ? shrine.completed : pylon.completed) && me != null && Vector3.Distance(me.transform.position, spawnedObj.transform.position) < DuoTextMetres)
                 {
-                    TeamVote.Say($"Duo shrine: {changed.SpeedMultiplier:0.#}x speed!");
+                    TeamVote.Say($"Duo {(shrine != null ? "shrine" : "pylon")}: {changed.SpeedMultiplier:0.#}x speed!");
                 }
             }
 
             logger.LogInfo(
-                $"[shrine-duo] Shrine {changed.ShrineNetplayId}: {changed.ChargerCount} charging, "
-                + $"x{changed.SpeedMultiplier:F2}, required {shrine.currentChargeTime:F2}s.");
+                $"[shrine-duo] {(shrine != null ? "Shrine" : "Pylon")} {changed.ShrineNetplayId}: {changed.ChargerCount} charging, "
+                + $"x{changed.SpeedMultiplier:F2}, required {(shrine != null ? shrine.currentChargeTime : pylon.currentChargeTime):F2}s.");
         }
 
-        /// <summary>A disconnected player never sends a stop, so whatever they were charging would charge on without them.</summary>
+        /// <summary>Host. Whoever is gone or down sends no stop, so whatever they were charging would charge on without them.</summary>
         private void RemoveCharger(uint connectionId)
         {
             foreach (var entry in shrineChargingPlayers)
             {
-                if (entry.Value != null && entry.Value.Remove(connectionId))
+                if (entry.Value != null && entry.Value.Contains(connectionId))
                 {
-                    logger.LogInfo($"Shrine {entry.Key}: removed disconnected charger {connectionId}. Remaining: [{string.Join(", ", entry.Value)}].");
-                    BroadcastShrineChargerCount(entry.Key);
+                    OnReceivedStoppingChargingShrine(new StoppingChargingShrine { ShrineNetplayId = entry.Key, PlayerChargingId = connectionId });
                 }
             }
 
@@ -3760,7 +3775,7 @@ namespace TeamBonk.Services
                         + $"in-progress charge. Chargers: [{string.Join(", ", chargers)}].");
 
                     udpClientService.SendToAllClients(shrine, NetDelivery.ReliableOrdered);
-                    BroadcastShrineChargerCount(shrine.ShrineNetplayId);
+                    BroadcastChargerCount(shrine.ShrineNetplayId, shrineChargingPlayers);
                     return;
                 }
 
@@ -3788,7 +3803,7 @@ namespace TeamBonk.Services
                 }
 
                 udpClientService.SendToAllClients(shrine, NetDelivery.ReliableOrdered);
-                BroadcastShrineChargerCount(shrine.ShrineNetplayId);
+                BroadcastChargerCount(shrine.ShrineNetplayId, shrineChargingPlayers);
             }
             else
             {
@@ -3825,7 +3840,7 @@ namespace TeamBonk.Services
             };
 
             var shouldRunVanilla = HandleChargingStop(shrineNetplayId, shrineChargingPlayers, message, "shrine");
-            BroadcastShrineChargerCount(shrineNetplayId);
+            BroadcastChargerCount(shrineNetplayId, shrineChargingPlayers);
 
             return shouldRunVanilla;
         }
@@ -3849,7 +3864,7 @@ namespace TeamBonk.Services
                     $"Shrine {shrine.ShrineNetplayId}: {shrine.PlayerChargingId} stopped charging "
                     + $"(was recorded: {removed}). Remaining: [{string.Join(", ", chargers)}].");
 
-                BroadcastShrineChargerCount(shrine.ShrineNetplayId);
+                BroadcastChargerCount(shrine.ShrineNetplayId, shrineChargingPlayers);
 
                 if (chargers.Count > 0)
                 {
@@ -4045,8 +4060,13 @@ namespace TeamBonk.Services
                 PlayerChargingId = playerManagerService.GetLocalPlayer().ConnectionId
             };
 
-            return HandleChargingStart(pylonNetplayId, pylonChargingPlayers, message, "pylon");
+            var shouldRunVanilla = HandleChargingStart(pylonNetplayId, pylonChargingPlayers, message, "pylon");
+            BroadcastChargerCount(pylonNetplayId, pylonChargingPlayers);
+
+            return shouldRunVanilla;
         }
+
+        public void ForgetPylonChargers() => pylonChargingPlayers.Clear();
 
         private void OnReceivedStartingToChargingPylon(StartingChargingPylon pylon)
         {
@@ -4063,6 +4083,7 @@ namespace TeamBonk.Services
                         chargers.Add(pylon.PlayerChargingId);
                     }
 
+                    BroadcastChargerCount(pylon.PylonNetplayId, pylonChargingPlayers);
                     return;
                 }
 
@@ -4090,6 +4111,7 @@ namespace TeamBonk.Services
                 }
 
                 udpClientService.SendToAllClients(pylon, NetDelivery.ReliableOrdered);
+                BroadcastChargerCount(pylon.PylonNetplayId, pylonChargingPlayers);
             }
             else
             {
@@ -4208,7 +4230,10 @@ namespace TeamBonk.Services
                 PlayerChargingId = playerManagerService.GetLocalPlayer().ConnectionId
             };
 
-            return HandleChargingStop(pylonNetplayId, pylonChargingPlayers, message, "pylon");
+            var shouldRunVanilla = HandleChargingStop(pylonNetplayId, pylonChargingPlayers, message, "pylon");
+            BroadcastChargerCount(pylonNetplayId, pylonChargingPlayers);
+
+            return shouldRunVanilla;
         }
 
         private void OnReceivedStoppingChargingPylon(StoppingChargingPylon pylon)
@@ -4224,6 +4249,7 @@ namespace TeamBonk.Services
                 }
 
                 chargers.Remove(pylon.PlayerChargingId);
+                BroadcastChargerCount(pylon.PylonNetplayId, pylonChargingPlayers);
 
                 if (chargers.Count > 0)
                 {
@@ -4547,6 +4573,7 @@ namespace TeamBonk.Services
             {
                 udpClientService.SendToAllClients(diedMessage, NetDelivery.ReliableOrdered);
 
+                RemoveCharger(playerId);
                 MoveEnemiesOff(playerId);
                 SpawnReviver(GameManager.Instance.player.transform.position, localPlayer.ConnectionId);
             }
@@ -4584,6 +4611,7 @@ namespace TeamBonk.Services
                 udpClientService.SendToAllClients(diedMessage, NetDelivery.ReliableOrdered);
 
 
+                RemoveCharger(died.PlayerId);
                 MoveEnemiesOff(died.PlayerId);
                 SpawnReviver(netPlayer.Model.transform.position, diedPlayer.ConnectionId);
             }

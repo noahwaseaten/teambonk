@@ -95,10 +95,10 @@ namespace TeamBonk.Configuration
         #region Balance
 
         /// <summary>Extra enemy HP per additional player, fraction. Read on both peers, so builds must match.</summary>
-        internal const float HP_SCALING_PER_ADDITIONAL_PLAYER = 0.25f;
+        internal const float HP_SCALING_PER_ADDITIONAL_PLAYER = 0.5f;
 
         /// <summary>Higher for bosses: the whole team shoots at the one target, while ordinary enemies split up between players. Untuned.</summary>
-        internal const float BOSS_HP_SCALING_PER_ADDITIONAL_PLAYER = 0.5f;
+        internal const float BOSS_HP_SCALING_PER_ADDITIONAL_PLAYER = 0.75f;
 
         /// <summary>As fast as two shrines apart, and capped at two players, so that stacking never beats splitting up. Host only.</summary>
         internal const float SHRINE_DUO_CHARGE_SPEED = 2f;
@@ -115,12 +115,5 @@ namespace TeamBonk.Configuration
 
         #endregion
 
-        #region Endless Run scaling (Phase 4)
-
-        /// <summary>Compounding enemy HP/damage multipliers per boss loop cleared. All peers must run the same build.</summary>
-        internal const float ENDLESS_LOOP_HP_MULTIPLIER = 1.5f;
-        internal const float ENDLESS_LOOP_DAMAGE_MULTIPLIER = 1.25f;
-
-        #endregion
     }
 }

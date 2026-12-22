@@ -174,10 +174,28 @@ namespace TeamBonk.Scripts
             var how = grave == null ? "Your team can bring you back"
                 : InteractableReviver.LastStandLeft > 0f ? "Everybody is down! Tap JUMP: one of you has to get out"
                 : grave.Helpers > 0 ? "A teammate is pulling you out!"
-                : "Tap JUMP to dig yourself out";
+                : $"Tap JUMP to dig yourself out{NearestTeammate(grave.transform.position)}";
 
             var waiting = UiManager.Instance.encounterWindows.rewardQueue?.Count ?? 0;
             return waiting == 0 ? how : $"{how}\n{waiting} {(waiting == 1 ? "reward waits" : "rewards wait")} for you";
+        }
+
+        /// <summary>Whether help is on its way.</summary>
+        private string NearestTeammate(Vector3 grave)
+        {
+            var name = "";
+            var nearest = float.MaxValue;
+            foreach (var teammate in Watchable())
+            {
+                var metres = Vector3.Distance(teammate.Model.transform.position, grave);
+                if (metres < nearest)
+                {
+                    nearest = metres;
+                    name = playerManager.GetPlayer(teammate.ConnectionId)?.Name ?? "";
+                }
+            }
+
+            return name.Length == 0 ? "" : $"\n{name} is {nearest:F0} m away";
         }
 
         private void AddRotation(float deltaYaw, float deltaPitch)

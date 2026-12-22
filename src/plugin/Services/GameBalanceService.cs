@@ -1,4 +1,6 @@
+using TeamBonk.Common;
 using TeamBonk.Configuration;
+using TeamBonk.Helpers;
 using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Managers;
 using System;
@@ -10,6 +12,9 @@ namespace TeamBonk.Services
     {
         public float GetCreditsTimerMultiplier();
         public float GetEnemyHpMultiplier(EEnemyFlag enemyFlag);
+
+        /// <summary>Endless: the stages of this run that the game does not count for this room. 0 otherwise.</summary>
+        public int StagesAhead { get; }
 
         /// <summary>1 outside Endless.</summary>
         public float GetEnemyDamageMultiplier();
@@ -69,12 +74,12 @@ namespace TeamBonk.Services
             ? System.Math.Min(2, System.Math.Max(StageIndex, endlessRunService.Transitions))
             : StageIndex;
 
-        /// <summary>Compounds per Endless boss loop cleared; 1 otherwise.</summary>
-        private float LoopFactor(float perLoop) => endlessRunService.Active && endlessRunService.CompletedLoops > 0
-            ? (float)System.Math.Pow(perLoop, endlessRunService.CompletedLoops)
-            : 1f;
+        /// <summary>By the room and not by the enemy: every machine has to come to the same number. A boss room is what the game puts
+        /// after three stages.</summary>
+        public int StagesAhead => !endlessRunService.Active ? 0 : EndlessScaling.StagesAhead(endlessRunService.Transitions,
+            EndlessRooms.IsBoss(endlessRunService.CurrentRoom) ? EndlessRooms.RegularRoomsPerBoss : EndlessRooms.Stage(endlessRunService.CurrentRoom));
 
-        public float GetEnemyDamageMultiplier() => LoopFactor(Tunables.ENDLESS_LOOP_DAMAGE_MULTIPLIER);
+        public float GetEnemyDamageMultiplier() => EndlessScaling.Factor(EndlessScaling.DamagePerStage, StagesAhead);
 
         public int GetMaxEnemiesSpawnable()
         {
@@ -115,13 +120,13 @@ namespace TeamBonk.Services
 
         public float GetEnemyHpMultiplier(EEnemyFlag enemyFlag)
         {
-            // Only the number of players: the game itself already makes enemies tougher with the kind, the stage, the tier and the time.
+            // The game itself already makes enemies tougher with the kind, the stage, the tier and the time.
             var perPlayer = (enemyFlag & EEnemyFlag.AnyBoss) != 0
                 ? Tunables.BOSS_HP_SCALING_PER_ADDITIONAL_PLAYER
                 : Tunables.HP_SCALING_PER_ADDITIONAL_PLAYER;
             var playerScaling = 1f + (System.Math.Max(0, PlayersCount - 1) * perPlayer);
 
-            return playerScaling * LoopFactor(Tunables.ENDLESS_LOOP_HP_MULTIPLIER);
+            return playerScaling * EndlessScaling.Factor(EndlessScaling.HealthPerStage, StagesAhead);
         }
 
         public float GetFreeChestSpawnRateMultiplier()
@@ -171,7 +176,7 @@ namespace TeamBonk.Services
             var chestSpawnMultiplier = GetFreeChestSpawnRateMultiplier();
             var xpValue = GetPickupXpValue();
 
-            Plugin.Log.LogInfo($"[GameBalance] Initialized for {PlayersCount} players, Stage {StageIndex + 1} (balanced as {BalanceStageIndex + 1}), Difficulty: {GetDifficultyLevelByPlayers()}" + (endlessRunService.Active ? $", Endless loop {endlessRunService.CompletedLoops}, enemy damage x{GetEnemyDamageMultiplier():F2}" : ""));
+            Plugin.Log.LogInfo($"[GameBalance] Initialized for {PlayersCount} players, Stage {StageIndex + 1} (balanced as {BalanceStageIndex + 1}), Difficulty: {GetDifficultyLevelByPlayers()}" + (endlessRunService.Active ? $", Endless stage {endlessRunService.Transitions + 1} ({StagesAhead} more than the game counts), enemy damage x{GetEnemyDamageMultiplier():F2}" : ""));
             Plugin.Log.LogInfo($"[GameBalance] Credits Timer Multiplier (Disabled): {creditsMultiplier:F2}x");
             Plugin.Log.LogInfo($"[GameBalance] Basic Enemy HP Base Multiplier: {enemyHpMultiplier:F2}x");
             Plugin.Log.LogInfo($"[GameBalance] Free Chest Spawn Rate Multiplier: {chestSpawnMultiplier:F2}x");
