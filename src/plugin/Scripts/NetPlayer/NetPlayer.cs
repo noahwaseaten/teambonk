@@ -569,7 +569,7 @@ namespace TeamBonk.Scripts.NetPlayer
             {
                 var metres = Vector3.Distance(GameManager.Instance.player.transform.position, NameplateAnchor());
                 var grave = Interactables.InteractableReviver.Of(connectionId);
-                text = $"{player.Name} is down\n{(grave == null ? "" : $"{grave.Percent}%  ")}{metres:F0} m"
+                text = $"{player.Name} is down\n<color=white>{(grave == null ? "" : $"{grave.Percent}%  ")}{metres:F0} m"
                     + (grave == null || metres > 40f || Patches.PlayerHealthPatches.IsLocalPlayerDown ? ""
                         : grave.IsInRing(GameManager.Instance.player.transform.position) ? "\nPulling them out!"
                         : "\nStand in the ring to pull them out");

@@ -46,6 +46,7 @@ namespace TeamBonk.Scripts.Snapshot
         public void Initialize(Enemy enemy)
         {
             this.enemy = enemy;
+            snapshotsBuffer.Clear(); // of the enemy it was before
 
             // Idempotent backup in case Il2CppInterop does not wire OnEnable.
             EnemyInterpolatorManager.Register(this);

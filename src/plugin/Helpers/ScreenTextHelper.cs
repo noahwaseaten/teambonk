@@ -16,6 +16,8 @@ namespace TeamBonk.Helpers
                 var go = new GameObject("ScreenTextHelper");
                 textComponent = go.AddComponent<TMPro.TextMeshProUGUI>();
                 textComponent.raycastTarget = false; // it lies over the buttons of windows
+                textComponent.outlineColor = Color.black; // white on the sky or on snow is not there
+                textComponent.outlineWidth = 0.2f;
             }
 
             textComponent.text = text;
@@ -36,6 +38,23 @@ namespace TeamBonk.Helpers
             {
                 fadeRoutine = CoroutineRunner.Instance.Run(FadeRoutine());
             }
+        }
+
+        /// <summary>News, for a few seconds. A text that is there already tells the player what to do, so it stays.</summary>
+        public static void ShowNews(string text, Vector2 anchoredPosition, float seconds)
+        {
+            if (Shown == null)
+            {
+                Show(text, anchoredPosition, fade: false);
+                fadeRoutine = CoroutineRunner.Instance.Run(ClearAfter(seconds));
+            }
+        }
+
+        private static IEnumerator ClearAfter(float seconds)
+        {
+            yield return new WaitForSecondsRealtime(seconds);
+            fadeRoutine = null;
+            Clear();
         }
 
         /// <summary>Null while there is none.</summary>

@@ -52,6 +52,17 @@ namespace TeamBonk.Patches
             return true;
         }
 
+        /// <summary>Again at every start: whoever is the last one standing does not pay for the teammates who are down.</summary>
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(BossLamp.OnTriggerEnter))]
+        public static void OnTriggerEnter_Postfix(BossLamp __instance)
+        {
+            if (synchronizationService.HasNetplaySessionStarted())
+            {
+                __instance.chargeTime = gameBalanceService.GetBossLampRequiredCharge();
+            }
+        }
+
         [HarmonyPrefix]
         [HarmonyPatch(nameof(BossLamp.OnTriggerExit))]
         public static bool OnTriggerExit_Prefix(BossLamp __instance)

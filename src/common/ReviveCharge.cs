@@ -61,7 +61,8 @@ namespace TeamBonk.Common
             Progress = Math.Min(1f, Progress + fromKills + (seconds * fromHelpers));
         }
 
-        /// <summary>The time a team has to dig somebody out once everybody is down: shorter each time in a run, and then none.</summary>
-        public static float LastStandSeconds(int before) => Math.Max(0f, 10f - (2f * before));
+        /// <summary>The time a team has to dig somebody out once everybody is down: 10, 9, 8 and 7 seconds in a run, then none. From
+        /// nothing it takes about 7 of fast tapping, so every one of them can be won.</summary>
+        public static float LastStandSeconds(int before) => before < 4 ? 10f - before : 0f;
     }
 }

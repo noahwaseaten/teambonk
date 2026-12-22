@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.12.2
+
+It compiles, but has not been played yet. It connects to 1.12.0 and 1.12.1.
+
+- **Every last stand can be won.** 10, 9, 8 and 7 seconds, then none. It was 10, 8, 6...: from nothing, 6 seconds were too few however
+  fast you tapped.
+- **Boss lamps:** with a teammate down, a lamp no longer takes as long as for two.
+- **"Teammate down" and "back" are a line of text under the clock** with the same sound. The note lay over your health bar.
+- The text over a grave is white under the red name, and the big texts have an outline, so they can be read on the sky and on snow.
+- **Guests: the game no longer gets slower the longer a run lasts.** Enemies are used again and again, and each time one more part that
+  moves them was added and never removed. Also less work per enemy and update.
+
 ## 1.12.1
 
 It compiles, but has not been played yet. It connects to 1.12.0.

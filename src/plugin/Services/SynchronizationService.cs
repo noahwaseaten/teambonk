@@ -953,6 +953,7 @@ namespace TeamBonk.Services
 
             pendingEnemySpawns.Clear();
             enemiesDiedBeforeSpawn.Clear();
+            interpolatorOf.Clear();
 
             // Queued objects belong to the level they were sent in.
             while (toUpdate.TryTake(out _)) { }
@@ -1475,8 +1476,15 @@ namespace TeamBonk.Services
                 }
             }
 
-            var interpolator = enemy.gameObject.AddComponent<EnemyInterpolator>();
+            // Enemies are pooled: another one with every use made a guest's game slower the longer a run went on.
+            var interpolator = enemy.gameObject.GetComponent<EnemyInterpolator>();
+            if (interpolator == null)
+            {
+                interpolator = enemy.gameObject.AddComponent<EnemyInterpolator>();
+            }
+
             interpolator.Initialize(enemy);
+            interpolatorOf[spawnedEnemy.Id] = interpolator;
             enemyManagerService.SetSpawnedEnemy(spawnedEnemy.Id, enemy);
 
             // OB-9: apply a rescale that outran this spawn.
@@ -2008,6 +2016,9 @@ namespace TeamBonk.Services
             playerManagerService.UpdatePlayer(player);
         }
 
+        /// <summary>Guest: asking the game for it, for every enemy in every update, is thousands of calls a second.</summary>
+        private readonly Dictionary<uint, EnemyInterpolator> interpolatorOf = [];
+
         private void OnReceivedEnemiesUpdate(IEnumerable<EnemyModel> enemiesModel)
         {
             foreach (var enemyModel in enemiesModel)
@@ -2020,10 +2031,15 @@ namespace TeamBonk.Services
 
                 EnemyDebuffMirror.Apply(enemy, enemyModel.Debuffs);
 
-                var interpolator = enemy.GetComponent<EnemyInterpolator>();
-                if (interpolator == null)
+                if (!interpolatorOf.TryGetValue(enemyModel.Id, out var interpolator))
                 {
-                    continue;
+                    interpolator = enemy.GetComponent<EnemyInterpolator>();
+                    if (interpolator == null)
+                    {
+                        continue;
+                    }
+
+                    interpolatorOf[enemyModel.Id] = interpolator;
                 }
 
                 var snapshot = enemyModel.ToSnapshot(Time.timeAsDouble);
@@ -4544,7 +4560,7 @@ namespace TeamBonk.Services
 
                 diedPlayer.Hp = 0;
                 playerManagerService.UpdatePlayer(diedPlayer);
-                NotifyAbout("PlayerDown", died.PlayerId, EItem.BobDead);
+                TellAbout(died.PlayerId, isDown: true);
                 var netPlayer = playerManagerService.GetNetPlayerByNetplayId(died.PlayerId);
                 if (netPlayer == null)
                 {
@@ -4574,22 +4590,27 @@ namespace TeamBonk.Services
                 }
 
                 diedNetPlayer.OnDied();
-                NotifyAbout("PlayerDown", died.PlayerId, EItem.BobDead);
+                TellAbout(died.PlayerId, isDown: true);
             }
         }
 
-        private void NotifyAbout(string what, uint playerId, EItem item)
+        /// <summary>As a line of text: the game's note lies over the health bar, just when it matters most.</summary>
+        private void TellAbout(uint playerId, bool isDown)
         {
             // Asking a dead player for help would be a taunt.
-            if (what == "PlayerDown" && Patches.PlayerHealthPatches.IsLocalPlayerDown)
+            var player = playerManagerService.GetPlayer(playerId);
+            if (player == null || (isDown && Patches.PlayerHealthPatches.IsLocalPlayerDown))
             {
                 return;
             }
 
-            var player = playerManagerService.GetPlayer(playerId);
-            if (player != null)
+            ScreenTextHelper.ShowNews(
+                isDown ? $"<color=#FF5A4D>{player.Name} is down!</color> Stand in the ring at their grave" : $"<color=#7CFF6B>{player.Name} is back!</color>",
+                EncounterInputGrace.TextPosition, isDown ? 4f : 2.5f);
+            var sounds = Plugin.Instance.GetAchievementPopup()?.sfx?.sounds;
+            if (sounds != null && sounds.Length > 0)
             {
-                Plugin.StartNotification(("TeamBonk", what), ("TeamBonk", what + "_Description"), [player.Name], item: item);
+                AudioManager.Instance.PlaySfx(sounds[0]);
             }
         }
 
@@ -5425,7 +5446,7 @@ namespace TeamBonk.Services
                 var player = playerManagerService.GetPlayer(ownerId);
                 player.Hp = player.MaxHp;
                 playerManagerService.UpdatePlayer(player);
-                NotifyAbout("PlayerRevived", ownerId, EItem.Medkit);
+                TellAbout(ownerId, isDown: false);
             }
             else if (ownerId == playerManagerService.GetLocalPlayer()?.ConnectionId)
             {
@@ -5459,7 +5480,7 @@ namespace TeamBonk.Services
             if (netplayer != null)
             {
                 netplayer.Respawn(Quantizer.Dequantize(respawned.Position));
-                NotifyAbout("PlayerRevived", respawned.OwnerId, EItem.Medkit);
+                TellAbout(respawned.OwnerId, isDown: false);
 
                 InteractableReviver.Open(respawned.OwnerId);
             }
