@@ -60,7 +60,10 @@ its character.
 - Opening a chest starts the same kind of round: the game pauses and every player opens their own. With `InstantChests` everyone gets their
   item without a window instead. Shops and microwaves are personal and pause nobody;
   `Helpers/Protection.cs` keeps the player unharmed while such a window is open.
-- **Pings** (`Helpers/Ping.cs`) send only a position; every game looks up by itself what stands there.
+- **Pings** (`Helpers/Ping.cs`) send a position, and the id of an enemy; every game looks up by itself what stands there and
+  switches on the game's own `Outline`.
+- **Teammates' attacks** (`Helpers/TeammateLook.cs`) can be tinted with property blocks. The game reuses these objects for everybody, so the
+  tint comes off whenever one returns to its pool or is taken from it.
 - **Votes** (`Helpers/TeamVote.cs`, rules in `TeamDecision`) are only for what changes the run for all. The host counts and sends the
   whole vote each time; whoever asked then uses the portal, altar or shrine on their own machine, through the usual path.
 - **Unlocks are pooled for the run.** Each player's game tells the host which weapons, tomes and items they have unlocked; the

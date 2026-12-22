@@ -21,7 +21,7 @@ namespace TeamBonk.Scripts.Modal
     /// </summary>
     internal class LobbyPanel : MonoBehaviour
     {
-        private enum View { Home, Entry, Working, Lobby, Options }
+        private enum View { Home, Entry, Working, Lobby, Options, OwnOptions }
 
         /// <summary>What the text entry is for.</summary>
         private enum Entry { Join, Name, Server }
@@ -460,8 +460,6 @@ namespace TeamBonk.Scripts.Modal
 
             var shared = isHost ? ModConfig.EnabledSharedExperience.Value : Plugin.Instance.Mode.EnabledSharedExperience ?? true;
             Text(rulesLabel, $"{(shared ? "Shared XP and levels" : "Everyone levels alone")}\nEveryone makes their own build\nUnlocks count for the whole team");
-            Show(optionsButton, isHost);
-            characterButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(isHost ? 150f : 250f, -510f);
 
             Show(mapButton, isHost);
             Enable(mapButton, lobby.AreGuestsReady);
@@ -570,10 +568,10 @@ namespace TeamBonk.Scripts.Modal
 
         private readonly List<(CustomButton Button, BepInEx.Configuration.ConfigEntry<bool> Setting)> toggles = [];
 
-        /// <summary>Host only: nobody else's settings count.</summary>
+        /// <summary>For the host the rules of the run and their own settings; for guests only their own.</summary>
         private void BuildOptions()
         {
-            var body = kit.Window(Screen(View.Options), "Lobby Options", 0f, 0f, 760f, 760f, () => SetOptions(false), out _);
+            var body = kit.Window(Screen(View.Options), "Lobby Options", 0f, 0f, 760f, 870f, () => SetOptions(false), out _);
             var y = 20f;
             void Toggle(string name, string title, string help, BepInEx.Configuration.ConfigEntry<bool> setting)
             {
@@ -589,6 +587,9 @@ namespace TeamBonk.Scripts.Modal
                 y += 95f;
             }
 
+            void OwnToggles() => Toggle("TintTeammatesToggleButton", "Tint teammates' attacks", "Dimmer and bluish, only on your own screen",
+                ModConfig.TintTeammateAttacks);
+
             Toggle("SharedExpToggleButton", "Shared XP", "The team levels up together", ModConfig.EnabledSharedExperience);
             Toggle("DuoShrineToggleButton", "Duo shrines", "Two players charge a shrine faster", ModConfig.ShrineDuoBoost);
             Toggle("EndlessToggleButton", "Endless", "The run goes on after the last stage", ModConfig.EndlessRun);
@@ -596,6 +597,11 @@ namespace TeamBonk.Scripts.Modal
             Toggle("ProjectileCapToggleButton", "No projectile limit", "More on screen; needs a fast PC", ModConfig.NoProjectileCap);
             Toggle("EnemyCapToggleButton", "No enemy limit", "Larger waves; needs a fast PC", ModConfig.NoEnemyCap);
             Toggle("SaveToggleButton", "Save progress", "Quests and silver earned together are kept", ModConfig.AllowSavesDuringNetplay);
+            OwnToggles();
+
+            body = kit.Window(Screen(View.OwnOptions), "Your Options", 0f, 0f, 760f, 215f, () => SetOptions(false), out _);
+            y = 20f;
+            OwnToggles();
         }
 
         private void RefreshOptions()
@@ -841,7 +847,7 @@ namespace TeamBonk.Scripts.Modal
 
         private View CurrentView() =>
             session.IsBusy ? View.Working
-            : lobby.IsInLobby ? showingOptions && lobby.IsLocalPlayerHost ? View.Options : View.Lobby
+            : lobby.IsInLobby ? !showingOptions ? View.Lobby : lobby.IsLocalPlayerHost ? View.Options : View.OwnOptions
             : view == View.Entry ? View.Entry
             : View.Home;
 
@@ -908,7 +914,7 @@ namespace TeamBonk.Scripts.Modal
             {
                 case View.Home: Leave(); break;
                 case View.Entry: SetView(View.Home); break;
-                case View.Options: SetOptions(false); break;
+                case View.Options or View.OwnOptions: SetOptions(false); break;
                 case View.Working: session.Cancel(); break;
                 case View.Lobby: LeaveLobby(); break;
             }
@@ -975,6 +981,7 @@ namespace TeamBonk.Scripts.Modal
                 View.Entry => MyInputManager.IsUsingController() ? addButton : confirmButton,
                 View.Lobby => characterButton,
                 View.Options => toggles[0].Button,
+                View.OwnOptions => toggles[^1].Button,
                 _ => buttons.FirstOrDefault(b => b.gameObject.activeInHierarchy),
             };
             if (focus != null)
@@ -990,7 +997,7 @@ namespace TeamBonk.Scripts.Modal
                 case View.Home: RefreshHome(); break;
                 case View.Entry: RefreshEntry(); break;
                 case View.Lobby: RefreshLobby(); break;
-                case View.Options: RefreshOptions(); break;
+                case View.Options or View.OwnOptions: RefreshOptions(); break;
                 case View.Working: RefreshWorking(); break;
             }
 

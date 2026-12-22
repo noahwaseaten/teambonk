@@ -97,11 +97,19 @@ namespace TeamBonk.Patches.Items
     {
         [HarmonyPostfix]
         [HarmonyPatch("OnTakeFromPool")]
-        private static void OnTakeFromPool_Postfix(GameObject obj) => ItemVisualSync.OnTakeFromPool(obj);
+        private static void OnTakeFromPool_Postfix(GameObject obj)
+        {
+            TeammateLook.Clear(obj);
+            ItemVisualSync.OnTakeFromPool(obj);
+        }
 
         [HarmonyPostfix]
         [HarmonyPatch("OnReturnedToPool")]
-        private static void OnReturnedToPool_Postfix(GameObject obj) => ItemVisualSync.OnReturnedToPool(obj);
+        private static void OnReturnedToPool_Postfix(GameObject obj)
+        {
+            TeammateLook.Clear(obj);
+            ItemVisualSync.OnReturnedToPool(obj);
+        }
     }
 
     /// <summary>

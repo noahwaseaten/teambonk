@@ -3,6 +3,7 @@ using System.Collections;
 using System.Linq;
 using Assets.Scripts._Data;
 using TeamBonk.Common.Messages;
+using TeamBonk.Configuration;
 using TeamBonk.Helpers;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,9 +22,13 @@ namespace TeamBonk.Scripts.Modal
     internal sealed class VotePanel
     {
         private const int Slots = 6;
-        private const float Width = 480f;
-        private const float Height = 172f;
-        private const float BarWidth = Width - 32f;
+        private const float Width = 320f;
+        private const float Height = 112f;
+        private const float Margin = 14f;
+        private const float BarWidth = Width - (2f * Margin);
+        private const float BarHeight = 5f;
+        private const float KeyRow = 63f;
+        private const float KeySize = 26f;
         private const float BelowMinimap = 430f;
         private const float SlideSeconds = 0.3f;
         private const float ResultSeconds = 1.2f;
@@ -51,20 +56,19 @@ namespace TeamBonk.Scripts.Modal
                 var root = window.parent.gameObject;
                 root.SetActive(false);
 
-                kit.Portrait(window, 16f, 14f, 80f);
-                Label("Name", 20f, 30f, 26f, MenuKit.Yellow);
-                Label("Question", 54f, 30f, 24f, Color.white);
-                var prompt = kit.Label(window, "", 70f, 108f, 270f, 28f, 23f, Color.white, TextAlignmentOptions.Left);
-                prompt.gameObject.name = "Prompt";
+                kit.Portrait(window, Margin, 12f, 46f);
+                Label("Name", 68f, 12f, Width - 68f - Margin, 20f, MenuKit.Yellow);
+                Label("Question", 68f, 34f, Width - 68f - Margin, 22f, Color.white);
+                Label("Prompt", Margin, KeyRow + 1f, 170f, 20f, Color.white);
 
                 for (var i = 0; i < Slots; i++)
                 {
-                    MenuKit.Box(window, "Voter" + i, Width - 16f - 22f - (i * 28f), 111f, 22f, 22f, Undecided);
+                    MenuKit.Box(window, "Voter" + i, Width - Margin - 14f - (i * 19f), KeyRow + 6f, 14f, 14f, Undecided);
                 }
 
-                MenuKit.Box(window, "TimeBack", 16f, 148f, BarWidth, 8f, new Color(0f, 0f, 0f, 0.5f));
-                MenuKit.Box(window, "Time", 16f, 148f, BarWidth, 8f, MenuKit.Blue);
-                MenuKit.Box(window, "Hold", 16f, 148f, 0f, 8f, Red);
+                MenuKit.Box(window, "TimeBack", Margin, 94f, BarWidth, BarHeight, new Color(0f, 0f, 0f, 0.5f));
+                MenuKit.Box(window, "Time", Margin, 94f, BarWidth, BarHeight, MenuKit.Blue);
+                MenuKit.Box(window, "Hold", Margin, 94f, 0f, BarHeight, Red);
 
                 var rect = root.GetComponent<RectTransform>();
                 rect.SetParent(null, false);
@@ -72,14 +76,14 @@ namespace TeamBonk.Scripts.Modal
                 UnityEngine.Object.DontDestroyOnLoad(root);
                 template = root;
 
-                void Label(string name, float y, float height, float size, Color color)
+                void Label(string name, float x, float y, float width, float size, Color color)
                 {
-                    var label = kit.Label(window, "", 112f, y, Width - 128f, height, size, color, TextAlignmentOptions.Left);
+                    var label = kit.Label(window, "", x, y, width, 24f, size, color, TextAlignmentOptions.Left);
                     label.gameObject.name = name;
                     label.richText = false; // players choose their names
                     label.enableWordWrapping = false;
                     label.enableAutoSizing = true;
-                    label.fontSizeMin = 14f;
+                    label.fontSizeMin = 13f;
                     label.fontSizeMax = size;
                 }
             }
@@ -101,7 +105,7 @@ namespace TeamBonk.Scripts.Modal
                 panel = UnityEngine.Object.Instantiate(template, UiManager.Instance.encounterWindows.transform, false);
                 body = panel.transform.Find("Body");
                 Text("Name").text = NameOf(vote.AskedBy);
-                Text("Question").text = "wants to " + TeamVote.Wish(vote.Topic);
+                Text("Question").text = TeamVote.Question(vote.Topic);
 
                 var asker = Plugin.Services.GetRequiredService<IPlayerManagerService>().GetPlayer(vote.AskedBy);
                 if (asker != null && Plugin.Instance.CharactersIcon.TryGetValue((ECharacter)asker.Character, out var icon) && icon != null)
@@ -116,7 +120,7 @@ namespace TeamBonk.Scripts.Modal
 
                 Slide(0f);
                 panel.SetActive(true);
-                AddKey();
+                AddKeys();
                 MenuKit.PlaySelectSfx();
             }
             catch (Exception ex)
@@ -125,18 +129,41 @@ namespace TeamBonk.Scripts.Modal
             }
         }
 
-        /// <summary>A key cap with the player's own key, or the button of their controller.</summary>
-        private void AddKey()
+        /// <summary>The player's own keys; on a controller a tap and a hold of the interact button.</summary>
+        private static (string Yes, string No) KeyNames()
         {
+            if (!TeamVote.UsesInteract)
+            {
+                return (ModConfig.VoteYesKey.Value.ToString(), ModConfig.VoteNoKey.Value.ToString());
+            }
+
             var type = MyInputManager.IsUsingController() ? ControllerType.Joystick : ControllerType.Keyboard;
             var map = MyInputManager.GetPlayer().controllers.maps.GetFirstElementMapWithAction(type, MyInputManager.Interact, true);
-            var key = MenuKit.Box(body, "Key", 16f, 106f, 32f, 32f, Color.white);
-            var label = MenuKit.Label(Text("Prompt").font, key, map == null ? "Interact" : map.elementIdentifierName, 0f, 0f, 32f, 32f, 22f, Color.black,
-                TextAlignmentOptions.Center);
+            return (map == null ? "Interact" : map.elementIdentifierName, "Hold");
+        }
+
+        private void AddKeys()
+        {
+            var (yes, no) = KeyNames();
+            var row = MenuKit.Box(body, "Keys", Margin, KeyRow, 1f, KeySize, Color.clear);
+            var x = AddKey(row, 0f, yes, "Yes", MenuKit.Green);
+            AddKey(row, x + 12f, no, "No", Red);
+        }
+
+        /// <summary>A key cap and what it does. Returns where it ends.</summary>
+        private float AddKey(Transform row, float x, string key, string meaning, Color color)
+        {
+            var font = Text("Prompt").font;
+            var cap = MenuKit.Box(row, "Cap", x, 0f, KeySize, KeySize, Color.white);
+            var name = MenuKit.Label(font, cap, key, 0f, 0f, KeySize, KeySize, 18f, Color.black, TextAlignmentOptions.Center);
+            name.enableWordWrapping = false;
+            var width = Mathf.Max(KeySize, name.GetPreferredValues(key).x + 10f);
+            cap.sizeDelta = name.rectTransform.sizeDelta = new Vector2(width, KeySize);
+
+            x += width + 6f;
+            var label = MenuKit.Label(font, row, meaning, x, 0f, 60f, KeySize, 20f, color, TextAlignmentOptions.Left);
             label.enableWordWrapping = false;
-            var width = Mathf.Max(32f, label.GetPreferredValues(label.text).x + 14f);
-            key.sizeDelta = label.rectTransform.sizeDelta = new Vector2(width, 32f);
-            Text("Prompt").rectTransform.anchoredPosition = new Vector2(16f + width + 10f, -108f);
+            return x + label.GetPreferredValues(meaning).x;
         }
 
         /// <param name="timeLeft">1 to 0</param>
@@ -146,8 +173,9 @@ namespace TeamBonk.Scripts.Modal
         {
             if (panel == null)
             {
-                ShowText(visible ? $"{NameOf(vote.AskedBy)} wants to {TeamVote.Wish(vote.Topic)}\n"
-                    + (canAnswer ? "Interact: yes     Hold it: no" : $"{vote.Yes.Length} yes, {vote.No.Length} no") : "");
+                var (yes, no) = KeyNames();
+                ShowText(visible ? $"{NameOf(vote.AskedBy)}: {TeamVote.Question(vote.Topic)}\n"
+                    + (canAnswer ? $"{yes}: yes     {no}: no" : $"{vote.Yes.Length} yes, {vote.No.Length} no") : "");
                 return;
             }
 
@@ -156,8 +184,8 @@ namespace TeamBonk.Scripts.Modal
                 panel.SetActive(visible);
                 Slide((Time.unscaledTime - openedAt) / SlideSeconds);
                 ShowVotes(vote);
-                Text("Prompt").text = canAnswer ? "Yes   (hold: No)" : "Waiting for the team";
-                ShowKey(canAnswer);
+                Text("Prompt").text = canAnswer ? "" : "Waiting...";
+                body.Find("Keys").gameObject.SetActive(canAnswer);
                 Bar("Time", timeLeft);
                 Bar("Hold", hold);
             }
@@ -181,7 +209,7 @@ namespace TeamBonk.Scripts.Modal
 
         private IEnumerator ShowResult(VoteState vote, bool passed)
         {
-            var text = !passed ? "The team said no" : TeamVote.IsForStage(vote.Topic) ? "Yes to all on this stage!" : "The team agrees!";
+            var text = !passed ? "The team said no" : TeamVote.IsForStage(vote.Topic) ? "Yes for this stage!" : "The team agrees!";
             if (panel == null)
             {
                 ShowText(text);
@@ -190,7 +218,7 @@ namespace TeamBonk.Scripts.Modal
             {
                 panel.SetActive(true);
                 ShowVotes(vote);
-                ShowKey(false);
+                body.Find("Keys").gameObject.SetActive(false);
                 Bar("Hold", 0f);
                 Bar("Time", 1f);
                 body.Find("Time").GetComponent<RawImage>().color = passed ? MenuKit.Green : Red;
@@ -210,19 +238,8 @@ namespace TeamBonk.Scripts.Modal
 
         private TextMeshProUGUI Text(string name) => body.Find(name).GetComponent<TextMeshProUGUI>();
 
-        private void ShowKey(bool visible)
-        {
-            var key = body.Find("Key");
-            if (key.gameObject.activeSelf && !visible)
-            {
-                Text("Prompt").rectTransform.anchoredPosition = new Vector2(16f, -108f);
-            }
-
-            key.gameObject.SetActive(visible);
-        }
-
         private void Bar(string name, float part) =>
-            body.Find(name).GetComponent<RectTransform>().sizeDelta = new Vector2(BarWidth * Mathf.Clamp01(part), 8f);
+            body.Find(name).GetComponent<RectTransform>().sizeDelta = new Vector2(BarWidth * Mathf.Clamp01(part), BarHeight);
 
         /// <summary>From beyond the edge of the screen (0) to its place (1), fast first and then settling.</summary>
         private void Slide(float t)

@@ -396,6 +396,8 @@ namespace TeamBonk.Scripts.NetPlayer
                                 $"[netplayer] {connectionId}: OnStatUpdate({stat}) on {constantAttack.name} threw: {ex.Message}");
                         }
                     }
+
+                    TeammateLook.Apply(constantAttack.gameObject, connectionId); // it may have grown another shield
                 }
             }
             finally
@@ -481,6 +483,8 @@ namespace TeamBonk.Scripts.NetPlayer
                             Plugin.Log.LogWarning($"Unhandled constant attack for weapon {weapon.weaponData.eWeapon}");
                             break;
                     }
+
+                    TeammateLook.Apply(attack.gameObject, connectionId);
                 }
             }
             finally

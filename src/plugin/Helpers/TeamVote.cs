@@ -7,6 +7,7 @@ using Assets.Scripts.Managers;
 using Assets.Scripts.Utility;
 using TeamBonk.Common;
 using TeamBonk.Common.Messages;
+using TeamBonk.Configuration;
 using TeamBonk.Scripts.Modal;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,7 +18,7 @@ namespace TeamBonk.Helpers
     /// <summary>
     /// Builds are everyone's own and are never voted on. What changes the run for the whole team and cannot be taken back is:
     /// leaving the stage, summoning the boss, and the shrines that make the run harder. The fight goes on meanwhile: a notice asks, and
-    /// the interact button answers, a tap for yes and holding it for no. Who is too busy to answer does not block the others. The host
+    /// two keys of their own answer it (on a controller the interact button, a tap for yes and holding it for no). Who is too busy to answer does not block the others. The host
     /// counts; whoever asked then does it on their own machine, as if nobody had been asked.
     /// </summary>
     internal static class TeamVote
@@ -55,6 +56,13 @@ namespace TeamBonk.Helpers
         internal static bool IsOpen => current != null;
 
         internal static VoteState Current => current;
+
+        /// <summary>A controller has no buttons to spare, so there the interact button does it all. The test bot has only that one too.</summary>
+        internal static bool UsesInteract => MyInputManager.IsUsingController()
+#if DEBUG
+            || Configuration.ModConfig.BotMode.Value
+#endif
+            ;
 
         /// <summary>True when the press must wait for the team.</summary>
         internal static bool Asks(BaseInteractable interactable)
@@ -134,15 +142,14 @@ namespace TeamBonk.Helpers
 
         internal static bool IsForStage(byte topic) => (Topic)topic is Topic.Curse or Topic.Greed;
 
-        /// <summary>After "wants to".</summary>
-        internal static string Wish(byte topic) => (Topic)topic switch
+        internal static string Question(byte topic) => (Topic)topic switch
         {
-            Topic.Leave => "leave this stage",
-            Topic.FinalArena => "go to the final boss",
-            Topic.Finish => "take the last portal",
-            Topic.Boss => "summon the boss",
-            Topic.Curse => "use cursed shrines",
-            _ => "use greed shrines",
+            Topic.Leave => "Leave this stage?",
+            Topic.FinalArena => "Go to the final boss?",
+            Topic.Finish => "Take the last portal?",
+            Topic.Boss => "Summon the boss?",
+            Topic.Curse => "Use cursed shrines?",
+            _ => "Use greed shrines?",
         };
 
         private static bool CanAnswer(uint player) => outcome == null && current.Voters.Contains(player)
@@ -245,9 +252,15 @@ namespace TeamBonk.Helpers
                     break;
                 }
 
-                // Both this frame and the last: a chest that was just opened is gone already, but the press was for the chest.
-                var isFree = !isPaused && IsButtonFree();
                 var canAnswer = !hasAnswered && CanAnswer(me);
+                bool? answer = null;
+                if (canAnswer && !isPaused && elapsed > DeafSeconds)
+                {
+                    answer = Input.GetKeyDown(ModConfig.VoteYesKey.Value) ? true : Input.GetKeyDown(ModConfig.VoteNoKey.Value) ? false : null;
+                }
+
+                // Both this frame and the last: a chest that was just opened is gone already, but the press was for the chest.
+                var isFree = !isPaused && UsesInteract && IsButtonFree();
                 if (!canAnswer || !isFree || !wasFree)
                 {
                     heldFor = -1f;
@@ -262,12 +275,17 @@ namespace TeamBonk.Helpers
                     var isHeld = MyInputManager.GetButton(MyInputManager.Interact);
                     if (!isHeld || heldFor >= HoldSeconds)
                     {
-                        hasAnswered = true;
-                        canAnswer = false;
-                        heldFor = -1f;
-                        MenuKit.PlaySelectSfx();
-                        Send(new VoteCast { OwnerId = me, VoteId = id, Yes = !isHeld });
+                        answer = !isHeld;
                     }
+                }
+
+                if (answer != null)
+                {
+                    hasAnswered = true;
+                    canAnswer = false;
+                    heldFor = -1f;
+                    MenuKit.PlaySelectSfx();
+                    Send(new VoteCast { OwnerId = me, VoteId = id, Yes = answer.Value });
                 }
 
                 wasFree = isFree;
@@ -354,16 +372,19 @@ namespace TeamBonk.Helpers
             agreedForStage.Clear();
         }
 
-        /// <summary>Not in a menu or a window, and nothing in reach that the button would use.</summary>
+        /// <summary>Not in a menu or a window.</summary>
+        internal static bool IsPlaying() => !MyTime.paused && GameManager.Instance.player.playerInput.CanInput()
+            && !UiManager.Instance.encounterWindows.encounterInProgress && !UiManager.Instance.pause.IsPaused();
+
+        /// <summary>And nothing in reach that the interact button would use.</summary>
         internal static bool IsButtonFree()
         {
-            var player = GameManager.Instance.player;
-            if (!player.playerInput.CanInput() || UiManager.Instance.encounterWindows.encounterInProgress || UiManager.Instance.pause.IsPaused())
+            if (!IsPlaying())
             {
                 return false;
             }
 
-            var detect = player.GetComponentInChildren<DetectInteractables>();
+            var detect = GameManager.Instance.player.GetComponentInChildren<DetectInteractables>();
             return detect == null || detect.currentInteractable == null || !detect.currentInteractable.CanInteract();
         }
 

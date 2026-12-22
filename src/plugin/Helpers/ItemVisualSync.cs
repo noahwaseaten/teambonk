@@ -147,6 +147,7 @@ namespace TeamBonk.Helpers
                 entry.Sy = s.y;
                 entry.Sz = s.z;
                 Queue(entry);
+                TeammateLook.Apply(obj, entry.Owner); // the host runs the items of its guests
             }
 
             taken.Clear();
@@ -521,6 +522,7 @@ namespace TeamBonk.Helpers
                         queue.Enqueue(obj);
                         obj.transform.SetPositionAndRotation(pos, ToRotation(e));
                         obj.transform.localScale = new Vector3(e.Sx, e.Sy, e.Sz);
+                        TeammateLook.Apply(obj, e.Owner);
                         return true;
                     }
 
@@ -574,6 +576,7 @@ namespace TeamBonk.Helpers
 
                         replayedObjects.Add(obj.GetInstanceID());
                         field.Set(pos, pos, e.Sx, e.Sy, 0f, null, string.Empty);
+                        TeammateLook.Apply(obj, e.Owner);
                         return true;
                     }
 
@@ -622,6 +625,7 @@ namespace TeamBonk.Helpers
                             }
 
                             campfires[e.Owner] = camp;
+                            TeammateLook.Apply(camp.gameObject, e.Owner);
                         }
 
                         camp.StartFire(pos);
@@ -656,6 +660,7 @@ namespace TeamBonk.Helpers
                             }
 
                             lanterns[e.Owner] = lantern;
+                            TeammateLook.Apply(lantern, e.Owner);
                         }
 
                         lantern.transform.SetPositionAndRotation(pos, ToRotation(e));
@@ -696,6 +701,7 @@ namespace TeamBonk.Helpers
 
                 instance.transform.localPosition = fx <= ItemPlayerFx.GlovePower ? Vector3.up * GLOVE_UP_OFFSET : Vector3.zero;
                 playerFx[(e.Owner, fx)] = player;
+                TeammateLook.Apply(instance, e.Owner);
             }
 
             player.transform.localScale = new Vector3(e.Sx, e.Sy, e.Sz);
@@ -756,6 +762,7 @@ namespace TeamBonk.Helpers
             rocketCopies[(sender, e.Id)] = rocket;
             rocket.Set(pos, 0f, 0f, null, true, string.Empty);
             rocket.transform.rotation = ToRotation(e);
+            TeammateLook.Apply(obj, e.Owner);
 
             if (e.Target != 0)
             {

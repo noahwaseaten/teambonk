@@ -408,6 +408,7 @@ namespace TeamBonk.Services
             Patches.PlayerHealthPatches.IsLocalPlayerDown = false;
             EncounterWindowPatches.Reset();
             TeamVote.Stop();
+            TeammateLook.Reset();
             Patches.ConstantAttacks.AimSync.Reset();
 
             cancellationTokenSource.Cancel();
@@ -888,6 +889,7 @@ namespace TeamBonk.Services
                     currentState = State.LoadingNextLevel;
 
                     TeamVote.Stop();
+                    TeammateLook.Reset();
                     EncounterWindowPatches.BeforeNextLevel();
 
                     // Before ResetForNextLevel, so the previous round cannot read as satisfied mid-transition.
@@ -1486,6 +1488,7 @@ namespace TeamBonk.Services
             // FIX P2-5: the manager needs the owner.
             var ownerId = owner ?? playerManagerService.GetLocalPlayer().ConnectionId;
             var netplayId = projectileManagerService.AddSpawnedProjectile(instance, ownerId);
+            TeammateLook.Apply(instance.gameObject, ownerId);
             ReceivedProjectileDiagnostics.Count(ownerId, (int)instance.weaponBase.weaponData.eWeapon);
 
             IGameNetworkMessage message;
@@ -1924,6 +1927,7 @@ namespace TeamBonk.Services
                         Patches.Projectiles.ProjectileMinesPatches.InitReceived(mine, weapon);
                     }
 
+                    TeammateLook.Apply(proj, projectile.OwnerId);
                     ReceivedProjectileDiagnostics.Describe(projectile.Weapon, projectile.Id, proj);
                     ReceivedProjectileDiagnostics.Count(projectile.OwnerId, projectile.Weapon);
 

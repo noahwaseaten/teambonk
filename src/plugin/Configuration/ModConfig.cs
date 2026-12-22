@@ -1,4 +1,5 @@
 using BepInEx.Configuration;
+using UnityEngine;
 
 namespace TeamBonk.Configuration
 {
@@ -7,6 +8,10 @@ namespace TeamBonk.Configuration
         private static ConfigFile configFile;
 
         public static ConfigEntry<string> PlayerName { get; private set; }
+        public static ConfigEntry<bool> TintTeammateAttacks { get; private set; }
+        public static ConfigEntry<KeyCode> PingKey { get; private set; }
+        public static ConfigEntry<KeyCode> VoteYesKey { get; private set; }
+        public static ConfigEntry<KeyCode> VoteNoKey { get; private set; }
         public static ConfigEntry<string> ServerAddress { get; private set; }
         public static ConfigEntry<int> ServerPort { get; private set; }
         public static ConfigEntry<string> InviteServers { get; private set; }
@@ -65,6 +70,22 @@ namespace TeamBonk.Configuration
                 "Player",
                 "Your display name shown to other players. Please be respectful!"
             );
+            TintTeammateAttacks = config.Bind(
+                "Player",
+                "TintTeammateAttacks",
+                false,
+                "Show the attacks of teammates dimmer and bluish, so that your own stand out. Nothing is hidden, and only your own " +
+                "screen changes. Also in the lobby, under Options."
+            );
+            PingKey = config.Bind(
+                "Keys",
+                "Ping",
+                KeyCode.Mouse2,
+                "Shows the team what you are looking at. Mouse2 is the middle mouse button. On a controller it is the interact button, " +
+                "with nothing in reach."
+            );
+            VoteYesKey = config.Bind("Keys", "VoteYes", KeyCode.F1, "Yes in a team vote. On a controller: tap the interact button.");
+            VoteNoKey = config.Bind("Keys", "VoteNo", KeyCode.F2, "No in a team vote. On a controller: hold the interact button.");
             ServerAddress = config.Bind(
                 "Network",
                 "ServerAddress",

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+- **The vote notice is much smaller** and has its own keys: F1 for yes, F2 for no. On a controller it is still a tap or a hold.
+- **Pointing moved to the middle mouse button.** Enemies can be pointed at too and are followed as they move. What you point at gets an
+  outline: red for enemies, yellow for chests, shrines and altars. It goes away when the enemy is dead or the chest is open.
+- **New option: tint teammates' attacks.** Dimmer and bluish on your own screen, so that yours stand out. Off at first. Guests now have an
+  Options window of their own for it.
+
 ## 1.4.0
 
 - **Votes no longer stop the game.** A small notice slides in under the minimap: tap the interact button for yes, hold it for no.

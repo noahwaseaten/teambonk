@@ -75,6 +75,7 @@ namespace TeamBonk.Services
             if (projectile != null)
             {
                 copies.Remove(projectile.GetInstanceID());
+                TeammateLook.Clear(projectile.gameObject);
             }
         }
 
@@ -250,6 +251,8 @@ namespace TeamBonk.Services
                     orb.orbitTarget = owner.Model.transform;
                 }
             }
+
+            TeammateLook.Apply(go, spawn.OwnerId);
         }
 
         private void LogSummaryIfDue()
