@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TeamBonk.Helpers;
 using UnityEngine;
 
 namespace TeamBonk.Scripts.Snapshot
@@ -87,7 +88,7 @@ namespace TeamBonk.Scripts.Snapshot
                 }
 
                 var interpolator = interpolators[i];
-                if (interpolator == null)
+                if (interpolator.IsGone())
                 {
                     RemoveAt(i);
                     continue;

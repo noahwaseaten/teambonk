@@ -1,6 +1,6 @@
 # Running a TeamBonk server
 
-You only need a server for **room codes**. Players on the same network find each other without one, and a host whose
+You only need a server for **room codes**, when invite codes do not work on your connections. Players on the same network find each other without one, and a host whose
 UDP port 27015 is forwarded can be joined by IP address.
 
 The server hands out room codes, helps two players behind routers open a direct link, and passes their traffic along when

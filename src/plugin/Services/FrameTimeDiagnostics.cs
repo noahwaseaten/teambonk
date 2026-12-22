@@ -23,6 +23,7 @@ namespace TeamBonk.Services
         private static int pausedFrames;
         private static int lastGen2;
         private static float lastReportTime = -999f;
+        private static float lastFixedTime;
         private static bool primed;
 
         /// <summary>True when <see cref="Report"/> is due, so its LINQ-built context is gathered once per window.</summary>
@@ -95,7 +96,9 @@ namespace TeamBonk.Services
                 $"[perf] {averageFps:F0} FPS avg, 1% low {low1:F0}, 0.1% low {low01:F0}, worst {worstMs:F0} ms " +
                 $"over {count} frames / {elapsed:F1}s; {slow} frame(s) >33 ms, {hitches} >100 ms; " +
                 $"gen2 GC +{gen2 - lastGen2}; {trackedEnemies} enemies, {players} player(s), " +
-                $"{(isHost ? "host" : "client")}, paused {100f * pausedFrames / count:F0}%.");
+                $"{(isHost ? "host" : "client")}, paused {100f * pausedFrames / count:F0}%, " +
+                // Above ~2 at 30 FPS: slow frames are being paid for with extra physics steps, which makes them slower still.
+                $"{(Time.fixedTime - lastFixedTime) / Time.fixedDeltaTime / count:F1} physics steps per frame (step {Time.fixedDeltaTime * 1000f:F0} ms, limit {Time.maximumDeltaTime * 1000f:F0} ms).");
 
             Prime(now);
         }
@@ -114,6 +117,7 @@ namespace TeamBonk.Services
             count = 0;
             next = 0;
             pausedFrames = 0;
+            lastFixedTime = Time.fixedTime;
             lastGen2 = GC.CollectionCount(2);
         }
 

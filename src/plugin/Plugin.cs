@@ -223,6 +223,7 @@ namespace TeamBonk
             {
                 var harmony = new HarmonyLib.Harmony(MyPluginInfo.PLUGIN_GUID);
                 harmony.PatchAll();
+                Patches.NativeGate.Install(harmony);
             }
             catch (Exception ex)
             {

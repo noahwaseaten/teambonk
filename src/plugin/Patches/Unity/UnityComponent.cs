@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using TeamBonk.Helpers;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
@@ -190,15 +190,13 @@ namespace TeamBonk.Patches.Unity
         }
     }
 
-    [HarmonyPatch(typeof(Component))]
+    /// <summary>Called by <see cref="NativeGate"/>, only while it is open or for a destroyed object.</summary>
     internal static class UnityComponentPatches
     {
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
         private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
 
         /// <summary>Redirects the local player's transform to a queued net player (DragonBreath, enemy special attacks).</summary>
-        [HarmonyPrefix]
-        [HarmonyPatch("get_transform")]
         public static bool get_transform_Prefix(Component __instance, ref Transform __result)
         {
             if (!synchronizationService.HasNetplaySessionStarted())
@@ -206,7 +204,7 @@ namespace TeamBonk.Patches.Unity
                 return true;
             }
 
-            if (__instance == null)
+            if (__instance.IsGone())
             {
                 TransformFallbackDiagnostics.RecordDanglingTransform();
                 TransformFallbackDiagnostics.SampleDestroyedInstanceType(__instance);
@@ -240,15 +238,13 @@ namespace TeamBonk.Patches.Unity
         }
     }
 
-    [HarmonyPatch(typeof(Transform))]
+    /// <summary>Called by <see cref="NativeGate"/>, only while it is open or for a destroyed object.</summary>
     internal static class TransformPatches
     {
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
         private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
 
         /// <summary>As above, for LaserBeamGun.</summary>
-        [HarmonyPrefix]
-        [HarmonyPatch("get_position")]
         public static bool get_position_Prefix(Transform __instance, ref Vector3 __result)
         {
             if (!synchronizationService.HasNetplaySessionStarted())
@@ -256,7 +252,7 @@ namespace TeamBonk.Patches.Unity
                 return true;
             }
 
-            if (__instance == null)
+            if (__instance.IsGone())
             {
                 TransformFallbackDiagnostics.RecordDanglingPosition();
                 __result = GameManager.Instance.player.transform.position;
@@ -290,8 +286,6 @@ namespace TeamBonk.Patches.Unity
         }
 
         /// <summary>As above, for ProjectileMelee (Sword).</summary>
-        [HarmonyPrefix]
-        [HarmonyPatch("get_rotation")]
         public static bool get_rotation_Prefix(Transform __instance, ref Quaternion __result)
         {
             if (!synchronizationService.HasNetplaySessionStarted())
@@ -299,7 +293,7 @@ namespace TeamBonk.Patches.Unity
                 return true;
             }
 
-            if (__instance == null)
+            if (__instance.IsGone())
             {
                 TransformFallbackDiagnostics.RecordDanglingRotation();
                 __result = GameManager.Instance.player.transform.rotation;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- **Invite codes.** Play over the internet by sending one code: no server, no port forwarding. The two computers connect directly, so it
+  depends on both internet connections allowing that.
+- **Team table on the end screen.** Damage and share, boss damage, kills, elites, bosses, crits, biggest hit, revives, downs and best weapon
+  of every player, with a title for whoever stood out. Finished quests are listed below it.
+
 ## 1.0.0
 
 First TeamBonk release, made from OmniBonk 1.0.0 (see `THIRD-PARTY-NOTICES.md`).

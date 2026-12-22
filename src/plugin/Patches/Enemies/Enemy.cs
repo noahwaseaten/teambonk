@@ -36,7 +36,7 @@ namespace TeamBonk.Patches.Enemies
                 return;
             }
 
-            EnemiesDistanceThrottler.Cleanup(__instance.GetInstanceID());
+            EnemiesDistanceThrottler.Cleanup(__instance);
             var renderer = __instance.GetComponentInChildren<Renderer>();
             if (renderer != null && !renderer.enabled)
             {
@@ -285,24 +285,6 @@ namespace TeamBonk.Patches.Enemies
             return true;
         }
 
-        [HarmonyPrefix]
-        [HarmonyPatch(nameof(Enemy.TryTeleport))]
-        public static bool TryTeleport_Prefix(Enemy __instance)
-        {
-            if (!synchronizationService.HasNetplaySessionStarted())
-            {
-                return true;
-            }
-
-            var isServer = synchronizationService.IsServerMode() ?? false;
-            if (!isServer)
-            {
-                return false;
-            }
-
-            return true;
-        }
-
         /// <summary>Heal is host-only.</summary>
         [HarmonyPrefix]
         [HarmonyPatch(nameof(Enemy.Heal))]
@@ -348,52 +330,12 @@ namespace TeamBonk.Patches.Enemies
             return false;
         }
 
-        /// <summary>Host only hides far renderers; clients fully throttle.</summary>
-        [HarmonyPrefix]
-        [HarmonyPatch(nameof(Enemy.MyUpdate))]
-        public static bool MyUpdate_Prefix(Enemy __instance)
-        {
-            if (!synchronizationService.HasNetplaySessionStarted())
-            {
-                return true;
-            }
-
-            if (__instance.IsBoss() || __instance.IsStageBoss() || __instance.IsFinalBoss())
-            {
-                return true;
-            }
-
-            var instanceId = __instance.GetInstanceID();
-            var isServer = synchronizationService.IsServerMode() ?? false;
-            return EnemiesDistanceThrottler.ShouldUpdate(__instance.gameObject, instanceId, isServer);
-        }
-
-        [HarmonyPrefix]
-        [HarmonyPatch(nameof(Enemy.MyFixedUpdate))]
-        public static bool MyFixedUpdate_Prefix(Enemy __instance)
-        {
-            if (!synchronizationService.HasNetplaySessionStarted())
-            {
-                return true;
-            }
-
-            if (__instance.IsBoss() || __instance.IsStageBoss() || __instance.IsFinalBoss())
-            {
-                return true;
-            }
-
-            var instanceId = __instance.GetInstanceID();
-            var isServer = synchronizationService.IsServerMode() ?? false;
-            return EnemiesDistanceThrottler.ShouldUpdate(__instance.gameObject, instanceId, isServer);
-        }
-
         // No netplay guard: cleanup is harmless in singleplayer.
         [HarmonyPostfix]
         [HarmonyPatch(nameof(Enemy.EnemyDied), typeof(DamageContainer))]
         public static void EnemyDied_Cleanup(Enemy __instance)
         {
-            var instanceId = __instance.GetInstanceID();
-            EnemiesDistanceThrottler.Cleanup(instanceId);
+            EnemiesDistanceThrottler.Cleanup(__instance);
         }
 
         private static int pooledWhileRegistered;

@@ -1,19 +1,16 @@
-﻿using HarmonyLib;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
 namespace TeamBonk.Patches
 {
-    [HarmonyPatch(typeof(Rigidbody))]
+    /// <summary>Called by <see cref="NativeGate"/>, only while it is open.</summary>
     internal class RigidBodyPatches
     {
         private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
         /// <summary>Redirects get_position (used by enemy spawn positioning) so enemies can spawn near a remote player.</summary>
-        [HarmonyPostfix]
-        [HarmonyPatch("get_position")]
-        public static void Get_position_PostFix(ref Vector3 __result, Transform __instance)
+        public static void Get_position_PostFix(ref Vector3 __result)
         {
             if (!synchronizationService.HasNetplaySessionStarted())
             {

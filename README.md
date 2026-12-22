@@ -3,18 +3,20 @@
 Co-op for [Megabonk](https://store.steampowered.com/app/3405340/Megabonk/), for up to six players. One shared run: the same map,
 enemies, bosses, chests and shrines. Everyone builds their own character.
 
-- **Play how you like.** LAN, by IP address, or with a room code. No Steamworks involved.
+- **Play how you like.** Send one invite code to play over the internet: no server, no router settings. Or LAN, an IP address, or your own
+  server. No Steamworks involved.
 - **Your own build.** XP and gold are shared, so you level up together, and each of you picks your own rewards. Your own XP and gold bonuses still count for you.
 - **Pooled unlocks.** What any of you has unlocked can turn up for all of you during the run. Nobody's save is changed.
 - **Nobody holds you up.** If someone takes too long to choose, the game picks for them. Shops pause nobody.
 - **You see everything.** Teammates' models, weapons, auras, beams, projectiles and effects show on every screen.
 - **Revive each other.** Open a teammate's coffin and beat their ghost.
+- **See who did what.** The end screen compares everyone's damage, boss damage, kills, crits, biggest hit, revives and more.
 
 ## Install
 
 Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 
-**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.0.0.zip` as a local mod. It needs
+**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.1.0.zip` as a local mod. It needs
 `BepInExPack_IL2CPP` 6.0.788.
 
 **By hand**
@@ -22,7 +24,7 @@ Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 1. Unpack [BepInEx 6 for IL2CPP, x64](https://builds.bepinex.dev/projects/bepinex_be) into the Megabonk folder, so that
    `winhttp.dll` sits next to `Megabonk.exe`.
 2. Start the game once and close it. The first start takes a few minutes.
-3. Unpack `TeamBonk-1.0.0.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
+3. Unpack `TeamBonk-1.1.0.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
 
 Everyone needs the same version of TeamBonk. Remove MegabonkTogether and OmniBonk first; they cannot run next to it.
 **MelonLoader** and BepInEx should not run in the same game folder either: if you have MelonLoader, rename its `version.dll`
@@ -37,10 +39,18 @@ Choose **Multiplayer** in the main menu, right under Play.
 | You want to | Host | Everyone else |
 |---|---|---|
 | Play on one network | **Host Game** | The game appears under "Games on your network": choose it |
-| Play by IP address | **Host Game**, then **Copy**. Forward UDP port 27015 on your router | **Join Game**, **Paste**, **Join** |
+| Play over the internet | **Host Game**, then **Copy**, and send the code to your friends | **Join Game**, **Paste**, **Join** |
+| Play by IP address | **Host Game**. Forward UDP port 27015 on your router | **Join Game**, type `your-ip:27015`, **Join** |
 | Play with a room code | Set a server under "Online server" ([run your own](docs/SERVER.md)), **Host Game**, **Copy** | **Join Game**, **Paste**, **Join** |
 
-There is no public server: room codes need one that you or a friend runs.
+**Invite codes** connect your computers directly. Two kinds of public service help with that, and neither carries the game: STUN servers
+(Google, Cloudflare) tell each game its own internet address, and [ntfy.sh](https://ntfy.sh) tells the host's game the address of a friend
+who uses the code. If ntfy is out of reach, the friend's game shows a reply code to send back by hand. The code contains your internet
+address, so only give it to people you trust. It often stays the same until your provider gives you a new address.
+
+Some connections (mobile networks, some providers) do not allow direct links. Try it with somebody else as the host; if that fails too, you
+need a room code, for which you or a friend has to run the [server](docs/SERVER.md). In the same house, use the list on the Multiplayer
+screen instead of the code: many routers cannot send a connection back to themselves.
 
 In the lobby you see who is there and what they play. Everyone picks a **Character** and presses **Ready**; then the host picks
 the map, and its **Confirm** starts the run. After a defeat or a victory you all return to the same lobby for the next run.
@@ -64,14 +74,16 @@ The host's lobby has an **Options** page; only the host's choices count. The res
 | `Lobby/SkipChestAnimation` | on | Chests give their item without a window |
 | `Gameplay/AllowSavesDuringNetplay` | off | "Save progress": quests, silver and statistics earned together are saved. Off: your save stays as it was |
 | `Network/ServerAddress` | empty | Server for room codes |
+| `Network/InviteServers` | Google, Cloudflare | STUN servers for invite codes. Empty: no invite codes |
+| `Network/ReplyService` | `https://ntfy.sh` | Lets the host's game know who uses the invite. Empty: reply codes by hand |
 | `Network/RelayOnly` | off | As a guest, never show the host your IP address |
 
 Leaderboard uploads are switched off during co-op.
 
 ## Known limits
 
-- Tested on Windows with three copies of the game on one PC. Not tested with four to six players, over the real internet,
-  with a real controller, or on Linux and Steam Deck.
+- Tested on Windows with three copies of the game on one PC. Not tested with four to six players, between two homes over the
+  internet (invite codes were tested with simulated routers), with a real controller, or on Linux and Steam Deck.
 - Entering a room code needs a keyboard, or **Paste**.
 - Traffic is not encrypted, and the host is trusted: play with people you know.
 - A player cannot join a run that has already started, except to come back to their own place.

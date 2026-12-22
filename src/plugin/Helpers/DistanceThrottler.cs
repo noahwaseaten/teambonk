@@ -1,58 +1,65 @@
-﻿using TeamBonk.Configuration;
+using System;
 using System.Collections.Generic;
-using UnityEngine;
+using Assets.Scripts.Actors.Enemies;
+using TeamBonk.Configuration;
+using TeamBonk.Patches;
 
 namespace TeamBonk.Helpers
 {
-    /// <summary>OB-30: throttles far entities but does not hide renderers (the cutoff was visible).</summary>
-    public class DistanceThrottler(float mediumDistanceUpdateInterval = Tunables.MEDIUM_DISTANCE_UPDATE_INTERVAL_SECONDS)
+    /// <summary>
+    /// OB-30: guests update far enemies less often, but do not hide them (the cutoff was visible). Asked several times per frame
+    /// for every enemy, so how far away it is gets measured only now and then.
+    /// </summary>
+    public class DistanceThrottler
     {
-        private readonly Dictionary<int, float> lastUpdateTimes = [];
-        private readonly float mediumDistanceUpdateInterval = mediumDistanceUpdateInterval;
+        private const long MeasureMs = 250;
+        private const long MediumIntervalMs = (long)(Tunables.MEDIUM_DISTANCE_UPDATE_INTERVAL_SECONDS * 1000f);
 
-        public bool ShouldUpdate(GameObject gameObject, int instanceId, bool isServer = false)
+        private sealed class State
         {
-            DistanceToPlayer distance = Plugin.GetDistanceToPlayer(gameObject.transform.position);
-            return ShouldUpdate(gameObject, instanceId, distance, isServer);
+            public long MeasuredAt = -MeasureMs;
+            public long UpdatedAt = -MediumIntervalMs;
+            public bool IsBoss;
+            public DistanceToPlayer Distance;
         }
 
-        private bool ShouldUpdate(GameObject gameObject, int instanceId, DistanceToPlayer distance, bool isServer = false)
+        private readonly Dictionary<IntPtr, State> states = [];
+
+        public bool ShouldUpdate(Enemy enemy) => ShouldUpdate(enemy.NativePointer());
+
+        /// <summary>By address, so that .NET needs an object for the enemy only when it is measured.</summary>
+        public bool ShouldUpdate(IntPtr pointer)
         {
-            switch (distance)
+            if (!states.TryGetValue(pointer, out var state))
             {
-                case DistanceToPlayer.Far:
-                    return isServer;
-
-                case DistanceToPlayer.Medium:
-                    if (isServer)
-                    {
-                        return true;
-                    }
-
-                    float currentTime = Time.time;
-                    if (!lastUpdateTimes.TryGetValue(instanceId, out float lastTime) ||
-                        currentTime - lastTime >= mediumDistanceUpdateInterval)
-                    {
-                        lastUpdateTimes[instanceId] = currentTime;
-                        return true;
-                    }
-
-                    return false;
-
-                case DistanceToPlayer.Close:
-                default:
-                    return true;
+                states[pointer] = state = new State();
             }
+
+            var now = Environment.TickCount64;
+            if (now - state.MeasuredAt >= MeasureMs)
+            {
+                var enemy = NativeGate.Wrapper<Enemy>.Of(pointer);
+                state.MeasuredAt = now;
+                state.IsBoss = enemy.IsBoss() || enemy.IsStageBoss() || enemy.IsFinalBoss();
+                state.Distance = Plugin.GetDistanceToPlayer(enemy.transform.position);
+            }
+
+            if (state.IsBoss || state.Distance == DistanceToPlayer.Close)
+            {
+                return true;
+            }
+
+            if (state.Distance == DistanceToPlayer.Far || now - state.UpdatedAt < MediumIntervalMs)
+            {
+                return false;
+            }
+
+            state.UpdatedAt = now;
+            return true;
         }
 
-        public void Cleanup(int instanceId)
-        {
-            lastUpdateTimes.Remove(instanceId);
-        }
+        public void Cleanup(Enemy enemy) => states.Remove(enemy.NativePointer());
 
-        public void ClearAll()
-        {
-            lastUpdateTimes.Clear();
-        }
+        public void ClearAll() => states.Clear();
     }
 }

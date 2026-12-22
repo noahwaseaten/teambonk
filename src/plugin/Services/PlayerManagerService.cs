@@ -357,6 +357,7 @@ namespace TeamBonk.Services
             {
                 getNetplayerPositionRequestQueue.Enqueue(request);
             }
+            UpdateGetterGate();
         }
 
         public Player GetPlayer(uint connectionId)
@@ -550,6 +551,7 @@ namespace TeamBonk.Services
         public void AddGetNetplayerPosition(uint connectionId)
         {
             getNetplayerPositionQueue.Enqueue(connectionId);
+            UpdateGetterGate();
         }
 
         public uint? PeakNetplayerPosition()
@@ -564,7 +566,9 @@ namespace TeamBonk.Services
 
         public bool TryGetGetNetplayerPosition(out uint connectionId)
         {
-            return getNetplayerPositionQueue.TryDequeue(out connectionId);
+            var removed = getNetplayerPositionQueue.TryDequeue(out connectionId);
+            UpdateGetterGate();
+            return removed;
         }
 
         public PlayerUpdate? GetLocalPlayerUpdate()
@@ -702,15 +706,19 @@ namespace TeamBonk.Services
 
         public void UnqueueNetplayerPositionRequest()
         {
-            if (!getNetplayerPositionRequestQueue.TryDequeue(out _))
-            {
-            }
+            getNetplayerPositionRequestQueue.TryDequeue(out _);
+            UpdateGetterGate();
         }
+
+        /// <summary>To be called after every change to the two queues: the hooks on Unity's getters only run while it is open.</summary>
+        private void UpdateGetterGate() =>
+            Patches.NativeGate.Redirecting = !getNetplayerPositionQueue.IsEmpty || !getNetplayerPositionRequestQueue.IsEmpty;
 
         public void AddGetNetplayerPositionRequest(uint connectionId)
         {
             // FIX P1-11: see PeakNetplayerPositionRequest.
             getNetplayerPositionRequestQueue.Enqueue((connectionId, Time.frameCount));
+            UpdateGetterGate();
         }
 
 
@@ -743,6 +751,7 @@ namespace TeamBonk.Services
                 ReportStalePositionRequest(stale.ConnectionId, currentFrame - stale.Frame);
             }
 
+            UpdateGetterGate();
             return null;
         }
 
@@ -783,6 +792,7 @@ namespace TeamBonk.Services
             projectileToSpawnQueue.Clear();
             getNetplayerPositionQueue.Clear();
             getNetplayerPositionRequestQueue.Clear();
+            UpdateGetterGate();
             ResetStalePositionRequestDiagnostics();
         }
 
@@ -874,6 +884,7 @@ namespace TeamBonk.Services
             projectileToSpawnQueue.Clear();
             getNetplayerPositionQueue.Clear();
             getNetplayerPositionRequestQueue.Clear();
+            UpdateGetterGate();
             ResetStalePositionRequestDiagnostics();
             // FIX P1-7.
             foreach (var kv in playerInventories.ToList())

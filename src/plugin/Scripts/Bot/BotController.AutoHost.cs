@@ -463,14 +463,26 @@ namespace TeamBonk.Scripts.Bot
             }
         }
 
+        private float nextExitLookup;
+        private BaseInteractable finalExit;
+        private InteractableBossSpawner bossAltar;
+
         /// <summary>The press goes through <see cref="BotInput"/>, so the normal interact path syncs the stage change.</summary>
         private bool TickLeaveStage(MyPlayer me)
         {
             if (leavingThrough == null)
             {
                 // The way to the final boss, and the way out after it.
-                BaseInteractable final = Object.FindObjectOfType<InteractablePortalFinal>();
-                final = final != null ? final : Object.FindObjectOfType<InteractableBossSpawnerFinal>();
+                if (Time.time >= nextExitLookup)
+                {
+                    // Searches the whole scene, so not every frame: it would count against the frame times that the test measures.
+                    nextExitLookup = Time.time + 1f;
+                    finalExit = Object.FindObjectOfType<InteractablePortalFinal>();
+                    finalExit = finalExit != null ? finalExit : Object.FindObjectOfType<InteractableBossSpawnerFinal>();
+                    bossAltar = spawnedObjectManagerService.GetSpecific<InteractableBossSpawner>() ?? Object.FindObjectOfType<InteractableBossSpawner>();
+                }
+
+                var final = finalExit;
                 if (final != null && final.CanInteract())
                 {
                     nextPortalPress = 0f;
@@ -480,8 +492,7 @@ namespace TeamBonk.Scripts.Bot
                 }
 
                 // Not every stage's spawner is registered with the spawned-object service on the host.
-                var spawner = spawnedObjectManagerService.GetSpecific<InteractableBossSpawner>()
-                    ?? Object.FindObjectOfType<InteractableBossSpawner>();
+                var spawner = bossAltar;
                 if (spawner == null || spawner.portal == null)
                 {
                     if (!loggedNoPortal)

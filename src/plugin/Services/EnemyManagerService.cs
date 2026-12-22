@@ -137,26 +137,18 @@ namespace TeamBonk.Services
         /// <summary>Minimum staleness for a refresh, and the ticks a full refresh pass spreads over.</summary>
         private const int ENEMY_REFRESH_PERIOD_TICKS = Tunables.ENEMY_REFRESH_PERIOD_TICKS;
 
-        /// <summary>Last state put on the wire, not last sampled.</summary>
+        /// <summary>Last state put on the wire.</summary>
         private Dictionary<uint, EnemyModel> lastSentEnemies = [];
         private Dictionary<uint, long> lastSentTick = [];
         private long enemyStreamTick;
 
         // Reused per tick (40 Hz hot path). `selected` is copied by SendEnemiesUpdate before the next tick.
-        private readonly Dictionary<uint, EnemyModel> sampled = [];
-        private readonly List<Candidate> changed = [];
-        private readonly List<Candidate> unchanged = [];
+        private readonly List<(long SentAt, uint Id, Enemy Enemy)> byStaleness = [];
+        private readonly List<EnemyModel> unchanged = [];
         private readonly List<EnemyModel> selected = [];
         private readonly List<uint> despawned = [];
 
-        private readonly struct Candidate(long staleness, EnemyModel model)
-        {
-            public readonly long Staleness = staleness;
-            public readonly EnemyModel Model = model;
-        }
-
-        private static readonly System.Comparison<Candidate> StalestFirst =
-            (a, b) => b.Staleness.CompareTo(a.Staleness);
+        private static readonly System.Comparison<(long SentAt, uint, Enemy)> StalestFirst = (a, b) => a.SentAt.CompareTo(b.SentAt);
 
         #endregion
 
@@ -229,45 +221,44 @@ namespace TeamBonk.Services
         public IEnumerable<EnemyModel> GetAllEnemiesDeltaAndUpdate()
         {
             enemyStreamTick++;
-
-            sampled.Clear();
-            foreach (var (id, enemy) in spawnedEnemies)
-            {
-                sampled[id] = enemy.ToModel(id);
-            }
-
             PruneDespawned();
 
-            changed.Clear();
-            unchanged.Clear();
-
-            foreach (var current in sampled.Values)
+            byStaleness.Clear();
+            foreach (var (id, enemy) in spawnedEnemies)
             {
                 // Never-sent enemies are maximally stale so they cannot be starved.
-                var staleness = lastSentTick.TryGetValue(current.Id, out var sentAt)
-                    ? enemyStreamTick - sentAt
-                    : long.MaxValue;
+                byStaleness.Add((lastSentTick.TryGetValue(id, out var sentAt) ? sentAt : long.MinValue, id, enemy));
+            }
 
-                if (!lastSentEnemies.TryGetValue(current.Id, out var previous) || HasDelta(previous, current))
+            byStaleness.Sort(StalestFirst);
+            selected.Clear();
+            unchanged.Clear();
+
+            // Reading an enemy is the expensive part, so it stops once the tick is full; the rest comes first next time.
+            foreach (var (sentAt, id, enemy) in byStaleness)
+            {
+                if (selected.Count >= MAX_ENEMIES_PER_TICK)
                 {
-                    changed.Add(new Candidate(staleness, current));
+                    break;
                 }
-                else if (staleness >= ENEMY_REFRESH_PERIOD_TICKS)
+
+                var current = enemy.ToModel(id);
+                if (!lastSentEnemies.TryGetValue(id, out var previous) || HasDelta(previous, current))
                 {
-                    unchanged.Add(new Candidate(staleness, current));
+                    selected.Add(current);
+                }
+                else if (enemyStreamTick - sentAt >= ENEMY_REFRESH_PERIOD_TICKS)
+                {
+                    unchanged.Add(current);
                 }
             }
 
-            selected.Clear();
-
-            // Changed first; overflow defers a tick and returns first as the stalest.
-            changed.Sort(StalestFirst);
-            TakeUpTo(changed, MAX_ENEMIES_PER_TICK);
-
             // Refresh sweep, capped to one period's share per tick.
-            var refreshQuota = (sampled.Count + ENEMY_REFRESH_PERIOD_TICKS - 1) / ENEMY_REFRESH_PERIOD_TICKS;
-            unchanged.Sort(StalestFirst);
-            TakeUpTo(unchanged, System.Math.Min(MAX_ENEMIES_PER_TICK, selected.Count + refreshQuota));
+            var refreshQuota = (byStaleness.Count + ENEMY_REFRESH_PERIOD_TICKS - 1) / ENEMY_REFRESH_PERIOD_TICKS;
+            for (var i = 0; i < unchanged.Count && i < refreshQuota && selected.Count < MAX_ENEMIES_PER_TICK; i++)
+            {
+                selected.Add(unchanged[i]);
+            }
 
             foreach (var model in selected)
             {
@@ -278,14 +269,6 @@ namespace TeamBonk.Services
             return selected;
         }
 
-        private void TakeUpTo(List<Candidate> candidates, int cap)
-        {
-            for (var i = 0; i < candidates.Count && selected.Count < cap; i++)
-            {
-                selected.Add(candidates[i].Model);
-            }
-        }
-
         /// <summary>Drops stream bookkeeping for despawned enemies so it does not grow all stage.</summary>
         private void PruneDespawned()
         {
@@ -293,7 +276,7 @@ namespace TeamBonk.Services
 
             foreach (var id in lastSentTick.Keys)
             {
-                if (!sampled.ContainsKey(id))
+                if (!spawnedEnemies.ContainsKey(id))
                 {
                     despawned.Add(id);
                 }

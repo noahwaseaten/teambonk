@@ -27,6 +27,8 @@ namespace TeamBonk.Scripts
         private bool encounterPauseDiagnosticsFailed = false;
 
         private bool hasSession = false;
+        private bool wasInRun;
+        private float gameMaximumDeltaTime;
         private bool isHost = false;
         private bool isGameStarted = false;
 
@@ -88,6 +90,24 @@ namespace TeamBonk.Scripts
             {
                 // Applied after the level has loaded; LiteNetLib keeps the link itself alive on its own thread.
                 if (hasSession && synchronizationService.IsLoadingNextLevel()) return;
+
+                var inRun = hasSession && synchronizationService.HasNetplaySessionStarted();
+                Patches.NativeGate.InSession = inRun;
+                Patches.NativeGate.IsGuest = inRun && synchronizationService.IsServerMode() != true;
+                if (inRun != wasInRun)
+                {
+                    wasInRun = inRun;
+                    Patches.Enemies.EnemyMovementRbPatch.Forget();
+
+                    // The game makes up for a slow frame with up to 10 physics steps. With a team's worth of attacks those make the next
+                    // frame slower still, until everyone waits for the host. With 5 an overloaded host slows down a little instead.
+                    if (inRun)
+                    {
+                        gameMaximumDeltaTime = Time.maximumDeltaTime;
+                    }
+
+                    Time.maximumDeltaTime = inRun ? 0.1f : gameMaximumDeltaTime;
+                }
 
                 // Also without a session: joining and the LAN search run through here.
                 transport.Session.Poll();
