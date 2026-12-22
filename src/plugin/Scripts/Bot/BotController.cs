@@ -885,6 +885,10 @@ namespace TeamBonk.Scripts.Bot
                 {
                     lobby.ChooseCharacter();
                 }
+                else if (!IsAutoHost && TickShowLobbyOptions(Time.unscaledTime))
+                {
+                    return;
+                }
                 else if (!IsAutoHost && !lobbyViewService.IsLocalPlayerReady)
                 {
                     lobbyViewService.ToggleLocalReady();

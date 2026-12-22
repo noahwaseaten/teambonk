@@ -49,7 +49,7 @@ namespace TeamBonk.Scripts.Bot
                 // In the open field the same button is a ping.
                 if (down && Time.unscaledTime >= nextPing)
                 {
-                    nextPing = Time.unscaledTime + 9f;
+                    nextPing = Time.unscaledTime + 7f;
                     pressFrame = Time.frameCount;
                 }
 

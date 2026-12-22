@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1
+
+- Two players pointing at the same thing no longer print their labels over each other: the newest one shows.
+
 ## 1.5.0
 
 - **The vote notice is much smaller** and has its own keys: F1 for yes, F2 for no. On a controller it is still a tap or a hold.

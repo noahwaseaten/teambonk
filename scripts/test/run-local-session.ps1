@@ -55,6 +55,8 @@ param(
     [switch] $DuoShrines,
     [switch] $ShareShrines,
     [switch] $ShowLobbyOptions,
+    # The client sees the attacks of its teammates tinted; the host does not, to compare.
+    [switch] $TintOnClient,
     [switch] $OpenPauseMenu,
     [switch] $SeekShadyGuy,
     # Bots teleport to every kind of interactable and use it.
@@ -171,7 +173,7 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Lobby" "InstantChests" $(if ($ChestWindows) { "false" } else { "true" })
     Set-CfgValue $cfg "Lobby" "ShrineDuoBoost" $(if ($DuoShrines) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestShareShrines" $(if ($ShareShrines) { "true" } else { "false" })
-    Set-CfgValue $cfg "Testing" "TestShowLobbyOptions" $(if ($ShowLobbyOptions -and $copy.AutoHost -eq "true") { "true" } else { "false" })
+    Set-CfgValue $cfg "Testing" "TestShowLobbyOptions" $(if ($ShowLobbyOptions) { "true" } else { "false" })
     Set-CfgValue $cfg "Gameplay" "SharedExperience" $(if ($OwnXp) { "false" } else { "true" })
     Set-CfgValue $cfg "Testing" "TestLobbyExits" $LobbyExits.IsPresent.ToString().ToLower()
     Set-CfgValue $cfg "Testing" "TestMapTier" ([string]$Tier)
@@ -184,6 +186,7 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Testing" "TestWeapons" $copy.Weapons
     Set-CfgValue $cfg "Testing" "TestCharacter" $copy.Character
     Set-CfgValue $cfg "Player" "PlayerName" $copy.Player
+    Set-CfgValue $cfg "Player" "TintTeammateAttacks" $(if ($TintOnClient -and $copy.AutoHost -ne "true") { "true" } else { "false" })
     Set-CfgValue $cfg "Network" "ServerAddress" $(if ($Server) { "127.0.0.1" } else { "" })
     Set-CfgValue $cfg "Network" "InviteServers" $InviteServers
     Set-CfgValue $cfg "Network" "ReplyService" $(if ($InviteServers) { "https://ntfy.sh" } else { "" })

@@ -132,13 +132,12 @@ namespace TeamBonk.Scripts.Modal
         /// <summary>The player's own keys; on a controller a tap and a hold of the interact button.</summary>
         private static (string Yes, string No) KeyNames()
         {
-            if (!TeamVote.UsesInteract)
+            if (!MyInputManager.IsUsingController())
             {
                 return (ModConfig.VoteYesKey.Value.ToString(), ModConfig.VoteNoKey.Value.ToString());
             }
 
-            var type = MyInputManager.IsUsingController() ? ControllerType.Joystick : ControllerType.Keyboard;
-            var map = MyInputManager.GetPlayer().controllers.maps.GetFirstElementMapWithAction(type, MyInputManager.Interact, true);
+            var map = MyInputManager.GetPlayer().controllers.maps.GetFirstElementMapWithAction(ControllerType.Joystick, MyInputManager.Interact, true);
             return (map == null ? "Interact" : map.elementIdentifierName, "Hold");
         }
 

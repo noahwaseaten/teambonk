@@ -28,11 +28,12 @@ namespace TeamBonk.Helpers
         private const float BigEnemyDegrees = 5f;
         private const float EnemyDegrees = 2.5f;
         private const float SnapMetres = 2f;
+        private const float SamePlaceMetres = 4f;
         private const float EdgeMargin = 90f;
 
         private static readonly Color EnemyColour = new(1f, 0.35f, 0.3f);
 
-        private static readonly Dictionary<uint, GameObject> shown = [];
+        private static readonly Dictionary<uint, (GameObject Spot, uint EnemyId)> shown = [];
 
         /// <summary>By outline: how many pings show it, and what it looked like before the first.</summary>
         private static readonly Dictionary<int, (int Pings, bool WasOn, Color Colour, float Width)> lit = [];
@@ -163,14 +164,20 @@ namespace TeamBonk.Helpers
                 return;
             }
 
-            if (shown.TryGetValue(ping.OwnerId, out var old) && old != null)
+            var position = Quantizer.Dequantize(ping.Position);
+            foreach (var (owner, old) in shown)
             {
-                UnityEngine.Object.Destroy(old);
+                // One per player, and one per target: two labels in the same place cannot be read.
+                if (old.Spot != null && (owner == ping.OwnerId || (old.EnemyId == ping.EnemyId
+                    && (ping.EnemyId != 0 || Vector3.Distance(old.Spot.transform.position, position) < SamePlaceMetres))))
+                {
+                    UnityEngine.Object.Destroy(old.Spot);
+                }
             }
 
             var spot = new GameObject("TeamBonkPing");
-            spot.transform.position = Quantizer.Dequantize(ping.Position);
-            shown[ping.OwnerId] = spot;
+            spot.transform.position = position;
+            shown[ping.OwnerId] = (spot, ping.EnemyId);
 
             var enemy = ping.EnemyId == 0 ? null : Enemies.GetEnemyById(ping.EnemyId);
             var thing = ping.EnemyId == 0 ? ThingAt(spot.transform.position) : null;
