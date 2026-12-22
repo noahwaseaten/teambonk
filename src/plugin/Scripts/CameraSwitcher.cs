@@ -33,7 +33,7 @@ namespace TeamBonk.Scripts
         private float yaw = 0f;
         private float pitch = 10f;
 
-        private Vector3 lastPlayerRotation = Vector3.zero;
+        private Vector3? lastPlayerRotation;
 
         private Vector3 smoothedTargetPosition = Vector3.zero;
 
@@ -51,6 +51,7 @@ namespace TeamBonk.Scripts
 
         private const float CircleSize = 120f;
         private const float GraveDistance = 17f; // the stone fills the screen from close by
+        private const float LowestStart = 20f; // degrees; over the heads of the enemies around the watched player
         private RectTransform circlePlace;
         private UnityEngine.UI.Image circleFill;
         private TextMeshProUGUI circleText;
@@ -188,8 +189,10 @@ namespace TeamBonk.Scripts
 
         public void UpdateFromPlayerRotation(Vector3 playerRotation)
         {
-            float deltaYaw = playerRotation.y - lastPlayerRotation.y;
-            float deltaPitch = playerRotation.x - lastPlayerRotation.x;
+            // The first one is where they looked, not a movement: added up, it threw the view up and around.
+            var last = lastPlayerRotation ?? playerRotation;
+            float deltaYaw = playerRotation.y - last.y;
+            float deltaPitch = playerRotation.x - last.x;
 
             if (deltaYaw > 180f) deltaYaw -= 360f;
             if (deltaYaw < -180f) deltaYaw += 360f;
@@ -205,7 +208,7 @@ namespace TeamBonk.Scripts
         private System.Collections.Generic.List<NetPlayer.NetPlayer> Watchable() =>
             playerManager.GetAllSpawnedNetPlayers().Where(p => p != null && p.Model != null && p.Model.activeSelf).ToList();
 
-        /// <summary>This player fell. With nobody alive it stays with a fallen teammate: a last stand needs the screen for its bar.</summary>
+        /// <summary>This player fell. With nobody alive it stays with a fallen teammate: a last stand needs the screen for its circle.</summary>
         public void StartWatching()
         {
             var anyone = Step(1) ? null : playerManager.GetAllSpawnedNetPlayers().FirstOrDefault(p => p != null && p.Model != null);
@@ -272,6 +275,7 @@ namespace TeamBonk.Scripts
                 yaw = cameraEuler.y;
                 pitch = cameraEuler.x;
                 if (pitch > 180f) pitch -= 360f;
+                pitch = Mathf.Max(pitch, LowestStart);
             }
             else
             {
@@ -299,7 +303,7 @@ namespace TeamBonk.Scripts
             targetTransform = null;
             targetPlayerName = "";
 
-            lastPlayerRotation = Vector3.zero;
+            lastPlayerRotation = null;
 
             Reset();
         }
@@ -314,7 +318,7 @@ namespace TeamBonk.Scripts
             isFollowingTarget = false;
             targetTransform = null;
             targetPlayerName = "";
-            lastPlayerRotation = Vector3.zero;
+            lastPlayerRotation = null;
             smoothedTargetPosition = Vector3.zero;
             currentZ = cameraDistance;
             deathMessageText = null;
@@ -333,7 +337,7 @@ namespace TeamBonk.Scripts
             isFollowingTarget = false;
             targetTransform = null;
             targetPlayerName = "";
-            lastPlayerRotation = Vector3.zero;
+            lastPlayerRotation = null;
 
             UpdateUI();
         }
@@ -496,6 +500,9 @@ namespace TeamBonk.Scripts
             GameManager.Instance.playerCamera.transform.SetPositionAndRotation(finalPosition, look);
             cameraTransform.SetPositionAndRotation(finalPosition, look);
             CentreMinimap(target);
+
+            // Trees in between turn see-through, as they do for a player's own camera.
+            GameManager.Instance.playerCamera.CheckFadeObjects(new Ray(smoothedTargetPosition, cameraDirection), currentZ, cameraRadius);
         }
 
         private Camera minimap;

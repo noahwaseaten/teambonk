@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.12.0
+
+The revive was watched in the real game with two test players. The camera changes came after that and only compile. Everyone needs this
+version: it does not connect to older ones.
+
+- **The revive is simple again and works like a charge shrine:** its dome, its circle, its sounds. Down: tap jump to dig yourself out. Teammate
+  down: stand in the ring.
+- Gone: the timing bar, four in a row, graves getting deeper, half health when alone, the heal for the rescuer. You always return with full
+  health.
+- **Last stand** stays: 10 seconds to get one of you out when everybody is down.
+- **Watching a fallen teammate shows their grave,** not the spot their body slid to.
+- **The view no longer jumps up and around when you go down,** and trees in front of it turn see-through.
+- Two players who are both down no longer get told to help each other.
+
 ## 1.11.0
 
 It compiles, but has not been played yet. Everyone needs this version: it does not connect to older ones.

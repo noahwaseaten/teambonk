@@ -24,7 +24,7 @@ enemies, bosses, chests and shrines. Everyone builds their own character.
 
 Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 
-**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.11.0.zip` as a local mod. It needs
+**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.12.0.zip` as a local mod. It needs
 `BepInExPack_IL2CPP` 6.0.788.
 
 **By hand**
@@ -32,7 +32,7 @@ Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 1. Unpack [BepInEx 6 for IL2CPP, x64](https://builds.bepinex.dev/projects/bepinex_be) into the Megabonk folder, so that
    `winhttp.dll` sits next to `Megabonk.exe`.
 2. Start the game once and close it. The first start takes a few minutes.
-3. Unpack `TeamBonk-1.11.0.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
+3. Unpack `TeamBonk-1.12.0.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
 
 Everyone needs the same version of TeamBonk. Remove MegabonkTogether and OmniBonk first; they cannot run next to it.
 **MelonLoader** and BepInEx should not run in the same game folder either: if you have MelonLoader, rename its `version.dll`
@@ -65,19 +65,15 @@ the map, and its **Confirm** starts the run. After a defeat or a victory you all
 Leaving a run through the pause menu leaves the session.
 
 **When you go down** you watch your teammates (left and right switch between them) and dig yourself out of your grave. The ring
-around it goes from red to green; at 100% you are back. The ring is the only border: what is inside counts, jumping included.
+around it works like a charge shrine: the circle fills, and when it is full you are back. The ring is the only border: what is inside
+counts, jumping included.
 
-- **You dig:** a marker runs along a bar; press jump when it is on the green. Timed well that takes about 17 seconds alone. Hammering
-  the button takes about twice as long, holding it a minute.
-- **BONK:** four hits in a row freeze the enemies around your grave for a second, which helps whoever is fighting there.
-- **Your team pulls:** a teammate in the ring needs about 8 seconds, more of them are faster still. There is no button to hold: they can keep fighting.
+- **You dig:** tap jump. Alone that takes about 18 seconds. Holding it works too, but slower.
+- **Your team pulls:** a teammate in the ring needs about 6 seconds, more of them are faster still. There is no button to hold: they can keep fighting.
 - **Souls help:** every enemy killed in the ring sends its soul into the grave, for 2%. A boss killed in it fills it at once.
-- **Being rescued pays for both:** with a teammate in the ring you return with full health, and they get a quarter of theirs back. Alone you
-  return with half.
-- **Falling again** on the same stage digs your grave deeper: 25% more each time, up to double.
-- When you return, enemies around you freeze for 3 seconds and nothing can hurt you for 5.
+- When you return, it is with full health; enemies around you freeze for 3 seconds and nothing can hurt you for 5.
 
-**Last stand:** when everybody is down, the run is not over yet. You have 10 seconds in which digging counts double; if one of you gets out,
+**Last stand:** when everybody is down, the run is not over yet. You have 10 seconds in which digging is much faster; if one of you gets out,
 it goes on. The next last stand of the run is 2 seconds shorter, and after five there are none left.
 
 Rewards you missed are waiting for you.
