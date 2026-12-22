@@ -996,9 +996,10 @@ namespace TeamBonk.Scripts.Bot
                 }
             }
             menu.OnSelectCharacter(pick);
+            // The menu keeps the old choice when the new one is locked in this copy's save.
+            CharacterMenu.selectedCharacter = pick.characterData.eCharacter;
             menu.OnConfirmCharacter(pick);
-            var name = pick.characterData != null ? pick.characterData.name : "?";
-            Plugin.Log.LogInfo($"[bot] picked {name}.");
+            Plugin.Log.LogInfo($"[bot] picked {CharacterMenu.selectedCharacter}, wanted {wanted.Trim()}.");
             return true;
         }
 

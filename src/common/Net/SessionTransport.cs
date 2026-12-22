@@ -153,6 +153,117 @@ namespace TeamBonk.Common.Net
         /// <summary>Never use a direct or punched link (tests, or players who want to hide their address).</summary>
         public bool RelayOnly { get; set; }
 
+        // ---------------------------------------------------------------- invites without a server
+
+        /// <summary>"host:port" of public STUN servers, separated by commas. Empty: no invite codes, and nobody outside is asked.</summary>
+        public string StunServers { get; set; } = "";
+        /// <summary>Tests: stands in for a home router. See <see cref="StunLayer.Router"/>.</summary>
+        public Func<IPEndPoint, bool, bool>? Router { get; set; }
+
+        /// <summary>Host: the invite for friends. Guest: the reply the host needs. Empty until our public address is known.</summary>
+        public string PublicCode => UsesPublicCode && stun?.Address is { } address ? InviteCode.Encode(address, reply: !IsHost) : "";
+
+        /// <summary>This connection probably cannot be reached directly, whatever codes are exchanged.</summary>
+        public bool IsHardToReach => UsesPublicCode && stun?.Varies == true;
+
+        /// <summary>Guest: an invite code is being used, so the host may have to enter our reply.</summary>
+        public bool IsJoiningByInvite { get; private set; }
+
+        private bool UsesPublicCode => net != null && StunServers.Length > 0 && (IsHost ? serverHost.Length == 0 : IsJoiningByInvite);
+
+        /// <summary>Long enough to send a code through a chat and back.</summary>
+        private const int InviteWaitMs = 300_000;
+        private const int MaxReplies = 16;
+        private StunLayer? stun;
+        private Task<List<IPEndPoint>>? stunLookup;
+        private long nextStunAt;
+        private long nextPunchAt;
+        private readonly HashSet<IPEndPoint> replies = new();
+
+        /// <summary>Guest: join by the host's invite code.</summary>
+        public bool JoinInvite(string name, string code)
+        {
+            if (!BeginJoin(name))
+            {
+                return false;
+            }
+
+            if (!InviteCode.TryDecode(code, out var address, out var reply) || reply)
+            {
+                Fail(reply ? "That is a reply code. The host enters it in the lobby." : "That invite code is not right. Copy it again.");
+                return false;
+            }
+
+            if (RelayOnly)
+            {
+                Fail("Invite codes show the host your IP address, which RelayOnly in your config forbids.");
+                return false;
+            }
+
+            IsJoiningByInvite = true;
+            directHost = address.Address.ToString();
+            directPort = address.Port;
+            connectDeadline = Now + InviteWaitMs;
+            return true;
+        }
+
+        /// <summary>Host: a friend's reply code. From now on our router lets them in.</summary>
+        public bool AcceptReply(string code)
+        {
+            if (!IsHost || !InviteCode.TryDecode(code, out var address, out var reply) || !reply || replies.Count >= MaxReplies)
+            {
+                return false;
+            }
+
+            replies.Add(address);
+            nextPunchAt = 0;
+            log("a friend's reply was entered, opening the way for them");
+            return true;
+        }
+
+        private void PollPublicAddress()
+        {
+            if (UsesPublicCode)
+            {
+                stunLookup ??= Task.Run(() => StunServers.Split(',').Select(ResolveStun).OfType<IPEndPoint>().ToList());
+                if (stunLookup.IsCompletedSuccessfully && Now >= nextStunAt)
+                {
+                    // Again now and then: a router forgets an address that is not used.
+                    nextStunAt = Now + (stun!.Address == null ? 1_000 : 15_000);
+                    foreach (var one in stunLookup.Result)
+                    {
+                        net!.SendUnconnectedMessage(stun.Question(), one);
+                    }
+                }
+            }
+
+            // All session long: a guest who drops out comes back the same way.
+            if (replies.Count > 0 && Now >= nextPunchAt)
+            {
+                nextPunchAt = Now + 1_000;
+                var hello = new NetDataWriter();
+                hello.Put("TBOPEN");
+                foreach (var guest in replies)
+                {
+                    net!.SendUnconnectedMessage(hello, guest);
+                }
+            }
+        }
+
+        private static IPEndPoint? ResolveStun(string server)
+        {
+            try
+            {
+                return TryParseAddress(server, out var host, out var port, 3478)
+                    && Dns.GetHostAddresses(host).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork) is { } address
+                    ? new IPEndPoint(address, port) : null;
+            }
+            catch (SocketException)
+            {
+                return null;
+            }
+        }
+
         /// <summary>Sender id, payload. The segment is only valid during the call.</summary>
         public event Action<uint, ArraySegment<byte>>? Received;
         /// <summary>Host only.</summary>
@@ -193,7 +304,8 @@ namespace TeamBonk.Common.Net
 
             for (var i = 0; i < 16; i++)
             {
-                var candidate = new NetManager(listener)
+                var layer = new StunLayer { Router = Router };
+                var candidate = new NetManager(listener, layer)
                 {
                     UnconnectedMessagesEnabled = true,
                     BroadcastReceiveEnabled = true,
@@ -210,6 +322,7 @@ namespace TeamBonk.Common.Net
                 {
                     candidate.NatPunchModule.Init(nat);
                     net = candidate;
+                    stun = layer;
                     return true;
                 }
             }
@@ -339,7 +452,11 @@ namespace TeamBonk.Common.Net
             nextId = HostId + 1;
             LocalId = 0;
             IsHost = Locked = false;
-            nextTryAt = 0;
+            nextTryAt = nextStunAt = 0;
+            stun = null;
+            stunLookup = null;
+            replies.Clear();
+            IsJoiningByInvite = false;
             SetState(SessionState.Idle);
         }
 
@@ -442,6 +559,7 @@ namespace TeamBonk.Common.Net
 
             FinishLookup();
             KeepServer();
+            PollPublicAddress();
             if (IsHost)
             {
                 PollHost();
@@ -490,7 +608,9 @@ namespace TeamBonk.Common.Net
             {
                 Fail(State == SessionState.Reconnecting
                     ? "Lost connection to the host."
-                    : Error.Length > 0 ? Error : directHost.Length > 0
+                    : Error.Length > 0 ? Error : IsJoiningByInvite
+                        ? "No direct connection. Did the host enter your reply code? If so, try it with you as the host."
+                    : directHost.Length > 0
                         ? $"No answer from {directHost}:{directPort}."
                         : ServerStatus.Length > 0 && server == null ? ServerStatus : "Could not reach the host.");
                 return;

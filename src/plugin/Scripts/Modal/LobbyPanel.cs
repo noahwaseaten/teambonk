@@ -369,7 +369,7 @@ namespace TeamBonk.Scripts.Modal
 
         private readonly List<Row> rows = [];
         private TextMeshProUGUI codeCaption, codeLabel, codeHint, rulesLabel, lobbyStatus;
-        private CustomButton copyButton, characterButton, readyButton, mapButton, optionsButton;
+        private CustomButton copyButton, replyButton, characterButton, readyButton, mapButton, optionsButton;
         private uint removeArmed;
 
         private void BuildLobby()
@@ -386,6 +386,7 @@ namespace TeamBonk.Scripts.Modal
             codeLabel = kit.Label(right, "", 10f, 52f, 480f, 80f, 68f, Color.white, TextAlignmentOptions.Center);
             codeHint = kit.Label(right, "", 25f, 136f, 450f, 58f, 20f, MenuKit.Soft, TextAlignmentOptions.Top);
             copyButton = Add(kit.Button(right, "CopyInviteButton", "Copy", 250f, 190f, CopyInvite, fontSize: 26f));
+            replyButton = Add(kit.Button(right, "PasteReplyButton", "Paste Reply", 340f, 190f, PasteReply, fontSize: 26f));
 
             MenuKit.Box(right, "Rule", 30f, 283f, 440f, 2f, new Color(1f, 1f, 1f, 0.12f));
             kit.Label(right, "This run", 30f, 300f, 250f, 32f, 24f, MenuKit.Yellow);
@@ -438,15 +439,20 @@ namespace TeamBonk.Scripts.Modal
             }
 
             var code = lobby.LobbyCode;
-            Text(codeCaption, !isHost ? "Hosted by" : code.Length > 0 ? "Room code" : "Your address");
+            var invite = isHost && code.Length == 0 && transport.Session.PublicCode.Length > 0;
+            Text(codeCaption, !isHost ? "Hosted by" : code.Length > 0 ? "Room code" : invite ? "Invite code" : "Your address");
             Text(codeLabel, !isHost ? host.Name ?? "" : code.Length > 0 ? code : lobby.Invite);
             codeLabel.fontSize = isHost && code.Length > 0 ? 68f : 34f;
             Text(codeHint, !isHost ? transport.Session.State == SessionState.Reconnecting ? "Connection lost. Reconnecting..."
                     : transport.Session.LinkKind(host.ConnectionId) == "relay" ? "Connected through the online server" : "Connected directly"
                 : code.Length > 0 ? ""
                 : ServerSetting().Length > 0 ? transport.Session.ServerStatus
+                : invite && transport.Session.IsHardToReach ? "Your internet connection may block this. If it fails, let a friend host."
+                : invite ? "Send it to a friend. They send back a reply code: copy it and press Paste Reply."
                 : "Friends on your network see this lobby by themselves.");
             Show(copyButton, isHost);
+            Show(replyButton, invite);
+            copyButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(invite ? 120f : 250f, -190f);
 
             var shared = isHost ? ModConfig.EnabledSharedExperience.Value : Plugin.Instance.Mode.EnabledSharedExperience ?? true;
             Text(rulesLabel, $"{(shared ? "Shared XP and levels" : "Everyone levels alone")}\nEveryone makes their own build\nUnlocks count for the whole team");
@@ -522,12 +528,23 @@ namespace TeamBonk.Scripts.Modal
             Refresh();
         }
 
-        private void CopyInvite()
+        /// <summary>Invites without a server: the friend's answer opens our router for them.</summary>
+        private void PasteReply()
+        {
+            Notice(transport.Session.AcceptReply(ReadClipboard())
+                ? "Letting your friend in. This can take a few seconds."
+                : "Copy your friend's reply code first. It starts with RE-");
+            Refresh();
+        }
+
+        private void CopyInvite() => Copy(lobby.Invite, "Copied. Send it to your friends!");
+
+        private void Copy(string text, string done)
         {
             try
             {
-                GUIUtility.systemCopyBuffer = lobby.Invite;
-                Notice("Copied. Send it to your friends!");
+                GUIUtility.systemCopyBuffer = text;
+                Notice(done);
             }
             catch (Exception ex)
             {
@@ -597,9 +614,34 @@ namespace TeamBonk.Scripts.Modal
 
         private void BuildWorking()
         {
-            var body = kit.Window(Screen(View.Working), "Multiplayer", 0f, 0f, 640f, 330f, () => session.Cancel(), out _);
-            workingLabel = kit.Label(body, "", 20f, 25f, 600f, 90f, 30f, Color.white, TextAlignmentOptions.Center);
-            Add(kit.Button(body, "LobbyStopButton", "Cancel", 320f, 135f, () => session.Cancel()));
+            var body = kit.Window(Screen(View.Working), "Multiplayer", 0f, 0f, 760f, 430f, () => session.Cancel(), out _);
+            workingLabel = kit.Label(body, "", 20f, 20f, 720f, 60f, 28f, Color.white, TextAlignmentOptions.Center);
+            replyLabel = kit.Label(body, "", 20f, 85f, 720f, 70f, 52f, MenuKit.Yellow, TextAlignmentOptions.Center);
+            replyHint = kit.Label(body, "", 20f, 160f, 720f, 60f, 22f, MenuKit.Soft, TextAlignmentOptions.Top);
+            copyReplyButton = Add(kit.Button(body, "CopyReplyButton", "Copy", 250f, 235f, () => Copy(transport.Session.PublicCode, "")));
+            cancelButton = Add(kit.Button(body, "LobbyStopButton", "Cancel", 510f, 235f, () => session.Cancel()));
+        }
+
+        private TextMeshProUGUI replyLabel, replyHint;
+        private CustomButton copyReplyButton, cancelButton;
+        private string copiedReply = "";
+
+        private void RefreshWorking()
+        {
+            var reply = transport.Session.IsJoiningByInvite ? transport.Session.PublicCode : "";
+            Text(workingLabel, reply.Length > 0 ? "Send this reply code to the host" : session.StatusMessage);
+            Text(replyLabel, reply);
+            Text(replyHint, reply.Length == 0 ? ""
+                : transport.Session.IsHardToReach ? "Already copied. Your internet connection may block this; if it fails, host the game yourself."
+                : "Already copied: just paste it in your chat. You get in once the host has entered it.");
+            Show(copyReplyButton, reply.Length > 0);
+            cancelButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(reply.Length > 0 ? 510f : 380f, -235f);
+
+            if (reply.Length > 0 && reply != copiedReply)
+            {
+                copiedReply = reply;
+                Copy(reply, "");
+            }
         }
 
         // ---------------------------------------------------------------- text entry
@@ -647,7 +689,7 @@ namespace TeamBonk.Scripts.Modal
             Text(entryTitle, entry switch { Entry.Join => "Join Game", Entry.Name => "Your Name", _ => "Online Server" });
             Text(entryHint, entry switch
             {
-                Entry.Join => "Type or paste the room code or address of your friend",
+                Entry.Join => "Type or paste your friend's invite code, room code or address",
                 Entry.Name => "What your friends will see",
                 _ => "Address of a TeamBonk server, for room codes over the internet",
             });
@@ -729,19 +771,22 @@ namespace TeamBonk.Scripts.Modal
             ButtonManager.ForceHoverButton(confirmButton);
         }
 
-        private void Paste()
+        private static string ReadClipboard()
         {
-            string text = null;
             try
             {
-                text = GUIUtility.systemCopyBuffer;
+                return GUIUtility.systemCopyBuffer?.Trim() ?? "";
             }
             catch (Exception ex)
             {
                 Plugin.Log.LogWarning($"[lobby] Could not read the clipboard: {ex.GetType().Name}: {ex.Message}");
+                return "";
             }
+        }
 
-            text = text?.Trim() ?? "";
+        private void Paste()
+        {
+            var text = ReadClipboard();
             if (text.Length == 0)
             {
                 Notice("The clipboard is empty");
@@ -949,7 +994,7 @@ namespace TeamBonk.Scripts.Modal
                 case View.Entry: RefreshEntry(); break;
                 case View.Lobby: RefreshLobby(); break;
                 case View.Options: RefreshOptions(); break;
-                case View.Working: Text(workingLabel, session.StatusMessage); break;
+                case View.Working: RefreshWorking(); break;
             }
 
             // The window keeps a list, in which hidden buttons would stay selectable.
@@ -1054,6 +1099,16 @@ namespace TeamBonk.Scripts.Modal
         {
             RemovePlayer(id);
             RemovePlayer(id);
+        }
+
+        /// <summary>Test harness only: a guest on this PC has put its reply on the clipboard.</summary>
+        internal void TestPasteReply()
+        {
+            if (ReadClipboard().StartsWith("RE-"))
+            {
+                PasteReply();
+                Plugin.Log.LogInfo($"[bot] Paste Reply: {notice}");
+            }
         }
 
         /// <summary>Test harness only: checks the invite survives a clipboard round trip.</summary>

@@ -160,17 +160,26 @@ namespace TeamBonk.Scripts.Bot
             return exitStep > 0;
         }
 
+        private float nextReplyPaste;
+
         private bool TickHostLobby()
         {
             var now = Time.unscaledTime;
 
             // With a server configured, wait for the code so the bots join through it.
             if (!wroteInvite && Modal.LobbyPanel.Current != null && lobbyViewService.IsInLobby
-                && (ModConfig.ServerAddress.Value.Length == 0 || lobbyViewService.LobbyCode.Length > 0))
+                && (ModConfig.ServerAddress.Value.Length > 0 ? lobbyViewService.LobbyCode.Length > 0
+                    : ModConfig.InviteServers.Value.Length == 0 || lobbyViewService.Invite.StartsWith("TB-")))
             {
                 wroteInvite = true;
                 Helpers.BotRoomCodeFile.Write(lobbyViewService.Invite);
                 Modal.LobbyPanel.Current.TestClipboardRoundTrip();
+            }
+
+            if (wroteInvite && lobbyViewService.Invite.StartsWith("TB-") && Modal.LobbyPanel.Current != null && now >= nextReplyPaste)
+            {
+                nextReplyPaste = now + 5f;
+                Modal.LobbyPanel.Current.TestPasteReply();
             }
 
             if (Modal.LobbyPanel.Current != null

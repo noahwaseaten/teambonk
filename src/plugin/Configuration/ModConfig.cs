@@ -9,6 +9,7 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<string> PlayerName { get; private set; }
         public static ConfigEntry<string> ServerAddress { get; private set; }
         public static ConfigEntry<int> ServerPort { get; private set; }
+        public static ConfigEntry<string> InviteServers { get; private set; }
         public static ConfigEntry<int> HostPort { get; private set; }
         public static ConfigEntry<bool> RelayOnly { get; private set; }
         public static ConfigEntry<int> ChoiceSeconds { get; private set; }
@@ -76,6 +77,13 @@ namespace TeamBonk.Configuration
                 "ServerPort",
                 Common.Net.RelayServer.DefaultPort,
                 "UDP port of that server."
+            );
+            InviteServers = config.Bind(
+                "Network",
+                "InviteServers",
+                "stun.l.google.com:19302,stun.cloudflare.com:3478",
+                "Public STUN servers that tell the game its own internet address, for invite codes. They see that address and " +
+                "nothing else. Leave empty to never ask them; then there are no invite codes."
             );
             HostPort = config.Bind(
                 "Network",

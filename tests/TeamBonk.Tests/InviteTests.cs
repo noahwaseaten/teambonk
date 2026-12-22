@@ -1,0 +1,127 @@
+using System.Net;
+using System.Net.Sockets;
+using TeamBonk.Common.Net;
+using Xunit;
+
+namespace TeamBonk.Tests;
+
+public class InviteTests
+{
+    [Fact]
+    public void Codes_survive_typing_and_mistakes_are_noticed()
+    {
+        var random = new Random(5);
+        for (var i = 0; i < 500; i++)
+        {
+            var bytes = new byte[4];
+            random.NextBytes(bytes);
+            var address = new IPEndPoint(new IPAddress(bytes), random.Next(1, 65536));
+            var code = InviteCode.Encode(address, reply: i % 2 == 0);
+            Assert.True(InviteCode.TryDecode($" {code.ToLowerInvariant().Replace("-", " ")} ", out var read, out var reply));
+            Assert.Equal((address, i % 2 == 0), (read, reply));
+
+            var at = code.Length - 1 - random.Next(4);
+            var wrong = code[..at] + (code[at] == '7' ? '8' : '7') + code[(at + 1)..];
+            Assert.False(InviteCode.TryDecode(wrong, out _, out _));
+        }
+
+        Assert.False(InviteCode.TryDecode("192.168.0.10:27015", out _, out _));
+        Assert.False(InviteCode.TryDecode("K7QX2", out _, out _));
+        Assert.False(InviteCode.TryDecode(null, out _, out _));
+    }
+
+    /// <summary>Lets in only who was written to first, like the router in most homes.</summary>
+    private static Func<IPEndPoint, bool, bool> HomeRouter()
+    {
+        var known = new HashSet<int>();
+        return (who, incoming) =>
+        {
+            lock (known)
+            {
+                return incoming ? known.Contains(who.Port) : known.Add(who.Port) || true;
+            }
+        };
+    }
+
+    [Fact]
+    public void Two_players_behind_routers_meet_with_an_invite_and_a_reply_and_no_server()
+    {
+        using var stun = new FakeStun();
+        using var host = new Peer();
+        using var guest = new Peer();
+        foreach (var peer in new[] { host, guest })
+        {
+            peer.Net.StunServers = $"127.0.0.1:{stun.Port}";
+            peer.Net.Router = HomeRouter();
+        }
+
+        Assert.True(host.Net.Host("Host", new byte[] { 1 }, port: 0));
+        Wait.For("the invite", () => host.Net.PublicCode.Length > 0, 5_000, host);
+        Assert.StartsWith("TB-", host.Net.PublicCode);
+
+        Assert.True(guest.Net.JoinInvite("Guest", host.Net.PublicCode));
+        Wait.For("the reply", () => guest.Net.PublicCode.Length > 0, 5_000, host, guest);
+        Assert.StartsWith("RE-", guest.Net.PublicCode);
+
+        // The host's router still refuses the guest.
+        Wait.Run(2_000, host, guest);
+        Assert.Equal(SessionState.Connecting, guest.Net.State);
+
+        Assert.False(host.Net.AcceptReply(host.Net.PublicCode));
+        Assert.True(host.Net.AcceptReply(guest.Net.PublicCode));
+        Wait.For("the guest to get in", () => guest.Net.State == SessionState.Connected && host.Joined.Count == 1, 8_000, host, guest);
+
+        host.Say(2, 42);
+        guest.Say(1, 43);
+        Wait.For("messages both ways", () => guest.Got.Count == 1 && host.Got.Count == 1, 3_000, host, guest);
+        Assert.False(host.Net.IsHardToReach);
+    }
+
+    [Fact]
+    public void Wrong_codes_and_hidden_addresses_are_refused_with_a_reason()
+    {
+        var address = new IPEndPoint(IPAddress.Loopback, 5000);
+        using var guest = new Peer();
+        Assert.False(guest.Net.JoinInvite("Guest", InviteCode.Encode(address, reply: true)));
+        Assert.Contains("reply code", guest.Net.Error);
+        Assert.False(guest.Net.JoinInvite("Guest", "TB-00000-0000-000"));
+        Assert.Contains("not right", guest.Net.Error);
+
+        guest.Net.RelayOnly = true;
+        Assert.False(guest.Net.JoinInvite("Guest", InviteCode.Encode(address, reply: false)));
+        Assert.Contains("RelayOnly", guest.Net.Error);
+    }
+
+    /// <summary>Tells everyone the address it sees.</summary>
+    private sealed class FakeStun : IDisposable
+    {
+        private readonly UdpClient socket = new(new IPEndPoint(IPAddress.Loopback, 0));
+        public int Port => ((IPEndPoint)socket.Client.LocalEndPoint!).Port;
+
+        public FakeStun() => _ = Task.Run(async () =>
+        {
+            try
+            {
+                while (true)
+                {
+                    var ask = await socket.ReceiveAsync();
+                    Assert.Equal(20, ask.Buffer.Length);
+                    var answer = new byte[32];
+                    ask.Buffer.CopyTo(answer, 0);
+                    answer[0] = 1; answer[1] = 1; answer[3] = 12;
+                    answer[21] = 0x20; answer[23] = 8; answer[25] = 1;
+                    answer[26] = (byte)(ask.RemoteEndPoint.Port >> 8 ^ 0x21);
+                    answer[27] = (byte)(ask.RemoteEndPoint.Port ^ 0x12);
+                    var ip = ask.RemoteEndPoint.Address.GetAddressBytes();
+                    for (var i = 0; i < 4; i++) answer[28 + i] = (byte)(ip[i] ^ ask.Buffer[4 + i]);
+                    await socket.SendAsync(answer, 32, ask.RemoteEndPoint);
+                }
+            }
+            catch (Exception ex) when (ex is ObjectDisposedException or SocketException)
+            {
+            }
+        });
+
+        public void Dispose() => socket.Dispose();
+    }
+}

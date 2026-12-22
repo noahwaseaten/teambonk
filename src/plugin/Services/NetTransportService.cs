@@ -43,6 +43,7 @@ namespace TeamBonk.Services
             var shared = ModConfig.EnabledSharedExperience.Value;
             var welcome = MemoryPackSerializer.Serialize(new SessionWelcome { Seed = seed, SharedExperience = shared });
 
+            Session.StunServers = ModConfig.InviteServers.Value;
             if (!Session.Host(ModConfig.PlayerName.Value, welcome, ModConfig.HostPort.Value, ModConfig.ServerAddress.Value, ModConfig.ServerPort.Value))
             {
                 return false;
@@ -59,6 +60,12 @@ namespace TeamBonk.Services
         {
             var name = ModConfig.PlayerName.Value;
             Session.RelayOnly = ModConfig.RelayOnly.Value;
+            Session.StunServers = ModConfig.InviteServers.Value;
+
+            if (target.StartsWith("TB-", StringComparison.OrdinalIgnoreCase) || target.StartsWith("RE-", StringComparison.OrdinalIgnoreCase))
+            {
+                return Session.JoinInvite(name, target);
+            }
 
             // A copied invite names its own server.
             var server = ModConfig.ServerAddress.Value;
@@ -82,6 +89,7 @@ namespace TeamBonk.Services
 
         public string Invite => Session.RoomCode.Length > 0
             ? $"{Session.RoomCode}@{ModConfig.ServerAddress.Value}:{ModConfig.ServerPort.Value}"
+            : Session.PublicCode.Length > 0 ? Session.PublicCode
             : Session.IsHost ? $"{localAddress ??= SessionTransport.LocalAddress}:{Session.Port}" : "";
 
         /// <summary>Host: the run is starting; from here only returning players get in.</summary>

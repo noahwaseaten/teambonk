@@ -24,6 +24,8 @@ param(
     [double] $Minutes = 10,
     [double] $StageMinutes = 3,
     [string] $Map = "Desert",
+    # STUN servers, so that the copies join by invite code. With real ones they only meet if the router can reach itself.
+    [string] $InviteServers = "",
     [string] $HostItems = "",
     [string] $ClientItems = "EnergyCore, SoulHarvester, Ghost",
     [string] $HostWeapons = "",
@@ -183,6 +185,7 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Testing" "TestCharacter" $copy.Character
     Set-CfgValue $cfg "Player" "PlayerName" $copy.Player
     Set-CfgValue $cfg "Network" "ServerAddress" $(if ($Server) { "127.0.0.1" } else { "" })
+    Set-CfgValue $cfg "Network" "InviteServers" $InviteServers
     Set-CfgValue $cfg "Network" "RelayOnly" $(if ($RelayOnly) { "true" } else { "false" })
     Set-CfgValue $cfg "Diagnostics" "LogBandwidth" "true"
     Set-CfgValue $cfg "Diagnostics" "LogDesync" "true"
