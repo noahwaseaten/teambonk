@@ -55,8 +55,8 @@ param(
     [switch] $DuoShrines,
     [switch] $ShareShrines,
     [switch] $ShowLobbyOptions,
-    # The client sees the attacks of its teammates tinted; the host does not, to compare.
-    [switch] $TintOnClient,
+    # The client sees the attacks of its teammates faded; the host does not, to compare.
+    [switch] $FadeOnClient,
     [switch] $OpenPauseMenu,
     [switch] $SeekShadyGuy,
     # Bots teleport to every kind of interactable and use it.
@@ -186,7 +186,7 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Testing" "TestWeapons" $copy.Weapons
     Set-CfgValue $cfg "Testing" "TestCharacter" $copy.Character
     Set-CfgValue $cfg "Player" "PlayerName" $copy.Player
-    Set-CfgValue $cfg "Player" "TintTeammateAttacks" $(if ($TintOnClient -and $copy.AutoHost -ne "true") { "true" } else { "false" })
+    Set-CfgValue $cfg "Player" "FadeTeammateAttacks" $(if ($FadeOnClient -and $copy.AutoHost -ne "true") { "true" } else { "false" })
     Set-CfgValue $cfg "Network" "ServerAddress" $(if ($Server) { "127.0.0.1" } else { "" })
     Set-CfgValue $cfg "Network" "InviteServers" $InviteServers
     Set-CfgValue $cfg "Network" "ReplyService" $(if ($InviteServers) { "https://ntfy.sh" } else { "" })

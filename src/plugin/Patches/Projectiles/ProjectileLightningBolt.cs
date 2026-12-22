@@ -2,6 +2,7 @@
 using HarmonyLib;
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes;
+using TeamBonk.Helpers;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -38,6 +39,7 @@ namespace TeamBonk.Patches.Projectiles
 
             playerManagerService.AddGetNetplayerPositionRequest(netPlayer.ConnectionId);
 
+            TeammateLook.DrawingFor = netPlayer.ConnectionId;
             __state = true;
 
             return true;
@@ -52,7 +54,25 @@ namespace TeamBonk.Patches.Projectiles
                 return;
             }
 
+            TeammateLook.DrawingFor = null;
             playerManagerService.UnqueueNetplayerPositionRequest();
+        }
+    }
+
+    /// <summary>The line of a lightning strike does not come from the pool that the other effects use.</summary>
+    [HarmonyPatch(typeof(ChainLightning), nameof(ChainLightning.Set))]
+    internal static class ChainLightningPatches
+    {
+        private static void Postfix(ChainLightning __instance)
+        {
+            if (TeammateLook.DrawingFor is uint owner)
+            {
+                TeammateLook.Apply(__instance.gameObject, owner);
+            }
+            else
+            {
+                TeammateLook.Clear(__instance.gameObject);
+            }
         }
     }
 }

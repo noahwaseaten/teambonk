@@ -4902,7 +4902,7 @@ namespace TeamBonk.Services
                 return;
             }
 
-            var ownerId = playerManagerService.GetLocalPlayer().ConnectionId;
+            var ownerId = TeammateLook.DrawingFor ?? playerManagerService.GetLocalPlayer().ConnectionId; // the host strikes for its guests too
 
             IGameNetworkMessage message = new LightningStrike
             {
@@ -4945,15 +4945,23 @@ namespace TeamBonk.Services
             damageContainer.damageSource = DamageSourceHelper.Normalize(lightningStrike.DamageSource);
             damageContainer.procCoefficient = lightningStrike.DamageProcCoefficient;
 
-            using (Plugin.SuppressOutbound())
+            TeammateLook.DrawingFor = lightningStrike.OwnerId;
+            try
             {
-                WeaponUtility.LightningStrike(
-                    enemy,
-                    lightningStrike.Bounces,
-                    damageContainer,
-                    lightningStrike.BounceRange,
-                    lightningStrike.BounceProcCoefficient
-                );
+                using (Plugin.SuppressOutbound())
+                {
+                    WeaponUtility.LightningStrike(
+                        enemy,
+                        lightningStrike.Bounces,
+                        damageContainer,
+                        lightningStrike.BounceRange,
+                        lightningStrike.BounceProcCoefficient
+                    );
+                }
+            }
+            finally
+            {
+                TeammateLook.DrawingFor = null;
             }
         }
 

@@ -100,6 +100,11 @@ namespace TeamBonk.Patches.Items
         private static void OnTakeFromPool_Postfix(GameObject obj)
         {
             TeammateLook.Clear(obj);
+            if (TeammateLook.DrawingFor is uint owner)
+            {
+                TeammateLook.Apply(obj, owner);
+            }
+
             ItemVisualSync.OnTakeFromPool(obj);
         }
 

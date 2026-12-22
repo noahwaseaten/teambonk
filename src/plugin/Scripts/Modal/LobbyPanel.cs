@@ -587,8 +587,8 @@ namespace TeamBonk.Scripts.Modal
                 y += 95f;
             }
 
-            void OwnToggles() => Toggle("TintTeammatesToggleButton", "Tint teammates' attacks", "Dimmer and bluish, only on your own screen",
-                ModConfig.TintTeammateAttacks);
+            void OwnToggles() => Toggle("FadeTeammatesToggleButton", "Fade teammates' attacks", "See-through, only on your own screen",
+                ModConfig.FadeTeammateAttacks);
 
             Toggle("SharedExpToggleButton", "Shared XP", "The team levels up together", ModConfig.EnabledSharedExperience);
             Toggle("DuoShrineToggleButton", "Duo shrines", "Two players charge a shrine faster", ModConfig.ShrineDuoBoost);

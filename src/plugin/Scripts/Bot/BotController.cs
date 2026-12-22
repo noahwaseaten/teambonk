@@ -380,6 +380,11 @@ namespace TeamBonk.Scripts.Bot
                 TickPauseMenuTest(); // before the check below: alone, this menu is what pauses the game
             }
 
+            if (synchronizationService.HasNetplaySessionStarted() && !MyTime.paused && (TickPingTour(me) || TickLookScene(me)))
+            {
+                return;
+            }
+
             // Paused (MyTime.Pause does not freeze Time.time) or not started: hold and restart the stuck clocks.
             if (!synchronizationService.HasNetplaySessionStarted() || MyTime.paused)
             {

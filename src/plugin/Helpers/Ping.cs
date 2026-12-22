@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Camera;
 using Assets.Scripts.Inventory__Items__Pickups.Interactables;
@@ -15,8 +16,8 @@ using UnityEngine;
 namespace TeamBonk.Helpers
 {
     /// <summary>
-    /// The middle mouse button shows the team what you are looking at. A boss, chest, shrine or altar near the crosshair is what was
-    /// meant, then any enemy, then the spot on the ground. It gets an outline and a label; an enemy is followed. A controller has no button
+    /// The middle mouse button shows the team what you are looking at. What the crosshair touches is what was meant, else a boss, chest,
+    /// shrine or portal near it, then any enemy, then the spot on the ground. It gets an outline and a label; an enemy is followed. A controller has no button
     /// to spare: there it is the interact button, which does nothing in the open field.
     /// </summary>
     internal static class Ping
@@ -28,15 +29,36 @@ namespace TeamBonk.Helpers
         private const float BigEnemyDegrees = 5f;
         private const float EnemyDegrees = 2.5f;
         private const float SnapMetres = 2f;
+        private const float ThingRadius = 1.5f;
         private const float SamePlaceMetres = 4f;
         private const float EdgeMargin = 90f;
+        private const float LabelHeight = 70f;
+
+        /// <summary>Under the timer and the health bar of a boss, for a screen of 1080 lines.</summary>
+        private const float TopMargin = 290f;
+
+        /// <summary>On the left are the teammates' panels, at the top right the minimap with the vote notice under it.</summary>
+        private const float LeftMargin = 460f;
+        private const float MinimapWidth = 440f;
+        private const float MinimapMargin = 650f;
 
         private static readonly Color EnemyColour = new(1f, 0.35f, 0.3f);
 
         private static readonly Dictionary<uint, (GameObject Spot, uint EnemyId)> shown = [];
 
-        /// <summary>By outline: how many pings show it, and what it looked like before the first.</summary>
-        private static readonly Dictionary<int, (int Pings, bool WasOn, Color Colour, float Width)> lit = [];
+        /// <summary>By the name of the object in the game's files, where that name would not say enough.</summary>
+        private static readonly Dictionary<string, string> names = new()
+        {
+            ["ChestFree"] = "Chest",
+            ["ShrineMaoi"] = "Moai",
+            ["BossSpawner"] = "Boss Portal",
+            ["PortalBlue"] = "Portal",
+            ["BananaPickupQuest"] = "Banana",
+            ["QuestEgg"] = "Egg",
+        };
+
+        /// <summary>On screen now, oldest first. A newer one makes room.</summary>
+        private static readonly List<TextMeshProUGUI> labels = [];
 
         private static float nextAt;
         private static bool wasFree;
@@ -72,8 +94,19 @@ namespace TeamBonk.Helpers
             Show(ping);
         }
 
+#if DEBUG
+        internal static bool TestPress;
+#endif
+
         private static bool IsPressed()
         {
+#if DEBUG
+            if (TestPress && TeamVote.IsPlaying())
+            {
+                TestPress = false;
+                return true;
+            }
+#endif
             if (Input.GetKeyDown(ModConfig.PingKey.Value) && TeamVote.IsPlaying())
             {
                 return true;
@@ -91,11 +124,18 @@ namespace TeamBonk.Helpers
             var camera = GameManager.Instance.playerCamera.camera.transform;
             (Vector3, uint)? target = null;
             var best = float.MaxValue;
+            var spot = Spot(camera, out var hit);
+            if (hit != null)
+            {
+                return (hit.transform.position, 0);
+            }
+
             foreach (var thing in Il2CppFindHelper.FindAll<BaseInteractable>())
             {
                 var to = thing.transform.position + Vector3.up - camera.position;
                 var angle = Vector3.Angle(camera.forward, to);
-                if (angle < ThingDegrees && angle < best && to.magnitude < Range && IsWorthShowing(thing) && thing.CanInteract())
+                var reach = ThingDegrees + (Mathf.Atan2(ThingRadius, to.magnitude) * Mathf.Rad2Deg); // close by, it fills more of the screen
+                if (angle < reach && angle < best && to.magnitude < Range && IsWorthShowing(thing) && IsUsable(thing))
                 {
                     best = angle;
                     target = (thing.transform.position, 0);
@@ -135,12 +175,14 @@ namespace TeamBonk.Helpers
                 }
             }
 
-            return target ?? ordinary ?? Ground(camera);
+            return target ?? ordinary ?? spot;
         }
 
-        private static (Vector3, uint)? Ground(Transform camera)
+        /// <summary>What the crosshair touches, and the thing it belongs to, if any.</summary>
+        private static (Vector3, uint)? Spot(Transform camera, out BaseInteractable thing)
         {
             (Vector3, uint)? spot = null;
+            Collider touched = null;
             var nearest = Range;
             foreach (var hit in Il2CppFindHelper.RuntimeSphereCastAll(new Ray(camera.position, camera.forward), 0.1f, Range, ~GameManager.Instance.whatIsPlayer))
             {
@@ -148,14 +190,24 @@ namespace TeamBonk.Helpers
                 {
                     nearest = hit.distance;
                     spot = (hit.point, 0);
+                    touched = hit.collider;
                 }
             }
 
+            thing = touched == null ? null : touched.GetComponentInParent<BaseInteractable>();
+            thing = thing != null && IsWorthShowing(thing) && IsUsable(thing) ? thing : null;
             return spot;
         }
 
         /// <summary>Pots stand everywhere.</summary>
         private static bool IsWorthShowing(BaseInteractable thing) => thing.GetComponent<InteractablePot>() == null;
+
+        /// <summary>A charge shrine has no button, so to the game it can never be used.</summary>
+        private static bool IsUsable(BaseInteractable thing)
+        {
+            var shrine = thing.GetComponent<ChargeShrine>();
+            return shrine != null ? !shrine.completed : thing.CanInteract();
+        }
 
         internal static void Show(PlayerPinged ping)
         {
@@ -181,20 +233,26 @@ namespace TeamBonk.Helpers
 
             var enemy = ping.EnemyId == 0 ? null : Enemies.GetEnemyById(ping.EnemyId);
             var thing = ping.EnemyId == 0 ? ThingAt(spot.transform.position) : null;
-            var name = enemy != null ? enemy.enemyData.GetName() : thing != null ? NameOf(thing) : "Look here";
-            var text = $"{Players.GetPlayer(ping.OwnerId)?.Name}: {name}";
-            Plugin.Log.LogDebug($"[ping] {text}");
-            CoroutineRunner.Instance.Run(Run(spot, text, thing, enemy, ping.EnemyId));
+            var what = enemy != null ? enemy.enemyData.GetName() : thing != null ? NameOf(thing) : "";
+            var who = Players.GetPlayer(ping.OwnerId)?.Name;
+            CoroutineRunner.Instance.Run(Run(spot, who, what, thing, enemy, ping.EnemyId));
         }
 
+        /// <summary>The boss portal and the portal to the next stage stand in the same place: the one that can be used is meant.</summary>
         private static BaseInteractable ThingAt(Vector3 position)
         {
-            var best = SnapMetres;
+            var best = float.MaxValue;
             BaseInteractable found = null;
             foreach (var thing in Il2CppFindHelper.FindAll<BaseInteractable>())
             {
                 var distance = Vector3.Distance(thing.transform.position, position);
-                if (distance < best && IsWorthShowing(thing) && !string.IsNullOrEmpty(thing.GetDebugName()))
+                if (distance > SnapMetres || !IsWorthShowing(thing))
+                {
+                    continue;
+                }
+
+                distance += IsUsable(thing) ? 0f : SnapMetres;
+                if (distance < best)
                 {
                     best = distance;
                     found = thing;
@@ -204,35 +262,37 @@ namespace TeamBonk.Helpers
             return found;
         }
 
-        /// <summary>The game's names are those of its statistics: "Chests".</summary>
+        /// <summary>"GreedShrine(Clone)" is a Greed Shrine.</summary>
         private static string NameOf(BaseInteractable thing)
         {
-            var name = thing.GetDebugName();
-            return name.EndsWith('s') && !name.EndsWith("ss") ? name[..^1] : name;
+            var name = Regex.Replace(thing.gameObject.name, @"\(.*|\s*\d+$", "").Trim();
+            return names.TryGetValue(name, out var better) ? better : Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", " ");
         }
 
-        private static IEnumerator Run(GameObject spot, string text, BaseInteractable thing, Enemy enemy, uint enemyId)
+        private static IEnumerator Run(GameObject spot, string who, string what, BaseInteractable thing, Enemy enemy, uint enemyId)
         {
             var colour = enemyId != 0 ? EnemyColour : thing != null ? MenuKit.Yellow : Color.white;
             var isEnemy = enemy != null;
             var isThing = thing != null;
-            var couldBeUsed = isThing && thing.CanInteract();
-            var height = isEnemy ? enemy.GetHeight() + 0.5f : 2.5f;
+            var couldBeUsed = isThing && IsUsable(thing);
 
             var label = new GameObject("TeamBonkPingLabel").AddComponent<TextMeshProUGUI>();
             label.transform.SetParent(UiManager.Instance.encounterWindows.transform.parent, false);
             label.transform.SetAsFirstSibling(); // under windows
-            label.rectTransform.sizeDelta = new Vector2(500f, 80f);
+            label.rectTransform.sizeDelta = new Vector2(500f, LabelHeight);
+            label.rectTransform.pivot = new Vector2(0.5f, 1f - ((LabelHeight + 20f) / LabelHeight)); // stands on the point of the diamond
             label.richText = false; // players choose their names
             label.raycastTarget = false;
-            label.fontSize = 28f;
-            label.alignment = TextAlignmentOptions.Center;
+            label.fontSize = 26f;
+            label.alignment = TextAlignmentOptions.Bottom;
+            labels.RemoveAll(l => l == null);
+            labels.Add(label);
             label.color = colour;
             label.outlineColor = Color.black;
             label.outlineWidth = 0.25f;
 
             // A diamond that stands on the spot, under the words.
-            var pointer = MenuKit.Box(label.transform, "Pointer", 240f, 84f, 20f, 20f, colour);
+            var pointer = MenuKit.Box(label.transform, "Pointer", 240f, LabelHeight + 6f, 20f, 20f, colour);
             pointer.pivot = new Vector2(0.5f, 0.5f);
             pointer.localRotation = Quaternion.Euler(0f, 0f, 45f);
             var pointerImage = pointer.GetComponent<UnityEngine.UI.RawImage>();
@@ -244,7 +304,11 @@ namespace TeamBonk.Helpers
             }
 
             MenuKit.PlaySelectSfx();
-            var outline = Light(OutlineOf(thing, enemy), colour);
+            var outline = new PingOutline(thing, enemy, colour);
+
+            // Over its head; on a thing also over the sign the game hangs there.
+            var height = isEnemy ? enemy.GetHeight() + 0.5f : isThing && outline.IsShown ? HeightOver(outline.Top - spot.transform.position.y) : 1f;
+            Plugin.Log.LogDebug($"[ping] {who}: {(what.Length == 0 ? "a spot" : what)}, {(outline.IsShown ? "outlined" : "no outline")}");
 
             var metres = -1;
             for (var t = 0f; t < ShowSeconds; t += Time.unscaledDeltaTime)
@@ -257,7 +321,7 @@ namespace TeamBonk.Helpers
 
                 // Dead, opened or used up: nothing to look at any more. A dead enemy's body is used again for the next one.
                 if ((isEnemy && (enemy == null || Enemies.GetEnemyById(enemyId) != enemy || enemy.IsDead()))
-                    || (isThing && (thing == null || (couldBeUsed && !thing.CanInteract()))))
+                    || (isThing && (thing == null || (couldBeUsed && !IsUsable(thing)))))
                 {
                     break;
                 }
@@ -267,28 +331,24 @@ namespace TeamBonk.Helpers
                     spot.transform.position = enemy.transform.position;
                 }
 
-                if (outline != null)
-                {
-                    // Walking up to a thing and away again switches its outline off.
-                    outline.enabled = true;
-                    outline.OutlineWidth = 4f + (4f * Mathf.PingPong(t * 2f, 1f));
-                }
+                outline.Show(4f + (4f * Mathf.PingPong(t * 2f, 1f)));
 
                 var now = Mathf.RoundToInt(Vector3.Distance(GameManager.Instance.player.transform.position, spot.transform.position));
                 if (now != metres)
                 {
                     metres = now;
-                    label.text = $"{text}\n{metres} m";
+                    label.text = what.Length == 0 ? $"{who}  {metres} m" : $"{what}\n{who}  {metres} m";
                 }
 
-                Place(label.rectTransform, spot.transform.position + (Vector3.up * height));
+                Place(label, spot.transform.position + (Vector3.up * height));
                 label.transform.localScale = Vector3.one * (1f + (0.6f * Mathf.Clamp01(1f - (t / 0.2f))));
                 label.alpha = Mathf.Clamp01(ShowSeconds - t);
                 pointerImage.color = new Color(colour.r, colour.g, colour.b, label.alpha);
                 yield return null;
             }
 
-            Unlight(outline, thing);
+            outline.Remove();
+            labels.Remove(label);
             if (label != null)
             {
                 UnityEngine.Object.Destroy(label.gameObject);
@@ -305,87 +365,11 @@ namespace TeamBonk.Helpers
             }
         }
 
-        /// <summary>The game's own outline, the one you see on a chest in reach. Ordinary enemies may not have one yet.</summary>
-        private static Outline OutlineOf(BaseInteractable thing, Enemy enemy)
-        {
-            if (thing != null)
-            {
-                return thing.outline != null ? thing.outline : thing.GetComponentInChildren<Outline>();
-            }
-
-            if (enemy == null)
-            {
-                return null;
-            }
-
-            if (enemy.outline != null || enemy.renderer == null)
-            {
-                return enemy.outline;
-            }
-
-            var own = enemy.renderer.GetComponent<Outline>();
-            if (own == null)
-            {
-                own = enemy.renderer.gameObject.AddComponent<Outline>();
-                own.enabled = false; // as it was before the ping
-            }
-
-            return own;
-        }
-
-        private static Outline Light(Outline outline, Color colour)
-        {
-            if (outline == null)
-            {
-                return null;
-            }
-
-            var id = outline.GetInstanceID();
-            lit[id] = lit.TryGetValue(id, out var before)
-                ? (before.Pings + 1, before.WasOn, before.Colour, before.Width)
-                : (1, outline.enabled, outline.OutlineColor, outline.OutlineWidth);
-            outline.OutlineColor = colour;
-            return outline;
-        }
-
-        private static void Unlight(Outline outline, BaseInteractable thing)
-        {
-            if (outline == null) // none, or gone with its stage
-            {
-                return;
-            }
-
-            var id = outline.GetInstanceID();
-            if (!lit.TryGetValue(id, out var before))
-            {
-                return;
-            }
-
-            if (before.Pings > 1)
-            {
-                lit[id] = (before.Pings - 1, before.WasOn, before.Colour, before.Width);
-                return;
-            }
-
-            lit.Remove(id);
-            outline.OutlineColor = before.Colour;
-            outline.OutlineWidth = before.Width;
-            outline.enabled = thing == null ? before.WasOn : IsInReach(thing);
-        }
-
-        private static bool IsInReach(BaseInteractable thing)
-        {
-            if (GameManager.Instance == null || GameManager.Instance.player == null)
-            {
-                return false;
-            }
-
-            var detect = GameManager.Instance.player.GetComponentInChildren<DetectInteractables>();
-            return detect != null && detect.currentInteractable == thing;
-        }
+        /// <summary>The game hangs a sign over tall things only.</summary>
+        private static float HeightOver(float thing) => thing + (thing > 1.5f ? 2f : 1.2f);
 
         /// <summary>Over the spot, or at the edge of the screen that is nearest to it.</summary>
-        private static void Place(RectTransform label, Vector3 world)
+        private static void Place(TextMeshProUGUI label, Vector3 world)
         {
             var at = GameManager.Instance.playerCamera.camera.WorldToScreenPoint(world);
             if (at.z < 0f)
@@ -395,9 +379,45 @@ namespace TeamBonk.Helpers
                 at.y = Screen.height / 2f;
             }
 
-            label.position = new Vector3(
-                Mathf.Clamp(at.x, EdgeMargin * 1.5f, Screen.width - (EdgeMargin * 1.5f)),
-                Mathf.Clamp(at.y, EdgeMargin, Screen.height - EdgeMargin), 0f);
+            var unit = Screen.height / 1080f;
+            var x = Mathf.Clamp(at.x, LeftMargin * unit, Screen.width - (EdgeMargin * 1.5f * unit));
+            var top = Screen.height - ((x > Screen.width - (MinimapWidth * unit) ? MinimapMargin : TopMargin) * unit);
+            var y = Mathf.Clamp(at.y, EdgeMargin * unit, top);
+
+            // Never over another label: above it, or under it where there is no room above.
+            var step = 1f;
+            var attempts = 0;
+            for (var i = 0; i < labels.Count && labels[i] != label; i++)
+            {
+                var other = labels[i];
+                if (other == null)
+                {
+                    continue;
+                }
+
+                var scale = label.transform.lossyScale.y / label.transform.localScale.y;
+                var height = (LabelHeight + 24f) * scale;
+                var width = ((label.preferredWidth + other.preferredWidth) / 2f * scale) + 12f;
+                var there = other.transform.position;
+                if (Mathf.Abs(there.x - x) >= width || Mathf.Abs(there.y - y) >= height)
+                {
+                    continue;
+                }
+
+                if (step > 0f && there.y + height > top)
+                {
+                    step = -1f;
+                }
+
+                y = there.y + (step * height);
+                i = -1; // it may have moved onto one that was fine before
+                if ((attempts += 1) > 12)
+                {
+                    break;
+                }
+            }
+
+            label.transform.position = new Vector3(x, y, 0f);
         }
     }
 }

@@ -8,7 +8,8 @@ namespace TeamBonk.Configuration
         private static ConfigFile configFile;
 
         public static ConfigEntry<string> PlayerName { get; private set; }
-        public static ConfigEntry<bool> TintTeammateAttacks { get; private set; }
+        public static ConfigEntry<bool> FadeTeammateAttacks { get; private set; }
+        public static ConfigEntry<float> TeammateAttackOpacity { get; private set; }
         public static ConfigEntry<KeyCode> PingKey { get; private set; }
         public static ConfigEntry<KeyCode> VoteYesKey { get; private set; }
         public static ConfigEntry<KeyCode> VoteNoKey { get; private set; }
@@ -70,12 +71,18 @@ namespace TeamBonk.Configuration
                 "Player",
                 "Your display name shown to other players. Please be respectful!"
             );
-            TintTeammateAttacks = config.Bind(
+            FadeTeammateAttacks = config.Bind(
                 "Player",
-                "TintTeammateAttacks",
+                "FadeTeammateAttacks",
                 false,
-                "Show the attacks of teammates dimmer and bluish, so that your own stand out. Nothing is hidden, and only your own " +
-                "screen changes. Also in the lobby, under Options."
+                "Show the attacks of teammates see-through, so that your own stand out. Nothing is hidden, and only your own screen " +
+                "changes. Also in the lobby, under Options."
+            );
+            TeammateAttackOpacity = config.Bind(
+                "Player",
+                "TeammateAttackOpacity",
+                0.3f,
+                "How much of them stays visible with FadeTeammateAttacks: from 0.1 (barely) to 1 (all)."
             );
             PingKey = config.Bind(
                 "Keys",

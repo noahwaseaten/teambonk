@@ -61,9 +61,10 @@ its character.
   item without a window instead. Shops and microwaves are personal and pause nobody;
   `Helpers/Protection.cs` keeps the player unharmed while such a window is open.
 - **Pings** (`Helpers/Ping.cs`) send a position, and the id of an enemy; every game looks up by itself what stands there and
-  switches on the game's own `Outline`.
-- **Teammates' attacks** (`Helpers/TeammateLook.cs`) can be tinted with property blocks. The game reuses these objects for everybody, so the
-  tint comes off whenever one returns to its pool or is taken from it.
+  outlines it with the game's own outline materials (`Helpers/PingOutline.cs`).
+- **Teammates' attacks** (`Helpers/TeammateLook.cs`) can be faded with see-through copies of their materials. The game's particle
+  shaders cannot be see-through (opacity only removes pixels), so those effects are drawn with `Sprites/Default`; models get their opacity
+  from the game's `ParticleOpacity`, which would overwrite any other. The game reuses these objects for everybody, so the fade comes off whenever one returns to its pool or is taken from it.
 - **Votes** (`Helpers/TeamVote.cs`, rules in `TeamDecision`) are only for what changes the run for all. The host counts and sends the
   whole vote each time; whoever asked then uses the portal, altar or shrine on their own machine, through the usual path.
 - **Unlocks are pooled for the run.** Each player's game tells the host which weapons, tomes and items they have unlocked; the

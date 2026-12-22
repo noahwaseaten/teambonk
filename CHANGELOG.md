@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.2
+
+- **Teammates' attacks are now really see-through** with the option on, instead of having another colour. It is called "Fade teammates'
+  attacks" and is still off at first. How strong it is: `TeammateAttackOpacity` in the config file.
+- **Pointing at things works for all of them:** the boss portal, the portal to the next stage, the Shady Guy, microwaves, cursed and charge
+  shrines and quest items used to be "a spot" without an outline. On a teammate's screen the outline was often missing too.
+- **Labels no longer cover each other**, the teammates' panels or the minimap. They stand above what was pointed at.
+
 ## 1.5.1
 
 - Two players pointing at the same thing no longer print their labels over each other: the newest one shows.

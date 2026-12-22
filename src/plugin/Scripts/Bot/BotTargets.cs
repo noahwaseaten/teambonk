@@ -96,7 +96,7 @@ namespace TeamBonk.Scripts.Bot
             return best;
         }
 
-        private static string KindOf(BaseInteractable found) => found.gameObject.name.Replace("(Clone)", "").TrimEnd(' ', '(', ')', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
+        internal static string KindOf(BaseInteractable found) => found.gameObject.name.Replace("(Clone)", "").TrimEnd(' ', '(', ')', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
 
         private static bool LeavesStage(GameObject obj)
             => obj.GetComponentInChildren<InteractablePortal>() != null
