@@ -24,17 +24,6 @@
 		<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
 	</PropertyGroup>
 
-	<!--
-		The UI AssetBundle, authored in unity-ui/ and built by TeamBonk/Build UI Bundle.
-		Conditional so the plugin still builds before the bundle has been generated: UiAssetService
-		reports the missing resource and the UI falls back rather than failing the build.
-	-->
-	<ItemGroup>
-		<EmbeddedResource Include="Resources/megabonktogether.ui"
-		                  LogicalName="TeamBonk.Resources.megabonktogether.ui"
-		                  Condition="Exists('$(MSBuildProjectDirectory)/Resources/megabonktogether.ui')" />
-	</ItemGroup>
-
 	<ItemGroup>
     <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.*" IncludeAssets="compile" />
     <PackageReference Include="BepInEx.PluginInfoProps" Version="2.*" />
@@ -90,9 +79,8 @@
 		<!--
 			interop, not unity-libs. unity-libs holds stock Unity assemblies whose array-taking
 			signatures are byte[]/T[]; the interop proxies that actually load at runtime take
-			Il2CppStructArray<T>. Compiling AssetBundle.LoadFromMemory against unity-libs bound to
-			an overload that does not exist in the game and threw MissingMethodException at the
-			first call. Any module whose API passes arrays belongs here.
+			Il2CppStructArray<T>, so a call compiled against unity-libs can throw
+			MissingMethodException at the first use. Any module whose API passes arrays belongs here.
 		-->
 		<Reference Include="UnityEngine.UIModule">
 			<HintPath>$(AssemblyPath)/UnityEngine.UIModule.dll</HintPath>
@@ -101,10 +89,6 @@
 		<!-- GUIUtility.systemCopyBuffer: the clipboard, through the game's own Unity. -->
 		<Reference Include="UnityEngine.IMGUIModule">
 			<HintPath>$(AssemblyPath)/UnityEngine.IMGUIModule.dll</HintPath>
-			<Private>false</Private>
-		</Reference>
-		<Reference Include="UnityEngine.AssetBundleModule">
-			<HintPath>$(AssemblyPath)/UnityEngine.AssetBundleModule.dll</HintPath>
 			<Private>false</Private>
 		</Reference>
 		<Reference Include="UnityEngine.UI">

@@ -40,6 +40,7 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<int> TestSpawnEnemies { get; private set; }
         public static ConfigEntry<bool> TestOpenPauseMenu { get; private set; }
         public static ConfigEntry<bool> TestSeekShadyGuy { get; private set; }
+        public static ConfigEntry<bool> TestSeekEverything { get; private set; }
         public static ConfigEntry<bool> TestShareShrines { get; private set; }
         public static ConfigEntry<bool> TestShowLobbyOptions { get; private set; }
 #endif
@@ -159,6 +160,12 @@ namespace TeamBonk.Configuration
                 "Developer tool, leave off for normal play. The bot opens the pause menu every 15 s and leaves it open, " +
                 "so a reward window arriving under it runs the OB-64 path."
             );
+            TestSeekEverything = config.Bind(
+                "Testing",
+                "TestSeekEverything",
+                false,
+                "Debug builds only. Bots teleport to every kind of interactable on the map and use it, with gold to pay for it.");
+
             TestSeekShadyGuy = config.Bind(
                 "Testing",
                 "TestSeekShadyGuy",

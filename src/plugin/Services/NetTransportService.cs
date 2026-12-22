@@ -78,9 +78,11 @@ namespace TeamBonk.Services
         }
 
         /// <summary>What the host gives to friends: the code with its server, or an address on this network.</summary>
+        private string localAddress;
+
         public string Invite => Session.RoomCode.Length > 0
             ? $"{Session.RoomCode}@{ModConfig.ServerAddress.Value}:{ModConfig.ServerPort.Value}"
-            : Session.IsHost ? $"{Session.LocalAddress}:{Session.Port}" : "";
+            : Session.IsHost ? $"{localAddress ??= SessionTransport.LocalAddress}:{Session.Port}" : "";
 
         /// <summary>Host: the run is starting; from here only returning players get in.</summary>
         public void Lock() => Session.Locked = true;
@@ -88,6 +90,7 @@ namespace TeamBonk.Services
         public void Reset()
         {
             selectedCharacter.Clear();
+            localAddress = null;
             lastState = SessionState.Idle;
             Session.Stop();
         }
@@ -108,6 +111,13 @@ namespace TeamBonk.Services
         {
             playerManagerService.AddPlayer(id, isHost: false, isSelf: false, name);
             SendRoster();
+
+            // Characters chosen before this player came.
+            foreach (var other in playerManagerService.GetAllPlayers().Where(p => p.ConnectionId != id))
+            {
+                SendToClient(id, new SelectedCharacter { ConnectionId = other.ConnectionId, Character = other.Character, Skin = other.Skin });
+            }
+
             Plugin.StartNotification(("TeamBonk", "PlayerJoined"), ("TeamBonk", "PlayerJoined_Description"), [name]);
         }
 
@@ -218,16 +228,6 @@ namespace TeamBonk.Services
             playerManagerService.UpdatePlayer(player);
 
             SendToAllClientsExcept(selected.ConnectionId, selected);
-
-            // The host pressed Start before the last player was ready.
-            if (Plugin.Instance.IS_HOST_READY && AreAllPeersReady() && playerManagerService.HasSelectedCharacter())
-            {
-                var map = WindowManager.activeWindow?.GetComponentInChildren<MapSelectionUi>();
-                if (map != null)
-                {
-                    MapController.StartNewMap(map.runConfig);
-                }
-            }
         }
 
         // ---------------------------------------------------------------- INetTransport
@@ -235,8 +235,6 @@ namespace TeamBonk.Services
         public bool? IsHost() => Session.State is SessionState.Idle or SessionState.Failed ? null : Session.IsHost;
 
         public bool AreAllPeersReady() => Session.IsHost && Session.PeerIds.All(selectedCharacter.Contains);
-
-        public int GetCurrentReadyPeersCount() => Session.IsHost ? Session.PeerIds.Count(selectedCharacter.Contains) : 0;
 
         public bool IsHandlingConnection() => Session.State is SessionState.Connecting or SessionState.Reconnecting;
 

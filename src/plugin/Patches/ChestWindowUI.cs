@@ -3,7 +3,6 @@ using Assets.Scripts.Utility;
 using HarmonyLib;
 using TeamBonk.Helpers;
 using Microsoft.Extensions.DependencyInjection;
-using System.Collections;
 using UnityEngine;
 
 namespace TeamBonk.Patches
@@ -39,8 +38,6 @@ namespace TeamBonk.Patches
     {
         private static readonly Services.ISynchronizationService synchronizationService = Plugin.Services.GetService<Services.ISynchronizationService>();
         private static readonly Services.IEncounterService encounterService = Plugin.Services.GetService<Services.IEncounterService>();
-        public static Coroutine CurrentRoutine;
-        private static TMPro.TextMeshProUGUI infoText;
         private static MyButton openButton;
 
         // SE-12 diagnostic; null = not sampled yet.
@@ -139,8 +136,7 @@ namespace TeamBonk.Patches
 
             MyTime.Unpause();
 
-            CoroutineRunner.Instance.Stop(CurrentRoutine);
-            CurrentRoutine = CoroutineRunner.Instance.Run(Wait5SecBeforeCanTakeDamageAgain(__instance));
+            Protection.Start(5f, windowOpen: true);
         }
 
         [HarmonyPostfix]
@@ -158,123 +154,15 @@ namespace TeamBonk.Patches
                 __instance.b_open = openButton;
             }
 
-            if (CurrentRoutine == null)
-            {
-                Plugin.Log.LogDebug("No active invulnerability routine, skipping.");
-                return;
-            }
-
-            CoroutineRunner.Instance.Stop(CurrentRoutine);
-            CurrentRoutine = CoroutineRunner.Instance.Run(CancelWaitForVulnerabilityAfter1sec());
+            Protection.WindowClosed(0.3f);
         }
 
         /// <summary>Clears session statics; a kept <c>openButton</c> would be destroyed next session (#93).</summary>
         internal static void Reset()
         {
-            CurrentRoutine = null;
             openButton = null;
-            infoText = null;
             itemCallbacksWereSet = null;
             reportedStrandedItemCallbacks = false;
-        }
-
-        private static IEnumerator CancelWaitForVulnerabilityAfter1sec()
-        {
-            if (infoText == null)
-            {
-                var go = new GameObject("InfoText");
-                UnityEngine.GameObject.DontDestroyOnLoad(go);
-                infoText = go.AddComponent<TMPro.TextMeshProUGUI>();
-            }
-
-            if (infoText == null)
-            {
-                yield break;
-            }
-
-            GameManager.Instance.player.isTeleporting = true;
-            Plugin.Instance.IS_MANUAL_INVINCIBLE = true;
-
-            infoText.enabled = true;
-            infoText.transform.SetParent(UiManager.Instance.encounterWindows.transform);
-            infoText.rectTransform.anchorMin = new Vector2(0, 0);
-            infoText.rectTransform.anchorMax = new Vector2(0, 0);
-            infoText.rectTransform.pivot = new Vector2(0, 0);
-            infoText.rectTransform.anchoredPosition = new Vector2(100, 100);
-            infoText.alignment = TMPro.TextAlignmentOptions.Center;
-            infoText.fontSize = 36;
-            infoText.color = Color.white;
-
-            float timer = 0.3f;
-            while (timer > 0f)
-            {
-                int seconds = Mathf.FloorToInt(timer);
-                int milliseconds = Mathf.FloorToInt((timer - seconds) * 1000);
-                infoText.text = $"You will be vulnerable in {seconds.ToString("D2")}:{milliseconds.ToString("D3")} s";
-                yield return null;
-                timer -= Time.deltaTime;
-
-                if (!Plugin.Instance.IS_MANUAL_INVINCIBLE)
-                {
-                    infoText.enabled = false;
-                    yield break;
-                }
-            }
-
-            GameManager.Instance.player.isTeleporting = false;
-            Plugin.Instance.IS_MANUAL_INVINCIBLE = false;
-            infoText.enabled = false;
-
-        }
-
-        private static IEnumerator Wait5SecBeforeCanTakeDamageAgain(ChestWindowUi __instance)
-        {
-            if (infoText == null)
-            {
-                var go = new GameObject("InfoText");
-                UnityEngine.GameObject.DontDestroyOnLoad(go);
-                infoText = go.AddComponent<TMPro.TextMeshProUGUI>();
-            }
-
-            if (infoText == null)
-            {
-                yield break;
-            }
-
-            GameManager.Instance.player.isTeleporting = true;
-            Plugin.Instance.IS_MANUAL_INVINCIBLE = true;
-
-
-            infoText.enabled = true;
-            infoText.transform.SetParent(__instance.transform);
-            infoText.rectTransform.anchorMin = new Vector2(0, 0);
-            infoText.rectTransform.anchorMax = new Vector2(0, 0);
-            infoText.rectTransform.pivot = new Vector2(0, 0);
-            infoText.rectTransform.anchoredPosition = new Vector2(100, 100);
-            infoText.alignment = TMPro.TextAlignmentOptions.Center;
-            infoText.fontSize = 36;
-
-            float timer = 5f;
-            while (timer > 0f)
-            {
-                int seconds = Mathf.FloorToInt(timer);
-                int milliseconds = Mathf.FloorToInt((timer - seconds) * 1000);
-                infoText.text = $"You will be vulnerable in {seconds.ToString("D2")}:{milliseconds.ToString("D3")} s";
-                yield return null;
-                timer -= Time.deltaTime;
-
-                if (!Plugin.Instance.IS_MANUAL_INVINCIBLE)
-                {
-                    infoText.enabled = false;
-                    yield break;
-                }
-            }
-
-            GameManager.Instance.player.isTeleporting = false;
-            Plugin.Instance.IS_MANUAL_INVINCIBLE = false;
-
-            infoText.text = "You are now vulnerable!";
-            infoText.color = Color.red;
         }
     }
 }

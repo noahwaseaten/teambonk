@@ -32,9 +32,6 @@ namespace TeamBonk.Services
         /// <summary>Host only; false on a client. Read by the map-confirm gate.</summary>
         bool AreAllPeersReady();
 
-        /// <summary>Host only; zero on a client.</summary>
-        int GetCurrentReadyPeersCount();
-
         bool IsHandlingConnection();
 
         /// <summary>On the contract because readiness gates on it; asking the wrong transport fails silently.</summary>

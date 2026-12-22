@@ -166,7 +166,9 @@ namespace TeamBonk.Scripts
                 return false;
             }
 
-            var current = watchable.FindIndex(p => p.Model.transform == targetTransform);
+            // A local: a lambda over a field becomes a method of this class, which Il2CppInterop then cannot register.
+            var watched = targetTransform;
+            var current = watchable.FindIndex(p => p.Model.transform == watched);
             var next = current < 0 ? 0 : (current + direction + watchable.Count) % watchable.Count;
             if (next != current)
             {

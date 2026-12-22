@@ -126,8 +126,27 @@ namespace TeamBonk.Common.Net
         /// <summary>Why there is no room code, when there is none.</summary>
         public string ServerStatus { get; private set; } = "";
         public int Port => net?.LocalPort ?? 0;
-        /// <summary>This PC on its own network.</summary>
-        public string LocalAddress => NetUtils.GetLocalIp(LocalAddrType.IPv4);
+        /// <summary>
+        /// This computer's address on the network that leads outside. The first address in the list is often a VPN's or a virtual
+        /// machine's, which friends cannot reach. Connecting a UDP socket only picks the route; nothing is sent.
+        /// </summary>
+        public static string LocalAddress
+        {
+            get
+            {
+                try
+                {
+                    using var probe = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+                    probe.Connect(IPAddress.Parse("192.0.2.1"), 9);
+                    return ((IPEndPoint)probe.LocalEndPoint!).Address.ToString();
+                }
+                catch (SocketException)
+                {
+                    return NetUtils.GetLocalIp(LocalAddrType.IPv4); // no network at all
+                }
+            }
+        }
+
         public int MaxPlayers { get; set; } = 6;
         /// <summary>Host: set once the run starts. Only returning players are let in afterwards.</summary>
         public bool Locked { get; set; }

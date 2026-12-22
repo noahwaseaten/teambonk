@@ -85,7 +85,6 @@ namespace TeamBonk.Services
         private static event Action ReleaseBarrierEvents;
         private static event Action<ReadinessRoundStarted> ReadinessRoundStartedEvents;
         private static event Action ReadinessRoundReAskEvents;
-        private static event Action LobbyStartRequestedEvents;
         private static event Action<LobbyReadyChanged> LobbyReadyChangedEvents;
         private static event Action<LobbyReadyState> LobbyReadyStateEvents;
         private static event Action<LobbyRoster> LobbyRosterEvents;
@@ -1069,24 +1068,6 @@ namespace TeamBonk.Services
             MainThreadDispatcher.Enqueue(() =>
             {
                 ReadinessRoundReAskEvents?.Invoke();
-            });
-        }
-
-        public static void SubscribeLobbyStartRequestedEvents(Action action)
-        {
-            LobbyStartRequestedEvents += action;
-        }
-
-        public static void UnsubscribeLobbyStartRequestedEvents(Action action)
-        {
-            LobbyStartRequestedEvents -= action;
-        }
-
-        public static void OnLobbyStartRequested()
-        {
-            MainThreadDispatcher.Enqueue(() =>
-            {
-                LobbyStartRequestedEvents?.Invoke();
             });
         }
 

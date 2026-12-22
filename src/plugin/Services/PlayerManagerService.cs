@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Inventory__Items__Pickups;
+using Assets.Scripts.Inventory__Items__Pickups;
 using Assets.Scripts._Data.Hats;
 using Assets.Scripts.Inventory__Items__Pickups.AbilitiesPassive.Implementations;
 using Assets.Scripts.Inventory__Items__Pickups.Items.ItemImplementations;
@@ -80,8 +80,6 @@ namespace TeamBonk.Services
         public void Disconnect(uint connectionId);
         public void Reset();
 
-        public void OnSelectedCharacterSet();
-        public bool HasSelectedCharacter();
         public bool IsLocalConnectionId(uint ownerId);
         public bool IsRemoteConnectionId(uint value);
         void SetSeed(int seed);
@@ -106,7 +104,6 @@ namespace TeamBonk.Services
         private bool isLocalPlayerSet = false;
 
         private bool warnedLocalPlayerUnset = false;
-        private bool hasSelectedCharacter = false;
         private int seed = 0;
         private ConcurrentQueue<uint> projectileToSpawnQueue = new();
         private ConcurrentQueue<uint> getNetplayerPositionQueue = new();
@@ -241,14 +238,6 @@ namespace TeamBonk.Services
             return result;
         }
 
-        public void OnSelectedCharacterSet()
-        {
-            hasSelectedCharacter = true;
-        }
-        public bool HasSelectedCharacter()
-        {
-            return hasSelectedCharacter;
-        }
         public bool AddPlayer(uint connectionId, bool isHost, bool isSelf, string name = "Player")
         {
             var player = new Player
@@ -918,7 +907,6 @@ namespace TeamBonk.Services
             missingPlayerReports.Clear();
             localConnectionId = 0;
             isLocalPlayerSet = false;
-            hasSelectedCharacter = false;
             seed = 0;
         }
 

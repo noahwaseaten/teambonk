@@ -58,6 +58,53 @@ namespace TeamBonk.Scripts.Bot
             return fresh;
         }
 
+        private static readonly Dictionary<string, int> soughtKinds = [];
+
+        /// <summary>Test only: the kind of interactable tried least so far. The way out of the stage comes last.</summary>
+        internal static BaseInteractable FindUntried(ISpawnedObjectManagerService spawnedObjects)
+        {
+            if (Time.unscaledTime < nextShadyGuyScanTime || Time.unscaledTime - stageStartTime < 15f)
+            {
+                return null;
+            }
+
+            nextShadyGuyScanTime = Time.unscaledTime + SCAN_INTERVAL_SECONDS;
+
+            BaseInteractable best = null;
+            var bestCount = int.MaxValue;
+            foreach (var (_, obj) in spawnedObjects.GetAllSpawnedObjects())
+            {
+                var found = obj != null && obj.activeInHierarchy ? obj.GetComponentInChildren<BaseInteractable>() : null;
+                if (found == null || blacklist.Contains(found.GetInstanceID()) || !found.CanInteract() || LeavesStage(obj))
+                {
+                    continue;
+                }
+
+                var count = soughtKinds.GetValueOrDefault(KindOf(found));
+                if (count < bestCount)
+                {
+                    best = found;
+                    bestCount = count;
+                }
+            }
+
+            if (best != null)
+            {
+                soughtKinds[KindOf(best)] = bestCount + 1;
+            }
+
+            return best;
+        }
+
+        private static string KindOf(BaseInteractable found) => found.gameObject.name.Replace("(Clone)", "").TrimEnd(' ', '(', ')', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
+
+        private static bool LeavesStage(GameObject obj)
+            => obj.GetComponentInChildren<InteractablePortal>() != null
+            || obj.GetComponentInChildren<InteractablePortalFinal>() != null
+            || obj.GetComponentInChildren<InteractableBossSpawner>() != null
+            || obj.GetComponentInChildren<InteractableBossSpawnerFinal>() != null
+            || obj.GetComponentInChildren<InteractableReviver>() != null;
+
         internal static bool IsCloserToBot(Vector3 target, Vector3 bot, Vector3 owner)
             => (target - bot).sqrMagnitude < (target - owner).sqrMagnitude;
 

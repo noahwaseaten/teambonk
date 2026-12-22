@@ -12,7 +12,8 @@ namespace TeamBonk.Patches
     internal static class MainMenuPatches
     {
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetRequiredService<ISynchronizationService>();
-        private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetRequiredService<IPlayerManagerService>();
+
+        private const string ButtonLabel = "Multiplayer";
 
         [HarmonyPostfix]
         [HarmonyPatch(nameof(MainMenu.Start))]
@@ -36,59 +37,23 @@ namespace TeamBonk.Patches
             customButton.SetMainMenu(__instance);
 
             var textWrapper = go.GetComponent<ButtonTextWrapper>();
-            textWrapper.t_text.text = TeamBonk.Helpers.ModVersionLabel.Name;
+            textWrapper.t_text.text = ButtonLabel;
 
-            var version = new UnityEngine.GameObject("VersionText");
-            version.transform.SetParent(textWrapper.t_text.transform);
-            version.transform.localPosition = new UnityEngine.Vector3(0, -35, 0);
-            version.transform.localScale = UnityEngine.Vector3.one;
-
-            var tmpText = textWrapper.t_text;
-            var versionTmp = version.AddComponent<TMPro.TextMeshProUGUI>();
-            versionTmp.font = tmpText.font;
-            versionTmp.fontSize = tmpText.fontSize * 0.45f;
-            versionTmp.alignment = tmpText.alignment;
-            versionTmp.color = tmpText.color;
-
-
-            var menuColumn = playBtn.transform.parent;
-            AddSpacerAbove(menuColumn, go.transform, playBtn.transform);
-            go.transform.SetParent(menuColumn);
+            // Under PLAY, in the size and colour of the buttons below it. worldPositionStays: false, or it comes out larger.
+            var sample = __instance.btnUnlocks.GetComponent<ButtonTextWrapper>().t_text;
+            textWrapper.t_text.fontSize = sample.fontSize;
+            textWrapper.t_text.transform.localScale = UnityEngine.Vector3.one;
+            go.name = "B_Multiplayer";
+            go.transform.SetParent(playBtn.transform.parent, false);
+            go.transform.SetSiblingIndex(playBtn.transform.GetSiblingIndex() + 1);
 
             Plugin.Instance.PlayTogetherButton = customButton;
             Plugin.Instance.SetMainMenu(__instance);
         }
 
-        /// <summary><c>SetParent</c> keeps world scale, so the clone is ~1.5x its rect (kept on purpose); the spacer absorbs the overhang.</summary>
-        private static void AddSpacerAbove(UnityEngine.Transform menuColumn, UnityEngine.Transform button, UnityEngine.Transform reference)
-        {
-            var columnScale = menuColumn.lossyScale.y;
-            var scaleRatio = columnScale > 0f ? button.lossyScale.y / columnScale / reference.localScale.y : 1f;
-
-            var rect = button.GetComponent<UnityEngine.RectTransform>();
-            var height = rect != null ? rect.rect.height : 0f;
-            var pivotFromTop = rect != null ? 1f - rect.pivot.y : 0.5f;
-            var overhang = (scaleRatio - 1f) * height * pivotFromTop;
-
-            if (overhang <= 0.5f)
-            {
-                return;
-            }
-
-            var spacer = new UnityEngine.GameObject("TeamBonkSpacer");
-            var spacerRect = spacer.AddComponent<UnityEngine.RectTransform>();
-            spacer.transform.SetParent(menuColumn, false);
-            spacerRect.sizeDelta = new UnityEngine.Vector2(0f, overhang);
-
-            var element = spacer.AddComponent<UnityEngine.UI.LayoutElement>();
-            element.minHeight = overhang;
-            element.preferredHeight = overhang;
-            element.flexibleHeight = 0f;
-        }
-
         [HarmonyPrefix]
         [HarmonyPatch(nameof(MainMenu.GoToMapSelection))]
-        public static bool GoToMapSelection_Prefix()
+        public static bool GoToMapSelection_Prefix(MainMenu __instance)
         {
             if (!Plugin.Instance.NetworkHandler.HasSession)
             {
@@ -100,16 +65,30 @@ namespace TeamBonk.Patches
                 return false;
             }
 
-            synchronizationService.OnSelectedCharacter();
-
-            var isHost = synchronizationService.IsServerMode() ?? false;
-            if (!isHost)
+            var lobby = LobbyPanel.Current;
+            if (lobby == null || lobby.IsChoosingMap)
             {
-                Plugin.Instance.ShowModal("Waiting for the host...");
-                return false;
+                return true;
             }
 
-            return true;
+            // CONFIRM on the character screen, which leads back to the lobby here.
+            lobby.CharacterConfirmed();
+            __instance.GoToMenu();
+            return false;
+        }
+
+        /// <summary>The X of the map screen leads back to the lobby, not to the character screen.</summary>
+        [HarmonyPrefix]
+        [HarmonyPatch(nameof(MainMenu.GoToCharacterSelection))]
+        public static bool GoToCharacterSelection_Prefix(MainMenu __instance)
+        {
+            if (LobbyPanel.Current == null || !LobbyPanel.Current.IsChoosingMap)
+            {
+                return true;
+            }
+
+            __instance.GoToMenu();
+            return false;
         }
 
         /// <summary>Restores the button text, which otherwise disappears.</summary>
@@ -120,7 +99,7 @@ namespace TeamBonk.Patches
             if (Plugin.Instance.PlayTogetherButton != null)
             {
                 var textWrapper = Plugin.Instance.PlayTogetherButton.GetComponent<ButtonTextWrapper>();
-                textWrapper.t_text.text = TeamBonk.Helpers.ModVersionLabel.Name;
+                textWrapper.t_text.text = ButtonLabel;
             }
         }
     }

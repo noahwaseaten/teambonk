@@ -232,7 +232,7 @@ namespace TeamBonk.Scripts
 
             // Encounter-UI statics hold destroyed components from the finished session.
             Patches.ChestWindowUiPatches.Reset();
-            Patches.LevelUpScreenPatches.Reset();
+            Helpers.Protection.Stop();
             Patches.Projectiles.ProjectileBasePatches.ClearOpacityCache();
             Helpers.EncounterInputGrace.Reset();
             Services.AllocationDiagnostics.Reset();

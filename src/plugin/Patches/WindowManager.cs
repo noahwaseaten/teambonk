@@ -20,17 +20,21 @@ namespace TeamBonk.Patches
     internal static class WindowManagerPatches
     {
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
-        private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
+        private static readonly ILobbyViewService lobbyViewService = Plugin.Services.GetService<ILobbyViewService>();
         // Must be INetTransport: the inactive transport answers "all ready" from an empty peer set.
         private static readonly INetTransport udpClientService = Plugin.Services.GetService<INetTransport>();
-        private static GameObject friendliesInfoDisplay;
         private static GameObject readyStatusDisplay;
-        private static MyButton previousSelectedButton = null;
 
         [HarmonyPostfix]
         [HarmonyPatch(nameof(WindowManager.WindowOpened))]
         public static void WindowOpened_Postfix(Window newWindow)
         {
+            if (newWindow.name == "Menu" && Scripts.Modal.LobbyPanel.Current?.IsAway == true)
+            {
+                Scripts.Modal.LobbyPanel.Current.ReturnRequested();
+                return;
+            }
+
             if (newWindow.name == "Menu")
             {
                 EnemyPatch.EnemiesDistanceThrottler.ClearAll();
@@ -49,51 +53,11 @@ namespace TeamBonk.Patches
                     GameObject.Destroy(lobbyPanel.gameObject);
                 }
 
-                DestroyFriendliesInfoDisplay();
-
                 if (SpawnPlayerPortalPatches.WaitForLobbyCoroutine != null)
                 {
                     CoroutineRunner.Instance.Stop(SpawnPlayerPortalPatches.WaitForLobbyCoroutine);
                 }
             }
-
-            if (newWindow.name == "W_Character")
-            {
-                if (Plugin.Instance.Mode.Mode == NetworkModeType.Friendlies)
-                {
-                    var mainMenu = Plugin.Instance.GetMainMenu();
-                    CreateFriendliesInfoDisplay(mainMenu.tabCharacters.transform);
-                }
-            }
-            else
-            {
-                if (friendliesInfoDisplay)
-                {
-                    DestroyFriendliesInfoDisplay();
-                }
-            }
-        }
-
-        /// <summary>A bare <c>as</c> fails on a plain Il2Cpp <c>Window</c> wrapper; see <see cref="WindowCast"/>.</summary>
-        [HarmonyPostfix]
-        [HarmonyPatch(nameof(WindowManager.WindowClosed))]
-        public static void WindowClosed_Postfix(Window closedWindow)
-        {
-            if (closedWindow == null
-                || closedWindow.name != "W_Character"
-                || Plugin.Instance.Mode.Mode != NetworkModeType.Friendlies)
-            {
-                return;
-            }
-
-            var character = WindowCast.AsCharacterMenu(closedWindow);
-            if (character == null || character.b_confirm == null)
-            {
-                return;
-            }
-
-            character.b_confirm.state = MyButton.EButtonState.Active;
-            character.b_confirm.RefreshState();
         }
 
         [HarmonyPostfix]
@@ -106,19 +70,6 @@ namespace TeamBonk.Patches
                 ButtonManager.selectedButton2 = WindowManager.activeWindow.allButtons.Count > 0 ? WindowManager.activeWindow.allButtons[0] : null;
             }
 
-            if (WindowManager.activeWindow?.name == "W_Character" && Plugin.Instance.Mode.Mode == NetworkModeType.Friendlies && Plugin.Instance.Mode.Role == Role.Host)
-            {
-                // Per frame: must not throw.
-                var character = WindowCast.AsCharacterMenu(WindowManager.activeWindow);
-                if (character != null && character.b_confirm != null)
-                {
-                    character.b_confirm.state = playerManagerService.GetAllPlayers().Count() < 2
-                        ? MyButton.EButtonState.Inactive
-                        : MyButton.EButtonState.Active;
-                    character.b_confirm.RefreshState();
-                }
-            }
-
             if (WindowManager.activeWindow?.name == "Maps And Stats")
             {
                 if (Plugin.Instance.Mode.Mode == NetworkModeType.Friendlies && Plugin.Instance.Mode.Role == Role.Host)
@@ -129,7 +80,7 @@ namespace TeamBonk.Patches
 
                     if (confirmButton == null) return;
 
-                    if (playerManagerService.GetAllPlayers().Count() < 2 || !udpClientService.AreAllPeersReady() || udpClientService.IsHandlingConnection())
+                    if (!lobbyViewService.AreGuestsReady || udpClientService.IsHandlingConnection())
                     {
                         confirmButton.state = MyButton.EButtonState.Inactive;
                         confirmButton.RefreshState();
@@ -156,51 +107,6 @@ namespace TeamBonk.Patches
                         DestroyReadyStatusDisplay();
                     }
                 }
-            }
-        }
-
-        private static void CreateFriendliesInfoDisplay(Transform parent)
-        {
-            DestroyFriendliesInfoDisplay();
-
-            friendliesInfoDisplay = new GameObject("FriendliesInfoDisplay");
-            friendliesInfoDisplay.transform.SetParent(parent, false);
-
-            var rectTransform = friendliesInfoDisplay.AddComponent<RectTransform>();
-            rectTransform.anchorMin = new Vector2(1f, 1f);
-            rectTransform.anchorMax = new Vector2(1f, 1f);
-            rectTransform.pivot = new Vector2(1f, 1f);
-            // Left of the silver counter.
-            rectTransform.anchoredPosition = new Vector2(-170f, -50f);
-            rectTransform.sizeDelta = new Vector2(500f, 120f);
-
-            friendliesInfoDisplay.transform.SetAsLastSibling();
-
-            var textObj = new GameObject("InfoText");
-            textObj.transform.SetParent(friendliesInfoDisplay.transform, false);
-
-            var textRectTransform = textObj.AddComponent<RectTransform>();
-            textRectTransform.anchorMin = new Vector2(0f, 1f);
-            textRectTransform.anchorMax = new Vector2(1f, 1f);
-            textRectTransform.pivot = new Vector2(1f, 1f);
-            textRectTransform.anchoredPosition = new Vector2(0f, 40f);
-            textRectTransform.sizeDelta = new Vector2(0f, 250f);
-
-            var text = textObj.AddComponent<TextMeshProUGUI>();
-            var shared = Plugin.Instance.Mode.Role == Role.Host ? ModConfig.EnabledSharedExperience.Value : Plugin.Instance.Mode.EnabledSharedExperience ?? false;
-            text.text = $"Team of {playerManagerService.GetAllPlayers().Count()}\n{(shared ? "Shared XP and gold, own builds" : "Own XP, own builds")}";
-            text.enableWordWrapping = false;
-            text.alignment = TextAlignmentOptions.TopRight;
-            text.fontSize = 36;
-            text.color = Color.white;
-        }
-
-        private static void DestroyFriendliesInfoDisplay()
-        {
-            if (friendliesInfoDisplay)
-            {
-                GameObject.Destroy(friendliesInfoDisplay);
-                friendliesInfoDisplay = null;
             }
         }
 
@@ -231,7 +137,6 @@ namespace TeamBonk.Patches
             textRectTransform.sizeDelta = new Vector2(0f, 80f);
 
             var text = textObj.AddComponent<TextMeshProUGUI>();
-            text.text = "Waiting for players to be ready...";
             text.enableWordWrapping = false;
             text.alignment = TextAlignmentOptions.TopRight;
             text.fontSize = 36;
@@ -247,10 +152,8 @@ namespace TeamBonk.Patches
             var text = textObj.GetComponent<TextMeshProUGUI>();
             if (text == null) return;
 
-            int readyCount = udpClientService.GetCurrentReadyPeersCount();
-            int totalCount = playerManagerService.GetAllPlayers().Count() - 1;
-
-            text.text = $"Waiting for players to be ready...\nReady: {readyCount}/{totalCount}";
+            var waitingFor = lobbyViewService.GetMembers().Where(m => !m.IsHost && !m.IsReady).Select(m => m.Name);
+            text.text = $"Waiting for {string.Join(", ", waitingFor)}";
         }
 
         private static void DestroyReadyStatusDisplay()

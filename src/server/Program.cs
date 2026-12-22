@@ -4,6 +4,9 @@ using TeamBonk.Common.Net;
 var portText = args.FirstOrDefault() ?? Environment.GetEnvironmentVariable("PORT") ?? "";
 var port = int.TryParse(portText, out var parsed) ? parsed : RelayServer.DefaultPort;
 
+const int ProcessPowerThrottling = 4;
+const uint IgnoreTimerResolution = 4;
+
 void Log(string line) => Console.WriteLine($"{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss}Z {line}");
 
 using var server = new RelayServer(Log);
@@ -23,6 +26,11 @@ AppDomain.CurrentDomain.ProcessExit += (_, _) => stop.Cancel();
 if (OperatingSystem.IsWindows())
 {
     _ = TimeBeginPeriod(1);
+
+    // Windows 11 drops that request while the console window is minimised or covered, unless told not to.
+    var keepTimer = new PowerThrottling { Version = 1, ControlMask = IgnoreTimerResolution, StateMask = 0 };
+    _ = SetProcessInformation(System.Diagnostics.Process.GetCurrentProcess().Handle, ProcessPowerThrottling, ref keepTimer,
+        System.Runtime.InteropServices.Marshal.SizeOf<PowerThrottling>());
 }
 
 var nextReport = DateTime.UtcNow.AddMinutes(10);
@@ -43,3 +51,13 @@ return 0;
 
 [System.Runtime.InteropServices.DllImport("winmm.dll", EntryPoint = "timeBeginPeriod")]
 static extern uint TimeBeginPeriod(uint milliseconds);
+
+[System.Runtime.InteropServices.DllImport("kernel32.dll")]
+static extern bool SetProcessInformation(IntPtr process, int kind, ref PowerThrottling value, int size);
+
+struct PowerThrottling
+{
+    public uint Version;
+    public uint ControlMask;
+    public uint StateMask;
+}

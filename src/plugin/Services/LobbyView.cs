@@ -5,15 +5,16 @@ using System.Linq;
 
 namespace TeamBonk.Services
 {
-    public readonly struct LobbyMemberView(uint connectionId, string name, bool isHost, bool isLocal, bool isReady)
+    public readonly struct LobbyMemberView(uint connectionId, string name, bool isHost, bool isLocal, bool isReady, uint character)
     {
         public uint ConnectionId { get; } = connectionId;
         public string Name { get; } = name;
         public bool IsHost { get; } = isHost;
         public bool IsLocal { get; } = isLocal;
 
-        /// <summary>Lobby readiness; not <c>Player.IsReady</c>, which means level-load readiness.</summary>
+        /// <summary>Lobby readiness, not <c>Player.IsReady</c>, which is about loading a level. Of the host: choosing the map.</summary>
         public bool IsReady { get; } = isReady;
+        public uint Character { get; } = character;
     }
 
     /// <summary>Lets the membership source (roster or Steam lobby) change without touching the panel.</summary>
@@ -30,7 +31,8 @@ namespace TeamBonk.Services
 
         bool IsLocalPlayerReady { get; }
 
-        bool AreAllMembersReady { get; }
+        /// <summary>At least one guest, and every one of them ready.</summary>
+        bool AreGuestsReady { get; }
 
         void ToggleLocalReady();
 
@@ -39,7 +41,11 @@ namespace TeamBonk.Services
         /// <summary>What to give to friends: a code with its server, or an address. Empty for guests.</summary>
         string Invite { get; }
 
-        void RequestStart();
+        /// <summary>Host: tells the guests that the map screen is open, or closed again.</summary>
+        void SetChoosingMap(bool choosing);
+
+        /// <summary>Host, on confirming the map: false while somebody is not ready, otherwise nobody can join any more.</summary>
+        bool TryLockForRun();
 
         void SubscribeToLobbyMessages();
     }
@@ -65,6 +71,9 @@ namespace TeamBonk.Services
             EventManager.SubscribeLobbyReadyChangedEvents(OnLobbyReadyChanged);
             EventManager.SubscribeLobbyReadyStateEvents(OnLobbyReadyState);
             EventManager.SubscribeLobbyRosterEvents(OnLobbyRoster);
+
+            // After the roster, which the transport sends first.
+            netTransport.Session.PeerJoined += (_, _) => BroadcastReadyState();
         }
 
         private void OnLobbyReadyChanged(Common.Messages.GameNetworkMessages.LobbyReadyChanged changed) =>
@@ -103,7 +112,7 @@ namespace TeamBonk.Services
             return playerManagerService.GetAllPlayers()
                 .OrderByDescending(p => p.IsHost)
                 .ThenBy(p => p.ConnectionId)
-                .Select(p => new LobbyMemberView(p.ConnectionId, p.Name, p.IsHost, p.ConnectionId == localId, IsReady(p.ConnectionId)))
+                .Select(p => new LobbyMemberView(p.ConnectionId, p.Name, p.IsHost, p.ConnectionId == localId, IsReady(p.ConnectionId), p.Character))
                 .ToList();
         }
 
@@ -116,14 +125,12 @@ namespace TeamBonk.Services
             }
         }
 
-        public bool AreAllMembersReady
+        public bool AreGuestsReady
         {
             get
             {
-                var members = playerManagerService.GetAllPlayers().ToList();
-
-                // Empty is not ready (unlike ReadinessService's barrier).
-                return members.Count > 0 && members.All(p => IsReady(p.ConnectionId));
+                var guests = playerManagerService.GetAllPlayers().Where(p => !p.IsHost).ToList();
+                return guests.Count > 0 && guests.All(p => IsReady(p.ConnectionId));
             }
         }
 
@@ -163,30 +170,25 @@ namespace TeamBonk.Services
             pendingLocalReady = null;
         }
 
-        public void RequestStart()
+        public void SetChoosingMap(bool choosing)
         {
-            if (netTransport.IsHost() != true)
+            var local = playerManagerService.GetLocalPlayer();
+            if (netTransport.IsHost() == true && local != null)
             {
-                Plugin.Log.LogWarning("[lobby] Only the host can start the lobby.");
-                return;
+                readyByConnectionId[local.ConnectionId] = choosing;
+                BroadcastReadyState();
+            }
+        }
+
+        public bool TryLockForRun()
+        {
+            if (netTransport.IsHost() != true || !AreGuestsReady)
+            {
+                return false;
             }
 
-            // Re-check: the button state can be half a second stale.
-            if (!AreAllMembersReady)
-            {
-                Plugin.Log.LogInfo("[lobby] Start ignored: not every member is ready.");
-                return;
-            }
-
-            Plugin.Log.LogInfo("[lobby] Host started the lobby; advancing every peer to character selection.");
-
-            // From here the character screens are open; a newcomer would be left behind.
             netTransport.Lock();
-            netTransport.SendToAllClients(
-                new Common.Messages.GameNetworkMessages.LobbyStartRequested(),
-                NetDelivery.ReliableOrdered);
-
-            EventManager.OnLobbyStartRequested();
+            return true;
         }
 
         private void ApplyClientReady(uint connectionId, bool isReady)

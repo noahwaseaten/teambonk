@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Runs a hands-off TeamBonk session on this PC: an auto-host copy and one or two BotMode copies.
 
@@ -55,6 +55,8 @@ param(
     [switch] $ShowLobbyOptions,
     [switch] $OpenPauseMenu,
     [switch] $SeekShadyGuy,
+    # Bots teleport to every kind of interactable and use it.
+    [switch] $SeekEverything,
     [int] $TestSpawnEnemies = 0,
     [switch] $NoBuild,
     [switch] $KeepConfigs
@@ -164,6 +166,7 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Testing" "TestShareShrines" $(if ($ShareShrines) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestShowLobbyOptions" $(if ($ShowLobbyOptions -and $copy.AutoHost -eq "true") { "true" } else { "false" })
     Set-CfgValue $cfg "Gameplay" "SharedExperience" $(if ($OwnXp) { "false" } else { "true" })
+    Set-CfgValue $cfg "Testing" "TestSeekEverything" $(if ($SeekEverything) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestSeekShadyGuy" $(if ($SeekShadyGuy) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestOpenPauseMenu" $(if ($OpenPauseMenu -and $copy.AutoHost -ne "true") { "true" } else { "false" })
     Set-CfgValue $cfg "Bot" "AutoHostStageMinutes" ([string]$StageMinutes)
@@ -200,6 +203,9 @@ try {
         Write-Host "Launching the $($copy.Name) copy: $exe"
         $processes += Start-Process $exe -ArgumentList $windowArgs -WorkingDirectory $copy.Path -PassThru
         Start-Sleep 20
+        if (Select-String -Path (Join-Path $copy.Path "BepInEx\LogOutput.log") -Pattern "Error loading \[TeamBonk" -Quiet) {
+            throw "TeamBonk did not load in the $($copy.Name) copy; see its LogOutput.log."
+        }
     }
 
     # 5. Let it play.

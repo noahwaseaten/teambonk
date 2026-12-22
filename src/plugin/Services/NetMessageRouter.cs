@@ -240,9 +240,6 @@ namespace TeamBonk.Services
                 case LobbyRoster lobbyRoster:
                     EventManager.OnLobbyRoster(lobbyRoster);
                     break;
-                case LobbyStartRequested:
-                    EventManager.OnLobbyStartRequested();
-                    break;
                 case CloseEncounter closeEncounter:
                     EventManager.OnCloseEncounter(closeEncounter);
                     break;

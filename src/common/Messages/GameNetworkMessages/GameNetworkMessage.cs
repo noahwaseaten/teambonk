@@ -79,7 +79,6 @@ namespace TeamBonk.Common.Messages
     [MemoryPackUnion(72, typeof(ClientReadyStamped))]
     [MemoryPackUnion(73, typeof(LobbyReadyChanged))]
     [MemoryPackUnion(74, typeof(LobbyReadyState))]
-    [MemoryPackUnion(75, typeof(LobbyStartRequested))]
     [MemoryPackUnion(76, typeof(EnemyMaxHpScaled))]
     [MemoryPackUnion(77, typeof(PlayerStatsChanged))]
     [MemoryPackUnion(78, typeof(StateDigest))]

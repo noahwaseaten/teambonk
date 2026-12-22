@@ -1,0 +1,264 @@
+using TeamBonk.Helpers;
+using TeamBonk.Scripts.Button;
+using System;
+using TMPro;
+using UnityEngine;
+using UnityEngine.Localization.Components;
+using UnityEngine.UI;
+
+namespace TeamBonk.Scripts.Modal
+{
+    /// <summary>
+    /// Windows, buttons and labels made from the menu's own objects, so co-op screens look like Character Selection and Map
+    /// Selection. Everything is placed from the top left of its parent, in the menu's 1920x1080 units.
+    /// </summary>
+    internal sealed class MenuKit(MainMenu menu)
+    {
+        internal static readonly Color Yellow = new(1f, 0.93f, 0.1f);
+        internal static readonly Color Soft = new(1f, 1f, 1f, 0.6f);
+        internal static readonly Color Green = new(0.35f, 0.95f, 0.4f);
+        internal static readonly Color Orange = new(1f, 0.7f, 0.3f);
+        internal static readonly Color Blue = new(0.24f, 0.64f, 0.98f);
+
+        private const float HeaderHeight = 70f;
+
+        private readonly Transform mapWindow = menu.tabMaps.transform.Find("Maps And Stats/W_Maps");
+        private readonly Image plainFrame = menu.tabMaps.transform.Find("Maps And Stats/W_Stats").GetComponent<Image>();
+
+        internal static GameObject Group(Transform parent, string name)
+        {
+            var go = new GameObject(name);
+            var rect = go.AddComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            return go;
+        }
+
+        /// <summary>A window with the green title bar and the red X. Position is that of its centre on the screen.</summary>
+        /// <returns>The area below the title bar.</returns>
+        internal RectTransform Window(Transform parent, string title, float x, float y, float width, float height, Action onClose, out TextMeshProUGUI titleLabel)
+        {
+            // Under an inactive parent nothing in the copy wakes up before it has been emptied.
+            var holder = new GameObject("TeamBonkHolder");
+            holder.SetActive(false);
+            var window = UnityEngine.Object.Instantiate(mapWindow.gameObject, holder.transform, false);
+            window.name = title;
+            UnityEngine.Object.DestroyImmediate(window.transform.Find("WindowLayers").gameObject);
+
+            var back = Fill(window.transform, new Color32(0x28, 0x2E, 0x2A, 0xFF));
+            back.transform.SetSiblingIndex(1); // above the shadow, below the border
+
+            titleLabel = window.transform.Find("Header/Header/T_Title").GetComponent<TextMeshProUGUI>();
+            var localize = titleLabel.GetComponent<LocalizeStringEvent>();
+            if (localize != null)
+            {
+                UnityEngine.Object.DestroyImmediate(localize);
+            }
+
+            titleLabel.text = title;
+
+            MakeCross(window.transform.Find("Header/Header/B_Back").gameObject, onClose);
+
+            var rect = window.GetComponent<RectTransform>();
+            rect.anchoredPosition = new Vector2(x, y);
+            rect.sizeDelta = new Vector2(width, height);
+            window.transform.SetParent(parent, false);
+            UnityEngine.Object.Destroy(holder);
+
+            return Body(window.transform, HeaderHeight);
+        }
+
+        /// <summary>The frame without a title bar that the game uses for details.</summary>
+        internal RectTransform Panel(Transform parent, string name, float x, float y, float width, float height)
+        {
+            var go = new GameObject(name);
+            var image = go.AddComponent<Image>();
+            image.sprite = plainFrame.sprite;
+            image.type = plainFrame.type;
+            image.pixelsPerUnitMultiplier = plainFrame.pixelsPerUnitMultiplier;
+            image.color = plainFrame.color;
+            var rect = image.rectTransform;
+            rect.SetParent(parent, false);
+            rect.anchoredPosition = new Vector2(x, y);
+            rect.sizeDelta = new Vector2(width, height);
+            return Body(rect, 0f);
+        }
+
+        private static RectTransform Body(Transform window, float top)
+        {
+            var body = Group(window, "Body").GetComponent<RectTransform>();
+            body.offsetMax = new Vector2(0f, -top);
+            return body;
+        }
+
+        /// <summary>A flat colour over the whole parent.</summary>
+        internal static RawImage Fill(Transform parent, Color color)
+        {
+            var image = Group(parent, "Fill").AddComponent<RawImage>();
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        internal static RectTransform Box(Transform parent, string name, float x, float y, float width, float height, Color color)
+        {
+            var image = new GameObject(name).AddComponent<RawImage>();
+            image.color = color;
+            image.raycastTarget = false;
+            Place(image.rectTransform, parent, x, y, width, height);
+            return image.rectTransform;
+        }
+
+        internal TextMeshProUGUI Label(Transform parent, string text, float x, float y, float width, float height, float size, Color color,
+            TextAlignmentOptions align = TextAlignmentOptions.TopLeft)
+        {
+            var label = new GameObject("Label").AddComponent<TextMeshProUGUI>();
+            label.font = menu.btnPlay.GetComponentInChildren<TextMeshProUGUI>().font;
+            label.fontSize = size;
+            label.color = color;
+            label.alignment = align;
+            label.raycastTarget = false;
+            label.text = text;
+            Place(label.rectTransform, parent, x, y, width, height);
+            return label;
+        }
+
+        /// <summary>The bordered square the game shows a character in.</summary>
+        internal RawImage Portrait(Transform parent, float x, float y, float size)
+        {
+            var source = mapWindow.Find("WindowLayers/Content/ScrollRect/Maps/MapEntry/MapDisplay/Border").GetComponent<Image>();
+            var box = Box(parent, "Portrait", x, y, size, size, new Color32(0x1C, 0x1C, 0x1C, 0xFF));
+
+            var icon = Group(box, "Icon").AddComponent<RawImage>();
+            icon.raycastTarget = false;
+            icon.rectTransform.offsetMin = new Vector2(6f, 6f);
+            icon.rectTransform.offsetMax = new Vector2(-6f, -6f);
+
+            var border = Group(box, "Border").AddComponent<Image>();
+            border.sprite = source.sprite;
+            border.type = source.type;
+            border.raycastTarget = false;
+            return icon;
+        }
+
+        private static void Place(RectTransform rect, Transform parent, float x, float y, float width, float height)
+        {
+            rect.SetParent(parent, false);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(x, -y);
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
+        // ---------------------------------------------------------------- buttons
+
+        /// <summary>
+        /// A copy of the blue CONFIRM, or the same in the grey of the main menu. The game sizes a button to its label, so
+        /// <paramref name="x"/> is its centre.
+        /// </summary>
+        internal CustomButton Button(Transform parent, string name, string label, float x, float y, Action onClick, bool primary = false, float fontSize = 30f)
+        {
+            var go = UnityEngine.Object.Instantiate(menu.mapSelectionUi.btnConfirm.gameObject);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+
+            var localize = go.GetComponentInChildren<LocalizeStringEvent>();
+            if (localize != null)
+            {
+                UnityEngine.Object.Destroy(localize);
+            }
+
+            var wrapper = go.GetComponent<ButtonTextWrapper>();
+            wrapper.t_text.fontSize = fontSize;
+            wrapper.t_text.text = "";
+
+            var button = MakeCustom(go, onClick);
+            if (!primary)
+            {
+                var grey = menu.btnUnlocks.GetComponent<MyButtonNormal>();
+                button.defaultColor = grey.defaultColor;
+                button.hoverColor = grey.hoverColor;
+                button.SetColor(grey.defaultColor);
+            }
+
+            SetLabel(button, label);
+
+            var rect = go.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(x, -y);
+            return button;
+        }
+
+        /// <summary>The red X of a title bar, on its own.</summary>
+        internal CustomButton Cross(Transform parent, float x, float y, Action onClick)
+        {
+            var holder = new GameObject("TeamBonkHolder");
+            holder.SetActive(false);
+            var cross = UnityEngine.Object.Instantiate(mapWindow.Find("Header/Header/B_Back").gameObject, holder.transform, false);
+            var button = MakeCross(cross, onClick);
+            Place(cross.GetComponent<RectTransform>(), parent, x, y, 30f, 30f);
+            UnityEngine.Object.Destroy(holder);
+            return button;
+        }
+
+        private static CustomButton MakeCross(GameObject cross, Action onClick)
+        {
+            // The lobby handles Escape itself: it means something else on each screen.
+            var escape = cross.GetComponent<BackEscape>();
+            if (escape != null)
+            {
+                UnityEngine.Object.DestroyImmediate(escape);
+            }
+
+            return MakeCustom(cross, onClick);
+        }
+
+        /// <summary>Swaps in <c>CustomButton</c>: a managed <c>UnityAction</c> listener has no IL2CPP bridge.</summary>
+        private static CustomButton MakeCustom(GameObject go, Action onClick)
+        {
+            // RemoveAllListeners misses persistent listeners, and PLAY's starts the game.
+            var unityButton = go.GetComponentInChildren<UnityEngine.UI.Button>(true);
+            if (unityButton != null)
+            {
+                unityButton.onClick = new();
+            }
+
+            var style = ButtonStyle.CaptureAndRemove(go);
+            var button = go.AddComponent<CustomButton>();
+            style.ApplyTo(button);
+            button.SetOnClickAction(() =>
+            {
+                PlaySelectSfx();
+                onClick();
+            });
+            return button;
+        }
+
+        /// <summary>Decompiled: <c>ButtonTextWrapper.Refresh</c> sizes the button from the label's sizeDelta, which TMP never widens.</summary>
+        internal static void SetLabel(CustomButton button, string label)
+        {
+            var wrapper = button.gameObject.GetComponent<ButtonTextWrapper>();
+            if (wrapper == null || wrapper.t_text.text == label)
+            {
+                return;
+            }
+
+            wrapper.t_text.text = label;
+            wrapper.t_text.rectTransform.sizeDelta = new Vector2(wrapper.t_text.GetPreferredValues(label).x, wrapper.t_text.fontSize + 12f);
+            wrapper.t_text.ForceMeshUpdate(false, false);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(wrapper.t_text.rectTransform);
+            wrapper.Refresh();
+        }
+
+        private static void PlaySelectSfx()
+        {
+            var audio = AudioManager.Instance;
+            if (audio != null && audio.uiSelect != null && audio.uiSelect.sounds.Count > 0)
+            {
+                audio.PlaySfx(audio.uiSelect.sounds[0]);
+            }
+        }
+    }
+}

@@ -904,9 +904,7 @@ namespace TeamBonk.Services
                     // OB-20: after RestoreDeath, which resets the spectator camera.
                     ReviveLocalPlayerIfDeadForNextLevel();
 
-                    CoroutineRunner.Instance.Stop(LevelUpScreenPatches.CurrentRoutine);
-                    //CoroutineRunner.Instance.Stop(EncounterUiPatches.CurrentRoutine);
-                    CoroutineRunner.Instance.Stop(ChestWindowUiPatches.CurrentRoutine);
+                    Protection.Stop();
 
                     EventManager.OnPortalOpened();
 
@@ -2006,7 +2004,6 @@ namespace TeamBonk.Services
             }
             else
             {
-                playerManagerService.OnSelectedCharacterSet();
                 udpClientService.SendToAllClients(message, NetDelivery.ReliableUnordered);
             }
         }
@@ -4760,6 +4757,7 @@ namespace TeamBonk.Services
 
         public void OnRunStarted(RunConfig runConfig)
         {
+            Scripts.Modal.LobbyPanel.CloseForRun();
             TransitionToState(GameEvent.Loading);
 
             IGameNetworkMessage message = new RunStarted
@@ -4811,6 +4809,7 @@ namespace TeamBonk.Services
                 runConfig.challenge = currentChallenge;
             }
 
+            Scripts.Modal.LobbyPanel.CloseForRun();
             logger.LogInfo($"Received RunStarted message. Starting new map {mapData} with stage {stageDataName} at index {runConfig.mapTierIndex} with challenge {started.ChallengeName}.");
 
             TransitionToState(GameEvent.Loading);
@@ -5473,7 +5472,7 @@ namespace TeamBonk.Services
                 }
 
                 logger.LogInfo($"[revive] OB-49: respawned the local player at {position.Value}.");
-                CoroutineRunner.Instance.Run(ProtectAfterRevive(player));
+                Protection.Start(ReviveProtectionSeconds);
             }
 
             Patches.PlayerHealthPatches.IsLocalPlayerDown = false;
@@ -5491,20 +5490,8 @@ namespace TeamBonk.Services
             player.playerRenderer.gameObject.SetActive(true);
         }
 
-        private const float ReviveProtectionSeconds = 3f;
-
         /// <summary>The ghost fight draws a crowd, and it stands exactly where the player comes back.</summary>
-        private static IEnumerator ProtectAfterRevive(Assets.Scripts.Actors.Player.MyPlayer player)
-        {
-            player.isTeleporting = true;
-            yield return new WaitForSeconds(ReviveProtectionSeconds);
-
-            // Unity's == also catches a player that is gone with its stage.
-            if (player != null)
-            {
-                player.isTeleporting = false;
-            }
-        }
+        private const float ReviveProtectionSeconds = 3f;
 
         /// <summary>OB-20: no message needed; HP reaches others via PlayerUpdate.</summary>
         private void ReviveLocalPlayerIfDeadForNextLevel()

@@ -74,7 +74,6 @@ namespace TeamBonk
         public bool CAN_SPAWN_TORNADOES = false;
         public bool CAN_START_STOP_STORMS = false;
         public bool CAN_DAMAGE_ENEMIES = false;
-        public bool IS_HOST_READY = false;
         public bool IS_MANUAL_INVINCIBLE = false;
         public bool IS_NETPLAYER_ADDING_TOME = false;
 
@@ -206,7 +205,6 @@ namespace TeamBonk
             services.AddSingleton<IEncounterService, EncounterService>();
             services.AddSingleton<IReadinessService, ReadinessService>();
             services.AddSingleton<ILobbyViewService, LobbyViewService>();
-            services.AddSingleton<IUiAssetService, UiAssetService>();
             services.AddSingleton<ITrackerService, TrackerService>();
             services.AddSingleton<ILobbySettingsService, LobbySettingsService>();
             services.AddSingleton<IItemProjectileVisualService, ItemProjectileVisualService>();

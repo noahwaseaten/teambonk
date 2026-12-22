@@ -1,486 +1,292 @@
 using Assets.Scripts.Managers;
+using TeamBonk.Common.Net;
 using TeamBonk.Configuration;
 using TeamBonk.Helpers;
 using TeamBonk.Scripts.Button;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Il2CppInterop.Runtime.Attributes;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Localization.Components;
 using UnityEngine.UI;
 
 namespace TeamBonk.Scripts.Modal
 {
-    /// <summary>Buttons clone the game's PLAY button: <c>Window</c> only focuses <c>MyButton</c>s. See <c>docs/ui/</c>.</summary>
+    /// <summary>
+    /// Everything between MULTIPLAYER and the start of a run. The lobby is where players meet: from it each opens the game's own
+    /// character selection and comes back, and the host opens the game's own map selection, whose CONFIRM starts the run.
+    /// </summary>
     internal class LobbyPanel : MonoBehaviour
     {
-        private const string PrefabPath = "Assets/Prefabs/LobbyPanel.prefab";
-
-        /// <summary>Resolved in Awake, not statically: IL2CPP registration runs the static ctor before DI exists.</summary>
-        private ILobbyViewService lobbyViewService;
-
-        private IUiAssetService uiAssetService;
-
-        private INetplaySessionService sessionService;
-
-        private NetTransportService transport;
-
         private enum View { Home, Entry, Working, Lobby, Options }
 
         /// <summary>What the text entry is for.</summary>
         private enum Entry { Join, Name, Server }
 
-        private View view = View.Home;
-        private Entry entry;
-        private string entryText = "";
-
-        /// <summary>So a status repeated every refresh does not reset its own hold timer.</summary>
-        private string shownSessionMessage = "";
-
-        /// <summary>Rebuilt on a timer, not per frame: each rebuild allocates and touches TMP.</summary>
-        private const float RefreshIntervalSeconds = 0.5f;
-
-        private float refreshAccumulator;
-
-        /// <summary>Label height + 2 x padding = 52 units: ButtonTextWrapper.Refresh sizes the background from the label rect.</summary>
-        private const float ButtonLabelFontSize = 30f;
-
-        private const float ButtonLabelHeight = 40f;
-
-        private const int ButtonLabelPaddingY = 6;
-
-        private const float StatusHoldSeconds = 4f;
-
-        private float statusClearAt;
-
-        private MainMenu mainMenu;
-
-        private GameObject root;
-
-        /// <summary>Teardown destroys this, not the prefab, or an empty canvas leaks per open.</summary>
-        private GameObject canvasObject;
-
-        /// <summary>Groups, not SetActive: see <see cref="HideMainMenuChrome"/>.</summary>
-        private readonly List<CanvasGroup> hiddenMenuGroups = [];
-
-        private TextMeshProUGUI titleText;
-        private TextMeshProUGUI codeText;
-        private TextMeshProUGUI statusTextField;
-        private Transform memberListRoot;
-        private GameObject memberRowTemplate;
-        private Transform buttonContainer;
-
-        private readonly List<GameObject> memberRows = [];
-
-        private bool warnedAboutButtonOverflow;
-
-        private readonly List<CustomButton> buttons = [];
-
-        // Home
-        private CustomButton hostButton;
-        private CustomButton joinButton;
-        private readonly CustomButton[] lanButtons = new CustomButton[3];
-        private IReadOnlyList<Common.Net.LanGame> lanGames = [];
-        private CustomButton nameButton;
-        private CustomButton serverButton;
-        private CustomButton backToMenuButton;
-
-        // Text entry
-        private CustomButton confirmButton;
-        private CustomButton addLetterButton, nextLetterButton, previousLetterButton, deleteLetterButton;
-        private CustomButton pasteButton;
-        private CustomButton cancelEntryButton;
-
-        // Working
-        private CustomButton stopButton;
-
-        // Lobby
-        private CustomButton copyInviteButton;
-        private CustomButton readyButton;
-        private CustomButton startButton;
-        private CustomButton optionsButton;
-        private CustomButton leaveLobbyButton;
-
-        // Options
-        private CustomButton saveToggleButton;
-        private CustomButton sharedExpToggleButton;
-        private CustomButton projectileCapToggleButton;
-        private CustomButton enemyCapToggleButton;
-        private CustomButton chestSkipToggleButton;
-        private CustomButton duoShrineToggleButton;
-        private CustomButton endlessToggleButton;
-        private CustomButton optionsBackButton;
-
-        /// <summary>The options view replaces the lobby view until Back.</summary>
-        private bool showingOptions;
-
-        // Prefab column offsets, saved so the lobby view can restore them exactly.
-        private bool columnLayoutSaved;
-        private bool columnInOptionsLayout;
-        private Vector2 columnOffsetMin;
-        private Vector2 columnOffsetMax;
-
-        /// <summary>Added <b>after</b> the buttons exist; see <see cref="Build"/>.</summary>
-        private Window lobbyWindow;
-
-        internal Action OnClosed { get; set; }
-
-        internal Action OnContinueRequested { get; set; }
+        /// <summary>Which of the game's own screens is open in place of the lobby.</summary>
+        private enum Away { No, Preparing, Character, Map }
 
         /// <summary>Unity null on purpose: a destroyed panel reads as null.</summary>
         internal static LobbyPanel Current { get; private set; }
 
-        /// <summary>Does not start a session; the caller does.</summary>
+        private const float RefreshIntervalSeconds = 0.25f;
+        private const float StatusHoldSeconds = 5f;
+
+        // Resolved in Awake, not statically: IL2CPP registration runs the static ctor before DI exists.
+        private ILobbyViewService lobby;
+        private INetplaySessionService session;
+        private NetTransportService transport;
+        private ISynchronizationService synchronization;
+
+        private MainMenu mainMenu;
+        private MenuKit kit;
+        private GameObject root;
+        private Window window;
+
+        /// <summary>Groups, not SetActive: disabling a Window makes the game hide the cursor.</summary>
+        private readonly List<CanvasGroup> hiddenMenuGroups = [];
+
+        private readonly Dictionary<View, GameObject> screens = [];
+        private readonly List<CustomButton> buttons = [];
+
+        private View view = View.Home;
+        private bool showingOptions;
+        private Away away = Away.No;
+        private bool returning;
+        private int preparedFrames;
+        private bool prepared;
+        private bool wasInLobby;
+        private float nextRefresh;
+
+        private string notice = "";
+        private float noticeUntil;
+        private string shownSessionMessage = "";
+
         internal static LobbyPanel Open(MainMenu menu)
         {
-            if (Current != null)
+            if (Current == null)
             {
-                return Current;
+                var panel = new GameObject("LobbyPanel").AddComponent<LobbyPanel>();
+                panel.mainMenu = menu;
             }
 
-            var panelObj = new GameObject("LobbyPanel");
-            var panel = panelObj.AddComponent<LobbyPanel>();
-
-            // Before the component builds itself in Start.
-            panel.Initialize(menu);
-
-            panel.OnContinueRequested = () => GoToCharacterSelection(menu);
-            return panel;
-        }
-
-        private static void GoToCharacterSelection(MainMenu menu)
-        {
-            menu.GoToCharacterSelection();
-
-            var characterMenu = Helpers.WindowCast.AsCharacterMenu(WindowManager.activeWindow);
-            if (characterMenu == null || characterMenu.characterButtons == null)
-            {
-                return;
-            }
-
-            if (characterMenu.characterButtons.Count > 0)
-            {
-                characterMenu.selectedButton = characterMenu.characterButtons[0];
-            }
-
-            if (characterMenu.b_confirm != null)
-            {
-                characterMenu.b_confirm.SetInteractable(false);
-            }
-        }
-
-        /// <summary>Call before the component's Start.</summary>
-        internal void Initialize(MainMenu menu)
-        {
-            mainMenu = menu;
+            return Current;
         }
 
         public void Awake()
         {
             Current = this;
-
-            lobbyViewService = Plugin.Services.GetService<ILobbyViewService>();
-            uiAssetService = Plugin.Services.GetService<IUiAssetService>();
-            sessionService = Plugin.Services.GetService<INetplaySessionService>();
+            lobby = Plugin.Services.GetService<ILobbyViewService>();
+            session = Plugin.Services.GetService<INetplaySessionService>();
             transport = Plugin.Services.GetService<NetTransportService>();
-
-            // Unconditional on purpose: tells "never ran" from "ran but invisible".
-            Plugin.Log.LogInfo(
-                $"[lobby] LobbyPanel.Awake; lobby service: {lobbyViewService != null}, "
-                + $"asset service: {uiAssetService != null}");
+            synchronization = Plugin.Services.GetService<ISynchronizationService>();
         }
 
         public void Start()
         {
-            Build();
+            kit = new MenuKit(mainMenu);
+
+            // Beside the game's own screens, in its canvas: its selection marker is drawn there, and must not end up behind us.
+            root = MenuKit.Group(mainMenu.tabCharacters.transform.parent, "TeamBonkLobby");
+
+            BuildHome();
+            BuildEntry();
+            BuildWorking();
+            BuildLobby();
+            BuildOptions();
+
+            HideMainMenu();
+
+            // After the buttons exist: Window lists them at once.
+            window = root.AddComponent<Window>();
+
+            // Once, unseen: the character screen is what loads the player's last character, its skin and the model on stage.
+            away = Away.Preparing;
+            Hidden(mainMenu.tabCharacters, true);
+            mainMenu.GoToCharacterSelection();
+            root.SetActive(false);
+            Plugin.Log.LogInfo("[lobby] Opened.");
         }
 
-        /// <summary>Buttons first: adding <c>Window</c> caches <c>allButtons</c> immediately.</summary>
-        private void Build()
-        {
-            if (uiAssetService == null)
-            {
-                Plugin.Log.LogError("[lobby] No UI asset service; the lobby panel cannot be shown.");
-                return;
-            }
+        // ---------------------------------------------------------------- main menu behind us
 
-            // Async: the sync entry points cannot marshal the asset name. Callback fires exactly once.
-            uiAssetService.RequestPrefab(PrefabPath, BuildFromPrefab);
+        private static CanvasGroup Hidden(GameObject target, bool hidden)
+        {
+            var group = target.GetComponent<CanvasGroup>() ?? target.AddComponent<CanvasGroup>();
+            group.alpha = hidden ? 0f : 1f;
+            group.interactable = !hidden;
+            group.blocksRaycasts = !hidden;
+            return group;
         }
 
-        private void BuildFromPrefab(GameObject prefab)
+        private void HideMainMenu()
         {
-            // The panel may be destroyed while the load is in flight.
-            if (this == null || prefab == null)
+            foreach (var part in new[] { mainMenu.tabMenu, mainMenu.leaderboards, mainMenu.quickQuests })
             {
-                if (prefab == null)
+                if (part != null && part.activeSelf)
                 {
-                    Plugin.Log.LogError("[lobby] UI bundle unavailable; the lobby panel cannot be shown.");
+                    hiddenMenuGroups.Add(Hidden(part, true));
                 }
-
-                return;
-            }
-
-            root = Instantiate(prefab);
-            root.name = "MTLobbyPanel";
-            canvasObject = CreateCanvas();
-            root.transform.SetParent(canvasObject.transform, false);
-
-            if (!BindPrefabChildren())
-            {
-                return;
-            }
-
-            ApplyGameFont();
-            HideMainMenuChrome();
-
-            EventManager.SubscribeLobbyStartRequestedEvents(OnLobbyStartRequested);
-
-            CreateButtons();
-
-            lobbyWindow = root.AddComponent<Window>();
-
-            Refresh();
-
-            Plugin.Log.LogInfo("[lobby] LobbyPanel built from prefab and refreshed.");
-        }
-
-        /// <summary>Own canvas with a high sortingOrder, so the game's canvas cannot reorder us.</summary>
-        private GameObject CreateCanvas()
-        {
-            var canvasObj = new GameObject("MTLobbyCanvas");
-
-            var canvas = canvasObj.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-
-            // Well clear of the game's canvases, not just one above.
-            canvas.sortingOrder = 1000;
-
-            var scaler = canvasObj.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-
-            // Height only: a width blend overflows the card vertically on ultrawide screens.
-            scaler.matchWidthOrHeight = 1f;
-
-            canvasObj.AddComponent<GraphicRaycaster>();
-
-            return canvasObj;
-        }
-
-        /// <summary>Child names are the prefab contract; a missing one fails loudly.</summary>
-        private bool BindPrefabChildren()
-        {
-            titleText = FindText("Panel/Title");
-            codeText = FindText("Panel/Subtitle");
-            statusTextField = FindText("Panel/Status");
-            memberListRoot = root.transform.Find("Panel/Members");
-            buttonContainer = root.transform.Find("Panel/Buttons");
-
-            memberRowTemplate = memberListRoot == null
-                ? null
-                : memberListRoot.Find("MemberRow")?.gameObject;
-
-            if (titleText == null || memberListRoot == null || buttonContainer == null || memberRowTemplate == null)
-            {
-                Plugin.Log.LogError(
-                    "[lobby] Prefab contract broken - missing Title, Members, Buttons or MemberRow. "
-                    + "See docs/ui/01-ui-asset-bundle.md; child names are API.");
-                return false;
-            }
-
-            memberRowTemplate.SetActive(false);
-            return true;
-        }
-
-        private TextMeshProUGUI FindText(string path)
-        {
-            var child = root.transform.Find(path);
-            return child == null ? null : child.GetComponent<TextMeshProUGUI>();
-        }
-
-        /// <summary>The bundle ships no font; every TMP label uses the game's.</summary>
-        private void ApplyGameFont()
-        {
-            var source = GameFontSource();
-            if (source == null)
-            {
-                Plugin.Log.LogWarning("[lobby] No game font found to apply; the panel will use the bundle's default.");
-                return;
-            }
-
-            // IL2CPP: the generic GetComponentsInChildren<T> does not bind; use the wrapper.
-            foreach (var label in root.RuntimeGetComponentsInChildren<TextMeshProUGUI>(true))
-            {
-                label.font = source.font;
-                label.fontSharedMaterial = source.fontSharedMaterial;
             }
         }
 
-        private TextMeshProUGUI GameFontSource()
-        {
-            var source = mainMenu == null || mainMenu.btnPlay == null
-                ? null
-                : mainMenu.btnPlay.GetComponentInChildren<TextMeshProUGUI>();
-
-            return source == null || source.font == null ? null : source;
-        }
-
-        /// <summary>CanvasGroup, never SetActive(false): disabling a Window makes the game hide the cursor.</summary>
-        private void HideMainMenuChrome()
-        {
-            if (mainMenu == null)
-            {
-                return;
-            }
-
-            foreach (var menuRoot in new[] { mainMenu.tabMenu, mainMenu.leaderboards, mainMenu.quickQuests })
-            {
-                if (menuRoot == null || !menuRoot.activeSelf)
-                {
-                    continue;
-                }
-
-                var group = menuRoot.GetComponent<CanvasGroup>() ?? menuRoot.AddComponent<CanvasGroup>();
-                group.alpha = 0f;
-                group.interactable = false;
-                group.blocksRaycasts = false;
-                hiddenMenuGroups.Add(group);
-            }
-        }
-
-        private void RestoreMainMenuChrome()
+        private void ShowMainMenu()
         {
             foreach (var group in hiddenMenuGroups)
             {
                 if (group != null)
                 {
-                    group.alpha = 1f;
-                    group.interactable = true;
-                    group.blocksRaycasts = true;
+                    Hidden(group.gameObject, false);
                 }
             }
 
             hiddenMenuGroups.Clear();
         }
 
-        private void CreateButtons()
+        // ---------------------------------------------------------------- the game's own screens
+
+        /// <summary>True while a game screen stands in for the lobby, so the main menu opening is not "the player left".</summary>
+        internal bool IsAway => away != Away.No;
+
+        internal bool IsChoosingMap => away == Away.Map;
+
+        /// <summary>Changing character takes READY back: nobody starts while a player is still looking.</summary>
+        internal void ChooseCharacter()
         {
-            // DestroyImmediate: the column is measured later this frame.
-            for (var i = buttonContainer.childCount - 1; i >= 0; i--)
+            if (away != Away.No || !lobby.IsInLobby)
             {
-                DestroyImmediate(buttonContainer.GetChild(i).gameObject);
+                return;
             }
 
-            hostButton = CreateButton("HostButton", "Host Game", () => sessionService.Host());
-            joinButton = CreateButton("JoinButton", "Join by Code or IP", () => OpenEntry(Entry.Join, ""));
+            if (!lobby.IsLocalPlayerHost && lobby.IsLocalPlayerReady)
+            {
+                lobby.ToggleLocalReady();
+            }
+
+            away = Away.Character;
+            chosenCharacter = CharacterMenu.selectedCharacter;
+            mainMenu.GoToCharacterSelection();
+            root.SetActive(false);
+        }
+
+        internal void ChooseMap()
+        {
+            if (away != Away.No || !lobby.IsLocalPlayerHost || !lobby.AreGuestsReady)
+            {
+                return;
+            }
+
+            away = Away.Map;
+            lobby.SetChoosingMap(true);
+            mainMenu.GoToMapSelection();
+            root.SetActive(false);
+        }
+
+        private ECharacter chosenCharacter;
+
+        /// <summary>CONFIRM on the character screen.</summary>
+        internal void CharacterConfirmed() => chosenCharacter = CharacterMenu.selectedCharacter;
+
+        /// <summary>The main menu opened behind us. Acted on next frame: the game is still in the middle of switching.</summary>
+        internal void ReturnRequested() => returning = true;
+
+        private void ComeBack()
+        {
+            returning = false;
+            var from = away;
+            away = Away.No;
+
+            root.SetActive(true);
+            mainMenu.menuCamera.GoToCharacters();
+
+            if (from == Away.Preparing)
+            {
+                Hidden(mainMenu.tabCharacters, false);
+                prepared = true;
+            }
+            else if (from == Away.Character)
+            {
+                RestoreCharacter();
+            }
+            else if (from == Away.Map)
+            {
+                lobby.SetChoosingMap(false);
+            }
+
+            if (lobby.IsInLobby)
+            {
+                synchronization.OnSelectedCharacter();
+            }
+
+            SetView(CurrentView());
+        }
+
+        /// <summary>Left with the X: whatever was only looked at does not count, and leaves the stage again.</summary>
+        private void RestoreCharacter()
+        {
+            if (CharacterMenu.selectedCharacter == chosenCharacter)
+            {
+                return;
+            }
+
+            var menu = mainMenu.tabCharacters.GetComponentInChildren<CharacterMenu>(true);
+            foreach (var button in menu.characterButtons)
+            {
+                if (button.characterData.eCharacter == chosenCharacter)
+                {
+                    menu.OnSelectCharacter(button);
+                }
+            }
+
+            CharacterMenu.selectedCharacter = chosenCharacter;
+        }
+
+        /// <summary>The run is starting: nothing of the menu may show again.</summary>
+        internal static void CloseForRun()
+        {
+            if (Current != null)
+            {
+                Current.hiddenMenuGroups.Clear();
+                Current.Close();
+            }
+        }
+
+        // ---------------------------------------------------------------- home
+
+        private readonly CustomButton[] lanButtons = new CustomButton[4];
+        private IReadOnlyList<LanGame> lanGames = [];
+        private CustomButton hostButton, nameButton, serverButton;
+        private TextMeshProUGUI nameLabel, serverLabel, lanLabel, homeStatus;
+
+        private void BuildHome()
+        {
+            var screen = Screen(View.Home);
+            var left = kit.Window(screen, "Multiplayer", -575f, 0f, 605f, 720f, Leave, out _);
+            hostButton = Add(kit.Button(left, "HostButton", "Host Game", 302f, 30f, () => session.Host(), primary: true, fontSize: 40f));
+            kit.Label(left, "Open a lobby and invite your friends.", 20f, 125f, 565f, 34f, 24f, MenuKit.Soft, TextAlignmentOptions.Top);
+            Add(kit.Button(left, "JoinButton", "Join Game", 302f, 185f, () => OpenEntry(Entry.Join, ""), fontSize: 40f));
+            kit.Label(left, "Enter a friend's code or address.", 20f, 280f, 565f, 34f, 24f, MenuKit.Soft, TextAlignmentOptions.Top);
+
+            MenuKit.Box(left, "Rule", 30f, 345f, 545f, 2f, new Color(1f, 1f, 1f, 0.12f));
+            kit.Label(left, "Your name", 35f, 368f, 350f, 30f, 22f, MenuKit.Yellow);
+            nameLabel = kit.Label(left, "", 35f, 398f, 340f, 36f, 28f, Color.white);
+            nameButton = Add(kit.Button(left, "NameButton", "Change", 480f, 362f, () => OpenEntry(Entry.Name, ModConfig.PlayerName.Value), fontSize: 24f));
+            kit.Label(left, "Online server", 35f, 461f, 350f, 30f, 22f, MenuKit.Yellow);
+            serverLabel = kit.Label(left, "", 35f, 491f, 340f, 36f, 24f, Color.white);
+            serverButton = Add(kit.Button(left, "ServerButton", "Change", 480f, 455f, () => OpenEntry(Entry.Server, ServerSetting()), fontSize: 24f));
+            homeStatus = kit.Label(left, "", 25f, 552f, 555f, 80f, 24f, MenuKit.Orange, TextAlignmentOptions.Center);
+
+            var right = kit.Panel(screen, "Nearby", 600f, 0f, 500f, 560f);
+            kit.Label(right, "Games on your network", 25f, 22f, 450f, 36f, 28f, MenuKit.Yellow);
+            lanLabel = kit.Label(right, "", 25f, 70f, 450f, 80f, 24f, MenuKit.Soft);
             for (var i = 0; i < lanButtons.Length; i++)
             {
                 var slot = i;
-                lanButtons[i] = CreateButton($"LanGame{i}", "", () => JoinLan(slot));
+                lanButtons[i] = Add(kit.Button(right, $"LanGame{i}", "-", 250f, 90f + i * 100f, () => JoinLan(slot)));
             }
-
-            nameButton = CreateButton("NameButton", "", () => OpenEntry(Entry.Name, ModConfig.PlayerName.Value));
-            serverButton = CreateButton("ServerButton", "", () => OpenEntry(Entry.Server, ServerSetting()));
-            backToMenuButton = CreateButton("BackToMenuButton", "Back", Leave);
-
-            addLetterButton = CreateButton("EntryAddLetterButton", "", AddLetter);
-            nextLetterButton = CreateButton("EntryNextLetterButton", "", () => StepLetter(1));
-            previousLetterButton = CreateButton("EntryPreviousLetterButton", "", () => StepLetter(-1));
-            deleteLetterButton = CreateButton("EntryDeleteLetterButton", "Delete", DeleteLetter);
-            confirmButton = CreateButton("EntryConfirmButton", "OK", ConfirmEntry);
-            pasteButton = CreateButton("EntryPasteButton", "Paste", PasteEntry);
-            cancelEntryButton = CreateButton("EntryCancelButton", "Cancel", () => SetView(View.Home));
-
-            stopButton = CreateButton("LobbyStopButton", "Stop", () => sessionService.Cancel());
-
-            copyInviteButton = CreateButton("CopyInviteButton", "Copy Invite", OnCopyInviteClicked);
-            readyButton = CreateButton("LobbyReadyButton", "Ready", OnReadyClicked);
-            startButton = CreateButton("LobbyStartButton", "Start", OnStartClicked);
-            optionsButton = CreateButton("NetplayOptionsButton", "Options", () => SetShowingOptions(true));
-            leaveLobbyButton = CreateButton("LeaveLobbyButton", "Leave Lobby", () => sessionService.Cancel());
-
-            saveToggleButton = CreateToggle("SaveToggleButton", ModConfig.AllowSavesDuringNetplay);
-            sharedExpToggleButton = CreateToggle("SharedExpToggleButton", ModConfig.EnabledSharedExperience);
-            projectileCapToggleButton = CreateToggle("ProjectileCapToggleButton", ModConfig.NoProjectileCap);
-            enemyCapToggleButton = CreateToggle("EnemyCapToggleButton", ModConfig.NoEnemyCap);
-            chestSkipToggleButton = CreateToggle("ChestSkipToggleButton", ModConfig.SkipChestAnimation);
-            duoShrineToggleButton = CreateToggle("DuoShrineToggleButton", ModConfig.ShrineDuoBoost);
-            endlessToggleButton = CreateToggle("EndlessToggleButton", ModConfig.EndlessRun);
-            optionsBackButton = CreateButton("OptionsBackButton", "Back", () => SetShowingOptions(false));
-        }
-
-        // ---------------------------------------------------------------- views
-
-        /// <summary>The session decides the view, except for the text entry and the options the player opened.</summary>
-        private void Refresh()
-        {
-            if (lobbyViewService == null || memberListRoot == null)
-            {
-                return;
-            }
-
-            var next = sessionService.IsBusy ? View.Working
-                : lobbyViewService.IsInLobby ? showingOptions ? View.Options : View.Lobby
-                : view == View.Entry ? View.Entry
-                : View.Home;
-
-            if (next != view)
-            {
-                SetView(next);
-                return;
-            }
-
-            RefreshView();
-        }
-
-        private void SetView(View next)
-        {
-            view = next;
-            warnedAboutButtonOverflow = false;
-            RefreshView();
-
-            // Controllers and keyboards need a selected button on every screen.
-            foreach (var button in buttons)
-            {
-                if (button != null && button.gameObject.activeSelf && button.state == MyButton.EButtonState.Active)
-                {
-                    ButtonManager.ForceHoverButton(button);
-                    break;
-                }
-            }
-        }
-
-        private void RefreshView()
-        {
-            var inLobby = view == View.Lobby;
-            if (memberListRoot.gameObject.activeSelf != inLobby)
-            {
-                memberListRoot.gameObject.SetActive(inLobby);
-            }
-
-            // These need the full height for their buttons.
-            SetOptionsColumnLayout(view is View.Home or View.Options or View.Entry);
-
-            switch (view)
-            {
-                case View.Home: RefreshHome(); break;
-                case View.Entry: RefreshEntry(); break;
-                case View.Lobby: RefreshLobby(); break;
-                case View.Options: RefreshOptions(); break;
-                case View.Working:
-                    SetTexts("Play Together", sessionService.StatusMessage);
-                    ShowOnly(stopButton);
-                    break;
-            }
-
-            // Last: the registry is a snapshot, so hidden buttons would stay focusable.
-            lobbyWindow?.FindAllButtonsInWindow();
-
-            WarnIfButtonColumnOverflows();
         }
 
         private void RefreshHome()
@@ -488,136 +294,361 @@ namespace TeamBonk.Scripts.Modal
             transport.Session.SearchLan();
             lanGames = transport.Session.LanGames;
 
-            SetTexts("Play Together", lanGames.Count > 0 ? "Games on your network are listed below" : "Looking for games on your network...");
-            ShowSessionStatus();
+            Text(nameLabel, ModConfig.PlayerName.Value);
+            Text(serverLabel, ServerSetting().Length == 0 ? "None" : ServerSetting());
+            Text(lanLabel, lanGames.Count > 0 ? "" : "Looking for games...");
+
+            if (session.StatusMessage != shownSessionMessage)
+            {
+                shownSessionMessage = session.StatusMessage;
+                Notice(shownSessionMessage);
+            }
+
+            Text(homeStatus, notice);
 
             for (var i = 0; i < lanButtons.Length; i++)
             {
-                if (i < lanGames.Count)
+                var shown = i < lanGames.Count;
+                Show(lanButtons[i], shown);
+                if (shown)
                 {
                     var game = lanGames[i];
-                    SetButtonLabel(lanButtons[i], !game.SameVersion ? $"{game.HostName} (other version)"
-                        : !game.Joinable ? $"{game.HostName} (in a run or full)"
-                        : $"Join {game.HostName} ({game.Players}/{game.MaxPlayers})");
-                    SetButtonInteractable(lanButtons[i], game.SameVersion && game.Joinable);
+                    MenuKit.SetLabel(lanButtons[i], !game.SameVersion ? $"{game.HostName} (other version)"
+                        : !game.Joinable ? $"{game.HostName} (full or playing)"
+                        : $"{game.HostName}  {game.Players}/{game.MaxPlayers}");
+                    Enable(lanButtons[i], game.SameVersion && game.Joinable);
                 }
             }
+        }
 
-            SetButtonLabel(nameButton, $"Name: {ModConfig.PlayerName.Value}");
-            SetButtonLabel(serverButton, $"Server: {(ServerSetting().Length == 0 ? "none" : ServerSetting())}");
+        private void JoinLan(int slot)
+        {
+            if (slot < lanGames.Count)
+            {
+                session.Join($"{lanGames[slot].Address}:{lanGames[slot].Port}");
+                Refresh();
+            }
+        }
 
-            ShowOnly(
-                hostButton, joinButton,
-                lanGames.Count > 0 ? lanButtons[0] : null, lanGames.Count > 1 ? lanButtons[1] : null, lanGames.Count > 2 ? lanButtons[2] : null,
-                nameButton, serverButton, backToMenuButton);
+        private static string ServerSetting() =>
+            ModConfig.ServerAddress.Value.Length == 0 ? "" : $"{ModConfig.ServerAddress.Value}:{ModConfig.ServerPort.Value}";
+
+        // ---------------------------------------------------------------- lobby
+
+        private sealed class Row
+        {
+            public GameObject Root;
+            public GameObject Filled;
+            public RawImage Portrait;
+            public TextMeshProUGUI Name, Character, Status, Ping, Empty;
+            public CustomButton Remove;
+            public uint Id;
+        }
+
+        private readonly List<Row> rows = [];
+        private TextMeshProUGUI codeCaption, codeLabel, codeHint, rulesLabel, lobbyStatus;
+        private CustomButton copyButton, characterButton, readyButton, mapButton, optionsButton;
+        private uint removeArmed;
+
+        private void BuildLobby()
+        {
+            var screen = Screen(View.Lobby);
+            var left = kit.Window(screen, "Lobby", -575f, 0f, 605f, 820f, LeaveLobby, out _);
+            for (var i = 0; i < transport.Session.MaxPlayers; i++)
+            {
+                rows.Add(BuildRow(left, 15f + i * 121f));
+            }
+
+            var right = kit.Panel(screen, "Details", 600f, 0f, 500f, 760f);
+            codeCaption = kit.Label(right, "", 20f, 20f, 460f, 32f, 24f, MenuKit.Yellow, TextAlignmentOptions.Top);
+            codeLabel = kit.Label(right, "", 10f, 52f, 480f, 80f, 68f, Color.white, TextAlignmentOptions.Center);
+            codeHint = kit.Label(right, "", 25f, 136f, 450f, 58f, 20f, MenuKit.Soft, TextAlignmentOptions.Top);
+            copyButton = Add(kit.Button(right, "CopyInviteButton", "Copy", 250f, 190f, CopyInvite, fontSize: 26f));
+
+            MenuKit.Box(right, "Rule", 30f, 283f, 440f, 2f, new Color(1f, 1f, 1f, 0.12f));
+            kit.Label(right, "This run", 30f, 300f, 250f, 32f, 24f, MenuKit.Yellow);
+            rulesLabel = kit.Label(right, "", 30f, 334f, 440f, 96f, 22f, Color.white);
+            optionsButton = Add(kit.Button(right, "NetplayOptionsButton", "Options", 380f, 510f, () => SetOptions(true), fontSize: 28f));
+
+            lobbyStatus = kit.Label(right, "", 25f, 432f, 450f, 70f, 24f, MenuKit.Green, TextAlignmentOptions.Center);
+            characterButton = Add(kit.Button(right, "CharacterButton", "Character", 150f, 510f, ChooseCharacter, fontSize: 28f));
+            readyButton = Add(kit.Button(right, "LobbyReadyButton", "Ready", 250f, 625f, ToggleReady, primary: true, fontSize: 40f));
+            mapButton = Add(kit.Button(right, "ChooseMapButton", "Choose Map", 250f, 625f, ChooseMap, primary: true, fontSize: 40f));
+        }
+
+        [HideFromIl2Cpp]
+        private Row BuildRow(Transform parent, float y)
+        {
+            var row = new Row();
+            var box = MenuKit.Box(parent, "Player", 15f, y, 575f, 111f, new Color(0f, 0f, 0f, 0.5f));
+            row.Root = box.gameObject;
+            row.Empty = kit.Label(box, "", 20f, 0f, 535f, 111f, 24f, new Color(1f, 1f, 1f, 0.35f), TextAlignmentOptions.Center);
+            row.Filled = MenuKit.Group(box, "Filled");
+            var filled = row.Filled.transform;
+            row.Portrait = kit.Portrait(filled, 8f, 8f, 95f);
+            row.Name = kit.Label(filled, "", 120f, 16f, 270f, 40f, 30f, Color.white);
+            row.Name.enableWordWrapping = false;
+            row.Name.overflowMode = TextOverflowModes.Ellipsis;
+            row.Character = kit.Label(filled, "", 120f, 60f, 270f, 34f, 24f, MenuKit.Soft);
+            row.Status = kit.Label(filled, "", 350f, 18f, 210f, 34f, 24f, Color.white, TextAlignmentOptions.TopRight);
+            row.Ping = kit.Label(filled, "", 390f, 62f, 130f, 30f, 20f, MenuKit.Soft, TextAlignmentOptions.TopRight);
+            row.Remove = Add(kit.Cross(filled, 530f, 62f, () => RemovePlayer(row.Id)));
+            return row;
         }
 
         private void RefreshLobby()
         {
-            var isHost = lobbyViewService.IsLocalPlayerHost;
-            var code = lobbyViewService.LobbyCode;
-            var members = lobbyViewService.GetMembers();
+            var isHost = lobby.IsLocalPlayerHost;
+            var members = lobby.GetMembers();
+            var host = members.FirstOrDefault(m => m.IsHost);
 
-            SetTexts(isHost ? "Your Lobby" : "Lobby", !isHost ? $"{members.Count} players"
-                : code.Length > 0 ? $"Code: {code}"
-                : $"Address: {lobbyViewService.Invite}");
-
-            // Why there is no room code, when a server is configured but not answering.
-            if (isHost && code.Length == 0 && ServerSetting().Length > 0)
+            for (var i = 0; i < rows.Count; i++)
             {
-                SetStatusText(transport.Session.ServerStatus);
-            }
-
-            SetButtonInteractable(startButton, lobbyViewService.AreAllMembersReady && members.Count > 1);
-            SetButtonLabel(readyButton, lobbyViewService.IsLocalPlayerReady ? "Not Ready" : "Ready");
-            ShowOnly(readyButton, isHost ? startButton : null, isHost ? copyInviteButton : null, isHost ? optionsButton : null, leaveLobbyButton);
-
-            foreach (var row in memberRows)
-            {
-                if (row != null)
+                // One free place is shown, not five.
+                var row = rows[i];
+                Active(row.Root, i <= members.Count);
+                Active(row.Filled, i < members.Count);
+                Text(row.Empty, i == members.Count ? "Waiting for another player..." : "");
+                if (i < members.Count)
                 {
-                    Destroy(row);
+                    RefreshRow(row, members[i], isHost);
                 }
             }
 
-            memberRows.Clear();
-            foreach (var member in members)
-            {
-                memberRows.Add(CreateMemberRow(member));
-            }
+            var code = lobby.LobbyCode;
+            Text(codeCaption, !isHost ? "Hosted by" : code.Length > 0 ? "Room code" : "Your address");
+            Text(codeLabel, !isHost ? host.Name ?? "" : code.Length > 0 ? code : lobby.Invite);
+            codeLabel.fontSize = isHost && code.Length > 0 ? 68f : 34f;
+            Text(codeHint, !isHost ? transport.Session.State == SessionState.Reconnecting ? "Connection lost. Reconnecting..."
+                    : transport.Session.LinkKind(host.ConnectionId) == "relay" ? "Connected through the online server" : "Connected directly"
+                : code.Length > 0 ? ""
+                : ServerSetting().Length > 0 ? transport.Session.ServerStatus
+                : "Friends on your network see this lobby by themselves.");
+            Show(copyButton, isHost);
+
+            var shared = isHost ? ModConfig.EnabledSharedExperience.Value : Plugin.Instance.Mode.EnabledSharedExperience ?? true;
+            Text(rulesLabel, $"{(shared ? "Shared XP and levels" : "Everyone levels alone")}\nEveryone makes their own build\nUnlocks count for the whole team");
+            Show(optionsButton, isHost);
+            characterButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(isHost ? 150f : 250f, -510f);
+
+            Show(mapButton, isHost);
+            Enable(mapButton, lobby.AreGuestsReady);
+            Show(readyButton, !isHost);
+            MenuKit.SetLabel(readyButton, lobby.IsLocalPlayerReady ? "Not Ready" : "Ready");
+
+            var waitingFor = members.Where(m => !m.IsHost && !m.IsReady).Select(m => m.Name).ToList();
+            var (text, color) = notice.Length > 0 ? (notice, MenuKit.Orange)
+                : isHost && members.Count < 2 ? ("Invite a friend to begin.", Color.white)
+                : isHost && waitingFor.Count > 0 ? ($"Waiting for {string.Join(", ", waitingFor)}", Color.white)
+                : isHost ? ("Everyone is ready!", MenuKit.Green)
+                : host.IsReady ? ($"{host.Name} is choosing the map", MenuKit.Green)
+                : !lobby.IsLocalPlayerReady ? ("Pick your character, then press Ready.", Color.white)
+                : waitingFor.Count > 0 ? ($"Waiting for {string.Join(", ", waitingFor)}", Color.white)
+                : ($"Waiting for {host.Name} to choose the map", Color.white);
+            Text(lobbyStatus, text);
+            lobbyStatus.color = color;
         }
 
-        /// <summary>Settings of the lobby as label-carrying toggle buttons. Host only: nobody else's count.</summary>
+        [HideFromIl2Cpp]
+        private void RefreshRow(Row row, LobbyMemberView member, bool isHost)
+        {
+            row.Id = member.ConnectionId;
+            Text(row.Name, member.IsLocal ? $"{member.Name} (you)" : member.Name);
+            row.Name.color = member.IsLocal ? MenuKit.Yellow : Color.white;
+
+            var data = DataManager.Instance.GetCharacterData((ECharacter)member.Character);
+            if (data != null)
+            {
+                row.Portrait.texture = data.icon;
+                Text(row.Character, data.GetName());
+            }
+
+            var suspended = transport.Session.IsSuspended(member.ConnectionId);
+            var (status, color) = suspended ? ("RECONNECTING", MenuKit.Orange)
+                : member.IsHost ? member.IsReady ? ("CHOOSING MAP", MenuKit.Blue) : ("HOST", MenuKit.Yellow)
+                : member.IsReady ? ("READY", MenuKit.Green)
+                : ("NOT READY", MenuKit.Soft);
+            Text(row.Status, status);
+            row.Status.color = color;
+
+            var ping = member.IsLocal ? -1 : transport.GetLatency(member.ConnectionId);
+            Text(row.Ping, ping < 0 ? "" : $"{ping} ms");
+            Show(row.Remove, isHost && !member.IsLocal);
+        }
+
+        private void ToggleReady()
+        {
+            lobby.ToggleLocalReady();
+            Refresh();
+        }
+
+        /// <summary>Twice, so that a slip does not throw a friend out.</summary>
+        private void RemovePlayer(uint id)
+        {
+            if (removeArmed != id || notice.Length == 0)
+            {
+                removeArmed = id;
+                Notice($"Press X again to remove {transport.Session.NameOf(id)}");
+            }
+            else
+            {
+                removeArmed = 0;
+                Notice("");
+                transport.Session.Kick(id, "The host removed you from the lobby.");
+            }
+
+            Refresh();
+        }
+
+        private void CopyInvite()
+        {
+            try
+            {
+                GUIUtility.systemCopyBuffer = lobby.Invite;
+                Notice("Copied. Send it to your friends!");
+            }
+            catch (Exception ex)
+            {
+                // Another program can hold the clipboard.
+                Plugin.Log.LogWarning($"[lobby] Could not copy the invite: {ex.GetType().Name}: {ex.Message}");
+                Notice("Could not copy. Please type it out.");
+            }
+
+            Refresh();
+        }
+
+        private void LeaveLobby()
+        {
+            session.Cancel();
+            Refresh();
+        }
+
+        // ---------------------------------------------------------------- options
+
+        private readonly List<(CustomButton Button, BepInEx.Configuration.ConfigEntry<bool> Setting)> toggles = [];
+
+        /// <summary>Host only: nobody else's settings count.</summary>
+        private void BuildOptions()
+        {
+            var body = kit.Window(Screen(View.Options), "Lobby Options", 0f, 0f, 760f, 760f, () => SetOptions(false), out _);
+            var y = 20f;
+            void Toggle(string name, string title, string help, BepInEx.Configuration.ConfigEntry<bool> setting)
+            {
+                var row = MenuKit.Box(body, name, 20f, y, 720f, 88f, new Color(0f, 0f, 0f, 0.35f));
+                kit.Label(row, title, 20f, 12f, 520f, 34f, 26f, Color.white);
+                kit.Label(row, help, 20f, 48f, 540f, 30f, 20f, MenuKit.Soft);
+                toggles.Add((Add(kit.Button(row, name, "ON", 640f, 8f, () =>
+                {
+                    setting.Value = !setting.Value;
+                    ModConfig.Save(); // on every press, or quitting before a run would revert it
+                    Refresh();
+                }, fontSize: 24f)), setting));
+                y += 95f;
+            }
+
+            Toggle("SharedExpToggleButton", "Shared XP", "The team levels up together", ModConfig.EnabledSharedExperience);
+            Toggle("DuoShrineToggleButton", "Duo shrines", "Two players charge a shrine faster", ModConfig.ShrineDuoBoost);
+            Toggle("EndlessToggleButton", "Endless", "The run goes on after the last stage", ModConfig.EndlessRun);
+            Toggle("ChestSkipToggleButton", "Skip chest animation", "Chests open at once", ModConfig.SkipChestAnimation);
+            Toggle("ProjectileCapToggleButton", "No projectile limit", "More on screen; needs a fast PC", ModConfig.NoProjectileCap);
+            Toggle("EnemyCapToggleButton", "No enemy limit", "Larger waves; needs a fast PC", ModConfig.NoEnemyCap);
+            Toggle("SaveToggleButton", "Save progress", "Quests and silver earned together are kept", ModConfig.AllowSavesDuringNetplay);
+        }
+
         private void RefreshOptions()
         {
-            SetTexts("Lobby Options", "");
-            static string Label(string name, bool on) => $"{name}: {(on ? "ON" : "OFF")}";
-            SetButtonLabel(sharedExpToggleButton, Label("Shared XP", ModConfig.EnabledSharedExperience.Value));
-            SetButtonLabel(saveToggleButton, Label("Saves", ModConfig.AllowSavesDuringNetplay.Value));
-            SetButtonLabel(projectileCapToggleButton, Label("No Proj. Cap", ModConfig.NoProjectileCap.Value));
-            SetButtonLabel(enemyCapToggleButton, Label("No Enemy Cap", ModConfig.NoEnemyCap.Value));
-            SetButtonLabel(chestSkipToggleButton, Label("Skip Chest Anim", ModConfig.SkipChestAnimation.Value));
-            SetButtonLabel(duoShrineToggleButton, Label("Duo Shrines", ModConfig.ShrineDuoBoost.Value));
-            SetButtonLabel(endlessToggleButton, Label("Endless", ModConfig.EndlessRun.Value));
-            ShowOnly(sharedExpToggleButton, saveToggleButton, projectileCapToggleButton, enemyCapToggleButton,
-                chestSkipToggleButton, duoShrineToggleButton, endlessToggleButton, optionsBackButton);
-        }
-
-        private void SetTexts(string title, string subtitle)
-        {
-            if (titleText != null && titleText.text != title)
+            foreach (var (button, setting) in toggles)
             {
-                titleText.text = title;
-            }
-
-            if (codeText != null && codeText.text != subtitle)
-            {
-                codeText.text = subtitle;
+                MenuKit.SetLabel(button, setting.Value ? "ON" : "OFF");
             }
         }
 
-        private void ShowOnly(params CustomButton[] visible)
+        internal void SetOptions(bool show)
         {
-            foreach (var button in buttons)
-            {
-                SetButtonVisible(button, Array.IndexOf(visible, button) >= 0);
-            }
+            showingOptions = show;
+            Refresh();
+        }
+
+        // ---------------------------------------------------------------- joining
+
+        private TextMeshProUGUI workingLabel;
+
+        private void BuildWorking()
+        {
+            var body = kit.Window(Screen(View.Working), "Multiplayer", 0f, 0f, 640f, 330f, () => session.Cancel(), out _);
+            workingLabel = kit.Label(body, "", 20f, 25f, 600f, 90f, 30f, Color.white, TextAlignmentOptions.Center);
+            Add(kit.Button(body, "LobbyStopButton", "Cancel", 320f, 135f, () => session.Cancel()));
         }
 
         // ---------------------------------------------------------------- text entry
 
         private const int MaxEntryLength = 64;
 
+        /// <summary>For players without a keyboard: pick one character at a time.</summary>
+        private const string Letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:-";
+
+        private Entry entry;
+        private string entryText = "";
+        private int letter;
+        private TextMeshProUGUI entryTitle, entryLabel, entryHint, entryStatus;
+        private RectTransform entryWindow;
+        private CustomButton pasteButton, confirmButton, addButton, nextButton, previousButton, deleteButton;
+
+        private void BuildEntry()
+        {
+            var body = kit.Window(Screen(View.Entry), "Join Game", 0f, 0f, 760f, 560f, () => SetView(View.Home), out entryTitle);
+            entryHint = kit.Label(body, "", 20f, 25f, 720f, 34f, 24f, MenuKit.Soft, TextAlignmentOptions.Top);
+            var box = MenuKit.Box(body, "Input", 60f, 75f, 640f, 90f, new Color(0f, 0f, 0f, 0.55f));
+            entryLabel = kit.Label(box, "", 10f, 0f, 620f, 90f, 44f, Color.white, TextAlignmentOptions.Center);
+            entryStatus = kit.Label(body, "", 20f, 172f, 720f, 34f, 22f, MenuKit.Orange, TextAlignmentOptions.Top);
+
+            previousButton = Add(kit.Button(body, "EntryPreviousLetterButton", "<", 130f, 215f, () => StepLetter(-1)));
+            addButton = Add(kit.Button(body, "EntryAddLetterButton", "A", 290f, 215f, AddLetter));
+            nextButton = Add(kit.Button(body, "EntryNextLetterButton", ">", 450f, 215f, () => StepLetter(1)));
+            deleteButton = Add(kit.Button(body, "EntryDeleteLetterButton", "Delete", 620f, 215f, DeleteLetter));
+
+            pasteButton = Add(kit.Button(body, "EntryPasteButton", "Paste", 250f, 215f, Paste));
+            confirmButton = Add(kit.Button(body, "EntryConfirmButton", "Join", 510f, 215f, ConfirmEntry, primary: true));
+            entryWindow = body.parent.GetComponent<RectTransform>();
+        }
+
         private void OpenEntry(Entry kind, string text)
         {
             entry = kind;
             entryText = text;
+            Notice("");
             SetView(View.Entry);
         }
 
         private void RefreshEntry()
         {
-            SetTexts(
-                entry switch { Entry.Join => "Room code or IP", Entry.Name => "Your name", _ => "Server address" },
-                entryText + (Time.unscaledTime % 1f < 0.5f ? "_" : " "));
-            SetButtonLabel(confirmButton, entry == Entry.Join ? "Join" : "Save");
-
-            if (!MyInputManager.IsUsingController())
+            Text(entryTitle, entry switch { Entry.Join => "Join Game", Entry.Name => "Your Name", _ => "Online Server" });
+            Text(entryHint, entry switch
             {
-                ShowOnly(confirmButton, pasteButton, cancelEntryButton);
-                return;
+                Entry.Join => "Type or paste the room code or address of your friend",
+                Entry.Name => "What your friends will see",
+                _ => "Address of a TeamBonk server, for room codes over the internet",
+            });
+            Text(entryLabel, entryText + (Time.unscaledTime % 1f < 0.5f ? "_" : " "));
+            Text(entryStatus, notice);
+            MenuKit.SetLabel(confirmButton, entry == Entry.Join ? "Join" : "Save");
+
+            var controller = MyInputManager.IsUsingController();
+            foreach (var button in new[] { previousButton, addButton, nextButton, deleteButton })
+            {
+                Show(button, controller);
             }
 
-            SetButtonLabel(addLetterButton, $"Add {LetterAt(0)}");
-            SetButtonLabel(nextLetterButton, $"Next: {LetterAt(1)}");
-            SetButtonLabel(previousLetterButton, $"Previous: {LetterAt(-1)}");
-            ShowOnly(addLetterButton, nextLetterButton, previousLetterButton, deleteLetterButton, confirmButton, pasteButton, cancelEntryButton);
+            // The letters take a row of their own above the other two.
+            entryWindow.sizeDelta = new Vector2(760f, controller ? 480f : 390f);
+            var y = controller ? -305f : -215f;
+            pasteButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(250f, y);
+            confirmButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(510f, y);
+
+            MenuKit.SetLabel(previousButton, $"< {LetterAt(-1)}");
+            MenuKit.SetLabel(addButton, $"Add {LetterAt(0)}");
+            MenuKit.SetLabel(nextButton, $"{LetterAt(1)} >");
         }
-
-        /// <summary>For players without a keyboard: pick one character at a time.</summary>
-        private const string Letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:-";
-
-        private int letter;
 
         private char LetterAt(int step) => Letters[(letter + step + Letters.Length) % Letters.Length];
 
@@ -647,7 +678,7 @@ namespace TeamBonk.Scripts.Modal
         {
             if ((Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) && Input.GetKeyDown(KeyCode.V))
             {
-                PasteEntry();
+                Paste();
                 return;
             }
 
@@ -671,18 +702,33 @@ namespace TeamBonk.Scripts.Modal
             }
 
             RefreshEntry();
+
+            // W, A, S and D also move the selection; keep Enter on JOIN.
+            ButtonManager.ForceHoverButton(confirmButton);
         }
 
-        private void PasteEntry()
+        private void Paste()
         {
-            var text = ReadClipboard()?.Trim() ?? "";
-            if (text.Length == 0)
+            string text = null;
+            try
             {
-                SetStatusText("The clipboard is empty");
-                return;
+                text = GUIUtility.systemCopyBuffer;
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning($"[lobby] Could not read the clipboard: {ex.GetType().Name}: {ex.Message}");
             }
 
-            entryText = text.Length > MaxEntryLength ? text[..MaxEntryLength] : text;
+            text = text?.Trim() ?? "";
+            if (text.Length == 0)
+            {
+                Notice("The clipboard is empty");
+            }
+            else
+            {
+                entryText = text.Length > MaxEntryLength ? text[..MaxEntryLength] : text;
+            }
+
             RefreshEntry();
         }
 
@@ -692,13 +738,19 @@ namespace TeamBonk.Scripts.Modal
             switch (entry)
             {
                 case Entry.Join:
+                    if (text.Length == 0)
+                    {
+                        Notice("Enter a room code or an address first");
+                        return;
+                    }
+
                     view = View.Home;
-                    sessionService.Join(text);
+                    session.Join(text);
                     Refresh();
                     return;
 
                 case Entry.Name:
-                    ModConfig.PlayerName.Value = Common.Net.SessionTransport.CleanName(text);
+                    ModConfig.PlayerName.Value = SessionTransport.CleanName(text);
                     break;
 
                 case Entry.Server when text.Length == 0:
@@ -706,9 +758,9 @@ namespace TeamBonk.Scripts.Modal
                     break;
 
                 case Entry.Server:
-                    if (!Common.Net.SessionTransport.TryParseAddress(text, out var host, out var port, Common.Net.RelayServer.DefaultPort))
+                    if (!SessionTransport.TryParseAddress(text, out var host, out var port, RelayServer.DefaultPort))
                     {
-                        SetStatusText("That is not an address. Example: play.example.org:27100");
+                        Notice("That is not an address. Example: play.example.org:27100");
                         return;
                     }
 
@@ -721,197 +773,13 @@ namespace TeamBonk.Scripts.Modal
             SetView(View.Home);
         }
 
-        private static string ServerSetting() =>
-            ModConfig.ServerAddress.Value.Length == 0 ? "" : $"{ModConfig.ServerAddress.Value}:{ModConfig.ServerPort.Value}";
+        // ---------------------------------------------------------------- views
 
-        private void JoinLan(int slot)
-        {
-            if (slot < lanGames.Count)
-            {
-                sessionService.Join($"{lanGames[slot].Address}:{lanGames[slot].Port}");
-                Refresh();
-            }
-        }
-
-        /// <summary>Moved, not re-aligned: that needs <c>TextAnchor</c> from an unreferenced Unity module.</summary>
-        private void SetOptionsColumnLayout(bool options)
-        {
-            if (columnInOptionsLayout == options || buttonContainer == null || memberListRoot == null)
-            {
-                return;
-            }
-
-            // Marked first so a failure below does not repeat on every refresh.
-            columnInOptionsLayout = options;
-            try
-            {
-                ApplyOptionsColumnLayout(options);
-            }
-            catch (Exception ex)
-            {
-                Plugin.Log.LogWarning($"[lobby] Could not move the options button column: {ex.Message}");
-            }
-        }
-
-        private void ApplyOptionsColumnLayout(bool options)
-        {
-            // The rule would cut through the moved column. Optional in the prefab.
-            buttonContainer.parent?.Find("FooterRule")?.gameObject.SetActive(!options);
-
-
-            // GetComponent, not a cast: see WarnIfButtonColumnOverflows.
-            var column = buttonContainer.GetComponent<RectTransform>();
-            var members = memberListRoot.GetComponent<RectTransform>();
-            if (column == null || members == null)
-            {
-                return;
-            }
-
-            if (!columnLayoutSaved)
-            {
-                columnOffsetMin = column.offsetMin;
-                columnOffsetMax = column.offsetMax;
-                columnLayoutSaved = true;
-            }
-
-            if (options)
-            {
-                // Sibling-local space. Not GetWorldCorners: MissingMethodException at runtime.
-                var memberTop = members.localPosition.y + members.rect.yMax;
-                var columnTop = column.localPosition.y + column.rect.yMax;
-
-                // Only the top moves, so the column grows: 8 buttons need 486 units of the prefab's 430.
-                var shift = new Vector2(0f, Mathf.Max(0f, memberTop - columnTop));
-                column.offsetMin = columnOffsetMin;
-                column.offsetMax = columnOffsetMax + shift;
-            }
-            else
-            {
-                column.offsetMin = columnOffsetMin;
-                column.offsetMax = columnOffsetMax;
-            }
-        }
-
-        /// <summary>Re-arms the column measurement: the two views hold different buttons.</summary>
-        private void SetShowingOptions(bool show)
-        {
-            showingOptions = show;
-            Refresh();
-        }
-
-#if DEBUG
-        /// <summary>Test only (TestShowLobbyOptions): the auto-host's way into and out of the options view.</summary>
-        internal void TestSetShowingOptions(bool show) => SetShowingOptions(show);
-#endif
-
-        /// <summary>Saved on every press, or quitting before a run would revert it.</summary>
-        private CustomButton CreateToggle(string name, BepInEx.Configuration.ConfigEntry<bool> setting) =>
-            CreateButton(name, "", () =>
-            {
-                setting.Value = !setting.Value;
-                ModConfig.Save();
-                Refresh();
-            });
-
-        /// <summary>Nothing clips a layout group, so overflow otherwise only shows in screenshots.</summary>
-        private void WarnIfButtonColumnOverflows()
-        {
-            if (warnedAboutButtonOverflow || buttonContainer == null)
-            {
-                return;
-            }
-
-            // IL2CPP: GetComponent, not `as RectTransform`; `as` on the Transform wrapper always returns null.
-            var container = buttonContainer.GetComponent<RectTransform>();
-            var layout = buttonContainer.GetComponent<VerticalLayoutGroup>();
-            if (container == null || layout == null)
-            {
-                Plugin.Log.LogWarning(
-                    "[lobby] Cannot measure the button column: "
-                    + $"RectTransform {(container == null ? "missing" : "found")}, "
-                    + $"VerticalLayoutGroup {(layout == null ? "missing" : "found")}.");
-                return;
-            }
-
-            var needed = 0f;
-            var visible = 0;
-            for (var i = 0; i < buttonContainer.childCount; i++)
-            {
-                var child = buttonContainer.GetChild(i);
-                if (!child.gameObject.activeSelf)
-                {
-                    continue;
-                }
-
-                // GetComponent again: `is RectTransform` has the same wrapper defect.
-                var childRect = child.GetComponent<RectTransform>();
-                if (childRect == null)
-                {
-                    continue;
-                }
-
-                needed += childRect.rect.height;
-                visible++;
-            }
-
-            if (visible == 0)
-            {
-                Plugin.Log.LogWarning("[lobby] Cannot measure the button column: no visible buttons found.");
-                return;
-            }
-
-            needed += layout.spacing * (visible - 1) + layout.padding.top + layout.padding.bottom;
-
-            warnedAboutButtonOverflow = true;
-
-            if (needed <= container.rect.height)
-            {
-                // Logged when it fits too, so resizing the prefab is arithmetic, not guessing.
-                Plugin.Log.LogInfo(
-                    $"[lobby] Button column: {visible} buttons need {needed:F0} of the "
-                    + $"{container.rect.height:F0} units reserved "
-                    + $"({container.rect.height - needed:F0} spare).");
-                return;
-            }
-
-            Plugin.Log.LogWarning(
-                $"[lobby] The button column needs {needed:F0} units for {visible} buttons but the "
-                + $"prefab reserves {container.rect.height:F0}. The last one is drawing past the "
-                + "bottom of the card. Raise ButtonColumnHeight in unity-ui's ScaffoldLobbyPanel "
-                + "and rebuild the bundle.");
-        }
-
-        /// <summary>Clones the prefab's MemberRow; the layout group positions it.</summary>
-        private GameObject CreateMemberRow(LobbyMemberView member)
-        {
-            var row = Instantiate(memberRowTemplate, memberListRoot, false);
-            row.name = $"Member_{member.ConnectionId}";
-            row.SetActive(true);
-
-            // Text, not glyphs: the game font has no crown character.
-            var role = member.IsHost ? " (host)" : "";
-            var you = member.IsLocal ? " (you)" : "";
-
-            // The prefab's avatar slot has nothing to show without Steam.
-            row.transform.Find("Avatar")?.gameObject.SetActive(false);
-
-            var nameLabel = row.transform.Find("Name")?.GetComponent<TextMeshProUGUI>();
-            if (nameLabel != null)
-            {
-                nameLabel.text = $"{member.Name}{role}{you}";
-                nameLabel.color = member.IsLocal ? new Color(1f, 0.95f, 0.6f) : Color.white;
-            }
-
-            var readyLabel = row.transform.Find("Ready")?.GetComponent<TextMeshProUGUI>();
-            if (readyLabel != null)
-            {
-                var suspended = transport.Session.IsSuspended(member.ConnectionId);
-                readyLabel.text = suspended ? "RECONNECTING" : member.IsReady ? "READY" : "";
-                readyLabel.color = suspended ? new Color(1f, 0.75f, 0.35f) : new Color(0.55f, 0.95f, 0.55f);
-            }
-
-            return row;
-        }
+        private View CurrentView() =>
+            session.IsBusy ? View.Working
+            : lobby.IsInLobby ? showingOptions && lobby.IsLocalPlayerHost ? View.Options : View.Lobby
+            : view == View.Entry ? View.Entry
+            : View.Home;
 
         public void Update()
         {
@@ -920,140 +788,211 @@ namespace TeamBonk.Scripts.Modal
                 return;
             }
 
+            if (returning)
+            {
+                ComeBack();
+                return;
+            }
+
+            if (away == Away.Preparing)
+            {
+                // One frame, so that the character screen has really been open.
+                if (++preparedFrames == 2)
+                {
+                    mainMenu.GoToMenu();
+                }
+
+                return;
+            }
+
+            if (away != Away.No)
+            {
+                // The host left, or the connection is gone: come back and say why.
+                if (!lobby.IsInLobby && !session.IsBusy)
+                {
+                    mainMenu.GoToMenu();
+                }
+
+                return;
+            }
+
             if (view == View.Entry)
             {
                 ReadTyping();
             }
 
-            if (statusClearAt > 0f && Time.unscaledTime >= statusClearAt)
+            if (Input.GetKeyDown(KeyCode.Escape) || (MyInputManager.IsUsingController() && MyInputManager.GetButtonDown(MyInputManager.UICancel)))
             {
-                statusClearAt = 0f;
-                SetStatusText("");
-            }
-
-            refreshAccumulator += Time.unscaledDeltaTime;
-            if (refreshAccumulator < RefreshIntervalSeconds)
-            {
-                return;
-            }
-            refreshAccumulator = 0f;
-
-            Refresh();
-        }
-
-        private void ShowSessionStatus()
-        {
-            var message = sessionService?.StatusMessage ?? "";
-            if (message == shownSessionMessage)
-            {
+                GoBack();
                 return;
             }
 
-            shownSessionMessage = message;
-
-            if (!string.IsNullOrEmpty(message))
+            if (notice.Length > 0 && Time.unscaledTime >= noticeUntil)
             {
-                SetStatusText(message);
+                notice = "";
+            }
+
+            if (Time.unscaledTime >= nextRefresh)
+            {
+                Refresh();
             }
         }
 
-        private void SetStatusText(string text)
+        private void GoBack()
         {
-            if (statusTextField == null)
+            switch (view)
+            {
+                case View.Home: Leave(); break;
+                case View.Entry: SetView(View.Home); break;
+                case View.Options: SetOptions(false); break;
+                case View.Working: session.Cancel(); break;
+                case View.Lobby: LeaveLobby(); break;
+            }
+        }
+
+        private void Refresh()
+        {
+            if (root == null || away != Away.No)
             {
                 return;
             }
 
-            statusTextField.text = text;
-            statusClearAt = string.IsNullOrEmpty(text) ? 0f : Time.unscaledTime + StatusHoldSeconds;
-        }
+            nextRefresh = Time.unscaledTime + RefreshIntervalSeconds;
 
-        private void OnCopyInviteClicked()
-        {
-            try
+            var inLobby = lobby.IsInLobby;
+            if (inLobby && !wasInLobby)
             {
-                GUIUtility.systemCopyBuffer = lobbyViewService.Invite;
-                SetStatusText("Invite copied. Send it to your friends.");
+                showingOptions = false;
+                if (prepared)
+                {
+                    synchronization.OnSelectedCharacter();
+                }
             }
-            catch (Exception ex)
-            {
-                // Another process can hold the clipboard.
-                Plugin.Log.LogWarning($"[lobby] Could not copy the invite: {ex.GetType().Name}: {ex.Message}");
-                SetStatusText("Could not access the clipboard");
-            }
-        }
 
-        private static string ReadClipboard()
-        {
-            try
-            {
-                return GUIUtility.systemCopyBuffer;
-            }
-            catch (Exception ex)
-            {
-                Plugin.Log.LogWarning($"[lobby] Could not read the clipboard: {ex.GetType().Name}: {ex.Message}");
-                return null;
-            }
-        }
+            wasInLobby = inLobby;
 
-#if DEBUG
-        /// <summary>Test harness only: checks the lobby code survives a clipboard round trip.</summary>
-        internal void TestClipboardRoundTrip()
-        {
-            var before = GUIUtility.systemCopyBuffer;
-            OnCopyInviteClicked();
-            var read = GUIUtility.systemCopyBuffer;
-            var code = lobbyViewService?.Invite;
-            GUIUtility.systemCopyBuffer = before ?? string.Empty;
-
-            if (!string.IsNullOrEmpty(code) && read == code)
+            var next = CurrentView();
+            if (next != view)
             {
-                Plugin.Log.LogInfo($"[clipboard] round trip ok: copied and read back the lobby code {code}.");
+                SetView(next);
             }
             else
             {
-                Plugin.Log.LogWarning($"[clipboard] round trip FAILED: lobby code '{code}', clipboard read back '{read}'.");
+                RefreshView();
+            }
+
+            // The main menu behind us takes the selection a moment after it has opened.
+            var selected = ButtonManager.selectedButton2;
+            if (selected == null || !selected.transform.IsChildOf(root.transform))
+            {
+                Focus();
             }
         }
-#endif
+
+        private void SetView(View next)
+        {
+            view = next;
+            foreach (var (kind, screen) in screens)
+            {
+                Active(screen, kind == view);
+            }
+
+            RefreshView();
+            Focus();
+        }
+
+        /// <summary>Keyboard and controller need a selected button on every screen.</summary>
+        private void Focus()
+        {
+            var focus = view switch
+            {
+                View.Home => hostButton,
+                View.Entry => MyInputManager.IsUsingController() ? addButton : confirmButton,
+                View.Lobby => characterButton,
+                View.Options => toggles[0].Button,
+                _ => buttons.FirstOrDefault(b => b.gameObject.activeInHierarchy),
+            };
+            if (focus != null)
+            {
+                ButtonManager.ForceHoverButton(focus);
+            }
+        }
+
+        private void RefreshView()
+        {
+            switch (view)
+            {
+                case View.Home: RefreshHome(); break;
+                case View.Entry: RefreshEntry(); break;
+                case View.Lobby: RefreshLobby(); break;
+                case View.Options: RefreshOptions(); break;
+                case View.Working: Text(workingLabel, session.StatusMessage); break;
+            }
+
+            // The window keeps a list, in which hidden buttons would stay selectable.
+            window?.FindAllButtonsInWindow();
+        }
+
+        [HideFromIl2Cpp]
+        private Transform Screen(View kind)
+        {
+            var screen = MenuKit.Group(root.transform, kind.ToString());
+            screens[kind] = screen;
+            return screen.transform;
+        }
+
+        [HideFromIl2Cpp]
+        private CustomButton Add(CustomButton button)
+        {
+            buttons.Add(button);
+            return button;
+        }
+
+        private void Notice(string text)
+        {
+            notice = text ?? "";
+            noticeUntil = Time.unscaledTime + StatusHoldSeconds;
+        }
+
+        private static void Text(TextMeshProUGUI label, string text)
+        {
+            if (label.text != text)
+            {
+                label.text = text;
+            }
+        }
+
+        private static void Active(GameObject target, bool active)
+        {
+            if (target.activeSelf != active)
+            {
+                target.SetActive(active);
+            }
+        }
+
+        private static void Show(CustomButton button, bool visible) => Active(button.gameObject, visible);
+
+        private static void Enable(CustomButton button, bool enabled)
+        {
+            var state = enabled ? MyButton.EButtonState.Active : MyButton.EButtonState.Inactive;
+            if (button.state != state)
+            {
+                button.SetInteractable(enabled);
+            }
+        }
+
+        // ---------------------------------------------------------------- closing
 
         private void Leave()
         {
-            sessionService.Cancel();
+            session.Cancel();
             Close();
-        }
-
-        private void OnReadyClicked()
-        {
-            lobbyViewService?.ToggleLocalReady();
-
-            Refresh();
-        }
-
-        private void OnStartClicked()
-        {
-            // Host-gated inside the service too.
-            lobbyViewService?.RequestStart();
-        }
-
-        /// <summary>Lobby ended: local Start or the host's advance, one path for both.</summary>
-        private void OnLobbyStartRequested()
-        {
-            var advance = OnContinueRequested;
-            Close();
-            advance?.Invoke();
         }
 
         private void Close()
         {
-            var closed = OnClosed;
-
-            // Cleared first: a callback that reopens the panel must not re-enter this one.
-            OnClosed = null;
-
             DestroyUi();
             Destroy(gameObject);
-            closed?.Invoke();
         }
 
         public void OnDestroy()
@@ -1064,166 +1003,39 @@ namespace TeamBonk.Scripts.Modal
                 Current = null;
             }
 
-            // Here too, for teardown by scene change.
-            RestoreMainMenuChrome();
-
-            // Otherwise a second lobby would advance twice.
-            EventManager.UnsubscribeLobbyStartRequestedEvents(OnLobbyStartRequested);
-
-            memberRows.Clear();
-
             DestroyUi();
         }
 
         /// <summary>Window.OnDisable then returns focus and cursor to the game.</summary>
         private void DestroyUi()
         {
-            if (canvasObject != null)
+            if (root == null)
             {
-                Destroy(canvasObject);
+                return;
             }
 
-            canvasObject = null;
+            Destroy(root);
             root = null;
+
+            if (hiddenMenuGroups.Count > 0 && mainMenu != null)
+            {
+                ShowMainMenu();
+                mainMenu.menuCamera.GoToMain();
+            }
         }
 
-        #region Button helpers
+#if DEBUG
+        internal void TestLeave() => GoBack();
 
-        /// <summary>No position or size: the layout group owns both.</summary>
-        private CustomButton CreateButton(string name, string label, Action onClick)
+        /// <summary>Test harness only: checks the invite survives a clipboard round trip.</summary>
+        internal void TestClipboardRoundTrip()
         {
-            if (mainMenu == null || mainMenu.btnPlay == null)
-            {
-                Plugin.Log.LogWarning($"[lobby] MainMenu.btnPlay unavailable; '{label}' not created.");
-                return null;
-            }
-
-            var buttonObj = Instantiate(mainMenu.btnPlay.gameObject);
-            buttonObj.name = name;
-            buttonObj.transform.SetParent(buttonContainer, false);
-
-            var unityButton = buttonObj.GetComponentInChildren<UnityEngine.UI.Button>();
-            if (unityButton != null)
-            {
-                StripPlayButtonHandlers(unityButton);
-            }
-
-            // The localiser would overwrite our label text.
-            var localize = buttonObj.GetComponentInChildren<LocalizeStringEvent>();
-            if (localize != null)
-            {
-                Destroy(localize);
-            }
-
-            var button = ReplaceWithCustomButton(buttonObj);
-            if (button == null)
-            {
-                Plugin.Log.LogWarning($"[lobby] Cloned button '{label}' had no MyButtonNormal to replace.");
-                return null;
-            }
-
-            button.SetOnClickAction(() =>
-            {
-                PlaySelectSfx();
-                onClick();
-            });
-            SetButtonLabel(button, label);
-            buttons.Add(button);
-            return button;
+            var before = GUIUtility.systemCopyBuffer;
+            CopyInvite();
+            var read = GUIUtility.systemCopyBuffer;
+            GUIUtility.systemCopyBuffer = before ?? string.Empty;
+            Plugin.Log.LogInfo($"[clipboard] round trip {(read == lobby.Invite ? "ok" : "FAILED")}: '{read}'.");
         }
-
-        /// <summary><c>RemoveAllListeners</c> misses persistent listeners, and PLAY's starts the game.</summary>
-        private static void StripPlayButtonHandlers(UnityEngine.UI.Button button)
-        {
-            button.onClick.RemoveAllListeners();
-
-            for (var i = button.onClick.GetPersistentEventCount() - 1; i >= 0; i--)
-            {
-                button.onClick.SetPersistentListenerState(i, UnityEngine.Events.UnityEventCallState.Off);
-            }
-        }
-
-        /// <summary>Swaps in <c>CustomButton</c>: a managed <c>UnityAction</c> listener has no IL2CPP bridge.</summary>
-        private static CustomButton ReplaceWithCustomButton(GameObject buttonObj)
-        {
-            var style = ButtonStyle.CaptureAndRemove(buttonObj);
-            if (!style.Captured)
-            {
-                return null;
-            }
-
-            var button = buttonObj.AddComponent<CustomButton>();
-            style.ApplyTo(button);
-
-            return button;
-        }
-
-        private static void SetButtonLabel(MyButtonNormal button, string label)
-        {
-            if (button == null)
-            {
-                return;
-            }
-
-            var wrapper = button.gameObject.GetComponent<ButtonTextWrapper>();
-            if (wrapper != null && wrapper.t_text != null && wrapper.t_text.text != label)
-            {
-                wrapper.t_text.text = label;
-                ResizeButtonToLabel(wrapper, label);
-            }
-        }
-
-        /// <summary>Decompiled: <c>ButtonTextWrapper.Refresh</c> sizes from the label's sizeDelta, which TMP never widens.</summary>
-        private static void ResizeButtonToLabel(ButtonTextWrapper wrapper, string label)
-        {
-            var textRect = wrapper.t_text.rectTransform;
-            if (textRect == null)
-            {
-                return;
-            }
-
-            // Before measuring: GetPreferredValues uses the current font size.
-            wrapper.t_text.fontSize = ButtonLabelFontSize;
-            wrapper.paddingY = ButtonLabelPaddingY;
-
-            var preferred = wrapper.t_text.GetPreferredValues(label);
-            if (preferred.x > 0f)
-            {
-                textRect.sizeDelta = new Vector2(preferred.x, ButtonLabelHeight);
-            }
-
-            wrapper.t_text.ForceMeshUpdate(false, false);
-            LayoutRebuilder.ForceRebuildLayoutImmediate(textRect);
-            wrapper.Refresh();
-        }
-
-        private static void SetButtonInteractable(MyButtonNormal button, bool interactable)
-        {
-            if (button == null)
-            {
-                return;
-            }
-
-            button.SetInteractable(interactable);
-        }
-
-        private static void SetButtonVisible(MyButtonNormal button, bool visible)
-        {
-            if (button != null && button.gameObject.activeSelf != visible)
-            {
-                button.gameObject.SetActive(visible);
-            }
-        }
-
-        private static void PlaySelectSfx()
-        {
-            var audio = AudioManager.Instance;
-            if (audio != null && audio.uiSelect != null && audio.uiSelect.sounds.Count > 0)
-            {
-                audio.PlaySfx(audio.uiSelect.sounds[0]);
-            }
-        }
-
-        #endregion
+#endif
     }
 }

@@ -13,6 +13,7 @@ namespace TeamBonk.Patches
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
         // Must be INetTransport: the inactive transport answers "all ready" from an empty peer set.
         private static readonly INetTransport udpClientService = Plugin.Services.GetService<INetTransport>();
+        private static readonly ILobbyViewService lobbyViewService = Plugin.Services.GetService<ILobbyViewService>();
         private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
 
         [HarmonyPrefix]
@@ -37,16 +38,11 @@ namespace TeamBonk.Patches
                 return true;
             }
 
-            Plugin.Instance.IS_HOST_READY = true;
-
-            if (!udpClientService.AreAllPeersReady())
+            // The confirm button is off by then too; this is for a player who takes READY back in the same moment.
+            if (!lobbyViewService.TryLockForRun())
             {
-                Plugin.Instance.ShowModal("Waiting for all players to be ready...");
                 return false;
             }
-
-            Plugin.Instance.IS_HOST_READY = false;
-            Plugin.Instance.HideModal();
 
             return true;
         }

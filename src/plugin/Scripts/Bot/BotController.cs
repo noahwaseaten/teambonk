@@ -463,9 +463,15 @@ namespace TeamBonk.Scripts.Bot
         /// <summary>Test only (OB-67): the Shady Guy can be across the map, past the detour time limit.</summary>
         private void TeleportToShadyGuy(MyPlayer me, BaseInteractable detour)
         {
-            if (!ModConfig.TestSeekShadyGuy.Value || detour.GetComponentInChildren<InteractableShadyGuy>() == null)
+            if (!ModConfig.TestSeekEverything.Value
+                && (!ModConfig.TestSeekShadyGuy.Value || detour.GetComponentInChildren<InteractableShadyGuy>() == null))
             {
                 return;
+            }
+
+            if (ModConfig.TestSeekEverything.Value && me.inventory.goldInt < 1000)
+            {
+                me.inventory.ChangeGold(1000);
             }
 
             var spot = GroundUnder(detour.transform.position + new Vector3(2f, 0f, 0f), detour.transform.position, 3f);
@@ -478,7 +484,7 @@ namespace TeamBonk.Scripts.Bot
             }
 
             Teleports++;
-            Plugin.Log.LogInfo("[bot] teleported to the Shady Guy (TestSeekShadyGuy).");
+            Plugin.Log.LogInfo($"[bot] teleported to {detour.name}.");
         }
 
         /// <summary>Detours are optional; a throw disables them for the session rather than stopping movement.</summary>
@@ -492,6 +498,11 @@ namespace TeamBonk.Scripts.Bot
 
             try
             {
+                if (ModConfig.TestSeekEverything.Value)
+                {
+                    return BotTargets.FindUntried(spawnedObjectManagerService);
+                }
+
                 if (ModConfig.TestSeekShadyGuy.Value)
                 {
                     var shadyGuy = BotTargets.FindShadyGuy(spawnedObjectManagerService);
@@ -821,19 +832,20 @@ namespace TeamBonk.Scripts.Bot
                 return;
             }
 
-            // The ready button lives on the lobby panel; on a path without one there is nothing to press.
-            // Needs the local player: pressing earlier only logs "Cannot toggle readiness".
-            if (Modal.LobbyPanel.Current != null
-                && playerManagerService.GetLocalPlayer() != null
-                && !lobbyViewService.IsLocalPlayerReady)
+            var lobby = Modal.LobbyPanel.Current;
+            if (lobby != null && !lobby.IsAway && lobbyViewService.IsInLobby && playerManagerService.GetLocalPlayer() != null)
             {
-                lobbyViewService.ToggleLocalReady();
-                Plugin.Log.LogInfo("[bot] ready.");
-                if (IsAutoHost)
+                if (!characterChosen)
                 {
-                    Modal.LobbyPanel.Current.TestClipboardRoundTrip();
+                    lobby.ChooseCharacter();
                 }
-                nextLobbyActionTime = Time.unscaledTime + 2f; // let the toggle round-trip before re-reading it
+                else if (!IsAutoHost && !lobbyViewService.IsLocalPlayerReady)
+                {
+                    lobbyViewService.ToggleLocalReady();
+                    Plugin.Log.LogInfo("[bot] ready.");
+                    nextLobbyActionTime = Time.unscaledTime + 2f; // let the toggle round-trip before re-reading it
+                }
+
                 return;
             }
 

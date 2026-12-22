@@ -113,11 +113,12 @@ namespace TeamBonk.Scripts.Bot
             {
                 wroteInvite = true;
                 Helpers.BotRoomCodeFile.Write(lobbyViewService.Invite);
+                Modal.LobbyPanel.Current.TestClipboardRoundTrip();
             }
 
             if (Modal.LobbyPanel.Current != null
-                && lobbyViewService.IsLocalPlayerReady
-                && lobbyViewService.AreAllMembersReady
+                && !Modal.LobbyPanel.Current.IsAway
+                && lobbyViewService.AreGuestsReady
                 && playerManagerService.GetAllPlayers().Count() >= ModConfig.AutoHostPlayers.Value)
             {
                 if (TickShowLobbyOptions(now))
@@ -128,8 +129,8 @@ namespace TeamBonk.Scripts.Bot
                 if (now >= nextStartRequestTime)
                 {
                     nextStartRequestTime = now + 3f;
-                    Plugin.Log.LogInfo("[bot] everyone is ready; starting.");
-                    lobbyViewService.RequestStart();
+                    Plugin.Log.LogInfo("[bot] everyone is ready; choosing the map.");
+                    Modal.LobbyPanel.Current.ChooseMap();
                 }
 
                 return true;
@@ -223,7 +224,7 @@ namespace TeamBonk.Scripts.Bot
             if (lobbyOptionsShownAt < 0f)
             {
                 lobbyOptionsShownAt = now;
-                panel.TestSetShowingOptions(true);
+                panel.SetOptions(true);
                 Plugin.Log.LogInfo($"[bot] showing the lobby options for {SHOW_LOBBY_OPTIONS_SECONDS:F0} s.");
                 return true;
             }
@@ -233,7 +234,7 @@ namespace TeamBonk.Scripts.Bot
                 return true;
             }
 
-            panel.TestSetShowingOptions(false);
+            panel.SetOptions(false);
             lobbyOptionsShown = true;
             Plugin.Log.LogInfo("[bot] closed the lobby options.");
             return false;
@@ -253,6 +254,11 @@ namespace TeamBonk.Scripts.Bot
 
             var stageMinutes = ModConfig.AutoHostStageMinutes.Value;
             if (stageMinutes > 0f && Time.time - stageStartTime >= stageMinutes * 60f && TickLeaveStage(me))
+            {
+                return;
+            }
+
+            if (TryStartRevive())
             {
                 return;
             }
