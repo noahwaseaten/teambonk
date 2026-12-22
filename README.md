@@ -25,6 +25,8 @@ Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 3. Unpack `TeamBonk-1.0.0.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
 
 Everyone needs the same version of TeamBonk. Remove MegabonkTogether and OmniBonk first; they cannot run next to it.
+**MelonLoader** and BepInEx should not run in the same game folder either: if you have MelonLoader, rename its `version.dll`
+(next to `Megabonk.exe`) to `version.dll.off`. Renaming it back brings your MelonLoader mods back.
 
 **Uninstall:** delete `BepInEx\plugins\TeamBonk`, and `BepInEx\config\TeamBonk.cfg` if you do not want to keep your settings.
 
@@ -68,8 +70,8 @@ Leaderboard uploads are switched off during co-op.
 
 ## Known limits
 
-- Tested on Windows with two copies of the game on one PC. Not tested with more players, over the real internet, or on
-  Linux and Steam Deck.
+- Tested on Windows with three copies of the game on one PC. Not tested with four to six players, over the real internet,
+  with a real controller, or on Linux and Steam Deck.
 - Entering a room code needs a keyboard, or **Paste**.
 - Traffic is not encrypted, and the host is trusted: play with people you know.
 - A player cannot join a run that has already started, except to come back to their own place.
