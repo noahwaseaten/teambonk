@@ -16,7 +16,7 @@ public class MessageTests
     [Fact]
     public void Messages_that_name_a_player_are_stamped_by_the_host()
     {
-        string[] exempt = ["Introduced", "LobbyRoster", "PlayerDisconnected", "PlayerRespawned", "PlayersStateUpdate", "SpawnedReviver",
+        string[] exempt = ["LobbyRoster", "PlayerDisconnected", "PlayerLinkChanged", "PlayerRespawned", "PlayersStateUpdate", "SpawnedReviver",
             "LightningStrike", "EnemyDied", "EnemyDamaged"];
 
         var unstamped = Messages
