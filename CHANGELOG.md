@@ -1,15 +1,15 @@
 # Changelog
 
-## 1.14.1
+## 1.14.2
 
 It compiles, but has not been played yet. Everyone needs it: it does not connect to older versions.
-1.14.0 was replaced by this before anyone played it.
+1.14.0 and 1.14.1 were replaced by this; in 1.14.1 the later big bosses had so much health that they could heal faster than a team hits.
 
 - **Endless goes through whole maps.** It used to jump between single stages of all three maps, so a third stage could be followed by a first
   one. Now a run plays its map in the game's own order up to its big boss, then the next map: forest, desert, graveyard, and around again.
 - **Every stage of Endless is harder than the one before.** The game starts every map with weak enemies again. The first map is as the game
-  has it; from the second on every stage starts out as tough as a third one, and each adds 40% health and 10% damage (it was 50% and 25%
-  per big boss).
+  has it; from the second on every stage starts out about as tough as a third one and rises by about 10% health and 6% damage a stage. Big
+  bosses are a little tougher than they were.
 - **One stage number.** Every stage says which one it is, which part of the map, what to do, and when the big boss comes; so does the pause
   menu. The game's title card shows the same number instead of the tier. The votes at the portals ask for the next stage; they spoke of
   "the final boss" and "the last portal".
@@ -19,8 +19,10 @@ It compiles, but has not been played yet. Everyone needs it: it does not connect
 - **More health per extra player:** ordinary enemies +50% (was +25%), bosses +75% (was +50%), in every mode.
 - **Pylons in the final fight charge twice as fast with two players in one**, like shrines, and the same lobby setting turns it off.
 - **The final fight explains itself:** the pylons heal the boss, and with every charged one it says how many are left.
-- **A teammate who is down is always on your screen.** Their name, percent and distance used to vanish when the grave was behind you; now
-  they stay at the edge with the side to turn to. Their portrait's frame pulses red.
+- **A new marker for a teammate who is down:** their face in a circle that fills as they come back, with percent, name and distance. It beats
+  red while nobody helps and turns green while somebody does. When the grave is out of view it waits at the edge of the screen with an
+  arrow; it used to vanish. Their portrait's frame on the left pulses red.
+- **Three last stands in a run at most** (10, 9 and 8 seconds; there were four), and the screen says which one it is.
 - **Whoever is down sees how far away the nearest teammate is.**
 - Names from the network cannot carry text formatting into the game's labels.
 - **Difficulty is one figure for the team.** Enemies' health, speed and numbers already followed the team's average; the damage they deal to

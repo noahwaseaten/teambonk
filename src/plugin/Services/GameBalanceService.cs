@@ -80,9 +80,9 @@ namespace TeamBonk.Services
         /// after three stages.</summary>
         public int EndlessStage => endlessRunService.Active ? endlessRunService.Transitions + 1 : 0;
 
-        private int GameStage => EndlessRooms.IsBoss(endlessRunService.CurrentRoom) ? 2 : EndlessRooms.Stage(endlessRunService.CurrentRoom);
+        private int GameStage => EndlessRooms.Stage(endlessRunService.CurrentRoom);
 
-        private float GetEndlessHealth(bool boss) => EndlessScaling.Health(EndlessStage, GameStage, boss);
+        private float GetEndlessHealth(bool boss) => EndlessScaling.Health(EndlessStage, GameStage, boss, EndlessRooms.IsBoss(endlessRunService.CurrentRoom));
 
         public float GetEnemyDamageMultiplier() => EndlessScaling.Damage(EndlessStage, GameStage);
 

@@ -15,5 +15,8 @@ namespace TeamBonk.Common.Messages
         public byte Souls { get; set; }
         /// <summary>Tenths of a second left to dig somebody out while everybody is down; otherwise 0.</summary>
         public byte LastStand { get; set; }
+
+        /// <summary>How many there have been in this run, with the one that is going on.</summary>
+        public byte LastStandNumber { get; set; }
     }
 }

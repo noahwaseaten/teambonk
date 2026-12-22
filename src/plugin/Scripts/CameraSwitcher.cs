@@ -174,7 +174,7 @@ namespace TeamBonk.Scripts
             var me = playerManager.GetLocalPlayer();
             var grave = me == null ? null : InteractableReviver.Of(me.ConnectionId);
             var how = grave == null ? "Your team can bring you back"
-                : InteractableReviver.LastStandLeft > 0f ? "Everybody is down! Tap JUMP: one of you has to get out"
+                : InteractableReviver.LastStandLeft > 0f ? $"Everybody is down! Tap JUMP: one of you has to get out\n{InteractableReviver.LastStandCount}"
                 : grave.Helpers > 0 ? "A teammate is pulling you out!"
                 : $"Tap JUMP to dig yourself out{NearestTeammate(grave.transform.position)}";
 

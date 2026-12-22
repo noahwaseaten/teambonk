@@ -53,12 +53,12 @@ public class ReviveChargeTests
     [Fact]
     public void A_last_stand_can_be_won_and_runs_out()
     {
-        for (var before = 0; before < 4; before++)
+        for (var before = 0; before < ReviveCharge.LastStands; before++)
         {
             Assert.True(SecondsToFill(0, digEvery: 0.2f, lastStand: true) < ReviveCharge.LastStandSeconds(before));
         }
 
-        Assert.Equal(0f, ReviveCharge.LastStandSeconds(4));
+        Assert.Equal(0f, ReviveCharge.LastStandSeconds(3));
         Assert.Equal(0f, ReviveCharge.LastStandSeconds(50));
     }
 

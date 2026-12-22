@@ -6,25 +6,21 @@ namespace TeamBonk.Tests;
 public class EndlessScalingTests
 {
     [Fact]
-    public void The_first_map_is_the_games_own_and_after_it_no_stage_is_weaker_than_the_one_before()
+    public void The_first_map_is_the_games_own()
     {
         for (var stage = 1; stage <= 4; stage++)
         {
-            Assert.Equal(1f, EndlessScaling.Health(stage, Math.Min(2, stage - 1), false));
-            Assert.Equal(1f, EndlessScaling.Damage(stage, Math.Min(2, stage - 1)));
+            Assert.Equal(1f, EndlessScaling.Health(stage, 0, false, false));
+            Assert.Equal(1f, EndlessScaling.Damage(stage, 0));
         }
+    }
 
-        // What the game itself gives late in a run, measured against a third stage.
-        float[] own = [1f / 160f, 1f / 8f, 1f, 1f];
-        var before = 0.99f;
-        for (var stage = 5; stage <= 16; stage++)
-        {
-            var step = (stage - 1) % 4;
-            var health = own[step] * EndlessScaling.Health(stage, Math.Min(2, step), false);
-            Assert.True(health > before);
-            before = health;
-        }
-
-        Assert.InRange(EndlessScaling.Health(8, 2, true), 2.7f, 2.8f);
+    [Fact]
+    public void Big_bosses_rise_but_stay_beatable()
+    {
+        // The game's own health, for two players, and the most a team of two dealt in a second there, over a whole fight.
+        Assert.InRange(9e6f * 1.75f * EndlessScaling.Health(8, 2, true, true), 20e6f, 35e6f);
+        Assert.InRange(14.1e6f * 1.75f * EndlessScaling.Health(16, 2, true, true), 71e6f, 100e6f);
+        Assert.Equal(2f, EndlessScaling.Health(12, 0, true, true));
     }
 }

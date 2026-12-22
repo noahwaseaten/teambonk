@@ -52,6 +52,7 @@ namespace TeamBonk.Scripts.NetPlayer
         private GameObject minimapIcon;
         private GameObject nameplate;
         private TextMeshProUGUI nameplateText;
+        private GraveMarker graveMarker;
         private bool isDead;
         private const float NAMEPLATE_MAX_DISTANCE = 100f;
         private const float NAMEPLATE_Y_OFFSET = 5.0f;
@@ -68,7 +69,6 @@ namespace TeamBonk.Scripts.NetPlayer
         {
             if (Model == null) return;
 
-            UpdateNameplateText();
             UpdateNameplateRotation();
 
             if (isDead)
@@ -293,6 +293,8 @@ namespace TeamBonk.Scripts.NetPlayer
             {
                 GameObject.Destroy(nameplateText);
             }
+
+            graveMarker?.Remove();
 
             if (interpolator != null)
             {
@@ -554,40 +556,6 @@ namespace TeamBonk.Scripts.NetPlayer
             }
         }
 
-        /// <summary>-1 or 1 while the grave is out of view on that side.</summary>
-        private int graveSide;
-
-        private void UpdateNameplateText()
-        {
-            if (nameplateText == null) return;
-            var player = playerManagerService.GetPlayer(connectionId);
-            if (player == null)
-            {
-                Plugin.Log.LogWarning($"Cannot update nameplate text: Player not found for connectionId {connectionId}");
-                return;
-            }
-
-            var text = player.Name;
-            if (isDead)
-            {
-                var metres = Vector3.Distance(GameManager.Instance.player.transform.position, NameplateAnchor());
-                var grave = Interactables.InteractableReviver.Of(connectionId);
-                text = $"{player.Name} is down\n<color=white>{(grave == null ? "" : $"{grave.Percent}%  ")}{metres:F0} m"
-                    + (grave == null || metres > 40f || Patches.PlayerHealthPatches.IsLocalPlayerDown ? ""
-                        : grave.IsInRing(GameManager.Instance.player.transform.position) ? "\nPulling them out!"
-                        : "\nStand in the ring to pull them out");
-
-                // At the edge of the screen it also says which way to turn.
-                text = graveSide < 0 ? $"<  {text}" : graveSide > 0 ? text.Insert(text.IndexOf('\n'), "  >") : text;
-            }
-
-            if (nameplateText.text != text)
-            {
-                nameplateText.text = text;
-                nameplateText.color = isDead ? new Color(1f, 0.35f, 0.3f) : PlayerColours.Of(connectionId);
-            }
-        }
-
         /// <summary>Down players are marked at their coffin.</summary>
         private Vector3 NameplateAnchor()
         {
@@ -604,6 +572,7 @@ namespace TeamBonk.Scripts.NetPlayer
             if (!synchronizationService.HasNetplaySessionStarted() || (isDead && Patches.PlayerHealthPatches.IsLocalPlayerDown) || UiManager.Instance.encounterWindows.encounterInProgress || UiManager.Instance.pause.IsPaused())
             {
                 nameplate.SetActive(false);
+                graveMarker?.Hide();
                 return;
             }
 
@@ -616,23 +585,30 @@ namespace TeamBonk.Scripts.NetPlayer
                 var netPlayerPos = NameplateAnchor();
                 var distance = Vector3.Distance(localPlayerPos, netPlayerPos);
 
-                // A coffin has to be found, so its tag shows from anywhere.
-                if (distance > NAMEPLATE_MAX_DISTANCE && !isDead)
+                // A coffin has to be found, so its marker shows from anywhere.
+                if (isDead)
+                {
+                    nameplate.SetActive(false);
+                    var player = playerManagerService.GetPlayer(connectionId);
+                    if (player != null)
+                    {
+                        graveMarker ??= new GraveMarker(nameplate.transform.parent, Skins.Icon((ECharacter)player.Character), player.Name, PlayerColours.Of(connectionId));
+                        graveMarker.Show(netPlayerPos + new Vector3(0, NAMEPLATE_Y_OFFSET_GRAVE, 0), localPlayerPos, Interactables.InteractableReviver.Of(connectionId));
+                    }
+
+                    return;
+                }
+
+                if (distance > NAMEPLATE_MAX_DISTANCE)
                 {
                     nameplate.SetActive(false);
                     return;
                 }
 
-                var worldPos = netPlayerPos + new Vector3(0, isDead ? NAMEPLATE_Y_OFFSET_GRAVE : NAMEPLATE_Y_OFFSET, 0);
+                var worldPos = netPlayerPos + new Vector3(0, NAMEPLATE_Y_OFFSET, 0);
                 var screenPos = camera.WorldToScreenPoint(worldPos);
 
-                graveSide = 0;
-                if (isDead)
-                {
-                    nameplateText.rectTransform.position = Helpers.Ping.OnScreen(worldPos, out _, out graveSide);
-                    nameplate.SetActive(true);
-                }
-                else if (screenPos.z > 0)
+                if (screenPos.z > 0)
                 {
                     nameplateText.rectTransform.position = screenPos;
                     nameplate.SetActive(true);
@@ -801,6 +777,8 @@ namespace TeamBonk.Scripts.NetPlayer
         {
             RespawnedAt = Time.unscaledTime;
             isDead = false;
+            graveMarker?.Remove();
+            graveMarker = null;
             Model.SetActive(true);
             Model.transform.position = position;
             ShowConstantAttacks(true);

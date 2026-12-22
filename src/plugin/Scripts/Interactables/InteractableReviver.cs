@@ -46,6 +46,8 @@ namespace TeamBonk.Scripts.Interactables
         /// <summary>Seconds left to dig somebody out while everybody is down; otherwise 0.</summary>
         internal static float LastStandLeft { get; private set; }
 
+        internal static string LastStandCount => lastStands >= ReviveCharge.LastStands ? "This is the last one of the run" : $"{lastStands} of {ReviveCharge.LastStands} in a run";
+
         private readonly ReviveCharge charge = new();
         private ISynchronizationService synchronizationService;
         private IPlayerManagerService playerManagerService;
@@ -102,6 +104,7 @@ namespace TeamBonk.Scripts.Interactables
             {
                 grave.Show(progress.Percent, progress.Helpers);
                 LastStandLeft = progress.LastStand / 10f;
+                lastStands = progress.LastStandNumber;
                 if (grave.digs != progress.Digs)
                 {
                     grave.digs = progress.Digs;
@@ -323,7 +326,7 @@ namespace TeamBonk.Scripts.Interactables
             else if (Time.time >= nextSendAt)
             {
                 nextSendAt = Time.time + SendSeconds;
-                transport.SendToAllClients(new ReviveProgress { OwnerId = ownerId, Percent = (byte)Percent, Helpers = (byte)Helpers, Digs = digs, Souls = souls, LastStand = (byte)(LastStandLeft * 10f) }, NetDelivery.Unreliable);
+                transport.SendToAllClients(new ReviveProgress { OwnerId = ownerId, Percent = (byte)Percent, Helpers = (byte)Helpers, Digs = digs, Souls = souls, LastStand = (byte)(LastStandLeft * 10f), LastStandNumber = (byte)Mathf.Min(lastStands, 255) }, NetDelivery.Unreliable);
             }
         }
 
