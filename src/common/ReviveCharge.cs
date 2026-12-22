@@ -11,7 +11,7 @@ namespace TeamBonk.Common
         /// <summary>Less than a hand needs, because two may arrive together.</summary>
         public const float DigSecondsLimit = 0.12f;
         /// <summary>In a run.</summary>
-        public const int LastStands = 3;
+        public const int LastStands = 2;
 
         /// <summary>When everybody is down every dig counts this much more.</summary>
         public const float LastStandPower = 2.5f;
@@ -72,7 +72,7 @@ namespace TeamBonk.Common
         /// <summary>It comes from other machines, too.</summary>
         public static float LimitSpeed(float speed) => float.IsFinite(speed) ? Math.Clamp(speed, 1f, MaxSpeed) : 1f;
 
-        /// <summary>The time a team has to dig somebody out once everybody is down: 10, 9 and 8 seconds in a run, then none. From
+        /// <summary>The time a team has to dig somebody out once everybody is down: 10 and 9 seconds in a run, then none. From
         /// nothing it takes about 7 of fast tapping, so every one of them can be won.</summary>
         public static float LastStandSeconds(int before) => before < LastStands ? 10f - before : 0f;
     }

@@ -7,6 +7,7 @@ It compiles, but has not been played yet. It connects to 1.14.2 and later.
 - **Final boss: a teammate's panel greys out the weapons taken from them.** It followed the weapons taken from you, so it showed the wrong ones or none.
 - **Pylons have circles in place of texts.** Each one still to be charged has a circle over it that fills, green while somebody charges it,
   with the distance; out of view it waits at the edge of the screen. "Pylon charged, 1 to go" is gone.
+- **Two last stands in a run,** of 10 and 9 seconds. It was three.
 - **Two players at a shrine, pylon or lamp:** its own circle turns green with "x2" in it. The text about it is gone.
 
 ## 1.15.0

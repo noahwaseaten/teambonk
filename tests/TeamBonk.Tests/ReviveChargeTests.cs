@@ -74,7 +74,7 @@ public class ReviveChargeTests
             Assert.True(SecondsToFill(0, digEvery: 0.2f, lastStand: true) < ReviveCharge.LastStandSeconds(before));
         }
 
-        Assert.Equal(0f, ReviveCharge.LastStandSeconds(3));
+        Assert.Equal(0f, ReviveCharge.LastStandSeconds(ReviveCharge.LastStands));
         Assert.Equal(0f, ReviveCharge.LastStandSeconds(50));
     }
 

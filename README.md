@@ -76,7 +76,7 @@ counts, jumping included.
 - When you return, it is with full health; enemies around you freeze for 3 seconds and nothing can hurt you for 5.
 
 **Last stand:** when everybody is down, the run is not over yet. You have 10 seconds in which digging is much faster; if one of you gets out,
-it goes on. The next last stand of the run is 1 second shorter, and after three there are none left.
+it goes on. The second one of the run is 1 second shorter, and after that there are none left.
 
 Rewards you missed are waiting for you.
 
