@@ -384,7 +384,9 @@ namespace TeamBonk.Services
         public void InitializeSwitcher(TargetSwitcher switcher, EEnemyFlag enemyFlag)
         {
             var isBoss = (enemyFlag & EEnemyFlag.AnyBoss) != 0;
-            switcher.UpdateSwitchIntervalRange(isBoss ? 8f : 3f, isBoss ? 14f : 6f);
+            switcher.IsBoss = isBoss;
+            switcher.CanFallOut = (enemyFlag & EEnemyFlag.SummonerMiniboss) != 0;
+            switcher.UpdateSwitchIntervalRange(isBoss ? 1f : 3f, isBoss ? 2f : 6f);
         }
 
         #region OB-11 — miniboss spawns are host-centred

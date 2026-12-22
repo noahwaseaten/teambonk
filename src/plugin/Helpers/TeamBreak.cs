@@ -27,6 +27,8 @@ namespace TeamBonk.Helpers
         /// <summary>The game stands still because of this, and not because of a reward.</summary>
         internal static bool IsOn { get; private set; }
 
+        internal static bool IsSomebodyChoosing => IsOn && reason > 0;
+
         internal static Busy Of(uint player) => busy.GetValueOrDefault(player);
 
         internal static void OnBusy(PlayerBusy message) => busy[message.OwnerId] = message.With;
@@ -93,6 +95,7 @@ namespace TeamBonk.Helpers
                 IsOn = false;
                 reason = -1;
                 Plugin.Log.LogInfo("[break] Over.");
+                Patches.PauseUiPatches.WaitingOver();
                 // A reward that everyone chooses ends its own pause; the fight goes on around a shop.
                 if (!inWindow || Plugin.Services.GetRequiredService<IEncounterService>().IsPersonal)
                 {
@@ -101,7 +104,7 @@ namespace TeamBonk.Helpers
             }
 
             var others = string.Join(", ", choosing.Where(id => id != me.ConnectionId).Select(id => players.GetPlayer(id)?.Name));
-            Say(others.Length > 0 && now != Busy.Choosing ? $"The game waits: {others} is choosing what they missed"
+            Say(others.Length > 0 && now != Busy.Choosing ? $"The game waits: {others} is choosing what they missed\n<size=60%>You can open the map"
                 : now != Busy.Menu || Plugin.Services.GetRequiredService<IEncounterService>().IsWaiting ? null
                 : IsOn ? "Team break: the game is paused"
                 : $"The game goes on! It pauses when everyone opens this menu ({inMenu}/{team.Count})"

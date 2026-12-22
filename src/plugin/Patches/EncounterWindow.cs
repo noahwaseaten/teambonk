@@ -138,7 +138,14 @@ namespace TeamBonk.Patches
         private static bool IsTeamBreathing() => Time.time < breatheUntil && !playerManagerService.IsAlone && synchronizationService.IsSharedExperienceEnabled();
 
         private static bool IsBreathing() => IsTeamBreathing() && roundStartedAt < 0f && owed == 0
-            && UiManager.Instance.encounterWindows.rewardQueue is { Count: > 0 } queue && queue.Peek() == EEncounter.Levelup;
+            && UiManager.Instance.encounterWindows.rewardQueue is { Count: > 0 } queue
+            && (queue.Peek() == EEncounter.Levelup || (hasJustArrived && queue.Peek() is not (EEncounter.ShadyGuy or EEncounter.Microwave)));
+
+        /// <summary>On a new stage everyone first sees where they are. Then all choose at once what they brought along.</summary>
+        private const float ArrivalSeconds = 4f;
+
+        private static bool isOnTheWay;
+        private static bool hasJustArrived;
 
         internal static void Reset()
         {
@@ -148,6 +155,7 @@ namespace TeamBonk.Patches
             owed = 0;
             IsCatchingUp = false;
             carried.Clear();
+            isOnTheWay = hasJustArrived = false;
             announcement = null;
         }
 
@@ -179,7 +187,9 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            if (windows.encounterInProgress && !isShop)
+            isOnTheWay = true;
+            ScreenTextHelper.Clear(); // "Waiting for ..."
+            if (windows.encounterInProgress && !isShop && !encounterService.IsWaiting) // else it is chosen already
             {
                 carried.Add(open);
             }
@@ -193,7 +203,24 @@ namespace TeamBonk.Patches
                 }
             }
 
-            LeavePersonalWindow();
+            try
+            {
+                PauseUiPatches.Leave();
+                if (windows.encounterInProgress)
+                {
+                    CloseWindow(windows);
+                }
+
+                if (MyTime.paused)
+                {
+                    MyTime.Unpause();
+                }
+            }
+            catch (System.Exception ex)
+            {
+                Plugin.Log.LogWarning($"[rewards] a window stayed open on the way out: {ex}"); // the team has to get to the next stage anyway
+            }
+
             roundStartedAt = -1f;
             owed = 0;
             IsCatchingUp = false;
@@ -213,6 +240,11 @@ namespace TeamBonk.Patches
                 return;
             }
 
+            CloseWindow(windows);
+        }
+
+        private static void CloseWindow(EncounterWindows windows)
+        {
             // With rewards waiting the game would open the next one, which the dead cannot; they get them once revived.
             var waiting = windows.rewardQueue;
             windows.rewardQueue = new Il2CppSystem.Collections.Generic.Queue<EEncounter>();
@@ -233,7 +265,7 @@ namespace TeamBonk.Patches
         {
             if (!synchronizationService.HasNetplaySessionStarted())
             {
-                return true;
+                return !synchronizationService.IsLoadingNextLevel();
             }
 
             var player = GameManager.Instance.player;
@@ -271,12 +303,23 @@ namespace TeamBonk.Patches
         [HarmonyPatch(nameof(EncounterWindows.AddEncounter))]
         public static bool AddEncounter_Prefix(EncounterWindows __instance, EEncounter rewardWindowType)
         {
+            var isForMe = rewardWindowType is EEncounter.ShadyGuy or EEncounter.Microwave;
+            if (synchronizationService.IsLoadingNextLevel())
+            {
+                // A last level-up on the way out. The game would open it in the middle of the journey.
+                if (!isForMe)
+                {
+                    carried.Add(rewardWindowType);
+                }
+
+                return false;
+            }
+
             if (!synchronizationService.HasNetplaySessionStarted())
             {
                 return true;
             }
 
-            var isForMe = rewardWindowType is EEncounter.ShadyGuy or EEncounter.Microwave;
             if (rewardWindowType != EEncounter.Levelup && !isForMe)
             {
                 breatheUntil = 0f; // it reaches everybody, so everybody stops now
@@ -419,16 +462,20 @@ namespace TeamBonk.Patches
                 ShowWaiting();
             }
 
-            if (carried.Count > 0 && __instance.rewardQueue.Count == 0 && !__instance.encounterInProgress && !synchronizationService.IsLoadingNextLevel()
-                && GameManager.Instance.player.playerInput.CanInput())
+            hasJustArrived &= Time.time < breatheUntil;
+            if (isOnTheWay && !__instance.encounterInProgress && !encounterService.IsWaiting && GameManager.Instance.player.playerInput.CanInput())
             {
-                // As personal ones: the others are not choosing now.
+                isOnTheWay = false;
+                hasJustArrived = true;
+                breatheUntil = Time.time + ArrivalSeconds;
+
+                // For the whole team at once: most of the time everybody brings the same level-up along, and one after the other the
+                // game stood still twice.
                 foreach (var reward in carried)
                 {
                     __instance.rewardQueue.Enqueue(reward);
                 }
 
-                owed = __instance.rewardQueue.Count;
                 carried.Clear();
             }
 
@@ -462,7 +509,7 @@ namespace TeamBonk.Patches
         private static void AnnounceLevelUp()
         {
             var text = IsBreathing() && !MyTime.paused && !GameManager.Instance.player.IsDead()
-                ? $"Level up! You choose in {Mathf.CeilToInt(breatheUntil - Time.time)}"
+                ? $"{(hasJustArrived ? "Rewards: you" : "Level up! You")} choose in {Mathf.CeilToInt(breatheUntil - Time.time)}"
                 : null;
             var shown = ScreenTextHelper.Shown;
             if (text != null && shown != text && (shown == null || shown == levelUpText))
@@ -513,7 +560,7 @@ namespace TeamBonk.Patches
                         LeaveForLater();
                     }
                 }
-                else if (encounterService.AwaitedSeconds > AnswerSeconds && !windows.encounterInProgress && waiting == 0)
+                else if (encounterService.AwaitedSeconds > AnswerSeconds && !windows.encounterInProgress && waiting == 0 && carried.Count == 0)
                 {
                     Plugin.Log.LogWarning("[rewards] The team waits for a choice that never came here; answered without one.");
                     LeaveForLater();

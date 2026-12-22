@@ -21,6 +21,21 @@ namespace TeamBonk.Scripts.Enemies
         // PERF 1C: cached; `enemy.transform` is an interop call. Refreshed wherever `enemy` changes.
         private Transform enemyTransform;
 
+        /// <summary>A boss stays with whoever fights it. It used to take the nearest at one moment for the next 8 to 14 seconds, and one jump
+        /// away from it was enough to send it up a cliff after a teammate.</summary>
+        internal bool IsBoss { get; set; }
+
+        private const float BossStaysWithin = 25f;
+
+        /// <summary>From further away another player has to be this much nearer.</summary>
+        private const float BossLeavesAt = 0.5f;
+
+        internal bool CanFallOut { get; set; }
+
+        private const float GroundWithin = 15f; // a golem's middle is 8 above its feet
+        private const float DeepestGround = 1000f;
+        private Vector3? lastOnGround;
+
         private void Awake()
         {
             playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
@@ -40,6 +55,7 @@ namespace TeamBonk.Scripts.Enemies
             TargetSwitcherManager.Register(this);
 
             currentTarget = (null, null); // pooled: this may be from its last life
+            lastOnGround = null;
             PickACloseTarget();
             Aim();
         }
@@ -96,6 +112,11 @@ namespace TeamBonk.Scripts.Enemies
                 }
 
                 var sqrDistance = (enemyPosition - target.transform.position).sqrMagnitude;
+                if (IsBoss && currentTarget.transform != null && player.ConnectionId == currentTargetNetplayId)
+                {
+                    sqrDistance = sqrDistance <= BossStaysWithin * BossStaysWithin ? 0f : sqrDistance * BossLeavesAt * BossLeavesAt;
+                }
+
                 if (sqrDistance < closestSqrDistance)
                 {
                     closestSqrDistance = sqrDistance;
@@ -107,6 +128,11 @@ namespace TeamBonk.Scripts.Enemies
             if (closestTarget.transform == null)
             {
                 return; // nobody resolvable; leave whatever target was already set
+            }
+
+            if (IsBoss && currentTarget.transform != null && closestNetplayId != currentTargetNetplayId)
+            {
+                Plugin.Log.LogInfo($"[boss] {enemy.enemyData?.enemyName} leaves {currentTargetNetplayId} for {closestNetplayId}, {Mathf.Sqrt(closestSqrDistance):F0} m away, at {enemyPosition}.");
             }
 
             currentTarget = closestTarget;
@@ -170,7 +196,29 @@ namespace TeamBonk.Scripts.Enemies
 
                 PickACloseTarget();
                 Aim();
+                ReturnToGround();
                 ResetTimer();
+            }
+        }
+
+        /// <summary>Under the map there is nothing below any more: back to where it last stood, instead of a long fall and a return behind somebody.</summary>
+        private void ReturnToGround()
+        {
+            if (!CanFallOut || enemyTransform == null || enemy.IsDead() || enemy.IsTeleporting())
+            {
+                return;
+            }
+
+            var at = enemyTransform.position;
+            int ground = GameManager.Instance.whatIsGround;
+            if (Physics.Raycast(at, Vector3.down, GroundWithin, ground))
+            {
+                lastOnGround = at;
+            }
+            else if (lastOnGround is { } back && !Physics.Raycast(at, Vector3.down, DeepestGround, ground))
+            {
+                enemyTransform.position = back + Vector3.up;
+                Plugin.Log.LogInfo($"[boss] {enemy.enemyData?.enemyName} fell through the map at {at}; back to {back}.");
             }
         }
 

@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Utility;
+using Assets.Scripts.Utility;
 using HarmonyLib;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +16,10 @@ namespace TeamBonk.Patches
 
         private static bool wasOpen;
         private static bool isForWaiting;
+        private static float toggledAt;
+
+        /// <summary>Others are choosing and this player is not: together with the team, or somebody what they missed.</summary>
+        private static bool IsStandingStill => encounterService.IsWaiting || (Helpers.TeamBreak.IsSomebodyChoosing && !EncounterWindowPatches.IsCatchingUp);
 
         /// <summary>
         /// The map while the others are still choosing. The game keeps it shut as long as a reward is open, which for it is until everyone is
@@ -29,8 +33,11 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            if (encounterService.IsWaiting && MyInputManager.GetButtonDown(MyInputManager.MapOverlay) && pause.IsPaused() == wasOpen)
+            // Tab also by itself: under a window the game may not listen to its own map button.
+            if (IsStandingStill && (MyInputManager.GetButtonDown(MyInputManager.MapOverlay) || UnityEngine.Input.GetKeyDown(UnityEngine.KeyCode.Tab))
+                && pause.IsPaused() == wasOpen && UnityEngine.Time.unscaledTime > toggledAt + 0.15f)
             {
+                toggledAt = UnityEngine.Time.unscaledTime; // the two may come a frame apart
                 if (wasOpen)
                 {
                     pause.Resume();
@@ -39,10 +46,14 @@ namespace TeamBonk.Patches
                 {
                     pause.Pause();
                     pause.GoToMap();
-                    isForWaiting = true;
+                    if (!pause.IsPaused())
+                    {
+                        Plugin.Log.LogWarning("[map] The map did not open while waiting.");
+                    }
                 }
             }
 
+            isForWaiting |= IsStandingStill && pause.IsPaused() && !wasOpen;
             wasOpen = pause.IsPaused();
         }
 
@@ -56,6 +67,13 @@ namespace TeamBonk.Patches
             }
 
             isForWaiting = false;
+        }
+
+        /// <summary>The team is leaving: no menu may hang over the way to the next stage.</summary>
+        internal static void Leave()
+        {
+            isForWaiting = true;
+            WaitingOver();
         }
 
         /// <summary>Closed while the others are still choosing: the game stands still as before.</summary>
@@ -79,7 +97,7 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            if (!encounterService.IsWaiting) // the others are still choosing
+            if (!IsStandingStill)
             {
                 MyTime.Unpause();
             }

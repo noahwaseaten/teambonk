@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.14.3
+
+Found in the log of the first evening with 1.14.2. It compiles, but has not been played yet. It connects to 1.14.2.
+
+- **Minibosses and bosses stay with whoever fights them.** They took the nearest player at one moment and kept to them for 8 to 14 seconds, so
+  one jump away could send a golem up a cliff after a teammate, and down again. Now they leave only somebody more than 25 m away, and only
+  for a player at half that distance; they look every second or two.
+- **A miniboss that falls through the map** is put back where it last stood.
+- **No reward window opens during the journey to the next stage.** A level-up in that moment slipped past the mod. Open windows, menus and
+  "Waiting for ..." are closed when the team leaves.
+- **What you bring along is chosen by everybody at once,** 4 seconds after the arrival and with a countdown. It was one player after the
+  other, and the game stood still twice.
+- A reward that was already chosen when the team left is not given a second time.
+- **The map opens with Tab whenever the game waits for others,** also while somebody chooses what they missed.
+
 ## 1.14.2
 
 It compiles, but has not been played yet. Everyone needs it: it does not connect to older versions.
