@@ -187,7 +187,7 @@ namespace TeamBonk.Patches
             }
 
             var player = GameManager.Instance.player;
-            if (!player.playerInput.CanInput() || player.IsDead() || __instance.rewardQueue.Count == 0 || IsBreathing())
+            if (!player.playerInput.CanInput() || player.IsDead() || __instance.rewardQueue.Count == 0 || IsBreathing() || TeamBreak.IsOn)
             {
                 return false;
             }
@@ -341,6 +341,14 @@ namespace TeamBonk.Patches
                 return;
             }
 
+            if (TeamBreak.IsOn)
+            {
+                // Time.time runs on while the game stands still. Used up in here, a level-up would close the menu and end the break.
+                breatheUntil += Time.deltaTime;
+                return;
+            }
+
+            AnnounceLevelUp();
             if (encounterService.IsWaiting && encounterService.WaitingFor != shownWaitingFor)
             {
                 ShowWaiting();
@@ -375,6 +383,26 @@ namespace TeamBonk.Patches
             if (!isDead && __instance.rewardQueue.Count > 0 && !IsBreathing() && GameManager.Instance.player.playerInput.CanInput())
             {
                 __instance.PopReward();
+            }
+        }
+
+        private static string levelUpText;
+
+        /// <summary>Without it a level-up that waits for the breather looks like one that came late. Any other text goes first.</summary>
+        private static void AnnounceLevelUp()
+        {
+            var text = IsBreathing() && !MyTime.paused && !GameManager.Instance.player.IsDead()
+                ? $"Level up! You choose in {Mathf.CeilToInt(breatheUntil - Time.time)}"
+                : null;
+            var shown = ScreenTextHelper.Shown;
+            if (text != null && shown != text && (shown == null || shown == levelUpText))
+            {
+                ScreenTextHelper.Show(levelUpText = text, MessagePosition, fade: false);
+            }
+            else if (text == null && levelUpText != null)
+            {
+                ScreenTextHelper.ClearIf(levelUpText);
+                levelUpText = null;
             }
         }
 

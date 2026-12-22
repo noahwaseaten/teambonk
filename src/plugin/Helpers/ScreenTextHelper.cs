@@ -38,6 +38,9 @@ namespace TeamBonk.Helpers
             }
         }
 
+        /// <summary>Null while there is none.</summary>
+        public static string Shown => textComponent != null && textComponent.enabled ? textComponent.text : null;
+
         /// <summary>Leaves a newer text alone.</summary>
         public static void ClearIf(string text)
         {

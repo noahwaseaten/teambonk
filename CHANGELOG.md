@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.2
+
+Found in play with 1.9.1. It compiles, but has not been played yet.
+
+- **A waiting level-up no longer ends a team break.** Its waiting time ran on while the game stood still, then it closed the menu and the
+  game went on. Now it waits until the break is over, and so does its time.
+- **"Level up! You choose in 5"** shows when a level-up waits for the time to play between two stops. It used to come out of nowhere.
+
 ## 1.9.1
 
 Lobby only. It compiles, but has not been looked at in the game yet.
