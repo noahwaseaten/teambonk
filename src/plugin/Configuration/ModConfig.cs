@@ -147,7 +147,7 @@ namespace TeamBonk.Configuration
                 "TestCharacter",
                 "",
                 "Developer tool, leave empty for normal play. The character the bot picks, by the " +
-                "game's ECharacter name (\"TonyMcZoom\"); empty or unusable picks at random."
+                "game's ECharacter name (\"TonyMcZoom\"), or several with commas, one per run; empty picks at random."
             );
             TestSeekBurgers = config.Bind(
                 "Testing",

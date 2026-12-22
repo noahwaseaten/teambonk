@@ -945,6 +945,8 @@ namespace TeamBonk.Scripts.Bot
         }
 
         /// <summary>Via the menu's handlers (VA <c>0x18054A290</c> / <c>0x180549C90</c>); an unusable character only shows a popup.</summary>
+        private static int charactersPicked;
+
         private static bool PickRandomCharacter(CharacterMenu menu)
         {
             var buttons = menu.characterButtons;
@@ -978,14 +980,16 @@ namespace TeamBonk.Scripts.Bot
             }
 
             var pick = usable[Random.Range(0, usable.Count)];
-            var wanted = Configuration.ModConfig.TestCharacter?.Value;
+            var list = (Configuration.ModConfig.TestCharacter?.Value ?? "").Split(',');
+            var wanted = list[charactersPicked++ % list.Length];
             if (!string.IsNullOrWhiteSpace(wanted))
             {
-                foreach (var button in usable)
+                foreach (var button in buttons)
                 {
                     if (button.characterData != null
                         && string.Equals(button.characterData.eCharacter.ToString(), wanted.Trim(), System.StringComparison.OrdinalIgnoreCase))
                     {
+                        button.canUseCharacter = true; // the test copy may not have it yet; nothing is saved
                         pick = button;
                         break;
                     }

@@ -18,7 +18,9 @@ namespace TeamBonk.Scripts.NetPlayer
         private Coroutine pulseCoroutine;
         private Coroutine shakeCoroutine;
 
+        /// <summary>What to return to; an effect that cuts into another one must not keep a colour or place from halfway.</summary>
         private Color originalColor;
+        private Vector2 restingPosition;
 
         private float maxWidth;
 
@@ -70,6 +72,7 @@ namespace TeamBonk.Scripts.NetPlayer
             text.fontSize = Mathf.Max(12, barHeight * 0.6f);
             text.color = Color.white;
             text.fontStyle = FontStyles.Bold;
+            text.enableWordWrapping = false;
         }
 
         private void Update()
@@ -92,10 +95,15 @@ namespace TeamBonk.Scripts.NetPlayer
 
         public void Shake(float intensity, float duration)
         {
+            if (backgroundRect == null) return;
+
             if (shakeCoroutine != null)
             {
                 CoroutineRunner.Instance.Stop(shakeCoroutine);
+                backgroundRect.anchoredPosition = restingPosition;
             }
+
+            restingPosition = backgroundRect.anchoredPosition;
             shakeCoroutine = CoroutineRunner.Instance.Run(ShakeRoutine(intensity, duration));
         }
 
@@ -103,7 +111,7 @@ namespace TeamBonk.Scripts.NetPlayer
         {
             if (backgroundRect == null) yield break;
 
-            Vector2 originalPos = backgroundRect.anchoredPosition;
+            var originalPos = restingPosition;
             float elapsed = 0f;
 
             while (elapsed < duration)
@@ -122,6 +130,8 @@ namespace TeamBonk.Scripts.NetPlayer
             {
                 backgroundRect.anchoredPosition = originalPos;
             }
+
+            shakeCoroutine = null;
         }
 
         private IEnumerator PulseColorRoutine(Color pulseColor, float duration)
@@ -129,14 +139,13 @@ namespace TeamBonk.Scripts.NetPlayer
             if (fillImage == null) yield break;
 
             float elapsed = 0f;
-            Color currentColor = fillImage.color;
             while (elapsed < duration)
             {
                 if (fillImage == null) yield break;
 
                 elapsed += Time.deltaTime;
                 float t = elapsed / duration;
-                fillImage.color = Color.Lerp(pulseColor, currentColor, t);
+                fillImage.color = Color.Lerp(pulseColor, originalColor, t);
                 yield return null;
             }
 

@@ -98,8 +98,6 @@ namespace TeamBonk.Services
         public void OnWeaponAdded(WeaponInventory instance, WeaponData weaponData, Il2CppSystem.Collections.Generic.List<StatModifier> upgradeOffer);
         public void OnInteractableUsed(BaseInteractable instance);
 
-        /// <summary>OB-67: a local purchase finished this Shady Guy; the others mark theirs as bought elsewhere.</summary>
-
         public bool OnStartingToChargingShrine(uint shrineNetplayId);
         public bool OnStoppingChargingShrine(uint shrineNetplayId);
         public void OnPickupSpawned(Pickup result, EPickup ePickup, Vector3 pos, int value);
