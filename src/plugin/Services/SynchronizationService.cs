@@ -1308,12 +1308,6 @@ namespace TeamBonk.Services
             enemy.controlHp = hp;
             enemy.maxHp = hp;
             enemy._hp_k__BackingField = hp;
-
-            // The boss bar only redraws on this event.
-            if ((enemy.enemyFlag & Assets.Scripts.Actors.Enemies.EEnemyFlag.AnyBoss) != 0)
-            {
-                Enemy.A_HealthChange?.Invoke(enemy);
-            }
         }
 
         /// <summary>OB-9. Applies a correction that outran its spawn.</summary>

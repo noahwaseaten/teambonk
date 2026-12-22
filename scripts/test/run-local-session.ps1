@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Runs a hands-off TeamBonk session on this PC: an auto-host copy and one or two BotMode copies.
 
@@ -220,7 +220,7 @@ try {
     $end = (Get-Date).AddMinutes($Minutes)
     Write-Host "Session running until $($end.ToString('HH:mm:ss'))."
     while ((Get-Date) -lt $end) {
-        if ($processes | Where-Object { $_.HasExited }) { Write-Warning "A copy exited early."; break }
+        if ($processes[0].HasExited -or -not ($processes | Select-Object -Skip 1 | Where-Object { -not $_.HasExited })) { Write-Warning "The host or every guest exited early."; break }
         if ($CaptureEvery -gt 0) {
             & (Join-Path $PSScriptRoot "capture-game-windows.ps1") -OutDir (Join-Path $OutDir "captures") -HostPath "$HostPath\" | Out-Null
             Start-Sleep $CaptureEvery

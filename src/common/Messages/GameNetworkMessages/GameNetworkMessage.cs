@@ -34,7 +34,6 @@ namespace TeamBonk.Common.Messages
     [MemoryPackUnion(27, typeof(GameOver))]
     [MemoryPackUnion(28, typeof(PlayerDied))]
     [MemoryPackUnion(29, typeof(RetargetedEnemies))]
-    [MemoryPackUnion(30, typeof(Introduced))]
     [MemoryPackUnion(31, typeof(PlayerDisconnected))]
     [MemoryPackUnion(32, typeof(RunStarted))]
     [MemoryPackUnion(33, typeof(SpawnedAxeProjectile))]
@@ -93,6 +92,7 @@ namespace TeamBonk.Common.Messages
     [MemoryPackUnion(90, typeof(ShrineChargersChanged))]
     [MemoryPackUnion(91, typeof(AttackAimed))]
     [MemoryPackUnion(92, typeof(RunClock))]
+    [MemoryPackUnion(93, typeof(PlayerLinkChanged))]
     public partial interface IGameNetworkMessage
     {
 

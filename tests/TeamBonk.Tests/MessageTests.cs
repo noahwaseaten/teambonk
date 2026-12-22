@@ -66,4 +66,27 @@ public class MessageTests
         Assert.Equal([2], team.Tomes);
         Assert.Equal([3], team.Items);
     }
+
+    /// <summary>The router needs the game to run, so this reads its source: a message nobody handles is a feature that silently does nothing.</summary>
+    [Fact]
+    public void Every_message_has_somebody_who_handles_it()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(folder.FullName, "TeamBonk.sln")))
+        {
+            folder = folder.Parent!;
+        }
+
+        var services = Path.Combine(folder.FullName, "src", "plugin", "Services");
+        var source = File.ReadAllText(Path.Combine(services, "NetMessageRouter.cs")) + File.ReadAllText(Path.Combine(services, "NetTransportService.cs"));
+        var unhandled = typeof(IGameNetworkMessage).Assembly.GetTypes()
+            .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IGameNetworkMessage).IsAssignableFrom(type))
+            .Where(type => !Handled(type))
+            .Select(type => type.Name);
+
+        Assert.Empty(unhandled);
+
+        bool Handled(Type? type) => type != null && type != typeof(object)
+            && (System.Text.RegularExpressions.Regex.IsMatch(source, $@"(case|is) {type.Name}\b") || Handled(type.BaseType));
+    }
 }

@@ -237,6 +237,9 @@ namespace TeamBonk.Services
                 case LobbyReadyState lobbyReadyState:
                     EventManager.OnLobbyReadyState(lobbyReadyState);
                     break;
+                case PlayerDisconnected playerDisconnected:
+                    EventManager.OnPlayerDisconnected(playerDisconnected);
+                    break;
                 case LobbyRoster lobbyRoster:
                     EventManager.OnLobbyRoster(lobbyRoster);
                     break;

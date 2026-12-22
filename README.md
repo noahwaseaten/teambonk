@@ -4,7 +4,7 @@ Co-op for [Megabonk](https://store.steampowered.com/app/3405340/Megabonk/), for 
 enemies, bosses, chests and shrines. Everyone builds their own character.
 
 - **Play how you like.** LAN, by IP address, or with a room code. No Steamworks involved.
-- **Your own build.** XP and gold are shared, so you level up together, and each of you picks your own rewards.
+- **Your own build.** XP and gold are shared, so you level up together, and each of you picks your own rewards. Your own XP and gold bonuses still count for you.
 - **Pooled unlocks.** What any of you has unlocked can turn up for all of you during the run. Nobody's save is changed.
 - **Nobody holds you up.** If someone takes too long to choose, the game picks for them. Shops pause nobody.
 - **You see everything.** Teammates' models, weapons, auras, beams, projectiles and effects show on every screen.

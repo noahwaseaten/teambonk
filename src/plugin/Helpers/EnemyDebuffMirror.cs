@@ -17,6 +17,8 @@ namespace TeamBonk.Helpers
         /// <summary>The host ends it; this only has to outlast that.</summary>
         private const float DURATION_SECONDS = 600f;
 
+        private const int POISON_TICKS = 5;
+
         private static readonly HashSet<EDebuff> reported = [];
 
         internal static byte Read(Enemy enemy)
@@ -65,6 +67,12 @@ namespace TeamBonk.Helpers
                 }
                 else if (wanted)
                 {
+                    // The boss bar paints the poison still to come in purple: a little, as on the host, not ten minutes of it.
+                    if (debuff == EDebuff.Poison)
+                    {
+                        debuffs[debuff]._ticksLeft_k__BackingField = POISON_TICKS;
+                    }
+
                     Report("client shows", debuff);
                 }
             }

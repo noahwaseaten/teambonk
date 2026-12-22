@@ -351,7 +351,7 @@ namespace TeamBonk.Scripts.NetPlayer
 
             if (Inventory == null) return;
 
-            ShowDown(Inventory.playerHealth.hp <= 0);
+            ShowState(Inventory.playerHealth.hp <= 0, udpClientService?.IsSuspended(Player.ConnectionId) == true);
 
             if (previousHp < Inventory.playerHealth.hp)
             {
@@ -375,18 +375,20 @@ namespace TeamBonk.Scripts.NetPlayer
         }
 
         private bool isDown;
+        private bool isLinkLost;
 
-        private void ShowDown(bool down)
+        private void ShowState(bool down, bool linkLost)
         {
-            if (isDown == down)
+            if (isDown == down && isLinkLost == linkLost)
             {
                 return;
             }
 
             isDown = down;
+            isLinkLost = linkLost;
             if (Icon != null)
             {
-                Icon.color = down ? new Color(0.3f, 0.3f, 0.3f, 1f) : Color.white;
+                Icon.color = down || linkLost ? new Color(0.3f, 0.3f, 0.3f, 1f) : Color.white;
             }
 
             UpdatePlayerName(Player.Name);
@@ -469,8 +471,8 @@ namespace TeamBonk.Scripts.NetPlayer
         {
             if (playerNameText != null)
             {
-                playerNameText.text = isDown ? $"{newName} - DOWN" : newName;
-                playerNameText.color = isDown ? new Color(1f, 0.35f, 0.3f) : Color.white;
+                playerNameText.text = isLinkLost ? $"{newName} - RECONNECTING" : isDown ? $"{newName} - DOWN" : newName;
+                playerNameText.color = isLinkLost ? new Color(1f, 0.65f, 0.2f) : isDown ? new Color(1f, 0.35f, 0.3f) : Color.white;
             }
         }
 

@@ -72,7 +72,10 @@ namespace TeamBonk.Patches
         }
     }
 
-    /// <summary>The bar listens to every player's health, and showed a teammate's numbers whenever theirs changed.</summary>
+    /// <summary>
+    /// The bar listens to every player's health, and showed a teammate's numbers whenever theirs changed.
+    /// Hook only UpdateBars: with OnDamageTaken and the other listeners hooked too, the first hit crashed the runtime.
+    /// </summary>
     [HarmonyPatch(typeof(HealthUI))]
     internal static class HealthUIPatches
     {
@@ -80,10 +83,6 @@ namespace TeamBonk.Patches
 
         [HarmonyPrefix]
         [HarmonyPatch(nameof(HealthUI.UpdateBars))]
-        [HarmonyPatch(nameof(HealthUI.OnHeal))]
-        [HarmonyPatch(nameof(HealthUI.OnDamageTaken))]
-        [HarmonyPatch(nameof(HealthUI.OnMaxValuesChanged))]
-        [HarmonyPatch(nameof(HealthUI.OnOverhealChanged))]
         public static bool OwnHealthOnly(PlayerHealth ph) => ph == null || !playerManagerService.IsRemotePlayerHealth(ph);
     }
 }

@@ -326,7 +326,7 @@ namespace TeamBonk.Scripts.Modal
                 Notice(shownSessionMessage);
             }
 
-            Text(homeStatus, notice);
+            Text(homeStatus, notice.Length > 0 ? notice : session.StatusMessage ?? ""); // why the last session ended stays readable
 
             for (var i = 0; i < lanButtons.Length; i++)
             {
@@ -485,7 +485,7 @@ namespace TeamBonk.Scripts.Modal
                 Text(row.Character, data.GetName());
             }
 
-            var suspended = transport.Session.IsSuspended(member.ConnectionId);
+            var suspended = transport.IsSuspended(member.ConnectionId);
             var (status, color) = suspended ? ("RECONNECTING", MenuKit.Orange)
                 : member.IsHost ? member.IsReady ? ("CHOOSING MAP", MenuKit.Blue) : ("HOST", MenuKit.Yellow)
                 : member.IsReady ? ("READY", MenuKit.Green)

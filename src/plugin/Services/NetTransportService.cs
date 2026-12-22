@@ -90,6 +90,7 @@ namespace TeamBonk.Services
         public void Reset()
         {
             selectedCharacter.Clear();
+            lostLinks.Clear();
             localAddress = null;
             lastState = SessionState.Idle;
             Session.Stop();
@@ -167,12 +168,30 @@ namespace TeamBonk.Services
 
         private void OnPeerSuspended(uint id, bool suspended)
         {
-            var name = Session.NameOf(id);
-            Plugin.StartNotification(
-                ("TeamBonk", suspended ? "PlayerLinkLost" : "PlayerLinkBack"),
-                ("TeamBonk", suspended ? "PlayerLinkLost_Description" : "PlayerLinkBack_Description"),
-                [name]);
+            var message = new PlayerLinkChanged { ConnectionId = id, Lost = suspended };
+            SendToAllClientsExcept(id, message);
+            OnPlayerLinkChanged(message);
             EventManager.OnPlayerSuspended(id, suspended);
+        }
+
+        /// <summary>Guest: the others whose connection is gone at the moment, as told by the host.</summary>
+        private readonly HashSet<uint> lostLinks = [];
+
+        private void OnPlayerLinkChanged(PlayerLinkChanged change)
+        {
+            if (change.Lost)
+            {
+                lostLinks.Add(change.ConnectionId);
+            }
+            else
+            {
+                lostLinks.Remove(change.ConnectionId);
+            }
+
+            Plugin.StartNotification(
+                ("TeamBonk", change.Lost ? "PlayerLinkLost" : "PlayerLinkBack"),
+                ("TeamBonk", change.Lost ? "PlayerLinkLost_Description" : "PlayerLinkBack_Description"),
+                [Session.IsHost ? Session.NameOf(change.ConnectionId) : playerManagerService.GetPlayer(change.ConnectionId)?.Name ?? ""]);
         }
 
         private SessionState lastState = SessionState.Idle;
@@ -235,6 +254,12 @@ namespace TeamBonk.Services
                     return;
                 }
 
+                if (message is PlayerLinkChanged linkChanged && !Session.IsHost)
+                {
+                    OnPlayerLinkChanged(linkChanged);
+                    return;
+                }
+
                 router ??= Plugin.Services.GetRequiredService<INetMessageRouter>();
                 if (message == null || !router.Route(message, Session.IsHost))
                 {
@@ -281,7 +306,7 @@ namespace TeamBonk.Services
         /// <summary>A suspended player does not hold up the others: their messages are replayed when they return.</summary>
         public bool HasAllPeersConnected() => Session.State is SessionState.Connected or SessionState.Reconnecting;
 
-        public bool IsSuspended(uint connectionId) => Session.IsHost && Session.IsSuspended(connectionId);
+        public bool IsSuspended(uint connectionId) => Session.IsHost ? Session.IsSuspended(connectionId) : lostLinks.Contains(connectionId);
 
         public int GetLatency(uint connectionId) => Session.RttMs(connectionId);
 

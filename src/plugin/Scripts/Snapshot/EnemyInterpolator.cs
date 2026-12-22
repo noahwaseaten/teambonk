@@ -43,13 +43,9 @@ namespace TeamBonk.Scripts.Snapshot
             EnemyInterpolatorManager.Unregister(this);
         }
 
-        private bool raisesHealthChange;
-
         public void Initialize(Enemy enemy)
         {
             this.enemy = enemy;
-            raisesHealthChange = enemy != null
-                && (enemy.enemyFlag & Assets.Scripts.Actors.Enemies.EEnemyFlag.AnyBoss) != 0;
 
             // Idempotent backup in case Il2CppInterop does not wire OnEnable.
             EnemyInterpolatorManager.Register(this);
@@ -87,14 +83,7 @@ namespace TeamBonk.Scripts.Snapshot
             if (!FindSnapshotPair(renderTime, out EnemySnapshot older, out EnemySnapshot newer))
                 return;
 
-            var previousHp = enemy.hp;
             enemy.hp = newer.Hp;
-
-            // The boss bar updates only on A_Damage/A_HealthChange (decompiled); global event, so bosses only.
-            if (raisesHealthChange && previousHp != newer.Hp)
-            {
-                Enemy.A_HealthChange?.Invoke(enemy);
-            }
 
             float dist = Vector3.Distance(older.Position, newer.Position);
             if (dist > 2.0f)
