@@ -96,7 +96,7 @@ namespace TeamBonk.Patches.Projectiles
 
         [HarmonyPrefix]
         [HarmonyPatch(nameof(ProjectileCringeSword.TryInit))]
-        public static bool TryInit_Prefix(ProjectileBlackHole __instance, out bool __state)
+        public static bool TryInit_Prefix(ProjectileCringeSword __instance, out bool __state)
         {
             __state = false;
 

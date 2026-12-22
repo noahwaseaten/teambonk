@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.10.2
+
+Found by reading. It compiles, but has not been played yet.
+
+- **No lost pick when a teammate takes long after a revive.** The safety against endless waiting counted that time and could close the others'
+  windows.
+- **Every grave has its ring,** also on a map where no charge shrine has been seen, from which the look is borrowed.
+- One sword's shots were handled as another weapon's when a teammate fired them.
+
 ## 1.10.1
 
 Found by reading 1.10.0 again. It compiles, but has not been played yet.

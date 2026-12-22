@@ -36,6 +36,9 @@ namespace TeamBonk.Services
 
         public float WaitedSeconds { get; }
 
+        /// <summary>Time in which nobody could choose does not count.</summary>
+        void SkipWaiting(float seconds);
+
         /// <summary>True once a blocked round has outlived <see cref="WaitFailsafeSeconds"/>.</summary>
         public bool HasWaitedTooLong();
 
@@ -134,6 +137,8 @@ namespace TeamBonk.Services
         public bool IsWaiting => waitingSince >= 0f;
 
         public float WaitedSeconds => waitingSince < 0f ? 0f : Time.unscaledTime - waitingSince;
+
+        public void SkipWaiting(float seconds) => waitingSince += waitingSince < 0f ? 0f : seconds;
 
         public bool IsPersonal { get; set; }
 

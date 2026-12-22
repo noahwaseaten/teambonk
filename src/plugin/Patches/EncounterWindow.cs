@@ -403,8 +403,10 @@ namespace TeamBonk.Patches
             {
                 // Time.time runs on while the game stands still. Used up in here, a level-up would close the menu and end the break.
                 breatheUntil += Time.deltaTime;
+                encounterService.SkipWaiting(Time.unscaledDeltaTime);
                 if (!IsCatchingUp)
                 {
+                    roundStartedAt += roundStartedAt < 0f ? 0f : Time.unscaledDeltaTime;
                     return;
                 }
             }

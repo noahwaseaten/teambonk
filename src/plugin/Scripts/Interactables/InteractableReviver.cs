@@ -166,7 +166,8 @@ namespace TeamBonk.Scripts.Interactables
             FindDome();
             if (domeMaterial == null)
             {
-                Plugin.Log.LogInfo("[revive] no charge shrine seen yet; this grave has no dome.");
+                Plugin.Log.LogInfo("[revive] no charge shrine seen yet; this grave gets a plain ring.");
+                AddPlainRing();
                 return;
             }
 
@@ -179,6 +180,26 @@ namespace TeamBonk.Scripts.Interactables
             var renderer = ring.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = domeMaterial;
             dome = renderer.material; // a copy, so the shrines keep their colour
+            Paint();
+        }
+
+        /// <summary>The ring is the only thing that says where to stand, so there must be one on every map.</summary>
+        private void AddPlainRing()
+        {
+            const int corners = 64;
+            var line = new GameObject("TeamBonkGraveRing").AddComponent<LineRenderer>();
+            line.transform.SetParent(transform, true);
+            line.useWorldSpace = true;
+            line.loop = true;
+            line.widthMultiplier = 0.3f;
+            line.positionCount = corners;
+            for (var i = 0; i < corners; i++)
+            {
+                line.SetPosition(i, transform.position + (Quaternion.Euler(0f, i * 360f / corners, 0f) * Vector3.forward * RingRadius) + (Vector3.up * 0.4f));
+            }
+
+            dome = new Material(Shader.Find("Sprites/Default"));
+            line.sharedMaterial = dome;
             Paint();
         }
 
@@ -309,7 +330,7 @@ namespace TeamBonk.Scripts.Interactables
             {
                 var light = Helpers > 0 ? 1f + (0.35f * Mathf.Sin(Time.time * 7f)) : 1f;
                 var colour = Color.Lerp(new Color(1f, 0.1f, 0.1f), new Color(0.2f, 1f, 0.3f), Percent / 100f);
-                dome.SetColor("_MainColor", new Color(colour.r * light, colour.g * light, colour.b * light, colour.a));
+                dome.SetColor(dome.HasProperty("_MainColor") ? "_MainColor" : "_Color", new Color(colour.r * light, colour.g * light, colour.b * light, colour.a));
             }
         }
 
