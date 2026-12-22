@@ -93,6 +93,7 @@ namespace TeamBonk.Common.Messages
     [MemoryPackUnion(91, typeof(AttackAimed))]
     [MemoryPackUnion(92, typeof(RunClock))]
     [MemoryPackUnion(93, typeof(PlayerLinkChanged))]
+    [MemoryPackUnion(94, typeof(PlayerRunStats))]
     public partial interface IGameNetworkMessage
     {
 

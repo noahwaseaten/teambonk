@@ -157,6 +157,8 @@ namespace TeamBonk.Common.Net
 
         /// <summary>"host:port" of public STUN servers, separated by commas. Empty: no invite codes, and nobody outside is asked.</summary>
         public string StunServers { get; set; } = "";
+        /// <summary>An ntfy server that carries reply codes, see <see cref="ReplyMailbox"/>. Empty: players send them by hand.</summary>
+        public string ReplyService { get; set; } = "";
         /// <summary>Tests: stands in for a home router. See <see cref="StunLayer.Router"/>.</summary>
         public Func<IPEndPoint, bool, bool>? Router { get; set; }
 
@@ -169,16 +171,26 @@ namespace TeamBonk.Common.Net
         /// <summary>Guest: an invite code is being used, so the host may have to enter our reply.</summary>
         public bool IsJoiningByInvite { get; private set; }
 
+        /// <summary>Guest: the host should be in by now if the reply had reached them, so offer to send it by hand.</summary>
+        public bool NeedsReplyByHand => IsJoiningByInvite && State == SessionState.Connecting
+            && (ReplyService.Length == 0 || Now > connectDeadline - InviteWaitMs + ReplyByHandAfterMs);
+
         private bool UsesPublicCode => net != null && StunServers.Length > 0 && (IsHost ? serverHost.Length == 0 : IsJoiningByInvite);
 
         /// <summary>Long enough to send a code through a chat and back.</summary>
         private const int InviteWaitMs = 300_000;
+        private const int ReplyByHandAfterMs = 12_000;
+        private const int RepeatReplyMs = 20_000;
         private const int MaxReplies = 16;
         private StunLayer? stun;
         private Task<List<IPEndPoint>>? stunLookup;
         private long nextStunAt;
         private long nextPunchAt;
-        private readonly HashSet<IPEndPoint> replies = new();
+        private readonly List<IPEndPoint> replies = new();
+        private ReplyMailbox? mailbox;
+        /// <summary>Host: the invite the mailbox belongs to. Guest: the invite being used.</summary>
+        private string usedInvite = "";
+        private long nextReplyAt;
 
         /// <summary>Guest: join by the host's invite code.</summary>
         public bool JoinInvite(string name, string code)
@@ -203,6 +215,7 @@ namespace TeamBonk.Common.Net
             IsJoiningByInvite = true;
             directHost = address.Address.ToString();
             directPort = address.Port;
+            usedInvite = InviteCode.Encode(address, reply: false);
             connectDeadline = Now + InviteWaitMs;
             return true;
         }
@@ -210,14 +223,23 @@ namespace TeamBonk.Common.Net
         /// <summary>Host: a friend's reply code. From now on our router lets them in.</summary>
         public bool AcceptReply(string code)
         {
-            if (!IsHost || !InviteCode.TryDecode(code, out var address, out var reply) || !reply || replies.Count >= MaxReplies)
+            if (!IsHost || !InviteCode.TryDecode(code, out var address, out var reply) || !reply)
             {
                 return false;
             }
 
-            replies.Add(address);
+            if (!replies.Contains(address))
+            {
+                if (replies.Count >= MaxReplies)
+                {
+                    replies.RemoveAt(0);
+                }
+
+                replies.Add(address);
+                log("a friend's reply arrived, opening the way for them");
+            }
+
             nextPunchAt = 0;
-            log("a friend's reply was entered, opening the way for them");
             return true;
         }
 
@@ -235,6 +257,26 @@ namespace TeamBonk.Common.Net
                         net!.SendUnconnectedMessage(stun.Question(), one);
                     }
                 }
+            }
+
+            if (ReplyService.Length > 0 && PublicCode is { Length: > 0 } code)
+            {
+                if (!IsHost && State is (SessionState.Connecting or SessionState.Reconnecting) && Now >= nextReplyAt)
+                {
+                    nextReplyAt = Now + RepeatReplyMs;
+                    ReplyMailbox.Post(ReplyService, usedInvite, code);
+                }
+                else if (IsHost && code != usedInvite)
+                {
+                    usedInvite = code;
+                    mailbox?.Dispose();
+                    mailbox = new ReplyMailbox(ReplyService, code);
+                }
+            }
+
+            while (mailbox != null && mailbox.TryTake(out var arrived))
+            {
+                AcceptReply(arrived);
             }
 
             // All session long: a guest who drops out comes back the same way.
@@ -456,6 +498,10 @@ namespace TeamBonk.Common.Net
             stun = null;
             stunLookup = null;
             replies.Clear();
+            mailbox?.Dispose();
+            mailbox = null;
+            usedInvite = "";
+            nextReplyAt = 0;
             IsJoiningByInvite = false;
             SetState(SessionState.Idle);
         }
@@ -609,7 +655,7 @@ namespace TeamBonk.Common.Net
                 Fail(State == SessionState.Reconnecting
                     ? "Lost connection to the host."
                     : Error.Length > 0 ? Error : IsJoiningByInvite
-                        ? "No direct connection. Did the host enter your reply code? If so, try it with you as the host."
+                        ? "No direct connection to your friend. Try it the other way round: host the game yourself."
                     : directHost.Length > 0
                         ? $"No answer from {directHost}:{directPort}."
                         : ServerStatus.Length > 0 && server == null ? ServerStatus : "Could not reach the host.");

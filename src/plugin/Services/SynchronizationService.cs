@@ -4498,6 +4498,7 @@ namespace TeamBonk.Services
             }
 
             localPlayer.Hp = 0;
+            TeamStats.Downs++;
             playerManagerService.UpdatePlayer(localPlayer);
             Patches.PlayerHealthPatches.IsLocalPlayerDown = true;
             GameManager.Instance.player.playerRenderer.gameObject.SetActive(false);

@@ -78,6 +78,75 @@ public class InviteTests
     }
 
     [Fact]
+    public void The_reply_finds_its_own_way_through_the_message_service()
+    {
+        using var stun = new FakeStun();
+        using var service = new FakeNtfy();
+        using var host = new Peer();
+        using var guest = new Peer();
+        foreach (var peer in new[] { host, guest })
+        {
+            peer.Net.StunServers = $"127.0.0.1:{stun.Port}";
+            peer.Net.ReplyService = service.Address;
+            peer.Net.Router = HomeRouter();
+        }
+
+        Assert.True(host.Net.Host("Host", new byte[] { 1 }, port: 0));
+        Wait.For("the host to listen", () => service.Listeners == 1, 5_000, host);
+        Assert.True(guest.Net.JoinInvite("Guest", host.Net.PublicCode));
+        Assert.False(guest.Net.NeedsReplyByHand);
+        Wait.For("the guest to get in", () => guest.Net.State == SessionState.Connected && host.Joined.Count == 1, 8_000, host, guest);
+    }
+
+    /// <summary>Hands every message on to whoever listens at the same address, like ntfy.</summary>
+    private sealed class FakeNtfy : IDisposable
+    {
+        private readonly HttpListener http = new();
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, HttpListenerResponse> listening = new();
+        public string Address { get; }
+        public int Listeners => listening.Count;
+
+        public FakeNtfy()
+        {
+            using (var free = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
+            {
+                Address = $"http://localhost:{((IPEndPoint)free.Client.LocalEndPoint!).Port}/";
+            }
+
+            http.Prefixes.Add(Address);
+            http.Start();
+            _ = Task.Run(async () =>
+            {
+                while (http.IsListening)
+                {
+                    var call = await http.GetContextAsync();
+                    var path = call.Request.Url!.AbsolutePath;
+                    if (call.Request.HttpMethod == "GET")
+                    {
+                        call.Response.SendChunked = true;
+                        call.Response.OutputStream.Write("\n"u8);
+                        call.Response.OutputStream.Flush();
+                        listening[path] = call.Response;
+                        continue;
+                    }
+
+                    using var body = new StreamReader(call.Request.InputStream);
+                    var text = System.Text.Encoding.ASCII.GetBytes(body.ReadToEnd() + "\n");
+                    if (listening.TryGetValue(path + "/raw", out var listener))
+                    {
+                        listener.OutputStream.Write(text);
+                        listener.OutputStream.Flush();
+                    }
+
+                    call.Response.Close();
+                }
+            });
+        }
+
+        public void Dispose() => http.Abort();
+    }
+
+    [Fact]
     public void Wrong_codes_and_hidden_addresses_are_refused_with_a_reason()
     {
         var address = new IPEndPoint(IPAddress.Loopback, 5000);

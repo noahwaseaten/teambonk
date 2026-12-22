@@ -38,6 +38,12 @@ namespace TeamBonk.Patches
                 return true;
             }
 
+            var coffin = __instance.currentInteractable.GetComponentInChildren<Scripts.Interactables.InteractableReviver>();
+            if (coffin != null && coffin.CanInteract())
+            {
+                Helpers.TeamStats.Revives++;
+            }
+
             synchronizationService.OnInteractableUsed(__instance.currentInteractable);
 
             var isHost = synchronizationService.IsServerMode() ?? false;

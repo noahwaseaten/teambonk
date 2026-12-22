@@ -1,0 +1,135 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Assets.Scripts.Saves___Serialization.Progression.Stats;
+using Microsoft.Extensions.DependencyInjection;
+using TeamBonk.Common.Messages.GameNetworkMessages;
+using TeamBonk.Common.Net;
+using TeamBonk.Services;
+using UnityEngine;
+using RunStats = Assets.Scripts.Saves___Serialization.Progression.Stats.RunStats;
+
+namespace TeamBonk.Helpers
+{
+    /// <summary>
+    /// Everybody's numbers for the end screen. Sent during the run and not only at its end, so that a player who left early or
+    /// lost their connection keeps their line.
+    /// </summary>
+    internal static class TeamStats
+    {
+        internal sealed record Line(string Name, uint Character, bool IsMe, PlayerRunStats Stats);
+
+        private const float SendSeconds = 3f;
+
+        private static readonly Dictionary<uint, Line> lines = [];
+        private static float nextSend;
+
+        /// <summary>The local player's coffin count, and how many they opened for others.</summary>
+        internal static int Downs, Revives;
+
+        private static double bossDamage, biggestHit;
+
+        /// <summary>Every hit of the local player, so it only looks at plain fields.</summary>
+        internal static void OnHit(Assets.Scripts.Actors.Enemies.Enemy enemy, float damage)
+        {
+            // Overkill and instant kills carry absurd numbers.
+            if (enemy == null || !float.IsFinite(damage))
+            {
+                return;
+            }
+
+            var dealt = Math.Min(damage, enemy.maxHp);
+            biggestHit = Math.Max(biggestHit, dealt);
+            if ((enemy.enemyFlag & Assets.Scripts.Actors.Enemies.EEnemyFlag.AnyBoss) != 0)
+            {
+                bossDamage += dealt;
+            }
+        }
+
+        internal static IReadOnlyList<Line> Ranking => lines.Values.OrderByDescending(l => l.Stats.Damage).ThenBy(l => l.Stats.PlayerId).ToList();
+
+        internal static void Reset()
+        {
+            lines.Clear();
+            Downs = Revives = 0;
+            bossDamage = biggestHit = 0d;
+            nextSend = 0f;
+        }
+
+        /// <summary>Per frame, during a run.</summary>
+        internal static void Tick()
+        {
+            if (Time.unscaledTime >= nextSend)
+            {
+                nextSend = Time.unscaledTime + SendSeconds;
+                Send();
+            }
+        }
+
+        internal static void Send()
+        {
+            var me = Plugin.Services.GetRequiredService<IPlayerManagerService>().GetLocalPlayer();
+            if (me == null)
+            {
+                return;
+            }
+
+            var stats = new PlayerRunStats
+            {
+                PlayerId = me.ConnectionId,
+                Kills = RunStats.GetStat(EMyStat.kills),
+                Elites = RunStats.GetStat(EMyStat.eliteKills),
+                Bosses = RunStats.GetStat(EMyStat.minibossKills) + RunStats.GetStat(EMyStat.bossKills),
+                BossDamage = bossDamage,
+                BiggestHit = biggestHit,
+                Crits = RunStats.GetStat(EMyStat.crits),
+                Revives = Revives,
+                Downs = Downs,
+            };
+
+            if (RunStats.damageSources != null)
+            {
+                foreach (var entry in RunStats.damageSources)
+                {
+                    var damage = entry.Value?.damage ?? 0f;
+                    stats.Damage += damage;
+                    if (damage > stats.BestDamage)
+                    {
+                        stats.BestDamage = damage;
+                        stats.BestSource = entry.Key;
+                    }
+                }
+            }
+
+            Receive(stats);
+            var transport = Plugin.Services.GetRequiredService<INetTransport>();
+            if (transport.IsHost() == true)
+            {
+                transport.SendToAllClients(stats, NetDelivery.ReliableOrdered);
+            }
+            else
+            {
+                transport.SendToHost(stats, NetDelivery.ReliableOrdered);
+            }
+        }
+
+        internal static void Receive(PlayerRunStats stats)
+        {
+            // Somebody may still be reading the last run's end screen while we are back in the lobby.
+            if (GameManager.Instance == null)
+            {
+                return;
+            }
+
+            var players = Plugin.Services.GetRequiredService<IPlayerManagerService>();
+            var player = players.GetPlayer(stats.PlayerId);
+            if (player == null)
+            {
+                return;
+            }
+
+            lines[stats.PlayerId] = new Line(player.Name, player.Character, players.IsLocalConnectionId(stats.PlayerId), stats);
+            Scripts.Modal.TeamSummary.Refresh();
+        }
+    }
+}

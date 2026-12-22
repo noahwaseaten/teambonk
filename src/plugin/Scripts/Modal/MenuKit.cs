@@ -113,9 +113,13 @@ namespace TeamBonk.Scripts.Modal
 
         internal TextMeshProUGUI Label(Transform parent, string text, float x, float y, float width, float height, float size, Color color,
             TextAlignmentOptions align = TextAlignmentOptions.TopLeft)
+            => Label(menu.btnPlay.GetComponentInChildren<TextMeshProUGUI>().font, parent, text, x, y, width, height, size, color, align);
+
+        internal static TextMeshProUGUI Label(TMP_FontAsset font, Transform parent, string text, float x, float y, float width, float height, float size,
+            Color color, TextAlignmentOptions align)
         {
             var label = new GameObject("Label").AddComponent<TextMeshProUGUI>();
-            label.font = menu.btnPlay.GetComponentInChildren<TextMeshProUGUI>().font;
+            label.font = font;
             label.fontSize = size;
             label.color = color;
             label.alignment = align;

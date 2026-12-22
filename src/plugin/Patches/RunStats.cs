@@ -53,6 +53,7 @@ namespace TeamBonk.Patches
             }
 
             ReportForeignSource(source, attacker);
+            Helpers.TeamStats.OnHit(enemy, dc.damage);
             return true;
         }
 

@@ -44,6 +44,7 @@ namespace TeamBonk.Services
             var welcome = MemoryPackSerializer.Serialize(new SessionWelcome { Seed = seed, SharedExperience = shared });
 
             Session.StunServers = ModConfig.InviteServers.Value;
+            Session.ReplyService = ModConfig.ReplyService.Value;
             if (!Session.Host(ModConfig.PlayerName.Value, welcome, ModConfig.HostPort.Value, ModConfig.ServerAddress.Value, ModConfig.ServerPort.Value))
             {
                 return false;
@@ -61,6 +62,7 @@ namespace TeamBonk.Services
             var name = ModConfig.PlayerName.Value;
             Session.RelayOnly = ModConfig.RelayOnly.Value;
             Session.StunServers = ModConfig.InviteServers.Value;
+            Session.ReplyService = ModConfig.ReplyService.Value;
 
             if (target.StartsWith("TB-", StringComparison.OrdinalIgnoreCase) || target.StartsWith("RE-", StringComparison.OrdinalIgnoreCase))
             {

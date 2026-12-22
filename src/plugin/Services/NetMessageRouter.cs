@@ -54,6 +54,9 @@ namespace TeamBonk.Services
                 case PlayerStatsChanged playerStatsChanged:
                     EventManager.OnPlayerStatsChanged(playerStatsChanged);
                     break;
+                case PlayerRunStats runStats:
+                    TeamStats.Receive(runStats);
+                    break;
                 case StateDigest stateDigest:
                     EventManager.OnStateDigest(stateDigest);
                     break;
@@ -308,6 +311,10 @@ namespace TeamBonk.Services
                 case WeaponAdded weaponAdded:
                     EventManager.OnWeaponAdded(weaponAdded);
                     Transport.SendToAllClientsExcept(weaponAdded.OwnerId, weaponAdded);
+                    break;
+                case PlayerRunStats runStats:
+                    TeamStats.Receive(runStats);
+                    Transport.SendToAllClientsExcept(runStats.PlayerId, runStats);
                     break;
                 // OB-1. Applied here and relayed on, so a third peer learns this player's stats too.
                 case PlayerStatsChanged playerStatsChanged:

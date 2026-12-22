@@ -448,11 +448,14 @@ namespace TeamBonk.Scripts.Modal
                 : code.Length > 0 ? ""
                 : ServerSetting().Length > 0 ? transport.Session.ServerStatus
                 : invite && transport.Session.IsHardToReach ? "Your internet connection may block this. If it fails, let a friend host."
-                : invite ? "Send it to a friend. They send back a reply code: copy it and press Paste Reply."
+                : invite ? "Send it to your friends. They press Join Game and paste it."
                 : "Friends on your network see this lobby by themselves.");
             Show(copyButton, isHost);
-            Show(replyButton, invite);
-            copyButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(invite ? 120f : 250f, -190f);
+
+            // Only in the rare case that a friend had to send their reply code by hand.
+            var hasReply = invite && ReadClipboard().StartsWith("RE-", StringComparison.OrdinalIgnoreCase);
+            Show(replyButton, hasReply);
+            copyButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(hasReply ? 120f : 250f, -190f);
 
             var shared = isHost ? ModConfig.EnabledSharedExperience.Value : Plugin.Instance.Mode.EnabledSharedExperience ?? true;
             Text(rulesLabel, $"{(shared ? "Shared XP and levels" : "Everyone levels alone")}\nEveryone makes their own build\nUnlocks count for the whole team");
@@ -624,24 +627,17 @@ namespace TeamBonk.Scripts.Modal
 
         private TextMeshProUGUI replyLabel, replyHint;
         private CustomButton copyReplyButton, cancelButton;
-        private string copiedReply = "";
 
         private void RefreshWorking()
         {
-            var reply = transport.Session.IsJoiningByInvite ? transport.Session.PublicCode : "";
-            Text(workingLabel, reply.Length > 0 ? "Send this reply code to the host" : session.StatusMessage);
+            var reply = transport.Session.NeedsReplyByHand ? transport.Session.PublicCode : "";
+            Text(workingLabel, reply.Length > 0 ? "Still trying. This reply code can help:" : session.StatusMessage);
             Text(replyLabel, reply);
             Text(replyHint, reply.Length == 0 ? ""
-                : transport.Session.IsHardToReach ? "Already copied. Your internet connection may block this; if it fails, host the game yourself."
-                : "Already copied: just paste it in your chat. You get in once the host has entered it.");
+                : transport.Session.IsHardToReach ? "Your internet connection may block this. If it fails, host the game yourself."
+                : "Copy it and send it to the host. A Paste Reply button appears in their lobby.");
             Show(copyReplyButton, reply.Length > 0);
             cancelButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(reply.Length > 0 ? 510f : 380f, -235f);
-
-            if (reply.Length > 0 && reply != copiedReply)
-            {
-                copiedReply = reply;
-                Copy(reply, "");
-            }
         }
 
         // ---------------------------------------------------------------- text entry

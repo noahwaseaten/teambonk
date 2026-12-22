@@ -121,6 +121,7 @@ namespace TeamBonk.Scripts
                     playerStatsSyncService?.SendIfChanged();
                 }
 
+                Helpers.TeamStats.Tick();
                 desyncDetectorService?.Tick(Time.deltaTime);
 
                 // OB-13. Try one level up: an unresolved Physics.simulationMode throws MissingMethodException at JIT time.
@@ -204,6 +205,7 @@ namespace TeamBonk.Scripts
             Helpers.WeaponHitSparks.Reset();
             Helpers.ProjectileSizeDiagnostics.Reset();
             Helpers.ItemVisualSync.Reset();
+            Helpers.TeamStats.Reset();
             Helpers.ReplayedHitDiagnostics.Reset();
             Patches.Items.EventListenerOwnership.ResetKillers();
 

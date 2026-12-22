@@ -1,0 +1,214 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Assets.Scripts._Data;
+using Assets.Scripts.Inventory__Items__Pickups.Items;
+using TeamBonk.Helpers;
+using TMPro;
+using UnityEngine;
+using UnityEngine.Localization.Components;
+using UnityEngine.UI;
+
+namespace TeamBonk.Scripts.Modal
+{
+    /// <summary>The team's results on the end screen: the first rows of the list that shows finished quests, which follow below.</summary>
+    internal static class TeamSummary
+    {
+        private const float RowWidth = 520f;
+        private const float RowHeight = 130f;
+
+        private static Transform list;
+        private static TextMeshProUGUI title;
+        private static readonly List<GameObject> rows = [];
+
+        // The game's own pieces: the border of a damage row, and the framed character of the summary.
+        private static TMP_FontAsset font;
+        private static Image frame;
+        private static RectTransform portrait;
+        private static string pictureName = "";
+
+        internal static void Show(DeathStatsUi screen)
+        {
+            var windows = screen.transform;
+            while (windows != null && windows.Find("W_Quests") == null)
+            {
+                windows = windows.parent;
+            }
+
+            list = windows == null ? null : windows.Find("W_Quests/WindowLayers/Content/ScrollRect/ContentEntries");
+            if (list == null)
+            {
+                Plugin.Log.LogWarning("[summary] The end screen looks different; no team table.");
+                return;
+            }
+
+            rows.Clear();
+            title = windows.Find("W_Quests/Header/Header/T_Title").GetComponent<TextMeshProUGUI>();
+            var localize = title.GetComponent<LocalizeStringEvent>();
+            if (localize != null)
+            {
+                UnityEngine.Object.DestroyImmediate(localize);
+            }
+
+            font = screen.t_stats.font;
+            pictureName = screen.i_character.name;
+            portrait = screen.i_character.rectTransform;
+            while (!screen.t_characterName.transform.IsChildOf(portrait))
+            {
+                portrait = portrait.parent.GetComponent<RectTransform>();
+            }
+
+            var damage = windows.gameObject.RuntimeGetComponentsInChildren<GameOverDamageSourcesUi>(true).FirstOrDefault();
+            frame = damage == null ? null
+                : damage.damageSourcePrefab.RuntimeGetComponentsInChildren<Image>(true).FirstOrDefault(i => i.sprite != null);
+            Refresh();
+        }
+
+        /// <summary>Also when a teammate's last numbers arrive.</summary>
+        internal static void Refresh()
+        {
+            if (list == null)
+            {
+                return;
+            }
+
+            foreach (var row in rows)
+            {
+                row.SetActive(false); // out of the layout at once; destroyed at the end of the frame
+                UnityEngine.Object.Destroy(row);
+            }
+
+            rows.Clear();
+            var quests = 0;
+            for (var i = 0; i < list.childCount; i++)
+            {
+                quests += list.GetChild(i).gameObject.activeSelf ? 1 : 0;
+            }
+
+            title.text = quests > 0 ? "Team & Quests" : "Team";
+
+            var ranking = TeamStats.Ranking;
+            var total = Math.Max(1d, ranking.Sum(l => l.Stats.Damage));
+            var most = Math.Max(1d, ranking.Max(l => l.Stats.Damage));
+            foreach (var line in ranking)
+            {
+                Row(line, line.Stats.Damage / total, line.Stats.Damage / most, Title(ranking, line));
+            }
+        }
+
+        /// <summary>One thing to be proud of per player at most, and only where somebody really stands out.</summary>
+        private static string Title(IReadOnlyList<TeamStats.Line> all, TeamStats.Line line)
+        {
+            bool Best(Func<TeamStats.Line, double> of) => all.Count > 1 && of(line) > 0d && all.All(o => o == line || of(o) < of(line));
+
+            return Best(l => l.Stats.Damage) ? "Most damage"
+                : Best(l => l.Stats.BossDamage) ? "Boss hunter"
+                : Best(l => l.Stats.Revives) ? "Lifesaver"
+                : Best(l => l.Stats.Kills) ? "Most kills"
+                : Best(l => l.Stats.BiggestHit) ? "Biggest hit"
+                : Best(l => l.Stats.Crits) ? "Most crits"
+                : line.Stats.Downs == 0 && all.Any(l => l.Stats.Downs > 0) ? "Never down"
+                : "";
+        }
+
+        private static void Row(TeamStats.Line line, double share, double length, string honour)
+        {
+            const float width = RowWidth;
+            const float left = 118f;
+            const float barWidth = width - left - 14f;
+            var stats = line.Stats;
+            var row = MenuKit.Box(list, "Player", 0f, 0f, width, RowHeight, Color.clear);
+            var size = row.gameObject.AddComponent<LayoutElement>();
+            size.minHeight = size.preferredHeight = RowHeight;
+            size.minWidth = size.preferredWidth = width;
+            row.SetSiblingIndex(rows.Count);
+            rows.Add(row.gameObject);
+
+            if (frame != null)
+            {
+                var background = MenuKit.Group(row, "Frame").AddComponent<Image>();
+                background.sprite = frame.sprite;
+                background.type = frame.type;
+                background.pixelsPerUnitMultiplier = frame.pixelsPerUnitMultiplier;
+                background.color = frame.color;
+                background.raycastTarget = false;
+            }
+
+            Portrait(row, DataManager.Instance.GetCharacterData((ECharacter)line.Character));
+
+            Label(row, line.Name, left, 8f, 240f, 28f, 24f, line.IsMe ? MenuKit.Yellow : Color.white);
+            Label(row, honour, width - 184f, 11f, 170f, 26f, 19f, MenuKit.Orange, TextAlignmentOptions.TopRight);
+
+            MenuKit.Box(row, "Bar", left, 38f, barWidth, 24f, new Color(1f, 1f, 1f, 0.08f));
+            MenuKit.Box(row, "Damage", left, 38f, (float)(barWidth * length), 24f, new Color(0.62f, 0.2f, 0.16f));
+            Label(row, $"{stats.Damage:N0} damage", left + 8f, 38f, 260f, 24f, 18f, Color.white, TextAlignmentOptions.Left);
+            Label(row, $"{share:P0}", left, 38f, barWidth - 8f, 24f, 18f, Color.white, TextAlignmentOptions.Right);
+
+            Stats(row, 66f, ("Kills", $"{stats.Kills:N0}"), ("Elites", $"{stats.Elites:N0}"), ("Bosses", $"{stats.Bosses:N0}"));
+            Stats(row, 86f, ("Boss dmg", Short(stats.BossDamage)), ("Top hit", Short(stats.BiggestHit)), ("Crits", Short(stats.Crits)));
+            Stats(row, 106f, ("Revives", $"{stats.Revives}"), ("Downs", $"{stats.Downs}"), ("Best", stats.BestDamage > 0d ? NameOf(stats.BestSource) : "-"));
+
+            void Stats(Transform parent, float top, params (string Name, string Value)[] cells)
+            {
+                for (var i = 0; i < cells.Length; i++)
+                {
+                    Label(parent, $"<color=#FFFFFF99>{cells[i].Name}</color> {cells[i].Value}", left + (i * 130f), top, 126f, 22f, 17f, Color.white);
+                }
+            }
+        }
+
+        /// <summary>Late in a run numbers get long: 1,234 but 56.7k and 8.9M.</summary>
+        private static string Short(double value) => value switch
+        {
+            < 10_000d => $"{value:N0}",
+            < 1_000_000d => $"{value / 1_000d:0.#}k",
+            < 1_000_000_000d => $"{value / 1_000_000d:0.#}M",
+            _ => $"{value / 1_000_000_000d:0.#}B",
+        };
+
+        /// <summary>A copy of the framed picture with the name plate from the middle window.</summary>
+        private static void Portrait(Transform row, CharacterData data)
+        {
+            if (portrait == null || data == null)
+            {
+                return;
+            }
+
+            var copy = UnityEngine.Object.Instantiate(portrait.gameObject, row, false).GetComponent<RectTransform>();
+            copy.anchorMin = copy.anchorMax = copy.pivot = new Vector2(0f, 1f);
+            copy.anchoredPosition = new Vector2(10f, -14f);
+            copy.localScale = Vector3.one * (100f / Mathf.Max(1f, portrait.rect.width));
+            var picture = copy.gameObject.RuntimeGetComponentsInChildren<RawImage>(true).FirstOrDefault(i => i.name == pictureName);
+            var plate = copy.gameObject.RuntimeGetComponentsInChildren<TextMeshProUGUI>(true).FirstOrDefault();
+            if (picture != null)
+            {
+                picture.texture = data.icon;
+            }
+
+            if (plate != null)
+            {
+                plate.text = data.GetName();
+            }
+        }
+
+        private static TextMeshProUGUI Label(Transform parent, string text, float x, float y, float width, float height, float size, Color color,
+            TextAlignmentOptions align = TextAlignmentOptions.TopLeft)
+        {
+            var label = MenuKit.Label(font, parent, text, x, y, width, height, size, color, align);
+            label.enableWordWrapping = false;
+            label.overflowMode = TextOverflowModes.Ellipsis;
+            return label;
+        }
+
+        /// <summary>As this player's game calls it; effects such as burning have no name of their own.</summary>
+        private static string NameOf(string source)
+        {
+            if (Enum.TryParse(source, true, out EWeapon weapon) && DataManager.Instance.GetWeapon(weapon) is { } weaponData)
+            {
+                return weaponData.GetName();
+            }
+
+            return Enum.TryParse(source, true, out EItem item) && DataManager.Instance.GetItem(item) is { } itemData ? itemData.GetName() : source;
+        }
+    }
+}

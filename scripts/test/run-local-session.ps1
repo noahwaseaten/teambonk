@@ -186,6 +186,7 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Player" "PlayerName" $copy.Player
     Set-CfgValue $cfg "Network" "ServerAddress" $(if ($Server) { "127.0.0.1" } else { "" })
     Set-CfgValue $cfg "Network" "InviteServers" $InviteServers
+    Set-CfgValue $cfg "Network" "ReplyService" $(if ($InviteServers) { "https://ntfy.sh" } else { "" })
     Set-CfgValue $cfg "Network" "RelayOnly" $(if ($RelayOnly) { "true" } else { "false" })
     Set-CfgValue $cfg "Diagnostics" "LogBandwidth" "true"
     Set-CfgValue $cfg "Diagnostics" "LogDesync" "true"

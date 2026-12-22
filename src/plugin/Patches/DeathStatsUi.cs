@@ -16,7 +16,23 @@ namespace TeamBonk.Patches
         [HarmonyPatch("Start")]
         public static void Start_Postfix(DeathStatsUi __instance)
         {
-            if (!synchronizationService.HasNetplaySessionInitialized() || !endlessRunService.Active)
+            if (!synchronizationService.HasNetplaySessionInitialized())
+            {
+                return;
+            }
+
+            try
+            {
+                Helpers.TeamStats.Send();
+                Scripts.Modal.TeamSummary.Show(__instance);
+            }
+            catch (System.Exception ex)
+            {
+                // The way back to the lobby leads through this screen.
+                Plugin.Log.LogWarning($"[summary] No team table: {ex}");
+            }
+
+            if (!endlessRunService.Active)
             {
                 return;
             }

@@ -10,6 +10,7 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<string> ServerAddress { get; private set; }
         public static ConfigEntry<int> ServerPort { get; private set; }
         public static ConfigEntry<string> InviteServers { get; private set; }
+        public static ConfigEntry<string> ReplyService { get; private set; }
         public static ConfigEntry<int> HostPort { get; private set; }
         public static ConfigEntry<bool> RelayOnly { get; private set; }
         public static ConfigEntry<int> ChoiceSeconds { get; private set; }
@@ -84,6 +85,13 @@ namespace TeamBonk.Configuration
                 "stun.l.google.com:19302,stun.cloudflare.com:3478",
                 "Public STUN servers that tell the game its own internet address, for invite codes. They see that address and " +
                 "nothing else. Leave empty to never ask them; then there are no invite codes."
+            );
+            ReplyService = config.Bind(
+                "Network",
+                "ReplyService",
+                "https://ntfy.sh",
+                "Public ntfy server through which the game of a friend who uses your invite code tells yours their internet address, " +
+                "so that your router lets them in. Nothing else goes through it. Leave empty to exchange reply codes by hand."
             );
             HostPort = config.Bind(
                 "Network",
