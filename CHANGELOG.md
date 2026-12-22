@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0
+
+- **Every cursed and greed shrine is a vote of its own.** One yes no longer counts for all of them on the stage.
+- **Votes wait in line.** Whoever asks for something while a vote is open is next. A slim strip under the notice shows who wants what
+  next, and how many more are waiting. The result stays up for a moment before the next question slides in.
+- Using the same shrine, altar or portal as a teammate is a yes to theirs, also while it is still waiting.
+- After a no, only that one thing has to wait 15 seconds. You can ask for something else at once.
+
 ## 1.6.0
 
 - **Same start:** on the first stage everyone is offered the same. Your third level-up, Moai or shrine is the same roll as your

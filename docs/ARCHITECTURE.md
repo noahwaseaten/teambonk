@@ -69,7 +69,8 @@ its character.
   shaders cannot be see-through (opacity only removes pixels), so those effects are drawn with `Sprites/Default`; models get their opacity
   from the game's `ParticleOpacity`, which would overwrite any other. The game reuses these objects for everybody, so the fade comes off whenever one returns to its pool or is taken from it.
 - **Votes** (`Helpers/TeamVote.cs`, rules in `TeamDecision`) are only for what changes the run for all. The host counts and sends the
-  whole vote each time; whoever asked then uses the portal, altar or shrine on their own machine, through the usual path.
+  whole vote each time; whoever asked then uses the portal, altar or shrine on their own machine, through the usual path. One vote is open at a time; the
+  host keeps the rest in line (`VoteLine`) and sends what comes next along with the open vote.
 - **Unlocks are pooled for the run.** Each player's game tells the host which weapons, tomes and items they have unlocked; the
   union is what all are offered. Nothing is written to anyone's save.
 

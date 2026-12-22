@@ -14,5 +14,11 @@ namespace TeamBonk.Common.Messages
         public uint[] No { get; set; } = System.Array.Empty<uint>();
         /// <summary>Null while the vote is open.</summary>
         public bool? Passed { get; set; }
+        public float X { get; set; }
+        public float Z { get; set; }
+        /// <summary>How many questions come after this one, and who asks the first of them what.</summary>
+        public byte Waiting { get; set; }
+        public byte NextTopic { get; set; }
+        public uint NextBy { get; set; }
     }
 }

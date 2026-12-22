@@ -19,7 +19,8 @@ namespace TeamBonk.Helpers
     /// Builds are everyone's own and are never voted on. What changes the run for the whole team and cannot be taken back is:
     /// leaving the stage, summoning the boss, and the shrines that make the run harder. The fight goes on meanwhile: a notice asks, and
     /// two keys of their own answer it (on a controller the interact button, a tap for yes and holding it for no). Who is too busy to answer does not block the others. The host
-    /// counts; whoever asked then does it on their own machine, as if nobody had been asked.
+    /// counts; whoever asked then does it on their own machine, as if nobody had been asked. Every shrine is a vote of its own. What is
+    /// asked while a vote is open waits in line (<see cref="VoteLine"/>), and the notice says what comes next.
     /// </summary>
     internal static class TeamVote
     {
@@ -31,23 +32,32 @@ namespace TeamBonk.Helpers
         private const float GiveUpSeconds = Seconds + 5f;
 
         /// <summary>A press that was meant for something else when the question came is not an answer.</summary>
-        private const float DeafSeconds = 0.4f;
+        private const float DeafSeconds = 0.6f;
 
         private const float HoldSeconds = 0.6f;
 
         private const float AskAgainSeconds = 15f;
 
+        /// <summary>Between two votes, so that everyone sees how the last one ended before the next one asks.</summary>
+        private const float RestSeconds = VotePanel.ResultSeconds + VotePanel.SlideSeconds;
+
         private static VoteState current;
         private static bool? outcome;
         private static byte lastId;
-        private static BaseInteractable asked;
-        private static float askAgainAt;
+        private static byte finishedId;
+
+        /// <summary>What this player asked for and has no answer to yet.</summary>
+        private static readonly List<BaseInteractable> asked = [];
+
+        /// <summary>After a no, for that one thing only.</summary>
+        private static readonly Dictionary<int, float> askAgainAt = [];
 
         /// <summary>One vote for each thing: after a yes it can be used like any other.</summary>
         private static readonly HashSet<int> agreed = [];
 
-        /// <summary>A stage has many shrines, and who takes one mostly takes them all: one yes is enough until the next stage.</summary>
-        private static readonly HashSet<Topic> agreedForStage = [];
+        /// <summary>Host only.</summary>
+        private static readonly VoteLine line = new();
+        private static bool isResting;
 
         private static IPlayerManagerService Players => Plugin.Services.GetRequiredService<IPlayerManagerService>();
         private static ISynchronizationService Session => Plugin.Services.GetRequiredService<ISynchronizationService>();
@@ -68,35 +78,43 @@ namespace TeamBonk.Helpers
         internal static bool Asks(BaseInteractable interactable)
         {
             var topic = TopicOf(interactable);
-            if (topic == Topic.None || agreedForStage.Contains(topic) || agreed.Contains(interactable.GetInstanceID()) || Voters().Length < 2)
+            if (topic == Topic.None || agreed.Contains(interactable.GetInstanceID()) || Voters().Length < 2)
             {
                 return false;
             }
 
             var me = Players.GetLocalPlayer().ConnectionId;
-            var wait = askAgainAt - Time.unscaledTime;
-            if (IsOpen)
+            var place = interactable.transform.position;
+            if (IsOpen && VoteLine.IsSame(current, new VoteState { Topic = (byte)topic, X = place.x, Z = place.z }))
             {
                 // Using the same thing as the one who asks is a yes too.
-                if (current.Topic == (byte)topic && CanAnswer(me))
+                if (CanAnswer(me))
                 {
                     Send(new VoteCast { OwnerId = me, VoteId = current.VoteId, Yes = true });
                 }
-                else if (current.Topic != (byte)topic)
-                {
-                    Say("Your team is still voting");
-                }
-            }
-            else if (wait > 0f)
-            {
-                Say($"Your team said no. Ask again in {Mathf.CeilToInt(wait)}");
-            }
-            else
-            {
-                asked = interactable;
-                Send(new VoteCast { OwnerId = me, Topic = (byte)topic, Yes = true });
+
+                return true;
             }
 
+            askAgainAt.TryGetValue(interactable.GetInstanceID(), out var allowedAt);
+            var wait = allowedAt - Time.unscaledTime;
+            if (wait > 0f)
+            {
+                Say($"Your team said no. Ask again in {Mathf.CeilToInt(wait)}");
+                return true;
+            }
+
+            if (!asked.Contains(interactable))
+            {
+                asked.Add(interactable);
+            }
+
+            if (IsOpen)
+            {
+                MenuKit.PlaySelectSfx(); // it goes in line, which the notice shows
+            }
+
+            Send(new VoteCast { OwnerId = me, Topic = (byte)topic, X = place.x, Z = place.z, Yes = true });
             return true;
         }
 
@@ -140,17 +158,29 @@ namespace TeamBonk.Helpers
             return greed != null && !greed.done ? Topic.Greed : Topic.None;
         }
 
-        internal static bool IsForStage(byte topic) => (Topic)topic is Topic.Curse or Topic.Greed;
-
         internal static string Question(byte topic) => (Topic)topic switch
         {
             Topic.Leave => "Leave this stage?",
             Topic.FinalArena => "Go to the final boss?",
             Topic.Finish => "Take the last portal?",
             Topic.Boss => "Summon the boss?",
-            Topic.Curse => "Use cursed shrines?",
-            _ => "Use greed shrines?",
+            Topic.Curse => "Use a cursed shrine?",
+            _ => "Use a greed shrine?",
         };
+
+        /// <summary>For the line under the notice.</summary>
+        internal static string Short(byte topic) => (Topic)topic switch
+        {
+            Topic.Leave => "Leave stage",
+            Topic.FinalArena => "Final boss",
+            Topic.Finish => "Last portal",
+            Topic.Boss => "Boss",
+            Topic.Curse => "Cursed shrine",
+            _ => "Greed shrine",
+        };
+
+        /// <summary>After these there is nothing left on this stage to vote about.</summary>
+        private static bool EndsStage(byte topic) => (Topic)topic is Topic.Leave or Topic.FinalArena or Topic.Finish;
 
         private static bool CanAnswer(uint player) => outcome == null && current.Voters.Contains(player)
             && !current.Yes.Contains(player) && !current.No.Contains(player);
@@ -176,13 +206,29 @@ namespace TeamBonk.Helpers
         {
             if (cast.VoteId == 0)
             {
-                if (IsOpen || !Session.HasNetplaySessionStarted())
+                if (!Session.HasNetplaySessionStarted())
                 {
                     return;
                 }
 
-                lastId = (byte)(lastId == byte.MaxValue ? 1 : lastId + 1);
-                Publish(new VoteState { VoteId = lastId, Topic = cast.Topic, AskedBy = cast.OwnerId, Voters = Voters(), Yes = [cast.OwnerId] }, timeUp: false);
+                var question = new VoteState { Topic = cast.Topic, AskedBy = cast.OwnerId, X = cast.X, Z = cast.Z, Yes = [cast.OwnerId] };
+                if (!IsOpen || !VoteLine.IsSame(current, question))
+                {
+                    line.Add(question);
+                    if (IsOpen && outcome == null)
+                    {
+                        Publish(current, timeUp: false); // shows what comes next
+                    }
+
+                    AskNext();
+                }
+                else if (CanAnswer(cast.OwnerId))
+                {
+                    // Asked a moment before the open vote had reached them.
+                    current.Yes = [.. current.Yes, cast.OwnerId];
+                    Publish(current, timeUp: false);
+                }
+
                 return;
             }
 
@@ -191,20 +237,51 @@ namespace TeamBonk.Helpers
                 return;
             }
 
-            Publish(new VoteState
+            if (cast.Yes)
             {
-                VoteId = current.VoteId,
-                Topic = current.Topic,
-                AskedBy = current.AskedBy,
-                Voters = current.Voters,
-                Yes = cast.Yes ? [.. current.Yes, cast.OwnerId] : current.Yes,
-                No = cast.Yes ? current.No : [.. current.No, cast.OwnerId],
-            }, timeUp: false);
+                current.Yes = [.. current.Yes, cast.OwnerId];
+            }
+            else
+            {
+                current.No = [.. current.No, cast.OwnerId];
+            }
+
+            Publish(current, timeUp: false);
+        }
+
+        /// <summary>Host only.</summary>
+        private static void AskNext()
+        {
+            if (IsOpen || isResting || !Session.HasNetplaySessionStarted())
+            {
+                return;
+            }
+
+            var next = line.Next(Voters());
+            if (next != null)
+            {
+                lastId = (byte)(lastId == byte.MaxValue ? 1 : lastId + 1);
+                next.VoteId = lastId;
+                Publish(next, timeUp: false);
+            }
+        }
+
+        private static IEnumerator RestThenAskNext()
+        {
+            isResting = true;
+            for (var left = RestSeconds; left > 0f; left -= MyTime.paused ? 0f : Time.unscaledDeltaTime)
+            {
+                yield return null;
+            }
+
+            isResting = false;
+            AskNext();
         }
 
         private static void Publish(VoteState state, bool timeUp)
         {
             state.Passed = TeamDecision.Decide(state.Voters.Length, state.Yes.Length, state.No.Length, timeUp);
+            line.Describe(state);
             Transport.SendToAllClients(state, NetDelivery.ReliableOrdered);
             OnState(state);
         }
@@ -212,9 +289,9 @@ namespace TeamBonk.Helpers
         internal static void OnState(VoteState state)
         {
             var isNew = current == null || current.VoteId != state.VoteId;
-            if (isNew && state.Passed != null)
+            if (state.VoteId == finishedId)
             {
-                return;
+                return; // given up already
             }
 
             current = state;
@@ -308,22 +385,34 @@ namespace TeamBonk.Helpers
             var passed = outcome;
             current = null;
             outcome = null;
+            finishedId = id;
             panel.Finish(state, passed);
             Plugin.Log.LogInfo($"[vote] {id}: {(passed == null ? "no result" : passed.Value ? "yes" : "no")} ({state.Yes.Length} to {state.No.Length}).");
 
-            if (passed == true && IsForStage(state.Topic))
+            if (isHost)
             {
-                agreedForStage.Add((Topic)state.Topic);
+                if (passed == true && EndsStage(state.Topic))
+                {
+                    line.Clear();
+                }
+
+                CoroutineRunner.Instance.Run(RestThenAskNext());
             }
 
-            var target = asked;
-            asked = null;
-            if (passed == false && state.AskedBy == me)
+            asked.RemoveAll(thing => thing == null);
+            var target = asked.Find(thing => VoteLine.IsSame(state, new VoteState { Topic = state.Topic, X = thing.transform.position.x, Z = thing.transform.position.z }));
+            asked.Remove(target);
+            if (state.AskedBy != me || target == null)
             {
-                askAgainAt = Time.unscaledTime + AskAgainSeconds;
+                yield break;
             }
 
-            if (passed != true || state.AskedBy != me || target == null)
+            if (passed == false)
+            {
+                askAgainAt[target.GetInstanceID()] = Time.unscaledTime + AskAgainSeconds;
+            }
+
+            if (passed != true)
             {
                 yield break;
             }
@@ -366,10 +455,12 @@ namespace TeamBonk.Helpers
         {
             current = null;
             outcome = null;
-            asked = null;
-            askAgainAt = 0f;
+            isResting = false;
+            finishedId = 0;
+            line.Clear();
+            asked.Clear();
+            askAgainAt.Clear();
             agreed.Clear();
-            agreedForStage.Clear();
         }
 
         /// <summary>Not in a menu or a window.</summary>

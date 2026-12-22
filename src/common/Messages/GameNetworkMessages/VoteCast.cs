@@ -10,6 +10,9 @@ namespace TeamBonk.Common.Messages
         public byte VoteId { get; set; }
         /// <summary>Only with the question.</summary>
         public byte Topic { get; set; }
+        /// <summary>Only with the question: where the thing stands, to tell one shrine from another.</summary>
+        public float X { get; set; }
+        public float Z { get; set; }
         public bool Yes { get; set; }
         uint IFromPlayer.Sender { set => OwnerId = value; }
     }

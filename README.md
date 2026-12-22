@@ -22,7 +22,7 @@ enemies, bosses, chests and shrines. Everyone builds their own character.
 
 Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 
-**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.6.0.zip` as a local mod. It needs
+**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.7.0.zip` as a local mod. It needs
 `BepInExPack_IL2CPP` 6.0.788.
 
 **By hand**
@@ -30,7 +30,7 @@ Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
 1. Unpack [BepInEx 6 for IL2CPP, x64](https://builds.bepinex.dev/projects/bepinex_be) into the Megabonk folder, so that
    `winhttp.dll` sits next to `Megabonk.exe`.
 2. Start the game once and close it. The first start takes a few minutes.
-3. Unpack `TeamBonk-1.6.0.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
+3. Unpack `TeamBonk-1.7.0.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
 
 Everyone needs the same version of TeamBonk. Remove MegabonkTogether and OmniBonk first; they cannot run next to it.
 **MelonLoader** and BepInEx should not run in the same game folder either: if you have MelonLoader, rename its `version.dll`
@@ -86,8 +86,8 @@ first, up to 20 later on. What comes in meanwhile is chosen in one go. Chests an
 
 **Voting:** F1 is yes, F2 is no. On a controller, tap the interact button for yes and hold it for no. Using the same altar, portal or shrine yourself is a yes too. It ends as soon as
 the result is clear. More than half must agree; with two players, one no is enough. Not answering blocks nobody: when the time is up, it
-happens unless there are as many against as for it. A yes to a greed or cursed shrine counts for all of
-them on that stage. After a no, the same player can ask again 15 seconds later. On a
+happens unless there are as many against as for it. Every shrine is a vote of its own. After a no, the same player can
+ask for that thing again 15 seconds later. What is asked while a vote is open waits in line: a strip under the notice shows what comes next. On a
 controller the button still means the chest or the pot next to you, so take a step away to vote.
 
 **Pointing:** press the middle mouse button (on a controller: the interact button with nothing in reach). Everyone sees your name, what it is

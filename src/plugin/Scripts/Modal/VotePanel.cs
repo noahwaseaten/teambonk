@@ -17,7 +17,7 @@ namespace TeamBonk.Scripts.Modal
     /// <summary>
     /// The team vote as a notice that slides in under the minimap while the fight goes on, laid out like the game's quest pop-up. The
     /// frame exists only in the main menu, so the lobby builds one there and keeps it; every vote shows a copy. Without it (or if
-    /// anything in it fails) the question is plain text.
+    /// anything in it fails) the question is plain text. Under it hangs a slim strip with the next question, if there is one.
     /// </summary>
     internal sealed class VotePanel
     {
@@ -30,8 +30,11 @@ namespace TeamBonk.Scripts.Modal
         private const float KeyRow = 63f;
         private const float KeySize = 26f;
         private const float BelowMinimap = 430f;
-        private const float SlideSeconds = 0.3f;
-        private const float ResultSeconds = 1.2f;
+        internal const float SlideSeconds = 0.3f;
+        internal const float ResultSeconds = 1.2f;
+        private const float StripWidth = Width - 24f;
+        private const float StripHeight = 28f;
+        private const float UnfoldSeconds = 0.2f;
 
         private static readonly Color Undecided = new(1f, 1f, 1f, 0.25f);
         private static readonly Color Red = new(0.95f, 0.3f, 0.25f);
@@ -42,6 +45,8 @@ namespace TeamBonk.Scripts.Modal
         private GameObject panel;
         private Transform body;
         private string shownText;
+        private int shownNext = -1;
+        private float stripOpen;
 
         internal static void Prepare(MenuKit kit, Transform parent)
         {
@@ -57,9 +62,9 @@ namespace TeamBonk.Scripts.Modal
                 root.SetActive(false);
 
                 kit.Portrait(window, Margin, 12f, 46f);
-                Label("Name", 68f, 12f, Width - 68f - Margin, 20f, MenuKit.Yellow);
-                Label("Question", 68f, 34f, Width - 68f - Margin, 22f, Color.white);
-                Label("Prompt", Margin, KeyRow + 1f, 170f, 20f, Color.white);
+                Label(window, "Name", 68f, 12f, Width - 68f - Margin, 20f, MenuKit.Yellow);
+                Label(window, "Question", 68f, 34f, Width - 68f - Margin, 22f, Color.white);
+                Label(window, "Prompt", Margin, KeyRow + 1f, 170f, 20f, Color.white);
 
                 for (var i = 0; i < Slots; i++)
                 {
@@ -70,15 +75,21 @@ namespace TeamBonk.Scripts.Modal
                 MenuKit.Box(window, "Time", Margin, 94f, BarWidth, BarHeight, MenuKit.Blue);
                 MenuKit.Box(window, "Hold", Margin, 94f, 0f, BarHeight, Red);
 
+                var strip = MenuKit.Box(window, "Strip", 12f, Height, StripWidth, StripHeight, new Color(0f, 0f, 0f, 0.8f));
+                MenuKit.Box(strip, "Face", 4f, 4f, 20f, 20f, Color.white);
+                Label(strip, "Next", 31f, 2f, StripWidth - 31f - 44f, 17f, Color.white);
+                Label(strip, "More", StripWidth - 40f, 2f, 34f, 17f, MenuKit.Yellow);
+                strip.Find("More").GetComponent<TextMeshProUGUI>().alignment = TextAlignmentOptions.Right;
+
                 var rect = root.GetComponent<RectTransform>();
                 rect.SetParent(null, false);
                 rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one; // the top right corner
                 UnityEngine.Object.DontDestroyOnLoad(root);
                 template = root;
 
-                void Label(string name, float x, float y, float width, float size, Color color)
+                void Label(Transform parent, string name, float x, float y, float width, float size, Color color)
                 {
-                    var label = kit.Label(window, "", x, y, width, 24f, size, color, TextAlignmentOptions.Left);
+                    var label = kit.Label(parent, "", x, y, width, 24f, size, color, TextAlignmentOptions.Left);
                     label.gameObject.name = name;
                     label.richText = false; // players choose their names
                     label.enableWordWrapping = false;
@@ -107,17 +118,14 @@ namespace TeamBonk.Scripts.Modal
                 Text("Name").text = NameOf(vote.AskedBy);
                 Text("Question").text = TeamVote.Question(vote.Topic);
 
-                var asker = Plugin.Services.GetRequiredService<IPlayerManagerService>().GetPlayer(vote.AskedBy);
-                if (asker != null && Plugin.Instance.CharactersIcon.TryGetValue((ECharacter)asker.Character, out var icon) && icon != null)
-                {
-                    body.Find("Portrait/Icon").GetComponent<RawImage>().texture = icon.texture;
-                }
+                ShowFace("Portrait/Icon", vote.AskedBy);
 
                 for (var i = 0; i < Slots; i++)
                 {
                     body.Find("Voter" + i).gameObject.SetActive(i < vote.Voters.Length);
                 }
 
+                ShowNext(vote);
                 Slide(0f);
                 panel.SetActive(true);
                 AddKeys();
@@ -127,6 +135,33 @@ namespace TeamBonk.Scripts.Modal
             {
                 GiveUp(ex);
             }
+        }
+
+        private void ShowFace(string image, uint player)
+        {
+            var asker = Plugin.Services.GetRequiredService<IPlayerManagerService>().GetPlayer(player);
+            if (asker != null && Plugin.Instance.CharactersIcon.TryGetValue((ECharacter)asker.Character, out var icon) && icon != null)
+            {
+                body.Find(image).GetComponent<RawImage>().texture = icon.texture;
+            }
+        }
+
+        /// <summary>Who wants what next, and how many more wait behind that. Unfolds from the notice, and only when there is something.</summary>
+        private void ShowNext(VoteState vote)
+        {
+            var next = vote.Waiting == 0 ? 0 : HashCode.Combine(vote.Waiting, vote.NextTopic, vote.NextBy);
+            if (next != shownNext && vote.Waiting > 0)
+            {
+                ShowFace("Strip/Face", vote.NextBy);
+                Text("Strip/Next").text = $"Next: {TeamVote.Short(vote.NextTopic)}";
+                Text("Strip/More").text = vote.Waiting > 1 ? $"+{vote.Waiting - 1}" : "";
+            }
+
+            shownNext = next;
+            stripOpen = Mathf.MoveTowards(stripOpen, vote.Waiting > 0 ? 1f : 0f, Time.unscaledDeltaTime / UnfoldSeconds);
+            var strip = body.Find("Strip");
+            strip.gameObject.SetActive(stripOpen > 0f);
+            strip.localScale = new Vector3(1f, stripOpen, 1f);
         }
 
         /// <summary>The player's own keys; on a controller a tap and a hold of the interact button.</summary>
@@ -174,7 +209,8 @@ namespace TeamBonk.Scripts.Modal
             {
                 var (yes, no) = KeyNames();
                 ShowText(visible ? $"{NameOf(vote.AskedBy)}: {TeamVote.Question(vote.Topic)}\n"
-                    + (canAnswer ? $"{yes}: yes     {no}: no" : $"{vote.Yes.Length} yes, {vote.No.Length} no") : "");
+                    + (canAnswer ? $"{yes}: yes     {no}: no" : $"{vote.Yes.Length} yes, {vote.No.Length} no")
+                    + (vote.Waiting > 0 ? $"\nNext: {TeamVote.Short(vote.NextTopic)}" : "") : "");
                 return;
             }
 
@@ -183,6 +219,7 @@ namespace TeamBonk.Scripts.Modal
                 panel.SetActive(visible);
                 Slide((Time.unscaledTime - openedAt) / SlideSeconds);
                 ShowVotes(vote);
+                ShowNext(vote);
                 Text("Prompt").text = canAnswer ? "" : "Waiting...";
                 body.Find("Keys").gameObject.SetActive(canAnswer);
                 Bar("Time", timeLeft);
@@ -208,7 +245,7 @@ namespace TeamBonk.Scripts.Modal
 
         private IEnumerator ShowResult(VoteState vote, bool passed)
         {
-            var text = !passed ? "The team said no" : TeamVote.IsForStage(vote.Topic) ? "Yes for this stage!" : "The team agrees!";
+            var text = passed ? "The team agrees!" : "The team said no";
             if (panel == null)
             {
                 ShowText(text);
@@ -216,6 +253,7 @@ namespace TeamBonk.Scripts.Modal
             else
             {
                 panel.SetActive(true);
+                Slide(1f); // all had said yes while it waited in line: decided before it could slide in
                 ShowVotes(vote);
                 body.Find("Keys").gameObject.SetActive(false);
                 Bar("Hold", 0f);
