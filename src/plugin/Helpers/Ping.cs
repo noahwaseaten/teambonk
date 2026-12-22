@@ -39,8 +39,8 @@ namespace TeamBonk.Helpers
 
         /// <summary>On the left are the teammates' panels, at the top right the minimap with the vote notice under it.</summary>
         private const float LeftMargin = 460f;
-        private const float MinimapWidth = 440f;
-        private const float MinimapMargin = 650f;
+        private const float MinimapWidth = 500f;
+        private const float MinimapMargin = 720f;
 
         private static readonly Color EnemyColour = new(1f, 0.35f, 0.3f);
 

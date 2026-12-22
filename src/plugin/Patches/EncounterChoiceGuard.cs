@@ -2,6 +2,8 @@ using Assets.Scripts.UI.InGame.Levelup;
 using Assets.Scripts.UI.InGame.Rewards;
 using HarmonyLib;
 using TeamBonk.Helpers;
+using TeamBonk.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace TeamBonk.Patches
 {
@@ -16,7 +18,14 @@ namespace TeamBonk.Patches
         /// <summary><b>UNVERIFIED:</b> that it runs on every level-up window when it becomes interactive. Fails toward an inert guard.</summary>
         [HarmonyPostfix]
         [HarmonyPatch(nameof(LevelupScreen.ShowLevelupScreen))]
-        public static void ShowLevelupScreen_Postfix() => EncounterInputGrace.Arm();
+        public static void ShowLevelupScreen_Postfix()
+        {
+            // With teammates every window is guarded as it opens, see EncounterWindow.
+            if (!Plugin.Services.GetRequiredService<ISynchronizationService>().HasNetplaySessionStarted())
+            {
+                EncounterInputGrace.Arm(0.35f, isNewWindow: false);
+            }
+        }
 
         // ChooseOffer is virtual and cannot be patched; the item pick is guarded via UpgradeButton below.
 
@@ -45,13 +54,26 @@ namespace TeamBonk.Patches
         public static bool SelectUpgrade_Prefix() => !EncounterInputGrace.IsBlocking();
     }
 
+    /// <summary>These read keys themselves, past the greyed out buttons.</summary>
+    [HarmonyPatch]
+    internal static class KeyboardChoiceGuardPatches
+    {
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(UpgradePicker), nameof(UpgradePicker.KeyboardInput))]
+        public static bool UpgradePicker_Prefix() => !EncounterInputGrace.IsBlocking();
+
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(EncounterUi), nameof(EncounterUi.KeyboardInput))]
+        public static bool EncounterUi_Prefix() => !EncounterInputGrace.IsBlocking();
+    }
+
     [HarmonyPatch(typeof(ChestWindowUi))]
     internal static class ChestWindowChoiceGuardPatches
     {
         /// <summary><b>UNVERIFIED</b>, as <c>ShowLevelupScreen_Postfix</c>.</summary>
         [HarmonyPostfix]
         [HarmonyPatch(nameof(ChestWindowUi.OpeningFinished))]
-        public static void OpeningFinished_Postfix() => EncounterInputGrace.Arm();
+        public static void OpeningFinished_Postfix() => EncounterInputGrace.Arm(0.6f, isNewWindow: true);
 
         // ChooseOffer is virtual; the chest's real commits are the buttons below.
 

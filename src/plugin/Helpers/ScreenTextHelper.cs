@@ -15,6 +15,7 @@ namespace TeamBonk.Helpers
             {
                 var go = new GameObject("ScreenTextHelper");
                 textComponent = go.AddComponent<TMPro.TextMeshProUGUI>();
+                textComponent.raycastTarget = false; // it lies over the buttons of windows
             }
 
             textComponent.text = text;

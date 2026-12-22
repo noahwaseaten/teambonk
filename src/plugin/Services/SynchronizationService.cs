@@ -3624,6 +3624,8 @@ namespace TeamBonk.Services
             ApplyShrineChargeSpeed(message);
         }
 
+        private const float DuoTextMetres = 15f;
+
         private void OnReceivedShrineChargersChanged(ShrineChargersChanged changed)
         {
             ApplyShrineChargeSpeed(changed);
@@ -3647,6 +3649,13 @@ namespace TeamBonk.Services
             if (changed.SpeedMultiplier > 1f)
             {
                 shrine.currentChargeTime /= changed.SpeedMultiplier;
+
+                // Seconds saved are hard to see, so whoever stands there is told.
+                var me = GameManager.Instance == null ? null : GameManager.Instance.player;
+                if (!shrine.completed && me != null && Vector3.Distance(me.transform.position, shrine.transform.position) < DuoTextMetres)
+                {
+                    TeamVote.Say($"Duo shrine: {changed.SpeedMultiplier:0.#}x speed!");
+                }
             }
 
             logger.LogInfo(

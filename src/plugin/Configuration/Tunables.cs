@@ -100,8 +100,8 @@ namespace TeamBonk.Configuration
         /// <summary>Higher for bosses: the whole team shoots at the one target, while ordinary enemies split up between players. Untuned.</summary>
         internal const float BOSS_HP_SCALING_PER_ADDITIONAL_PLAYER = 0.5f;
 
-        /// <summary>Capped at two players so stacking never beats splitting up. Host only. Untuned.</summary>
-        internal const float SHRINE_DUO_CHARGE_SPEED = 1.5f;
+        /// <summary>As fast as two shrines apart, and capped at two players, so that stacking never beats splitting up. Host only.</summary>
+        internal const float SHRINE_DUO_CHARGE_SPEED = 2f;
 
         /// <summary>Players counted toward <see cref="SHRINE_DUO_CHARGE_SPEED"/>; more add nothing.</summary>
         internal const int SHRINE_DUO_MAX_CHARGERS = 2;

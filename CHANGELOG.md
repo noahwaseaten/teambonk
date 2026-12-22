@@ -1,8 +1,19 @@
 # Changelog
 
-## 1.8.0
+## 1.8.1
 
-Not played yet: this version compiles, but no part of it has been seen in a running game.
+From a first evening of real play. These fixes compile, but have not been played yet.
+
+- **"... opened a chest" no longer blocks the button to open it.** Messages now stand above the window and let clicks through.
+- **Bunny hopping no longer picks a random reward.** A new window takes no choice for the first second, and not before you let go of jump and the
+  mouse. This used to be a third of a second, and only for level-ups and chests, not for shrines.
+- **Charge shrines hum exactly while they charge.** After a pause, a chest or a level-up at the wrong moment the sound could go on
+  forever or stay away.
+- **Duo shrines** charge twice as fast instead of 1.5 times, and say so on screen when the second player steps in.
+- **The vote notice is 40% bigger.**
+- The level-up sound plays again when several level-ups follow each other.
+
+## 1.8.0
 
 - **One colour per player**, the same on every screen: panel, name, minimap arrow, pings, votes, lobby and end screen. Two players can no longer
   end up with the same colour, and nobody is red like the enemies.

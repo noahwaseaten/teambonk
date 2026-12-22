@@ -594,7 +594,7 @@ namespace TeamBonk.Scripts.Modal
 
             Toggle("SharedExpToggleButton", "Shared XP", "The team levels up together", ModConfig.EnabledSharedExperience);
             Toggle("SameStartToggleButton", "Same start", "Same level-ups and shrines for all in stage 1", ModConfig.SameStart);
-            Toggle("DuoShrineToggleButton", "Duo shrines", "Two players charge a shrine faster", ModConfig.ShrineDuoBoost);
+            Toggle("DuoShrineToggleButton", "Duo shrines", "Two players charge a shrine twice as fast", ModConfig.ShrineDuoBoost);
             Toggle("EndlessToggleButton", "Endless", "The run goes on after the last stage", ModConfig.EndlessRun);
             Toggle("ChestSkipToggleButton", "Instant chests", "Items without a window or a freeze", ModConfig.SkipChestAnimation);
             Toggle("ProjectileCapToggleButton", "No projectile limit", "More on screen; needs a fast PC", ModConfig.NoProjectileCap);

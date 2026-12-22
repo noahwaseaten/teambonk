@@ -25,6 +25,8 @@ namespace TeamBonk.Scripts.Modal
         private const int Slots = 6;
         private const float Width = 320f;
         private const float Height = 112f;
+        /// <summary>Drawn in the sizes below, then enlarged as a whole.</summary>
+        private const float Scale = 1.4f;
         private const float Margin = 14f;
         private const float BarWidth = Width - (2f * Margin);
         private const float BarHeight = 5f;
@@ -92,6 +94,7 @@ namespace TeamBonk.Scripts.Modal
                 var rect = root.GetComponent<RectTransform>();
                 rect.SetParent(null, false);
                 rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one; // the top right corner
+                rect.localScale = Vector3.one * Scale;
                 UnityEngine.Object.DontDestroyOnLoad(root);
                 template = root;
 
@@ -343,7 +346,7 @@ namespace TeamBonk.Scripts.Modal
         private void Slide(float t)
         {
             var left = 1f - Mathf.Clamp01(t);
-            panel.GetComponent<RectTransform>().anchoredPosition = new Vector2(-20f + ((Width + 40f) * left * left * left), -BelowMinimap);
+            panel.GetComponent<RectTransform>().anchoredPosition = new Vector2(-20f + (((Width * Scale) + 40f) * left * left * left), -BelowMinimap);
         }
 
         private void ShowVotes(VoteState vote)

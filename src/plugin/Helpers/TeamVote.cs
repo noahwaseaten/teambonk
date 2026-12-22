@@ -479,7 +479,7 @@ namespace TeamBonk.Helpers
             return detect == null || detect.currentInteractable == null || !detect.currentInteractable.CanInteract();
         }
 
-        private static void Say(string text) => CoroutineRunner.Instance.Run(SayFor2Seconds(text));
+        internal static void Say(string text) => CoroutineRunner.Instance.Run(SayFor2Seconds(text));
 
         private static IEnumerator SayFor2Seconds(string text)
         {

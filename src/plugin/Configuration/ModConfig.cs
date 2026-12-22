@@ -29,7 +29,7 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<bool> SkipChestAnimation { get; private set; }
         public static ConfigEntry<bool> ShrineDuoBoost { get; private set; }
         public static ConfigEntry<bool> EndlessRun { get; private set; }
-        public static ConfigEntry<float> EncounterInputGraceSeconds { get; private set; }
+        public static ConfigEntry<float> ChoiceGuardSeconds { get; private set; }
         public static ConfigEntry<bool> LogAllocationRate { get; private set; }
         public static ConfigEntry<bool> LogFrameTiming { get; private set; }
 #if DEBUG
@@ -364,13 +364,12 @@ namespace TeamBonk.Configuration
                 "on too. Off by default: it adds a stack to every message the game logs, so the " +
                 "player log grows quickly. Turn it on for one run, then off."
             );
-            EncounterInputGraceSeconds = config.Bind(
+            ChoiceGuardSeconds = config.Bind(
                 "Gameplay",
-                "EncounterInputGraceSeconds",
-                0.35f,
-                "Ignore reward-window choices for this many seconds after the window opens. On a " +
-                "controller the confirm button is also jump, and in Shared Experience a window can " +
-                "open while you are mid-jump - without this, that jump press picks an item for you. " +
+                "ChoiceGuardSeconds",
+                1f,
+                "A reward window takes no choice for this many seconds after it opens, and not before you stop pressing jump " +
+                "and the mouse. Jump is also confirm, and a teammate can open a window while you are jumping. " +
                 "Set to 0 to disable."
             );
             AllowSavesDuringNetplay = config.Bind(
@@ -439,8 +438,8 @@ namespace TeamBonk.Configuration
                 "Lobby",
                 "ShrineDuoBoost",
                 false,
-                "Duo Shrines: a charge shrine fills 1.5x as fast with two players standing in it. A third player adds nothing, " +
-                "so two players in separate shrines still charge more than two in one: it pays to spread out and explore. " +
+                "Duo Shrines: a charge shrine fills twice as fast with two players standing in it. A third player adds nothing, " +
+                "so charging apart is never slower than staying together. " +
                 "Only the host's setting counts: it applies to everyone in the session."
             );
             EndlessRun = config.Bind(

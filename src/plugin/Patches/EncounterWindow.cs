@@ -86,7 +86,10 @@ namespace TeamBonk.Patches
             announcement = null;
         }
 
-        /// <summary>Why everyone is about to stop; shown under the window it opens here.</summary>
+        private static bool IsChest(EEncounter encounter) =>
+            encounter is EEncounter.ChestNormal or EEncounter.ChestFree or EEncounter.ChestEvil or EEncounter.ChestFreeCrypt or EEncounter.ChestGhost;
+
+        /// <summary>Why everyone is about to stop; shown over the window it opens here, clear of its buttons.</summary>
         private static string announcement;
 
         /// <param name="what">"opened a chest"</param>
@@ -244,6 +247,12 @@ namespace TeamBonk.Patches
             // counts as open forever and no reward ever comes again.
             UiManager.Instance.encounterWindows?.activeEncounterWindow?.gameObject.SetActive(true);
 
+            // Opening a chest commits to nothing; it is guarded once its item is out. The second window of a round surprises nobody.
+            if (!IsChest(open))
+            {
+                EncounterInputGrace.Arm(roundStartedAt < 0f ? 1f : 0.4f, isNewWindow: true);
+            }
+
             if (encounterService.IsSharedRound)
             {
                 if (roundStartedAt < 0f)
@@ -254,7 +263,7 @@ namespace TeamBonk.Patches
                 // A level-up can come first in the queue; it needs no explanation.
                 if (announcement != null && open != EEncounter.Levelup)
                 {
-                    ScreenTextHelper.Show(announcement, MessagePosition, fade: false);
+                    ScreenTextHelper.Show(announcement, EncounterInputGrace.TextPosition, fade: false);
                     announcement = null;
                 }
 
@@ -291,6 +300,7 @@ namespace TeamBonk.Patches
         [HarmonyPatch(nameof(EncounterWindows.LateUpdate))]
         public static void LateUpdate_Prefix(EncounterWindows __instance)
         {
+            EncounterInputGrace.Tick();
             if (!synchronizationService.HasNetplaySessionStarted())
             {
                 return;
@@ -393,7 +403,7 @@ namespace TeamBonk.Patches
             if (left > 0f)
             {
                 var what = isShop ? "Your team is waiting. The shop closes in" : "Choosing for you in";
-                ScreenTextHelper.Show($"{what} {Mathf.CeilToInt(left)}", MessagePosition, fade: false);
+                ScreenTextHelper.Show($"{what} {Mathf.CeilToInt(left)}", EncounterInputGrace.TextPosition, fade: false);
                 if (now >= nextAutoPickTime)
                 {
                     nextAutoPickTime = now + 0.5f;

@@ -78,6 +78,34 @@ namespace TeamBonk.Patches
             synchronizationService.OnChargeShrineCompleted(__instance);
         }
 
+        /// <summary>
+        /// The game remembers at a pause whether the humming played, and brings it back after. With teammates a pause can come twice,
+        /// and a shrine can start, stop or finish during one; then it hums on forever or stays silent. What counts is whether it charges.
+        /// </summary>
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(ChargeShrine.OnPause))]
+        public static void OnPause_Postfix(ChargeShrine __instance, bool paused)
+        {
+            var loop = __instance.audioLoop;
+            if (loop == null || !synchronizationService.HasNetplaySessionStarted())
+            {
+                return;
+            }
+
+            if (!__instance.charging || __instance.completed)
+            {
+                loop.Stop();
+            }
+            else if (paused)
+            {
+                loop.Pause();
+            }
+            else if (!loop.isPlaying)
+            {
+                loop.Play();
+            }
+        }
+
         [HarmonyPrefix]
         [HarmonyPatch(nameof(ChargeShrine.OnTriggerExit))]
         public static bool OnTriggerExit_Prefix(ChargeShrine __instance)
