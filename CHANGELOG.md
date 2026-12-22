@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1
+
+- **Chests freeze the game for the whole team**, like level-ups and shrines: everyone opens their own chest at the same time and takes or
+  banishes their own item. The host can turn on "Instant chests" in the lobby options for items without a window or a freeze.
+- Fixed: whoever left a chest unopened until the time was up could lose the item.
+
 ## 1.2.0
 
 - **New revive.** No more coffin and ghost. A fallen player's grave charges by itself in 45 seconds, in about 7 with a teammate inside its

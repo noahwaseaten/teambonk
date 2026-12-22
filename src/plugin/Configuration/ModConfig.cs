@@ -391,9 +391,10 @@ namespace TeamBonk.Configuration
             );
             SkipChestAnimation = config.Bind(
                 "Lobby",
-                "SkipChestAnimation",
-                true,
-                "Every chest opens straight into your items, with no chest window, for every player, whatever their own " +
+                "InstantChests", // was SkipChestAnimation, on by default; a new name so that saved files get the new default
+                false,
+                "Off: a chest freezes the game for the whole team, and everyone opens their own at the same time. On: " +
+                "every chest opens straight into your items, with no chest window and no freeze, for every player, whatever their own " +
                 "Skip Chest Animation game setting says. With Shared XP on, this lobby setting decides for everyone (so nobody waits " +
                 "on a window only they can see); with Shared XP off, a player's own game setting still works too. " +
                 "Only the host's setting counts: it applies to everyone in the session."

@@ -316,6 +316,12 @@ namespace TeamBonk.Patches
             {
                 var what = isShop ? "Your team is waiting. The shop closes in" : "Choosing for you in";
                 ScreenTextHelper.Show($"{what} {Mathf.CeilToInt(left)}", MessagePosition, fade: false);
+                if (now >= nextAutoPickTime)
+                {
+                    nextAutoPickTime = now + 0.5f;
+                    AutoPick.OpenChest(windows.activeEncounterWindow);
+                }
+
                 return;
             }
 

@@ -168,7 +168,7 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Testing" "TestSeekBurgers" $(if ($SeekBurgers) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestSpawnEnemies" $(if ($copy.AutoHost -eq "true") { [string]$TestSpawnEnemies } else { "0" })
     Set-CfgValue $cfg "Lobby" "NoEnemyCap" $(if ($NoEnemyCap) { "true" } else { "false" })
-    Set-CfgValue $cfg "Lobby" "SkipChestAnimation" $(if ($ChestWindows) { "false" } else { "true" })
+    Set-CfgValue $cfg "Lobby" "InstantChests" $(if ($ChestWindows) { "false" } else { "true" })
     Set-CfgValue $cfg "Lobby" "ShrineDuoBoost" $(if ($DuoShrines) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestShareShrines" $(if ($ShareShrines) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestShowLobbyOptions" $(if ($ShowLobbyOptions -and $copy.AutoHost -eq "true") { "true" } else { "false" })

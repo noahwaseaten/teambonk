@@ -44,6 +44,16 @@ namespace TeamBonk.Helpers
             window.GetComponent<MicrowaveUi>()?.CloseScreen();
         }
 
+        /// <summary>Early, so that the animation is over and the item there to take when the time is up.</summary>
+        internal static void OpenChest(BaseEncounterWindow window)
+        {
+            var chest = window == null ? null : window.GetComponent<ChestWindowUi>();
+            if (chest != null)
+            {
+                Click(chest.b_open);
+            }
+        }
+
         /// <summary>Presses a game button the way a click does; false when it is not showing.</summary>
         internal static bool Click(MyButton button)
         {
