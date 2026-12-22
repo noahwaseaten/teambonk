@@ -17,9 +17,11 @@ function Invoke-Dotnet { & dotnet @args; if ($LASTEXITCODE -ne 0) { throw "dotne
 
 # CI=true: never copy the build into a game folder.
 $env:CI = "true"
+# The build folder, and with it the builder's user name, stays out of the files.
+$private = @("-p:PathMap=$repo=/teambonk", "-p:DebugType=none")
 Invoke-Dotnet test "$repo\tests\TeamBonk.Tests" -c Release --nologo -v q
-Invoke-Dotnet build "$repo\src\plugin" -c Release --no-incremental --nologo -v q "-p:MegabonkPath=$MegabonkPath" -o "$out\build"
-Invoke-Dotnet publish "$repo\src\server" -c Release --nologo -v q -p:UseAppHost=false -o "$out\server"
+Invoke-Dotnet build "$repo\src\plugin" -c Release --no-incremental --nologo -v q "-p:MegabonkPath=$MegabonkPath" $private -o "$out\build"
+Invoke-Dotnet publish "$repo\src\server" -c Release --nologo -v q -p:UseAppHost=false $private -o "$out\server"
 
 # The test bot and loadouts are Debug-only; make sure none of it reaches players.
 $dll = [Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes("$out\build\TeamBonk.dll"))
