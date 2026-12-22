@@ -86,6 +86,13 @@ namespace TeamBonk.Helpers
                 return;
             }
 
+            if (isHost && !lamp.charging)
+            {
+                // Nobody stands in it here: the guest's goes out again.
+                Transport.SendToAllClients(new BossLampState { LampNetplayId = state.LampNetplayId, IsOn = false }, NetDelivery.ReliableOrdered);
+                return;
+            }
+
             using (Plugin.SuppressOutbound())
             {
                 if (state.IsOn)

@@ -3,6 +3,7 @@ using Assets.Scripts.Inventory.Stats;
 using Assets.Scripts.Menu.Shop;
 using TeamBonk.Common.Messages;
 using TeamBonk.Common.Messages.GameNetworkMessages;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 
@@ -274,9 +275,9 @@ namespace TeamBonk.Services
             foreach (var player in playerManagerService.GetAllPlayersExceptLocal())
             {
                 var remote = GetRemoteStat(player.ConnectionId, (int)EStat.Difficulty);
-                if (remote.HasValue)
+                if (remote.HasValue && float.IsFinite(remote.Value)) // everyone's enemies depend on it
                 {
-                    sum += remote.Value;
+                    sum += Math.Clamp(remote.Value, -1f, 100f);
                     count++;
                 }
             }

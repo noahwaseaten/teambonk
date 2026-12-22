@@ -3528,7 +3528,7 @@ namespace TeamBonk.Services
                         var interactableGhostBossLeave = interactableObj.GetComponentInChildren<InteractableGhostBossLeave>();
                         if (interactableGhostBossLeave != null)
                         {
-                            interactableGhostBossLeave.isBossDead = true; // it was for them
+                            interactableGhostBossLeave.isBossDead |= IsServerMode() == false; // it was for the host, who knows best
                             interactableGhostBossLeave.Interact();
                             break;
                         }

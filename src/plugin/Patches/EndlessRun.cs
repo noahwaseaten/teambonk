@@ -72,9 +72,9 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            var ahead = gameBalanceService.StagesAhead;
-            var enemies = ahead == 0 ? "" : $"\nEnemies: x{EndlessScaling.Health(ahead):0.#} health, "
-                + $"x{gameBalanceService.GetEnemyDamageMultiplier():0.#} damage";
+            var health = gameBalanceService.GetEndlessHealth();
+            var enemies = health <= 1f || EndlessRooms.IsGraveyard(endlessRunService.CurrentRoom) ? ""
+                : $"\nEnemies: x{health:0.#} health, x{gameBalanceService.GetEnemyDamageMultiplier():0.#} damage";
             ScreenTextHelper.ShowNews($"{EndlessRooms.Describe(endlessRunService.CurrentRoom, rooms)}\n<size=70%>{EndlessRooms.Goal(endlessRunService.CurrentRoom)}{enemies}</size>", EncounterInputGrace.TextPosition, Seconds);
         }
     }
@@ -182,6 +182,9 @@ namespace TeamBonk.Patches
         /// <summary>They have left already, so whatever this machine thinks of the door: staying behind would split the team.</summary>
         private static bool IsFromTeammate => !Plugin.CAN_SEND_MESSAGES;
 
+        /// <summary>The host knows best whether a boss is dead.</summary>
+        private static bool IsFromHost => IsFromTeammate && synchronizationService.IsServerMode() == false;
+
         private static void LeaveRoom()
         {
             synchronizationService.TransitionToState(GameEvent.PortalOpened);
@@ -236,7 +239,7 @@ namespace TeamBonk.Patches
                 return true;
             }
 
-            __result = !__instance.hasInteracted && (IsFromTeammate || (__instance.isBossDead && __instance.CanInteract()));
+            __result = !__instance.hasInteracted && (IsFromHost || (__instance.isBossDead && __instance.CanInteract()));
             if (__result)
             {
                 __instance.hasInteracted = true;

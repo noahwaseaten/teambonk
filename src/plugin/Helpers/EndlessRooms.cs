@@ -29,6 +29,16 @@ namespace TeamBonk.Helpers
             EndlessRoom.Crypt1, EndlessRoom.Graveyard, EndlessRoom.Crypt2,
         ];
 
+        /// <summary>
+        /// For after the first big boss. Without the first stages of the forest and the desert: the game's enemies there are fifty times weaker
+        /// than on a second stage, and a run went back to them from one stage to the next.
+        /// </summary>
+        internal static readonly EndlessRoom[] Later =
+        [
+            EndlessRoom.Forest2, EndlessRoom.Forest3, EndlessRoom.Desert2, EndlessRoom.Desert3,
+            EndlessRoom.Crypt1, EndlessRoom.Graveyard, EndlessRoom.Crypt2,
+        ];
+
         internal static readonly EndlessRoom[] Bosses = [EndlessRoom.Ent, EndlessRoom.Pharaoh, EndlessRoom.GhostKing];
 
         internal const int RegularRoomsPerBoss = 3;
@@ -74,6 +84,7 @@ namespace TeamBonk.Helpers
         {
             EndlessRoom.Crypt1 or EndlessRoom.Crypt2 => "Find the way out to go on",
             EndlessRoom.Graveyard => "Find the keys and open the crypt to go on",
+            EndlessRoom.Forest3 or EndlessRoom.Desert3 => "Find the portal to go on",
             _ when IsBoss(room) => "Beat it to go on",
             _ => "Beat the boss at the portal to go on",
         };

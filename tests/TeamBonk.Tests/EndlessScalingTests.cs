@@ -6,13 +6,17 @@ namespace TeamBonk.Tests;
 public class EndlessScalingTests
 {
     [Fact]
-    public void A_first_stage_late_in_a_run_is_not_a_first_stage()
+    public void The_game_decides_up_to_the_first_big_boss_and_then_every_stage_adds()
     {
-        Assert.Equal(0, EndlessScaling.StagesAhead(0, 1)); // a run may start on a second stage
-        Assert.Equal(1, EndlessScaling.StagesAhead(1, 0));
-        Assert.Equal(0, EndlessScaling.StagesAhead(3, 3)); // the first big boss is where the game puts it
-        Assert.Equal(4, EndlessScaling.StagesAhead(4, 0));
-        Assert.Equal(1f, EndlessScaling.Health(0));
-        Assert.InRange(EndlessScaling.Health(4), 5f, 5.1f);
+        for (var stage = 1; stage <= 4; stage++)
+        {
+            Assert.Equal(1f, EndlessScaling.Health(stage, true));
+            Assert.Equal(1f, EndlessScaling.Damage(stage, true));
+        }
+
+        Assert.Equal(1f, EndlessScaling.Health(5, false));
+        Assert.Equal(20f, EndlessScaling.Health(5, true)); // a graveyard room
+        Assert.InRange(EndlessScaling.Health(8, false), 2.7f, 2.8f);
+        Assert.True(EndlessScaling.Damage(12, false) < EndlessScaling.Health(12, false));
     }
 }

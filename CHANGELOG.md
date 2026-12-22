@@ -4,14 +4,15 @@
 
 It compiles, but has not been played yet. Everyone needs it: it does not connect to older versions.
 
-- **Endless gets harder with every room.** The game only knows a room's place in its own map, so the fifth room could be a "stage 1" again,
-  with enemies as weak as there. Now every room counts as the next stage of the run: for each stage the game leaves out, enemies have 1.5 times
-  the health and deal 1.2 times the damage. The first big boss stays where the game puts it. This replaces the one step per boss (1.5 and
-  1.25).
+- **Endless gets harder from stage to stage.** The game makes enemies about 50 times tougher from a map's first stage to its second and 15
+  times more to the third, and Endless picked its stages at random, so the fifth could be a first stage again. Now the first three are a
+  first, a second and a third stage like in any run, from whichever map, then comes the first big boss. After it the first stages of forest
+  and desert no longer come up, and the graveyard's enemies are as tough as on a second stage. From the sixth stage on every stage adds
+  40% health and 10% damage (it was 50% and 25% per big boss).
 - **Endless says that it is Endless.** At the start of every room, and in the pause menu: which stage it is, how many are left until the next
-  big boss and how to go on. After a big boss the vote asks for the next stage; it spoke of "the last portal".
-- **The first bosses in the graveyard's coffins have more health** in Endless, on top of that: 8, 5 and 3 times. The game makes them for the
-  first minutes of a run; late in one they fell at once. The fourth was fine.
+  big boss and how to go on. The votes at the portals ask for the next stage; they spoke of "the final boss" and "the last portal".
+- **The first two bosses in the graveyard's coffins have more health** in Endless: 4 and 2 times, on top of that. Late in a run they fell at
+  once, when the fourth was a fight.
 - **A boss that a teammate wakes is announced** to everyone by name, and a coffin's also with what they guard.
 - **More health per extra player:** ordinary enemies +50% (was +25%), bosses +75% (was +50%), in every mode.
 - **Pylons in the final fight charge twice as fast with two players in one**, like shrines, and the same lobby setting turns it off.

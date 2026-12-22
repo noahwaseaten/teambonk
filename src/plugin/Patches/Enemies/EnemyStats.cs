@@ -30,7 +30,7 @@ namespace TeamBonk.Patches.Enemies
             }
 
             var multiplier = gameBalanceService.GetEnemyHpMultiplier(enemy.enemyFlag);
-            if (gameBalanceService.StagesAhead > 0)
+            if (gameBalanceService.EndlessStage > 1)
             {
                 multiplier *= BossNews.EndlessHealth(enemy);
             }

@@ -173,7 +173,7 @@ namespace TeamBonk.Helpers
         internal static string Question(byte topic) => (Topic)topic switch
         {
             Topic.Leave => "Leave this stage?",
-            Topic.FinalArena => "Go to the final boss?",
+            Topic.FinalArena => Plugin.Services.GetRequiredService<IEndlessRunService>().Active ? "Go on to the next stage?" : "Go to the final boss?",
             Topic.Finish => Plugin.Services.GetRequiredService<IEndlessRunService>().Active ? "Go on to the next stage?" : "Take the last portal?",
             Topic.Boss => "Summon the boss?",
             Topic.Curse => "Use a cursed shrine?",
@@ -186,7 +186,7 @@ namespace TeamBonk.Helpers
         internal static string Short(byte topic) => (Topic)topic switch
         {
             Topic.Leave => "Leave stage",
-            Topic.FinalArena => "Final boss",
+            Topic.FinalArena => Plugin.Services.GetRequiredService<IEndlessRunService>().Active ? "Next stage" : "Final boss",
             Topic.Finish => Plugin.Services.GetRequiredService<IEndlessRunService>().Active ? "Next stage" : "Last portal",
             Topic.Boss => "Boss",
             Topic.Curse => "Cursed shrine",

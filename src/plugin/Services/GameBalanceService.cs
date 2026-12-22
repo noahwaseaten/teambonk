@@ -14,7 +14,11 @@ namespace TeamBonk.Services
         public float GetEnemyHpMultiplier(EEnemyFlag enemyFlag);
 
         /// <summary>Endless: the stages of this run that the game does not count for this room. 0 otherwise.</summary>
-        public int StagesAhead { get; }
+        /// <summary>From 1; 0 outside Endless.</summary>
+        public int EndlessStage { get; }
+
+        /// <summary>1 outside Endless.</summary>
+        public float GetEndlessHealth();
 
         /// <summary>1 outside Endless.</summary>
         public float GetEnemyDamageMultiplier();
@@ -76,10 +80,13 @@ namespace TeamBonk.Services
 
         /// <summary>By the room and not by the enemy: every machine has to come to the same number. A boss room is what the game puts
         /// after three stages.</summary>
-        public int StagesAhead => !endlessRunService.Active ? 0 : EndlessScaling.StagesAhead(endlessRunService.Transitions,
-            EndlessRooms.IsBoss(endlessRunService.CurrentRoom) ? EndlessRooms.RegularRoomsPerBoss : EndlessRooms.Stage(endlessRunService.CurrentRoom));
+        public int EndlessStage => endlessRunService.Active ? endlessRunService.Transitions + 1 : 0;
 
-        public float GetEnemyDamageMultiplier() => EndlessScaling.Damage(StagesAhead);
+        private bool IsFirstStageOfMap => !EndlessRooms.IsBoss(endlessRunService.CurrentRoom) && EndlessRooms.Stage(endlessRunService.CurrentRoom) == 0;
+
+        public float GetEndlessHealth() => EndlessScaling.Health(EndlessStage, IsFirstStageOfMap);
+
+        public float GetEnemyDamageMultiplier() => EndlessScaling.Damage(EndlessStage, IsFirstStageOfMap);
 
         public int GetMaxEnemiesSpawnable()
         {
@@ -126,7 +133,7 @@ namespace TeamBonk.Services
                 : Tunables.HP_SCALING_PER_ADDITIONAL_PLAYER;
             var playerScaling = 1f + (System.Math.Max(0, PlayersCount - 1) * perPlayer);
 
-            return playerScaling * EndlessScaling.Health(StagesAhead);
+            return playerScaling * GetEndlessHealth();
         }
 
         public float GetFreeChestSpawnRateMultiplier()
@@ -176,7 +183,7 @@ namespace TeamBonk.Services
             var chestSpawnMultiplier = GetFreeChestSpawnRateMultiplier();
             var xpValue = GetPickupXpValue();
 
-            Plugin.Log.LogInfo($"[GameBalance] Initialized for {PlayersCount} players, Stage {StageIndex + 1} (balanced as {BalanceStageIndex + 1}), Difficulty: {GetDifficultyLevelByPlayers()}" + (endlessRunService.Active ? $", Endless stage {endlessRunService.Transitions + 1} ({StagesAhead} more than the game counts), enemy damage x{GetEnemyDamageMultiplier():F2}" : ""));
+            Plugin.Log.LogInfo($"[GameBalance] Initialized for {PlayersCount} players, Stage {StageIndex + 1} (balanced as {BalanceStageIndex + 1}), Difficulty: {GetDifficultyLevelByPlayers()}" + (endlessRunService.Active ? $", Endless stage {EndlessStage} ({endlessRunService.CurrentRoom}), enemy health x{GetEndlessHealth():F2}, damage x{GetEnemyDamageMultiplier():F2}" : ""));
             Plugin.Log.LogInfo($"[GameBalance] Credits Timer Multiplier (Disabled): {creditsMultiplier:F2}x");
             Plugin.Log.LogInfo($"[GameBalance] Basic Enemy HP Base Multiplier: {enemyHpMultiplier:F2}x");
             Plugin.Log.LogInfo($"[GameBalance] Free Chest Spawn Rate Multiplier: {chestSpawnMultiplier:F2}x");

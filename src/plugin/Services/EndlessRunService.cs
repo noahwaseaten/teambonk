@@ -92,13 +92,11 @@ namespace TeamBonk.Services
 
             // From the config: on the host MapController may not be set yet here.
             var map = config?.mapData ?? MapController.currentMap;
-            var index = config?.mapData != null && config.stageData != null
-                ? config.mapData.stages.IndexOf(config.stageData)
-                : MapController.index;
-            var start = map == null ? null : EndlessRooms.FromStage(map.eMap, index, false);
+            // Always its first stage. The config's stage is the tier's, and a run on tier 2 was taken for one that starts on a second stage.
+            var start = map == null ? null : EndlessRooms.FromStage(map.eMap, 0, false);
             if (!start.HasValue)
             {
-                logger.LogWarning($"[endless] Endless needs a Forest, Desert or Graveyard start (this run: {map?.eMap.ToString() ?? "no map"} stage {index}); off for this run.");
+                logger.LogWarning($"[endless] Endless needs a Forest, Desert or Graveyard start (this run: {map?.eMap.ToString() ?? "no map"}); off for this run.");
                 return;
             }
 
@@ -217,10 +215,17 @@ namespace TeamBonk.Services
             var regularDone = regularCompleted + (leavingBoss ? 0 : 1);
             var bossNext = !leavingBoss && regularDone % EndlessRooms.RegularRoomsPerBoss == 0;
 
+            // The first three stages get harder the way the game's own do, on whichever map.
+            if (!bossNext && regularDone < EndlessRooms.RegularRoomsPerBoss)
+            {
+                var next = System.Array.FindAll(EndlessRooms.Regular, r => EndlessRooms.Stage(r) == regularDone);
+                return (next[random.Next(next.Length)], regularDone);
+            }
+
             var queue = bossNext ? bossQueue : regularQueue;
             if (queue.Count == 0)
             {
-                EndlessRooms.Refill(queue, bossNext ? EndlessRooms.Bosses : EndlessRooms.Regular, random, current);
+                EndlessRooms.Refill(queue, bossNext ? EndlessRooms.Bosses : EndlessRooms.Later, random, current);
             }
 
             var room = queue[0];

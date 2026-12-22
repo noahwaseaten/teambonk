@@ -14,14 +14,13 @@ namespace TeamBonk.Helpers
             && enemy.enemyData.enemyName is EEnemy.GhostGrave1 or EEnemy.GhostGrave2 or EEnemy.GhostGrave3 or EEnemy.GhostGrave4;
 
         /// <summary>
-        /// Extra health once Endless is past its first stages. At the seventh the game gave the four 30k, 67k, 164k and twice 279k, against a
-        /// team that dealt 280k a second; now each takes a little longer than the one before.
+        /// Extra health in Endless. The game gives the four 13k, 30k, 73k and twice 124k late in a run, so the first was gone before anyone saw
+        /// it when the fourth was a fight; now each takes a little longer than the one before.
         /// </summary>
         internal static float EndlessHealth(Enemy enemy) => enemy.enemyData == null ? 1f : enemy.enemyData.enemyName switch
         {
-            EEnemy.GhostGrave1 => 8f,
-            EEnemy.GhostGrave2 => 5f,
-            EEnemy.GhostGrave3 => 3f,
+            EEnemy.GhostGrave1 => 4f,
+            EEnemy.GhostGrave2 => 2f,
             _ => 1f,
         };
 
