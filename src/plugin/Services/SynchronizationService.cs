@@ -380,6 +380,7 @@ namespace TeamBonk.Services
 #endif
             DesyncDetectorService.ClearEnemyDiedReceived();
             pendingSharedXp = 0;
+            pendingSharedGold = 0;
             toSpawns.Clear();
             toUpdate.Clear();
             cryptUpdateAttempts.Clear();
@@ -2411,8 +2412,6 @@ namespace TeamBonk.Services
                 pickup.value = gameBalanceService.GetPickupXpValue();
             }
 
-            pickup.readyForPickupTime += 2.0f; //Attempt to compensate for network delay ?
-
             var netplayId = pickupManagerService.AddSpawnedPickup(pickup);
 
             DynamicData.For(pickup).Set("pickupId", netplayId);
@@ -3215,6 +3214,9 @@ namespace TeamBonk.Services
                 AddChestWindow(chest.chestType);
                 if (chest.GetPrice() > 0)
                 {
+                    // Pays like everyone else, or being down leaves this player with more gold than the team.
+                    var own = GameManager.Instance.player.inventory;
+                    own.ChangeGold(-Math.Min(chest.GetPrice(), own.goldInt));
                     Assets.Scripts.Inventory__Items__Pickups.GoldAndMoney.MoneyUtility.IncreaseChestPrice();
                 }
 
@@ -3226,7 +3228,7 @@ namespace TeamBonk.Services
             var missing = chest.GetPrice() - inventory.goldInt;
             if (missing > 0)
             {
-                inventory.ChangeGold(missing);
+                AddExactGold(inventory, missing);
             }
 
             chest.Interact();
@@ -5674,6 +5676,7 @@ namespace TeamBonk.Services
 
         /// <summary>Shared XP that arrived while this peer had no player (stage load); added with the next gain.</summary>
         private int pendingSharedXp;
+        private int pendingSharedGold;
 
         /// <summary>
         /// Adds the sender's GAIN: gains commute, totals lose in-flight pickups (PlayerXp.AddXp, VA 0x1803C5440).
@@ -5988,14 +5991,39 @@ namespace TeamBonk.Services
                 ? null
                 : GameManager.Instance.player.inventory;
 
+            if (changed.Amount <= 0)
+            {
+                return;
+            }
+
+            // No player yet (scene loading): hold the gain, like XP.
+            pendingSharedGold += changed.Amount;
             if (inventory == null)
             {
                 return;
             }
 
+            var amount = pendingSharedGold;
+            pendingSharedGold = 0;
             using (Plugin.SuppressOutbound())
             {
-                inventory.ChangeGold(changed.Amount);
+                AddExactGold(inventory, amount);
+            }
+        }
+
+        /// <summary>
+        /// ChangeGold multiplies a gain by this player's own gold bonus, and a teammate's gain already has theirs: with both, two players
+        /// drift apart. What it added too much (or too little) goes back the same way; the game keeps the books itself.
+        /// </summary>
+        private static void AddExactGold(PlayerInventory inventory, int amount)
+        {
+            var target = inventory.goldInt + amount;
+            inventory.ChangeGold(amount);
+
+            var off = target - inventory.goldInt;
+            if (off != 0)
+            {
+                inventory.ChangeGold(off); // almost always taking back, and spending has no bonus
             }
         }
     }

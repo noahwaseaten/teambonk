@@ -5,6 +5,11 @@
 It compiles, but has not been played yet. It connects to 1.14.2 and later.
 
 - **Unlocks, Quests and Shop in the lobby have the game's "!"** when there is something to see, at the same moments as in the main menu.
+- **XP can be picked up right after it drops, as in the normal game.** On the host every orb was locked for two extra seconds, and for two
+  more each time another one landed on it.
+- **Shared gold is the same amount for everyone.** Each player's own gold bonus was added to what teammates earned as well, so the one with
+  the bigger bonus pulled ahead. Gold earned while the other player still loads is no longer lost.
+- A downed player pays for the team's chests like everyone else; they get their item once they are up, as before.
 
 ## 1.15.1
 

@@ -28,12 +28,20 @@ namespace TeamBonk.Patches.Inventories
             return true;
         }
 
-        /// <summary>Shared XP: gold gains only.</summary>
+        [HarmonyPrefix]
+        [HarmonyPatch(nameof(PlayerInventory.ChangeGold))]
+        public static void ChangeGold_Prefix(PlayerInventory __instance, out int __state)
+        {
+            __state = __instance.goldInt;
+        }
+
+        /// <summary>Shared XP: gold gains only, as what was really gained: the game adds this player's own gold bonus to the amount.</summary>
         [HarmonyPostfix]
         [HarmonyPatch(nameof(PlayerInventory.ChangeGold))]
-        public static void ChangeGold_Postfix(PlayerInventory __instance, int amount)
+        public static void ChangeGold_Postfix(PlayerInventory __instance, int amount, int __state)
         {
-            if (!synchronizationService.HasNetplaySessionStarted())
+            // Initialized, not Started: gold gained during a transition barrier is shared too, like XP.
+            if (!synchronizationService.HasNetplaySessionInitialized())
             {
                 return;
             }
@@ -52,12 +60,13 @@ namespace TeamBonk.Patches.Inventories
                 return;
             }
 
-            if (amount < 0)
+            var gained = __instance.goldInt - __state;
+            if (amount < 0 || gained <= 0)
             {
                 return;
             }
 
-            synchronizationService.OnChangeGold(amount);
+            synchronizationService.OnChangeGold(gained);
         }
     }
 }
