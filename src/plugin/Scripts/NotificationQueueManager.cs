@@ -19,7 +19,11 @@ namespace TeamBonk.Scripts
             public IEnumerable<string> DescriptionArgs { get; set; }
             public RandomSfx Sfx { get; set; }
             public EItem Item { get; set; }
+            public float At { get; set; }
         }
+
+        /// <summary>"Teammate down" is wrong by the time they are back; it was waiting behind other notes.</summary>
+        private const float StaleSeconds = 6f;
 
         private readonly ConcurrentQueue<QueuedNotification> notificationQueue = new();
         private bool isProcessing = false;
@@ -47,7 +51,8 @@ namespace TeamBonk.Scripts
                 LocalizedDescription = localizedDescription,
                 DescriptionArgs = descriptionArgs,
                 Sfx = sfx,
-                Item = item
+                Item = item,
+                At = Time.unscaledTime
             });
 
             if (!isProcessing)
@@ -62,7 +67,7 @@ namespace TeamBonk.Scripts
 
             while (notificationQueue.Count > 0)
             {
-                if (notificationQueue.TryDequeue(out var notification))
+                if (notificationQueue.TryDequeue(out var notification) && Time.unscaledTime - notification.At < StaleSeconds)
                 {
                     bool success = ShowNotificationInternal(
                         notification.LocalizedName,

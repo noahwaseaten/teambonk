@@ -368,8 +368,8 @@ namespace TeamBonk.Configuration
                 "Gameplay",
                 "ChoiceGuardSeconds",
                 1f,
-                "A reward window takes no choice for this many seconds after it opens, and not before you stop pressing jump " +
-                "and the mouse. Jump is also confirm, and a teammate can open a window while you are jumping. " +
+                "A reward window takes no choice for this many seconds after it opens, and not before you let go of jump. " +
+                "Jump is also confirm, and a teammate can open a window while you are jumping. A mouse click always counts. " +
                 "Set to 0 to disable."
             );
             AllowSavesDuringNetplay = config.Bind(

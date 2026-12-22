@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.12.1
+
+It compiles, but has not been played yet. It connects to 1.12.0.
+
+- **Clicking fast through a chest works.** The guard against picking something by accident counted every click as "still busy", so the faster
+  you clicked, the longer it stayed shut. Now a click made after the window opened always counts, for a chest's item at once.
+- The guard is only about jump now, and one short break from it is enough.
+- "Teammate down" no longer shows up late, behind other notes, when they are back already.
+- Guests: the last stand's old seconds no longer flash up the next time they go down.
+- A map without a usable charge shrine cannot disturb the start of a stage.
+
 ## 1.12.0
 
 The revive was watched in the real game with two test players. The camera changes came after that and only compile. Everyone needs this

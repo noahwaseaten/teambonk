@@ -73,7 +73,7 @@ namespace TeamBonk.Patches
         /// <summary><b>UNVERIFIED</b>, as <c>ShowLevelupScreen_Postfix</c>.</summary>
         [HarmonyPostfix]
         [HarmonyPatch(nameof(ChestWindowUi.OpeningFinished))]
-        public static void OpeningFinished_Postfix() => EncounterInputGrace.Arm(0.6f, isNewWindow: true);
+        public static void OpeningFinished_Postfix() => EncounterInputGrace.Arm(0.6f, isNewWindow: true, isOwnClick: true);
 
         // ChooseOffer is virtual; the chest's real commits are the buttons below.
 

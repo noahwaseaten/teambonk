@@ -6,8 +6,9 @@ namespace TeamBonk.Helpers
 {
     /// <summary>
     /// A teammate can open a reward window in the middle of your jump, and jump is also confirm. So a new window takes no choice for a
-    /// moment, and not before the player has stopped pressing jump, confirm and the mouse: whoever is still bunny hopping has not read
-    /// it yet. Once open for choices it stays open. Unscaled time: the game is paused.
+    /// moment, and not before the player has once stopped pressing jump and confirm: whoever is still bunny hopping has not read it yet.
+    /// A click is different: nothing in a fight needs one, so a click made after the window came is a choice and opens it at once.
+    /// Once open for choices it stays open. Unscaled time: the game is paused.
     /// </summary>
     internal static class EncounterInputGrace
     {
@@ -19,13 +20,18 @@ namespace TeamBonk.Helpers
 
         private const float SameWindowSeconds = 1.5f;
 
-        private const string LetGo = "Let go of jump and mouse to choose";
+        /// <summary>Whoever is down switches between teammates with the mouse, and can be in the middle of that.</summary>
+        private const float ClickSeconds = 0.25f;
+
+        private const string LetGo = "Let go of jump, or just click";
 
         internal static readonly Vector2 TextPosition = new(0f, 430f);
 
         private static float armedAt = -999f;
         private static float lastPressAt = -999f;
         private static float minimum;
+        private static float clicksFrom;
+        private static bool wasQuiet;
         private static bool locked;
         private static bool saidLetGo;
         private static bool canReadButtons = true;
@@ -42,7 +48,8 @@ namespace TeamBonk.Helpers
 
         /// <param name="share">Of the configured time: less where the player already has their mind on choosing.</param>
         /// <param name="isNewWindow">False from hooks that can fire again and again for the same window.</param>
-        internal static void Arm(float share, bool isNewWindow)
+        /// <param name="isOwnClick">The player's own click led here, as with the item out of a chest: the next one counts right away.</param>
+        internal static void Arm(float share, bool isNewWindow, bool isOwnClick = false)
         {
             if (!runtimeReady || ModConfig.ChoiceGuardSeconds.Value <= 0f || (!isNewWindow && Time.unscaledTime - armedAt < SameWindowSeconds))
             {
@@ -51,6 +58,8 @@ namespace TeamBonk.Helpers
 
             armedAt = Time.unscaledTime;
             minimum = Mathf.Min(ModConfig.ChoiceGuardSeconds.Value, CapSeconds) * share;
+            clicksFrom = armedAt + (isOwnClick ? 0f : ClickSeconds);
+            wasQuiet = false;
             locked = true;
             Apply();
         }
@@ -78,7 +87,11 @@ namespace TeamBonk.Helpers
             }
 
             var elapsed = now - armedAt;
-            if (elapsed >= CapSeconds || (elapsed >= minimum && now - lastPressAt >= QuietSeconds))
+            wasQuiet |= now - lastPressAt >= QuietSeconds;
+
+            // On the way down: the button itself reacts to letting go, a moment later.
+            var clicked = now >= clicksFrom && Input.GetMouseButtonDown(0);
+            if (clicked || elapsed >= CapSeconds || (elapsed >= minimum && wasQuiet))
             {
                 Unlock();
                 return;
@@ -138,7 +151,7 @@ namespace TeamBonk.Helpers
 
         private static bool IsPressing()
         {
-            if (Input.GetMouseButton(0) || Input.GetMouseButton(1) || Input.GetKey(KeyCode.Space))
+            if (Input.GetKey(KeyCode.Space))
             {
                 return true;
             }

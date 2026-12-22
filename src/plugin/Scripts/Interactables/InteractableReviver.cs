@@ -164,7 +164,15 @@ namespace TeamBonk.Scripts.Interactables
         internal static void StartStage()
         {
             LastStandLeft = 0f;
-            ShrineParts.Find();
+            try
+            {
+                ShrineParts.Find();
+            }
+            catch (System.Exception ex)
+            {
+                // Only looks. The rest of the stage's start comes after this and must not be lost with it.
+                Plugin.Log.LogWarning($"[revive] cannot borrow the charge shrine's look: {ex.Message}");
+            }
         }
 
         internal static void ResetRun()
@@ -436,6 +444,11 @@ namespace TeamBonk.Scripts.Interactables
             if (grave == null)
             {
                 return;
+            }
+
+            if (grave.synchronizationService.IsServerMode() != true)
+            {
+                LastStandLeft = 0f; // somebody is up again, and with the last grave gone no message would say so
             }
 
             // Everyone counts their own: whoever stood by the grave brought them back.
