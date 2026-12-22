@@ -409,15 +409,58 @@ namespace TeamBonk.Scripts.Modal
             kit.Label(right, "This run", 30f, 300f, 250f, 32f, 24f, MenuKit.Yellow);
             rulesLabel = kit.Label(right, "", 30f, 334f, 440f, 100f, 20f, Color.white);
 
+            var menuAlerts = UnityEngine.Object.FindObjectOfType<MenuAlerts>(true);
+
             // One grid, 440 wide: two, three, one. What the team waits for stands right above the button it is about.
             characterButton = Add(kit.Button(right, "CharacterButton", "Character", 137.5f, 445f, ChooseCharacter, fontSize: 28f, width: 215f));
             optionsButton = Add(kit.Button(right, "NetplayOptionsButton", "Options", 362.5f, 445f, () => SetOptions(true), fontSize: 28f, width: 215f));
-            Add(kit.Button(right, "UnlocksButton", "Unlocks", 100f, 525f, () => Visit(mainMenu.GoToUnlocks), fontSize: 20f, width: 140f));
-            Add(kit.Button(right, "QuestsButton", "Quests", 250f, 525f, () => Visit(mainMenu.GoToQuests), fontSize: 20f, width: 140f));
-            Add(kit.Button(right, "ShopButton", "Shop", 400f, 525f, () => Visit(mainMenu.GoToShop), fontSize: 20f, width: 140f));
+            AddAlert(Add(kit.Button(right, "UnlocksButton", "Unlocks", 100f, 525f, () => Visit(mainMenu.GoToUnlocks), fontSize: 20f, width: 140f)), menuAlerts == null ? null : menuAlerts.alertUnlocks);
+            AddAlert(Add(kit.Button(right, "QuestsButton", "Quests", 250f, 525f, () => Visit(mainMenu.GoToQuests), fontSize: 20f, width: 140f)), menuAlerts == null ? null : menuAlerts.alertQuests);
+            AddAlert(Add(kit.Button(right, "ShopButton", "Shop", 400f, 525f, () => Visit(mainMenu.GoToShop), fontSize: 20f, width: 140f)), menuAlerts == null ? null : menuAlerts.alertShop);
             lobbyStatus = kit.Label(right, "", 25f, 600f, 450f, 72f, 24f, MenuKit.Green, TextAlignmentOptions.Center);
             readyButton = Add(kit.Button(right, "LobbyReadyButton", "Ready", 250f, 688f, ToggleReady, primary: true, fontSize: 40f, width: 440f));
             mapButton = Add(kit.Button(right, "ChooseMapButton", "Choose Map", 250f, 688f, ChooseMap, primary: true, fontSize: 40f, width: 440f));
+        }
+
+        /// <summary>The main menu's "!" and its copy here. The game decides when there is something to see, also after a visit.</summary>
+        private readonly List<(GameObject Original, GameObject Copy)> alerts = [];
+
+        [HideFromIl2Cpp]
+        private void AddAlert(CustomButton button, GameObject original)
+        {
+            if (original == null)
+            {
+                return;
+            }
+
+            var copy = UnityEngine.Object.Instantiate(original, button.transform, false);
+            copy.name = "Alert";
+            copy.SetActive(false);
+            copy.GetComponent<RawImage>().raycastTarget = false; // it lies over the button
+            var place = copy.GetComponent<RectTransform>();
+            place.anchorMin = place.anchorMax = Vector2.one;
+            place.pivot = new Vector2(0.5f, 0.5f);
+            place.anchoredPosition = new Vector2(-8f, -8f);
+            place.sizeDelta = new Vector2(40f, 40f);
+            place.localRotation = Quaternion.identity; // it was copied in the middle of its wobble
+            var wobble = copy.GetComponent<AlertIcon>();
+            if (wobble != null)
+            {
+                wobble.defaultZRot = original.GetComponent<AlertIcon>().defaultZRot;
+            }
+
+            alerts.Add((original, copy));
+        }
+
+        private void ShowAlerts()
+        {
+            foreach (var (original, copy) in alerts)
+            {
+                if (original != null && copy != null && copy.activeSelf != original.activeSelf)
+                {
+                    copy.SetActive(original.activeSelf);
+                }
+            }
         }
 
         [HideFromIl2Cpp]
@@ -443,6 +486,7 @@ namespace TeamBonk.Scripts.Modal
 
         private void RefreshLobby()
         {
+            ShowAlerts();
             var isHost = lobby.IsLocalPlayerHost;
             var members = lobby.GetMembers();
             var host = members.FirstOrDefault(m => m.IsHost);

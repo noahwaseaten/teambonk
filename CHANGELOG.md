@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.15.2
+
+It compiles, but has not been played yet. It connects to 1.14.2 and later.
+
+- **Unlocks, Quests and Shop in the lobby have the game's "!"** when there is something to see, at the same moments as in the main menu.
+
 ## 1.15.1
 
 It compiles, but has not been played yet. It connects to 1.14.2 and later.
