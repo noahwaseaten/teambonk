@@ -269,7 +269,7 @@ namespace TeamBonk.Helpers
         private static IEnumerator RestThenAskNext()
         {
             isResting = true;
-            for (var left = RestSeconds; left > 0f; left -= MyTime.paused ? 0f : Time.unscaledDeltaTime)
+            for (var left = RestSeconds; left > 0f; left -= MyTime.paused || Voters().Length == 0 ? 0f : Time.unscaledDeltaTime)
             {
                 yield return null;
             }

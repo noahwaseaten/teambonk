@@ -48,6 +48,12 @@ namespace TeamBonk.Scripts
         private IPlayerManagerService playerManager;
         private bool isUIInitialized = false;
 
+        private const float DigBarWidth = 420f;
+        private RectTransform digBar;
+        private RectTransform digZone;
+        private RectTransform digMarker;
+        private RectTransform digDone;
+
         private void Awake()
         {
             playerManager = Plugin.Services.GetService<IPlayerManagerService>();
@@ -61,7 +67,11 @@ namespace TeamBonk.Scripts
             AddRect(deathMessageUI, parent, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(1000, 130));
             deathMessageText = AddLabel(deathMessageUI.transform, 0f, 60f, 46f, new Color(1f, 0.3f, 0.25f));
             deathMessageText.text = "You are down!";
-            deathDetailText = AddLabel(deathMessageUI.transform, -60f, 40f, 24f, Color.white);
+            digBar = Modal.MenuKit.Box(deathMessageUI.transform, "DigBar", (1000f - DigBarWidth) / 2f, 66f, DigBarWidth, 20f, new Color(0f, 0f, 0f, 0.65f));
+            digZone = Modal.MenuKit.Box(digBar, "Zone", 0f, 0f, DigBarWidth * InteractableReviver.ZoneWidth, 20f, Modal.MenuKit.Green);
+            digMarker = Modal.MenuKit.Box(digBar, "Marker", 0f, -5f, 6f, 30f, Color.white);
+            digDone = Modal.MenuKit.Box(digBar, "Done", 0f, 26f, 0f, 6f, Modal.MenuKit.Blue);
+            deathDetailText = AddLabel(deathMessageUI.transform, -104f, 40f, 24f, Color.white);
             deathDetailText.alignment = TextAlignmentOptions.Top; // up to three lines, downwards
 
             spectatorInfoUI = new GameObject("SpectatorInfo");
@@ -123,14 +133,46 @@ namespace TeamBonk.Scripts
         private static string PingKeyName() =>
             Configuration.ModConfig.PingKey.Value == KeyCode.Mouse2 ? "Middle mouse button" : Configuration.ModConfig.PingKey.Value.ToString();
 
+        /// <summary>Every frame: the marker is what the player times their jumps by.</summary>
+        private void UpdateDigBar()
+        {
+            if (digBar == null || !deathMessageUI.activeSelf)
+            {
+                return;
+            }
+
+            var me = playerManager.GetLocalPlayer();
+            var grave = me == null ? null : InteractableReviver.Of(me.ConnectionId);
+            digBar.gameObject.SetActive(grave != null);
+            var title = InteractableReviver.LastStandLeft > 0f ? $"LAST STAND  {Mathf.CeilToInt(InteractableReviver.LastStandLeft)}"
+                : grave != null && grave.Streak > 1 ? $"{grave.Streak} in a row!" : "You are down!";
+            if (deathMessageText.text != title)
+            {
+                deathMessageText.text = title;
+            }
+
+            if (grave == null)
+            {
+                return;
+            }
+
+            digZone.anchoredPosition = new Vector2((grave.Zone - (InteractableReviver.ZoneWidth / 2f)) * DigBarWidth, 0f);
+            digMarker.anchoredPosition = new Vector2((grave.Marker * DigBarWidth) - 3f, 5f);
+            digMarker.GetComponent<UnityEngine.UI.RawImage>().color = grave.IsReady ? Color.white : new Color(0.5f, 0.5f, 0.5f);
+            digDone.sizeDelta = new Vector2(DigBarWidth * grave.Percent / 100f, 6f);
+        }
+
         /// <summary>What has to happen before this player is back.</summary>
         private string DeathDetail()
         {
             var me = playerManager.GetLocalPlayer();
             var grave = me == null ? null : InteractableReviver.Of(me.ConnectionId);
             var how = grave == null ? "Your team can bring you back"
-                : $"{grave.Percent}%   Tap JUMP to dig yourself out\n"
-                    + (grave.Helpers > 0 ? "A teammate is pulling you out!" : "Faster: a teammate in the ring at your grave, or enemies killed in it");
+                : $"{grave.Percent}%   JUMP on the green to dig. {TeamBonk.Common.ReviveCharge.HitsPerBonk} in a row: BONK, enemies at your grave freeze\n"
+                    + (InteractableReviver.LastStandLeft > 0f ? "Everybody is down! Digging counts double: one of you has to get out"
+                        : grave.Helpers > 0 ? "A teammate is pulling you out: you return with full health!"
+                        : "Alone you return with half your health. Better: a teammate in the ring, or enemies killed in it")
+                    + (grave.Fall > 1 ? $"\nFall {grave.Fall} on this stage: the grave is deeper" : "");
 
             var waiting = UiManager.Instance.encounterWindows.rewardQueue?.Count ?? 0;
             return waiting == 0 ? how : $"{how}\n{waiting} {(waiting == 1 ? "reward waits" : "rewards wait")} for you";
@@ -161,6 +203,16 @@ namespace TeamBonk.Scripts
         /// <summary>Everyone else who is alive. A dead player's model is switched off.</summary>
         private System.Collections.Generic.List<NetPlayer.NetPlayer> Watchable() =>
             playerManager.GetAllSpawnedNetPlayers().Where(p => p != null && p.Model != null && p.Model.activeSelf).ToList();
+
+        /// <summary>This player fell. With nobody alive it stays with a fallen teammate: a last stand needs the screen for its bar.</summary>
+        public void StartWatching()
+        {
+            var anyone = Step(1) ? null : playerManager.GetAllSpawnedNetPlayers().FirstOrDefault(p => p != null && p.Model != null);
+            if (anyone != null)
+            {
+                SwitchToTarget(anyone.ConnectionId);
+            }
+        }
 
         /// <summary>Goes to the next (1) or previous (-1) living teammate; false when there is none.</summary>
         public bool Step(int direction)
@@ -265,6 +317,7 @@ namespace TeamBonk.Scripts
             currentZ = cameraDistance;
             deathMessageText = null;
             deathDetailText = null;
+            digBar = digZone = digMarker = digDone = null;
             spectatorNameText = null;
             spectatorHintText = null;
             isUIInitialized = false;
@@ -372,6 +425,8 @@ namespace TeamBonk.Scripts
                 nextUiUpdate = Time.unscaledTime + 0.25f;
                 UpdateUI();
             }
+
+            UpdateDigBar();
         }
 
         /// <summary>The game's own movement axis, so it follows rebinding and works on a controller; and the mouse buttons.</summary>

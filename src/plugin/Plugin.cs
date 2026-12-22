@@ -334,7 +334,7 @@ namespace TeamBonk
                 return;
             }
 
-            CameraSwitcher.Step(1);
+            CameraSwitcher.StartWatching();
         }
 
         public void RestoreDeath(bool invokeDeathEvent)

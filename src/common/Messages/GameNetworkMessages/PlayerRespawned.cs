@@ -8,5 +8,7 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
     {
         public uint OwnerId { get; set; }
         public QuantizedVector3 Position { get; set; }
+        /// <summary>Percent of the full health to return with.</summary>
+        public byte Health { get; set; }
     }
 }

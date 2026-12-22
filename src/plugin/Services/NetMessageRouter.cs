@@ -424,7 +424,7 @@ namespace TeamBonk.Services
                     Transport.SendToAllClientsExcept(playerBusy.OwnerId, playerBusy);
                     break;
                 case GraveDug graveDug:
-                    Scripts.Interactables.InteractableReviver.OnDug(graveDug.OwnerId);
+                    Scripts.Interactables.InteractableReviver.OnDug(graveDug.OwnerId, graveDug.Hit);
                     break;
                 case VoteCast voteCast:
                     TeamVote.OnCast(voteCast);
@@ -503,6 +503,13 @@ namespace TeamBonk.Services
             {
                 Plugin.Log.LogWarning($"Received PlayerUpdate from unknown player with connection ID {playerUpdateId}.");
                 return;
+            }
+
+            // Sent before they heard that they are back. Taken for true, everybody would be down and the run over.
+            var back = playerManagerService.GetNetPlayerByNetplayId(playerUpdateId);
+            if (playerUpdate.Hp == 0 && back != null && UnityEngine.Time.unscaledTime - back.RespawnedAt < 2f)
+            {
+                playerUpdate.Hp = playerToUpdate.Hp;
             }
 
             playerToUpdate.Position = Quantizer.Quantize(playerUpdate.Position.ToUnityVector3());

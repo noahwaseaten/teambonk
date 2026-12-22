@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.11.0
+
+It compiles, but has not been played yet. Everyone needs this version: it does not connect to older ones.
+
+- **Digging is a game now:** press jump when the marker is on the green. Four hits in a row are a BONK that freezes the enemies at your grave.
+- **Last stand:** when everybody is down you have 10 seconds to dig somebody out, with digging counting double. 2 seconds less each time.
+- **Rescues pay:** full health for the rescued player and a quarter back for the rescuer. Digging yourself out alone returns you with half.
+- **Falling again on the same stage takes longer,** up to double.
+- **Fixed: the run could end although a guest had just been revived.** With the host down, a late message that still said "0 health" made
+  everybody look dead.
+- Fixed: after a revive with everybody down, enemies kept going for players who were still down.
+
 ## 1.10.2
 
 Found by reading. It compiles, but has not been played yet.

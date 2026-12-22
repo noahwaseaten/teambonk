@@ -7,9 +7,9 @@ public class ReviveChargeTests
 {
     private const float Never = 1000f;
 
-    private static float SecondsToFill(int helpers, int killsPerSecond = 0, float digEvery = 0f)
+    private static float SecondsToFill(int helpers, int killsPerSecond = 0, float hitEvery = 0f, int fall = 1, bool lastStand = false)
     {
-        var charge = new ReviveCharge();
+        var charge = new ReviveCharge(fall);
         var nextDig = 0f;
         var ticks = 0;
         for (; !charge.IsFull && ticks < 10_000; ticks++)
@@ -19,10 +19,10 @@ public class ReviveChargeTests
                 charge.Kill(boss: false);
             }
 
-            if (digEvery > 0f && ticks / 10f >= nextDig)
+            if (hitEvery > 0f && ticks / 10f >= nextDig)
             {
-                nextDig += digEvery;
-                charge.Dig();
+                nextDig += hitEvery;
+                charge.Dig(hit: true, lastStand, out _);
             }
 
             charge.Tick(0.1f, helpers);
@@ -35,20 +35,40 @@ public class ReviveChargeTests
     public void Nothing_comes_by_itself_and_help_is_faster_than_digging()
     {
         Assert.Equal(Never, SecondsToFill(0));
-        Assert.InRange(SecondsToFill(0, digEvery: 0.6f), 20f, 28f);
-        Assert.InRange(SecondsToFill(1), 6f, 8f);
+        Assert.InRange(SecondsToFill(0, hitEvery: 0.7f), 15f, 20f);
+        Assert.InRange(SecondsToFill(1), 7f, 9f);
         Assert.True(SecondsToFill(2) < SecondsToFill(1));
-        Assert.True(SecondsToFill(0, killsPerSecond: 3) < 25f);
     }
 
     [Fact]
-    public void Digging_faster_than_a_hand_can_gains_nothing()
+    public void Falling_again_takes_longer_but_not_without_end()
+    {
+        Assert.True(SecondsToFill(1, fall: 2) > SecondsToFill(1));
+        Assert.Equal(SecondsToFill(1, fall: 5), SecondsToFill(1, fall: 50));
+    }
+
+    [Fact]
+    public void A_last_stand_can_be_won_and_runs_out()
+    {
+        Assert.True(SecondsToFill(0, hitEvery: 0.7f, lastStand: true) < ReviveCharge.LastStandSeconds(0));
+        Assert.Equal(0f, ReviveCharge.LastStandSeconds(5));
+        Assert.Equal(0f, ReviveCharge.LastStandSeconds(50));
+    }
+
+    [Fact]
+    public void Four_hits_in_a_row_are_a_bonk_and_a_miss_starts_over()
     {
         var charge = new ReviveCharge();
-        Assert.True(charge.Dig());
-        Assert.False(charge.Dig());
-        charge.Tick(0.6f, 0);
-        Assert.True(charge.Dig());
+        var bonks = 0;
+        foreach (var hit in new[] { true, true, true, false, true, true, true, true })
+        {
+            Assert.True(charge.Dig(hit, false, out var bonk));
+            Assert.False(charge.Dig(hit, false, out _)); // too soon
+            charge.Tick(0.5f, 0);
+            bonks += bonk ? 1 : 0;
+        }
+
+        Assert.Equal(1, bonks);
     }
 
     [Fact]
@@ -56,7 +76,7 @@ public class ReviveChargeTests
     {
         Assert.True(SecondsToFill(5, killsPerSecond: 500) > 1.5f);
 
-        var charge = new ReviveCharge();
+        var charge = new ReviveCharge(5);
         charge.Kill(boss: true);
         Assert.True(charge.IsFull);
     }

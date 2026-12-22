@@ -30,8 +30,13 @@ namespace TeamBonk.Scripts.Interactables
         private const float FreezeRadius = 14f;
         private const float FreezeSeconds = 3f;
         private const float SendSeconds = 0.25f;
-        private const float TapSeconds = 0.6f;
-        private const float HoldSeconds = 1.1f;
+        private const float BonkSeconds = 1f;
+        private const float AloneHealth = 0.5f;
+        private const float RescuerHeal = 0.25f;
+        private const float AfterHitSeconds = 0.35f;
+        private const float AfterMissSeconds = 0.9f;
+        /// <summary>Of the bar the marker runs along.</summary>
+        internal const float ZoneWidth = 0.22f;
         private const float ShakeSeconds = 0.25f;
 
         /// <summary>From the game's charge shrine: shows where to stand.</summary>
@@ -41,7 +46,16 @@ namespace TeamBonk.Scripts.Interactables
         /// <summary>The graves on this map, by the player they belong to.</summary>
         private static readonly Dictionary<uint, InteractableReviver> byOwner = new();
 
-        private readonly ReviveCharge charge = new();
+        /// <summary>How often each player fell on this stage. Everybody counts along.</summary>
+        private static readonly Dictionary<uint, int> falls = new();
+
+        private static int lastStands;
+        private static float lastStandSeenAt = -10f;
+
+        /// <summary>Seconds left to dig somebody out while everybody is down; otherwise 0.</summary>
+        internal static float LastStandLeft { get; private set; }
+
+        private ReviveCharge charge = new();
         private ISynchronizationService synchronizationService;
         private IPlayerManagerService playerManagerService;
         private IEnemyManagerService enemyManagerService;
@@ -55,11 +69,28 @@ namespace TeamBonk.Scripts.Interactables
 
         private Quaternion rest;
         private float shakeUntil;
-        private float dugAt;
-        private bool wasHeld;
-        private bool wantsToDig;
+        private float flashUntil;
+        private float readyAt;
+        private bool wasHeld = true; // the jump they fell in is not a dig
+        private float heldSince;
+        private float phase;
         private byte digs;
         private byte souls;
+        private byte bonks;
+
+        /// <summary>The fallen player's timing game, everything from 0 to 1 along the bar.</summary>
+        internal float Marker => Mathf.PingPong(phase, 1f);
+
+        /// <summary>The middle of the green.</summary>
+        internal float Zone { get; private set; } = 0.5f;
+
+        internal bool IsReady => Time.time >= readyAt;
+
+        /// <summary>Hits in a row.</summary>
+        internal int Streak { get; private set; }
+
+        /// <summary>Which fall of this player on this stage it is.</summary>
+        internal int Fall { get; private set; }
 
         /// <summary>0 to 100.</summary>
         internal int Percent { get; private set; }
@@ -87,6 +118,13 @@ namespace TeamBonk.Scripts.Interactables
             if (grave != null)
             {
                 grave.Show(progress.Percent, progress.Helpers);
+                LastStandLeft = progress.LastStand / 10f;
+                if (grave.bonks != progress.Bonks)
+                {
+                    grave.bonks = progress.Bonks;
+                    grave.Flash();
+                }
+
                 if (grave.digs != progress.Digs)
                 {
                     grave.digs = progress.Digs;
@@ -117,6 +155,8 @@ namespace TeamBonk.Scripts.Interactables
         {
             ownerId = owner;
             rest = transform.rotation;
+            falls[owner] = Fall = falls.GetValueOrDefault(owner) + 1;
+            charge = new ReviveCharge(Fall);
 
             // Nobody gets stuck on it, least of all the player who comes back in the middle of a crowd.
             foreach (var solid in Il2CppFindHelper.RuntimeGetComponentsInChildren<Collider>(gameObject, true))
@@ -145,8 +185,23 @@ namespace TeamBonk.Scripts.Interactables
             }
         }
 
-        /// <summary>At the start of a stage. Kept from then on: the last boss's arena has no shrine to borrow from.</summary>
-        internal static void FindDome()
+        /// <summary>At the start of every stage.</summary>
+        internal static void StartStage()
+        {
+            falls.Clear();
+            LastStandLeft = 0f;
+            FindDome();
+        }
+
+        internal static void ResetRun()
+        {
+            falls.Clear();
+            lastStands = 0;
+            LastStandLeft = 0f;
+        }
+
+        /// <summary>Kept from the first stage on: the last boss's arena has no shrine to borrow from.</summary>
+        private static void FindDome()
         {
             var shrine = domeMaterial != null ? null : FindObjectOfType<ChargeShrine>(true);
             if (shrine == null)
@@ -254,7 +309,7 @@ namespace TeamBonk.Scripts.Interactables
             else if (Time.time >= nextSendAt)
             {
                 nextSendAt = Time.time + SendSeconds;
-                transport.SendToAllClients(new ReviveProgress { OwnerId = ownerId, Percent = (byte)Percent, Helpers = (byte)Helpers, Digs = digs, Souls = souls }, NetDelivery.Unreliable);
+                transport.SendToAllClients(new ReviveProgress { OwnerId = ownerId, Percent = (byte)Percent, Helpers = (byte)Helpers, Digs = digs, Souls = souls, Bonks = bonks, LastStand = (byte)(LastStandLeft * 10f) }, NetDelivery.Unreliable);
             }
         }
 
@@ -264,42 +319,67 @@ namespace TeamBonk.Scripts.Interactables
             return from.y < RingAbove && from.y > -RingBelow && new Vector2(from.x, from.z).magnitude <= RingRadius;
         }
 
-        /// <summary>Tapping is fastest, holding works too. A press that comes a little early is not lost.</summary>
+        /// <summary>
+        /// A marker runs to and fro, a little faster with every hit, and a press on the green digs deepest. A miss costs time, so
+        /// hammering is no use; holding the button works too, slowly.
+        /// </summary>
         private void ReadDigging()
         {
+            phase += Time.deltaTime * (0.9f + (0.08f * Mathf.Min(Streak, 5)));
             var isFree = !UiManager.Instance.pause.IsPaused() && !UiManager.Instance.encounterWindows.encounterInProgress;
             var isHeld = isFree && (MyInputManager.GetButton(MyInputManager.Jump) || MyInputManager.GetButton(MyInputManager.JumpBhop));
-            wantsToDig = isFree && (wantsToDig || (isHeld && !wasHeld));
+            var isPressed = isHeld && !wasHeld;
             wasHeld = isHeld;
-            if (!(wantsToDig && Time.time >= dugAt + TapSeconds) && !(isHeld && Time.time >= dugAt + HoldSeconds))
+            heldSince = isPressed ? Time.time : heldSince;
+            if (!IsReady || !(isPressed || (isHeld && Time.time >= heldSince + AfterMissSeconds)))
             {
                 return;
             }
 
-            wantsToDig = false;
-            dugAt = Time.time;
+            var hit = isPressed && Mathf.Abs(Marker - Zone) <= (ZoneWidth / 2f) + 0.02f;
+            Streak = hit ? Streak + 1 : 0;
+            readyAt = Time.time + (hit ? AfterHitSeconds : AfterMissSeconds);
             Shake();
-            Modal.MenuKit.PlaySelectSfx();
-            if (synchronizationService.IsServerMode() == true)
+            if (hit)
             {
-                OnDug(ownerId);
+                Zone = Marker < 0.5f ? Random.Range(0.55f, 0.85f) : Random.Range(0.15f, 0.45f); // never where the marker is now
+                AudioManager.Instance.Bullseye();
             }
             else
             {
-                transport.SendToHost(new GraveDug { OwnerId = ownerId }, NetDelivery.ReliableOrdered);
+                Modal.MenuKit.PlaySelectSfx();
+            }
+
+            if (synchronizationService.IsServerMode() == true)
+            {
+                OnDug(ownerId, hit);
+            }
+            else
+            {
+                transport.SendToHost(new GraveDug { OwnerId = ownerId, Hit = hit }, NetDelivery.ReliableOrdered);
             }
         }
 
         /// <summary>Host.</summary>
-        internal static void OnDug(uint owner)
+        internal static void OnDug(uint owner, bool hit)
         {
             var grave = Of(owner);
-            if (grave != null && !grave.finished && grave.charge.Dig())
+            if (grave == null || grave.finished || !grave.charge.Dig(hit, LastStandLeft > 0f, out var bonk))
             {
-                grave.digs++;
-                grave.Shake();
+                return;
+            }
+
+            grave.digs++;
+            grave.Shake();
+            if (bonk)
+            {
+                grave.bonks++;
+                grave.Flash();
+                grave.FreezeNearbyEnemies(RingRadius, BonkSeconds);
             }
         }
+
+        private void Flash() => flashUntil = Time.time + ShakeSeconds;
 
         private void Shake() => shakeUntil = Time.time + ShakeSeconds;
 
@@ -329,7 +409,8 @@ namespace TeamBonk.Scripts.Interactables
             if (dome != null)
             {
                 var light = Helpers > 0 ? 1f + (0.35f * Mathf.Sin(Time.time * 7f)) : 1f;
-                var colour = Color.Lerp(new Color(1f, 0.1f, 0.1f), new Color(0.2f, 1f, 0.3f), Percent / 100f);
+                var colour = Time.time < flashUntil ? new Color(2f, 2f, 2f)
+                    : Color.Lerp(new Color(1f, 0.1f, 0.1f), new Color(0.2f, 1f, 0.3f), Percent / 100f);
                 dome.SetColor(dome.HasProperty("_MainColor") ? "_MainColor" : "_Color", new Color(colour.r * light, colour.g * light, colour.b * light, colour.a));
             }
         }
@@ -337,29 +418,41 @@ namespace TeamBonk.Scripts.Interactables
         private void Finish()
         {
             finished = true;
-            synchronizationService.OnRespawn(ownerId, transform.position + new Vector3(0, 2f, 0));
-            FreezeNearbyEnemies();
+            var frozen = FreezeNearbyEnemies(FreezeRadius, FreezeSeconds);
+            Plugin.Log.LogInfo($"[revive] {ownerId} is back after fall {Fall}; {Helpers} helping, {frozen} enemies nearby frozen.");
+            synchronizationService.OnRespawn(ownerId, transform.position + new Vector3(0, 2f, 0), Helpers > 0 ? 1f : AloneHealth);
             Open(ownerId);
         }
 
-        private const float LastChanceProgress = 0.5f;
-
         /// <summary>
-        /// Host, when everybody is down: whoever is at least half way back returns at once, instead of the run ending with help
-        /// seconds away. The grave is used up by it, so it cannot go on forever.
+        /// Host, again and again while everybody is down: the run is not over yet, they have a few seconds to dig somebody out. Fewer
+        /// each time, so it cannot go on forever.
         /// </summary>
-        internal static bool TryLastChance()
+        internal static bool IsLastStand()
         {
-            var best = byOwner.Values.Where(g => g != null && !g.finished && g.charge.Progress >= LastChanceProgress)
-                .OrderByDescending(g => g.charge.Progress).FirstOrDefault();
-            if (best == null)
+            var isNew = Time.unscaledTime - lastStandSeenAt > 1f;
+            var passed = MyTime.paused ? 0f : Time.unscaledTime - lastStandSeenAt;
+            lastStandSeenAt = Time.unscaledTime;
+            if (isNew)
             {
-                return false;
+                LastStandLeft = ReviveCharge.LastStandSeconds(lastStands++);
+                Plugin.Log.LogInfo($"[revive] everybody is down; last stand {lastStands}: {LastStandLeft:F0} s.");
+            }
+            else
+            {
+                LastStandLeft = Mathf.Max(0f, LastStandLeft - passed);
             }
 
-            Plugin.Log.LogInfo($"[revive] everybody is down; {best.ownerId} gets a last chance at {best.Percent}%.");
-            best.Finish();
-            return true;
+            return LastStandLeft > 0f && byOwner.Values.Any(g => g != null);
+        }
+
+        /// <summary>Host, while somebody is alive. Not at once: an old message can make a fallen player look alive for a moment.</summary>
+        internal static void EndLastStand()
+        {
+            if (Time.unscaledTime - lastStandSeenAt > 1f)
+            {
+                LastStandLeft = 0f;
+            }
         }
 
         /// <summary>The player is back: the grave bursts open. Runs on every machine.</summary>
@@ -377,6 +470,8 @@ namespace TeamBonk.Scripts.Interactables
                 && grave.IsInRing(me.transform.position))
             {
                 TeamStats.Revives++;
+                var health = me.inventory.playerHealth;
+                health.Heal(health.maxHp * RescuerHeal, false);
             }
 
             if (grave.explodeFx != null)
@@ -390,22 +485,22 @@ namespace TeamBonk.Scripts.Interactables
         }
 
         /// <summary>Host: a moment to breathe for everybody at the grave. Clients see it as any other debuff.</summary>
-        private void FreezeNearbyEnemies()
+        private int FreezeNearbyEnemies(float radius, float seconds)
         {
             var frozen = 0;
             foreach (var (_, enemy) in enemyManagerService.GetAllRegisteredEnemies())
             {
                 if (enemy == null || enemy.hp <= 0f || (enemy.enemyFlag & EEnemyFlag.AnyBoss) != 0
-                    || Vector3.Distance(enemy.transform.position, transform.position) > FreezeRadius)
+                    || Vector3.Distance(enemy.transform.position, transform.position) > radius)
                 {
                     continue;
                 }
 
-                enemy.AddDebuff(EDebuff.Freeze, new DamageContainer(0f, "Revive"), FreezeSeconds);
+                enemy.AddDebuff(EDebuff.Freeze, new DamageContainer(0f, "Revive"), seconds);
                 frozen++;
             }
 
-            Plugin.Log.LogInfo($"[revive] {ownerId} is back; {Helpers} helping, {frozen} enemies nearby frozen.");
+            return frozen;
         }
 
         protected void OnDestroy()

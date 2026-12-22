@@ -233,6 +233,7 @@ namespace TeamBonk.Scripts
             Helpers.ProjectileSizeDiagnostics.Reset();
             Helpers.ItemVisualSync.Reset();
             Helpers.TeamStats.Reset();
+            Interactables.InteractableReviver.ResetRun();
             Helpers.TeamBreak.Reset();
             Helpers.PlayerColours.EndRun();
             Helpers.ReplayedHitDiagnostics.Reset();

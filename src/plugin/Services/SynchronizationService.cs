@@ -135,7 +135,7 @@ namespace TeamBonk.Services
         public bool OnStoppingChargingLamp(uint value);
         public void OnTimerStarted();
         public void OnHatChanged(EHat eHat);
-        public void OnRespawn(uint ownerId, Vector3 position);
+        public void OnRespawn(uint ownerId, Vector3 position, float health);
         public bool IsSharedExperienceEnabled();
         public void PlayerXpAddXp(int xp, int amount, float leftOverXp);
         public void RewardFinished();
@@ -883,7 +883,7 @@ namespace TeamBonk.Services
                     playerManagerService.SpawnPlayers();
 
                     StartGame();
-                    InteractableReviver.FindDome();
+                    InteractableReviver.StartStage();
 
                     if (IsServerMode() == false)
                     {
@@ -4525,20 +4525,7 @@ namespace TeamBonk.Services
             {
                 udpClientService.SendToAllClients(diedMessage, NetDelivery.ReliableOrdered);
 
-                var allPlayersAliveIdWithout = playerManagerService.GetAllPlayersAlive().Where(p => p.ConnectionId != playerId).Select(p => p.ConnectionId).ToList();
-                var updated = enemyManagerService.ReTargetEnemies(playerId, allPlayersAliveIdWithout);
-
-                // FIX 5/6: apply locally too; see OnReceivedPlayerDisconnected.
-                var updatedList = updated as IList<(uint, uint)> ?? updated.ToList();
-                enemyManagerService.ApplyRetargetedEnemies(updatedList, playerManagerService.GetConnectionIdsAndRigidBodies());
-
-                IGameNetworkMessage message = new RetargetedEnemies
-                {
-                    Enemy_NewTargetids = updatedList
-                };
-
-                udpClientService.SendToAllClients(message, NetDelivery.ReliableOrdered);
-
+                MoveEnemiesOff(playerId);
                 SpawnReviver(GameManager.Instance.player.transform.position, localPlayer.ConnectionId);
             }
         }
@@ -4575,20 +4562,7 @@ namespace TeamBonk.Services
                 udpClientService.SendToAllClients(diedMessage, NetDelivery.ReliableOrdered);
 
 
-                var allPlayersAliveIdWithout = playerManagerService.GetAllPlayersAlive().Where(p => p.ConnectionId != died.PlayerId).Select(p => p.ConnectionId).ToList();
-                var updated = enemyManagerService.ReTargetEnemies(died.PlayerId, allPlayersAliveIdWithout);
-
-                // FIX 5/6: apply locally too — see OnReceivedPlayerDisconnected.
-                var updatedList = updated as IList<(uint, uint)> ?? updated.ToList();
-                enemyManagerService.ApplyRetargetedEnemies(updatedList, playerManagerService.GetConnectionIdsAndRigidBodies());
-
-                IGameNetworkMessage message = new RetargetedEnemies
-                {
-                    Enemy_NewTargetids = updatedList
-                };
-
-                udpClientService.SendToAllClients(message, NetDelivery.ReliableOrdered);
-
+                MoveEnemiesOff(died.PlayerId);
                 SpawnReviver(netPlayer.Model.transform.position, diedPlayer.ConnectionId);
             }
             else
@@ -4911,9 +4885,14 @@ namespace TeamBonk.Services
         private void RetargetAfterDisconnect(uint disconnectedConnectionId)
         {
             ReleaseIfEveryoneChose();
+            MoveEnemiesOff(disconnectedConnectionId);
+        }
 
-            var allPlayersAliveIdWithout = playerManagerService.GetAllPlayersAlive().Where(p => p.ConnectionId != disconnectedConnectionId).Select(p => p.ConnectionId).ToList();
-            var updated = enemyManagerService.ReTargetEnemies(disconnectedConnectionId, allPlayersAliveIdWithout);
+        /// <summary>Host: whoever was after this player goes for somebody who is alive.</summary>
+        private void MoveEnemiesOff(uint playerId)
+        {
+            var allPlayersAliveIdWithout = playerManagerService.GetAllPlayersAlive().Where(p => p.ConnectionId != playerId).Select(p => p.ConnectionId).ToList();
+            var updated = enemyManagerService.ReTargetEnemies(playerId, allPlayersAliveIdWithout);
 
             // FIX 5/6 (P2-1): apply locally too; the host never receives its own broadcast.
             var updatedList = updated as IList<(uint, uint)> ?? updated.ToList();
@@ -5437,20 +5416,20 @@ namespace TeamBonk.Services
             }
         }
 
-        public void OnRespawn(uint ownerId, Vector3 position)
+        public void OnRespawn(uint ownerId, Vector3 position, float health)
         {
             var netplayer = playerManagerService.GetNetPlayerByNetplayId(ownerId);
             if (netplayer != null)
             {
                 netplayer.Respawn(position);
                 var player = playerManagerService.GetPlayer(ownerId);
-                player.Hp = player.MaxHp;
+                player.Hp = Math.Max(1u, (uint)(player.MaxHp * health));
                 playerManagerService.UpdatePlayer(player);
                 NotifyAbout("PlayerRevived", ownerId, EItem.Medkit);
             }
             else if (ownerId == playerManagerService.GetLocalPlayer()?.ConnectionId)
             {
-                ReviveLocalPlayer(position);
+                ReviveLocalPlayer(position, health);
             }
             else
             {
@@ -5461,10 +5440,17 @@ namespace TeamBonk.Services
             IGameNetworkMessage message = new PlayerRespawned
             {
                 OwnerId = ownerId,
-                Position = Quantizer.Quantize(position)
+                Position = Quantizer.Quantize(position),
+                Health = (byte)(health * 100f)
             };
 
             udpClientService.SendToAllClients(message, NetDelivery.ReliableOrdered);
+
+            // After a last stand the enemies are still after players who are down.
+            foreach (var down in playerManagerService.GetAllPlayers().Where(p => p.Hp == 0).Select(p => p.ConnectionId).ToList())
+            {
+                MoveEnemiesOff(down);
+            }
         }
 
 
@@ -5480,13 +5466,13 @@ namespace TeamBonk.Services
             }
             else if (respawned.OwnerId == playerManagerService.GetLocalPlayer()?.ConnectionId)
             {
-                ReviveLocalPlayer(Quantizer.Dequantize(respawned.Position));
+                ReviveLocalPlayer(Quantizer.Dequantize(respawned.Position), respawned.Health / 100f);
                 InteractableReviver.Open(respawned.OwnerId);
             }
         }
 
         /// <summary>OB-20: the one local revive. <paramref name="position"/> is null at a level transition.</summary>
-        private void ReviveLocalPlayer(Vector3? position)
+        private void ReviveLocalPlayer(Vector3? position, float share = 1f)
         {
             var player = GameManager.Instance.player;
 
@@ -5508,13 +5494,13 @@ namespace TeamBonk.Services
 
             Patches.PlayerHealthPatches.IsLocalPlayerDown = false;
             var health = player.inventory.playerHealth;
-            health.hp = health.maxHp;
+            health.hp = Mathf.Max(1, Mathf.RoundToInt(health.maxHp * share));
             PlayerHealth.A_MaxValuesChanged?.Invoke(health); // the health bar only redraws on an event
 
             var localPlayer = playerManagerService.GetLocalPlayer();
             if (localPlayer != null)
             {
-                localPlayer.Hp = localPlayer.MaxHp;
+                localPlayer.Hp = (uint)health.hp;
                 playerManagerService.UpdatePlayer(localPlayer);
             }
 

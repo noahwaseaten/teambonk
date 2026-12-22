@@ -205,7 +205,6 @@ namespace TeamBonk.Services
 
             if (alivePlayers.Count == 0)
             {
-                logger.LogWarning("No alive players available to select.");
                 return null;
             }
             var randomIndex = UnityEngine.Random.Range(0, alivePlayers.Count);

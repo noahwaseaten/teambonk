@@ -571,7 +571,7 @@ namespace TeamBonk.Scripts.NetPlayer
                 var grave = Interactables.InteractableReviver.Of(connectionId);
                 text = $"{player.Name} is down\n{(grave == null ? "" : $"{grave.Percent}%  ")}{metres:F0} m"
                     + (grave == null || metres > 40f || Patches.PlayerHealthPatches.IsLocalPlayerDown ? ""
-                        : grave.IsInRing(GameManager.Instance.player.transform.position) ? "\nPulling them out! Kills in here help"
+                        : grave.IsInRing(GameManager.Instance.player.transform.position) ? "\nPulling them out! Kills in here help, and you get health back"
                         : "\nStand in the ring to pull them out");
             }
 
@@ -782,8 +782,11 @@ namespace TeamBonk.Scripts.NetPlayer
             ShowConstantAttacks(false);
         }
 
+        internal float RespawnedAt { get; private set; } = -10f;
+
         public void Respawn(Vector3 position)
         {
+            RespawnedAt = Time.unscaledTime;
             isDead = false;
             Model.SetActive(true);
             Model.transform.position = position;

@@ -13,5 +13,9 @@ namespace TeamBonk.Common.Messages
         /// <summary>Digs and souls so far, from 0 again after 255: a change is shown on every screen.</summary>
         public byte Digs { get; set; }
         public byte Souls { get; set; }
+        /// <summary>Four well timed digs in a row, counted the same way.</summary>
+        public byte Bonks { get; set; }
+        /// <summary>Tenths of a second left to dig somebody out while everybody is down; otherwise 0.</summary>
+        public byte LastStand { get; set; }
     }
 }
