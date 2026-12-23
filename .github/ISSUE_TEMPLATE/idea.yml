@@ -1,0 +1,11 @@
+name: Idea
+description: Something TeamBonk should do or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What's the idea?
+      description: What bothers you now, and what you'd like to happen.
+    validations:
+      required: true
