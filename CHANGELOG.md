@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.17.0
+
+Everyone has to update: this version doesn't connect to older ones. Tested in short sessions with two copies on one PC, not in a full run.
+
+- **Past Runs** on the Multiplayer screen keeps your last 10 runs: the map, the time, and what the end screen said about everyone. The list is on
+  your PC only and starts with the first run you finish on this version.
+- **Item trading** is a new option for the host, off by default. Everyone can then give a teammate one of their items on every stage, with the Give
+  button in the pause menu.
+- The invite window no longer explains that a code is for one lobby.
+- Option cards and the invite window have tidier spacing.
+- Numbers that a teammate's game sends for the end screen are checked before they are shown.
+
 ## 1.16.0
 
 Everyone has to update: this version doesn't connect to older ones. Joining through Steam was only tested with a stand-in for Steam, never

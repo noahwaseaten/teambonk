@@ -93,6 +93,16 @@ If you let the time for a choice run out you count as away until you touch somet
 If your connection drops, the game keeps your place for two minutes and reconnects by itself. Nothing can hurt you meanwhile. If
 everyone else has left for good you can finish the run alone, and pausing then really pauses.
 
+## Giving items away
+
+The host can turn on **Item trading** in the lobby's options. Every teammate in your pause menu then has a **Give** button: pick one of
+your items and they get it. Each of you can do that once per stage, as long as you're both alive.
+
+## Past runs
+
+**Past Runs** on the Multiplayer screen shows your last 10 runs and everyone's numbers. They are in `BepInEx\config\TeamBonk.runs.json` on
+your PC. Delete the file to clear the list.
+
 ## Settings
 
 The lobby has an **Options** window. The rules of the run are up to the host, "Fade teammates' attacks" and "Save progress" are
@@ -104,6 +114,7 @@ everyone's own. Fading is also at the top of the game's own settings and can be 
 | `Gameplay/ChoiceSeconds` | 30 | How long a choice may take (10 to 120) |
 | `Gameplay/SameStart` | on | On the first stage everyone is offered the same |
 | `Gameplay/ShareUnlocks` | on | Pool everyone's unlocks for the run |
+| `Gameplay/ItemTrading` | off | Everyone can give a teammate one item per stage |
 | `Lobby/InstantChests` | off | Chests give everyone their item without a window or a freeze |
 | `Gameplay/AllowSavesDuringNetplay` | off | "Save progress": keep the quests, silver and statistics you earn in co-op |
 | `Network/ServerAddress` | empty | Server for room codes |

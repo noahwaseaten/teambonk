@@ -127,13 +127,15 @@ arrow on the minimap. It also works while you're down.
 
 <img src="docs/images/end-screen.jpg" alt="The end screen with the team table" align="right" width="440"/>
 
-Damage, boss damage, kills, crits, biggest hit and revives for every player, so you can argue about who carried.
+Damage, boss damage, kills, crits, biggest hit and revives for every player, so you can argue about who carried. Your last 10 runs
+stay under **Past Runs** on the Multiplayer screen.
 
 <br clear="right"/>
 
 ### And the rest
 
 - When all of you have the pause menu open, the game stops. The menu also shows what everyone is building
+- With **Item trading** on, everyone can give a teammate one item per stage from the pause menu
 - If someone's connection drops, the game keeps their place for two minutes and reconnects by itself
 - Endless goes through whole maps in the game's order, and every stage is harder than the last
 - After a run you're all back in the same lobby

@@ -462,7 +462,7 @@ namespace TeamBonk.Scripts.Modal
                     ModConfig.SkipChestAnimation, () => host.SkipChests),
                 new("No shot limit", "Weapons can fire more than 80 projectiles. Can cost frame rate.", Tome(ETome.Quantity),
                     ModConfig.NoProjectileCap, () => host.NoProjectileCap),
-                new("No enemy limit", "More than 600 enemies at once. Harder, and can cost a lot of frame rate.", Item(EItem.CursedDoll),
+                new("No enemy limit", "Over 600 enemies at once. Harder, and can cost frame rate.", Item(EItem.CursedDoll),
                     ModConfig.NoEnemyCap, () => host.NoEnemyCap),
                 new("Item trading", "Give a teammate one of your items on every stage, in the pause menu.", Item(EItem.Backpack),
                     ModConfig.ItemTrading, () => host.ItemTrading),
