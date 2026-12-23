@@ -7,12 +7,6 @@ namespace TeamBonk.Helpers
     /// </summary>
     internal static class MicrowaveHelper
     {
-        /// <summary>Only meaningful when <c>hasItem</c> is false.</summary>
-        internal static bool CanStartCooking(InteractableMicrowave microwave)
-        {
-            return CanAfford(microwave) && HasEnoughItemsInRarity(microwave);
-        }
-
         /// <summary>Mirrors the first guard in <c>Interact()</c>.</summary>
         internal static bool CanAfford(InteractableMicrowave microwave)
         {

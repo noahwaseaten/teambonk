@@ -440,8 +440,6 @@ namespace TeamBonk.Common.Net
             return true;
         }
 
-        public void SetWelcome(byte[] payload) => welcome = payload;
-
         // ---------------------------------------------------------------- friends
 
         /// <summary>Null: there is no such service, and only addresses and codes work.</summary>

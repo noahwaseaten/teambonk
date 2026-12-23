@@ -17,13 +17,6 @@ using UnityEngine;
 
 namespace TeamBonk.Scripts.NetPlayer
 {
-    internal class SnapshotUpdate
-    {
-        public double Timestamp;
-
-        public PlayerUpdate PlayerUpdate;
-    }
-
     public class NetPlayer : MonoBehaviour
     {
         public GameObject Model { get; set; }
@@ -786,11 +779,6 @@ namespace TeamBonk.Scripts.NetPlayer
             playerRenderer.hatTransform.SetParent(head);
             playerRenderer.hatTransform.position = head.position;
             playerRenderer.rendererObject.SetActive(false);
-        }
-
-        public Material[] GetActiveMaterials()
-        {
-            return playerRenderer.activeMaterials;
         }
 
         public void OnDied()

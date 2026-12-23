@@ -12,14 +12,11 @@ namespace TeamBonk.Services
 {
     public interface IProjectileManagerService
     {
-        public IEnumerable<Projectile> GetAllProjectiles();
         public IEnumerable<Projectile> GetAllProjectilesDeltaAndUpdate();
         public uint AddSpawnedProjectile(ProjectileBase projectile, uint ownerId);
-        public ProjectileBase GetProjectileById(uint id);
         public KeyValuePair<uint, ProjectileBase> GetProjectileByReference(ProjectileBase projectile);
         public ProjectileBase RemoveProjectileById(uint id);
         public void ResetForNextLevel();
-        public void RemoveProjectile(Projectile projectileId);
         public void RegisterProjectileForInterpolation(uint id, GameObject projectile, uint ownerId);
         public void UnregisterProjectileFromInterpolation(uint id);
         public GameObject GetReceivedProjectile(uint id);
@@ -37,12 +34,6 @@ namespace TeamBonk.Services
         private ProjectileInterpolator projectileInterpolator;
 
         private const float POSITION_THRESHOLD = 0.05f;
-
-        public IEnumerable<Projectile> GetAllProjectiles()
-        {
-            RemoveAllDeadProjectiles();
-            return spawnedProjectile.Select(kv => kv.Value.ToModel(kv.Key)).ToList();
-        }
 
         public IEnumerable<Projectile> GetAllProjectilesDeltaAndUpdate()
         {
@@ -79,15 +70,6 @@ namespace TeamBonk.Services
             );
 
             return sqrPositionDelta > POSITION_THRESHOLD * POSITION_THRESHOLD;
-        }
-
-        public ProjectileBase GetProjectileById(uint id)
-        {
-            if (spawnedProjectile.TryGetValue(id, out var projo))
-            {
-                return projo;
-            }
-            return null;
         }
 
         private void RemoveAllDeadProjectiles()
@@ -147,19 +129,6 @@ namespace TeamBonk.Services
                 Object.Destroy(projectileInterpolator.gameObject);
                 projectileInterpolator = null;
             }
-        }
-
-        public void RemoveProjectile(Projectile projectileId)
-        {
-            var removed = RemoveProjectileById(projectileId.Id);
-
-            if (removed == null)
-            {
-                Plugin.Log.LogWarning($"Tried to remove projectile with id {projectileId.Id} but it was not found.");
-                return;
-            }
-
-            GameObject.Destroy(removed.gameObject);
         }
 
         public void RegisterProjectileForInterpolation(uint id, GameObject projectile, uint ownerId)

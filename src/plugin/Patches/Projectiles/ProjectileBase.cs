@@ -1,6 +1,7 @@
 ﻿using Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles;
 using Assets.Scripts.Objects.Particles___Effects.ParticleOpacity;
 using HarmonyLib;
+using TeamBonk.Helpers;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using MonoMod.Utils;
@@ -133,6 +134,12 @@ namespace TeamBonk.Patches.Projectiles
         [HarmonyPatch(nameof(ProjectileBase.Update))]
         public static void Update_Prefix(ProjectileBase __instance)
         {
+            // Each of them every fourth frame: there can be hundreds, and how far away they are does not change that fast.
+            if (((UnityEngine.Time.frameCount + (int)((long)__instance.NativePointer() >> 6)) & 3) != 0)
+            {
+                return;
+            }
+
             if (!synchronizationService.HasNetplaySessionStarted())
             {
                 return;

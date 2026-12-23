@@ -213,16 +213,6 @@ namespace TeamBonk.Scripts
             downed = null;
         }
 
-        public void StopFollowing()
-        {
-            isFollowingTarget = false;
-            targetTransform = null;
-            targetPlayerName = "";
-            lastPlayerRotation = null;
-
-            UpdateUI();
-        }
-
         /// <summary>Camera collision distance, approximating the game's own function.</summary>
         private float GetSafeDistance(Vector3 targetPosition, Vector3 cameraDirection, float desiredDistance)
         {

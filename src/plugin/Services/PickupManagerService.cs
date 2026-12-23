@@ -13,14 +13,12 @@ namespace TeamBonk.Services
 {
     public interface IPickupManagerService
     {
-        public IEnumerable<PickupModel> GetAllPickups();
         public IEnumerable<(uint, Pickup)> GetAllPickupXp();
         public uint AddSpawnedPickup(Pickup pickup);
 
         /// <summary>OB-5 merges can alias two ids to one object.</summary>
         int TrackedPickupCount { get; }
         public void SetSpawnedPickup(uint pickupId, Pickup pickup);
-        public Pickup GetPickupById(uint id);
         public KeyValuePair<uint, Pickup> GetPickupByReference(Pickup pickup);
         public Pickup GetSpawnedPickupById(uint id);
         public void RemoveSpawnedPickupById(uint id);
@@ -34,20 +32,6 @@ namespace TeamBonk.Services
         public int TrackedPickupCount => spawnedPickups.Count;
         // FIX P0-3: int for Interlocked; 0 is reserved as the failure sentinel.
         private int currentPickupId = 0;
-
-        public IEnumerable<PickupModel> GetAllPickups()
-        {
-            return spawnedPickups.Select(kv => kv.Value.ToModel(kv.Key)).ToList();
-        }
-
-        public Pickup GetPickupById(uint id)
-        {
-            if (spawnedPickups.TryGetValue(id, out var pickup))
-            {
-                return pickup;
-            }
-            return null;
-        }
 
 
         /// <summary>Host side.</summary>

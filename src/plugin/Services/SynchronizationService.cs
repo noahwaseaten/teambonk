@@ -4863,7 +4863,6 @@ namespace TeamBonk.Services
 
             TransitionToState(GameEvent.Loading);
 
-            Plugin.Instance.HideModal();
             MapController.StartNewMap(runConfig);
             endlessRunService.BeginRun(isHost: false, runConfig);
         }

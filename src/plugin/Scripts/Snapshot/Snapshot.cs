@@ -46,7 +46,6 @@ namespace TeamBonk.Scripts.Snapshot
         public Quaternion Rotation { get; set; }
 
         public Orb Orb { get; set; }
-        public bool IsFired { get; set; }
     }
 
     public class TumbleWeedSnapshot

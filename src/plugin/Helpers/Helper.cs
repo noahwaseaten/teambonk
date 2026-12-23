@@ -41,7 +41,6 @@ namespace TeamBonk.Helpers
     public static class Il2CppFindHelper
     {
         private static MethodInfo findObjectsByType;
-        private static MethodInfo getCurrentAnimatorClipInfo;
         private static MethodBase setSharedMaterials;
         private static MethodInfo getSharedMaterials;
         private static MethodInfo getSharedMaterial;
@@ -79,26 +78,6 @@ namespace TeamBonk.Helpers
                 return [.. array];
 
             return Array.Empty<T>();
-        }
-
-        public static AnimatorClipInfo[] RuntimeGetCurrentAnimatorClipInfo(this Animator animator, int layer)
-        {
-            if (getCurrentAnimatorClipInfo == null)
-            {
-                getCurrentAnimatorClipInfo = AccessTools.GetDeclaredMethods(typeof(Animator))
-                    .FirstOrDefault(m => m.Name == "GetCurrentAnimatorClipInfo" && m.GetParameters().Length == 1);
-                if (getCurrentAnimatorClipInfo == null)
-                {
-                    Plugin.Log.LogError("Could not find Animator.GetCurrentAnimatorClipInfo");
-                    return Array.Empty<AnimatorClipInfo>();
-                }
-            }
-
-            var result = getCurrentAnimatorClipInfo.Invoke(animator, [layer]);
-            if (result is Il2CppArrayBase<AnimatorClipInfo> array)
-                return [.. array];
-
-            return Array.Empty<AnimatorClipInfo>();
         }
 
         public static RaycastHit[] RuntimeSphereCastAll(Ray ray, float radius, float maxDistance, int layerMask)

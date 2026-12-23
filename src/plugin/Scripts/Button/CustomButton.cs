@@ -10,22 +10,10 @@ namespace TeamBonk.Scripts.Button
         internal float Width;
 
         private Action onClickAction;
-        private Action onStartHover;
-        private Action onEndHover;
 
         public void SetOnClickAction(Action action)
         {
             onClickAction = action;
-        }
-
-        public void OverrideStartHoverAction(Action action)
-        {
-            onStartHover = action;
-        }
-
-        public void OverrideEndHoverAction(Action action)
-        {
-            onEndHover = action;
         }
 
         public override void OnClick()
@@ -35,12 +23,6 @@ namespace TeamBonk.Scripts.Button
 
         public override void StartHover()
         {
-            if (onStartHover != null)
-            {
-                onStartHover();
-                return;
-            }
-
             // Not base.StartHover(): a base call on an injected type comes straight back here.
             isHovering = true;
             SetColor(hoverColor);
@@ -48,12 +30,6 @@ namespace TeamBonk.Scripts.Button
 
         public override void StopHover()
         {
-            if (onEndHover != null)
-            {
-                onEndHover();
-                return;
-            }
-
             isHovering = false;
             SetColor(defaultColor);
         }

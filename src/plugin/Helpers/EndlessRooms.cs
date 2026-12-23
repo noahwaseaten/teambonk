@@ -29,8 +29,6 @@ namespace TeamBonk.Helpers
             EndlessRoom.Crypt1, EndlessRoom.Graveyard, EndlessRoom.Crypt2, EndlessRoom.GhostKing,
         ];
 
-        internal const int RoomsPerMap = 4;
-
         internal static EndlessRoom After(EndlessRoom room) => Route[(System.Array.IndexOf(Route, room) + 1) % Route.Length];
 
         internal static bool IsBoss(EndlessRoom room) => room is EndlessRoom.Ent or EndlessRoom.Pharaoh or EndlessRoom.GhostKing;

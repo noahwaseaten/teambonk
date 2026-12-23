@@ -21,7 +21,6 @@ namespace TeamBonk.Services
     public interface IPlayerManagerService
     {
         public PlayerUpdate? GetLocalPlayerUpdate();
-        public IEnumerable<Player> GetAllNonHostPlayers();
         public IEnumerable<Player> GetAllPlayers();
         public IEnumerable<Player> GetAllPlayersAlive();
         public int GetAlivePlayerCount();
@@ -89,7 +88,6 @@ namespace TeamBonk.Services
         public bool IsANetPlayerAbility(PassiveAbilityBullseye instance);
         public bool IsRemoteItem(ItemGhost instance);
         public void RemovePlayer(uint clientConnectionId);
-        public void ClearLobbyPlayers();
     }
 
     public class PlayerManagerService : IPlayerManagerService
@@ -149,11 +147,6 @@ namespace TeamBonk.Services
             }
             // By native pointer: one native object may have several managed wrappers.
             return instance.Pointer != player.inventory.tomeInventory.Pointer;
-        }
-
-        public IEnumerable<Player> GetAllNonHostPlayers()
-        {
-            return players.Where(p => !p.Value.IsHost).Select(p => p.Value).ToList();
         }
 
         public IEnumerable<Player> GetAllPlayers()
@@ -258,21 +251,6 @@ namespace TeamBonk.Services
             }
 
             return true;
-        }
-
-        /// <summary>Not <see cref="Reset"/>: runs on the WebSocket receive thread, so no Unity work.</summary>
-        public void ClearLobbyPlayers()
-        {
-            var cleared = players.Count;
-
-            players.Clear();
-            localConnectionId = 0;
-            isLocalPlayerSet = false;
-
-            if (cleared > 0)
-            {
-                logger.LogInfo($"Cleared {cleared} lobby player(s) left over from a failed match attempt.");
-            }
         }
 
         public void RemovePlayer(uint connectionId)

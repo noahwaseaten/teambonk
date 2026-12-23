@@ -43,6 +43,5 @@ namespace TeamBonk.Helpers
             }
         }
 
-        public static void AllowReapply() => applied = false;
     }
 }

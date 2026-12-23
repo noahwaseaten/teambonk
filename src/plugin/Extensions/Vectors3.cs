@@ -9,11 +9,6 @@ namespace TeamBonk.Extensions
             return new Vector3(vector.X, vector.Y, vector.Z);
         }
 
-        public static Vector2 ToUnityVector2(this System.Numerics.Vector2 vector)
-        {
-            return new Vector2(vector.X, vector.Y);
-        }
-
         public static Quaternion ToUnityQuaternion(this System.Numerics.Quaternion vector)
         {
             return new Quaternion(vector.X, vector.Y, vector.Z, vector.W);
@@ -34,13 +29,6 @@ namespace TeamBonk.Extensions
             float z = (float)System.Math.Round(quaternion.z, 2);
             float w = (float)System.Math.Round(quaternion.w, 2);
             return new System.Numerics.Quaternion(x, y, z, w);
-        }
-
-        public static System.Numerics.Vector2 ToNumericsVector2(this Vector2 vector)
-        {
-            float x = (float)System.Math.Round(vector.x, 2);
-            float y = (float)System.Math.Round(vector.y, 2);
-            return new System.Numerics.Vector2(x, y);
         }
 
     }

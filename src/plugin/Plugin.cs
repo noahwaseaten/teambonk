@@ -58,7 +58,6 @@ namespace TeamBonk
         private MainMenu MainMenu = null;
         private MapEventsManager mapEventsManager = null;
         private MapEventsDesert mapEventsDesert = null;
-        private LoadingModal modal;
         public NetworkMode Mode = new();
 
         public static IServiceProvider Services { get; private set; } = null!;
@@ -168,9 +167,7 @@ namespace TeamBonk
             ClassInjector.RegisterTypeInIl2Cpp<CameraSwitcher>();
             ClassInjector.RegisterTypeInIl2Cpp<PlayTogetherButton>();
             ClassInjector.RegisterTypeInIl2Cpp<CustomButton>();
-            ClassInjector.RegisterTypeInIl2Cpp<ModalBase>();
             ClassInjector.RegisterTypeInIl2Cpp<Scripts.Modal.LobbyPanel>();
-            ClassInjector.RegisterTypeInIl2Cpp<LoadingModal>();
             ClassInjector.RegisterTypeInIl2Cpp<TargetSwitcher>();
             ClassInjector.RegisterTypeInIl2Cpp<TargetSwitcherManager>();
             ClassInjector.RegisterTypeInIl2Cpp<EnemyInterpolatorManager>();
@@ -508,25 +505,6 @@ namespace TeamBonk
             else
             {
                 TransitionUI.Instance.LoadMenu();
-            }
-        }
-
-        public void ShowModal(string message)
-        {
-            if (modal != null)
-            {
-                modal.UpdateMessage(message);
-                return;
-            }
-            modal = LoadingModal.Show(message);
-        }
-
-        public void HideModal()
-        {
-            if (modal != null)
-            {
-                modal.Close();
-                modal = null;
             }
         }
 

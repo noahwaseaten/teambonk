@@ -41,7 +41,6 @@ namespace TeamBonk.Patches
                 EnemyPatch.EnemiesDistanceThrottler.ClearAll();
                 Plugin.Instance.NetworkHandler.ResetNetworking(keepLobby);
                 Plugin.Instance.NetPlayersDisplayer.ResetCards();
-                Plugin.Instance.HideModal();
                 Plugin.Instance.ResetWorldSize();
                 Plugin.Instance.CameraSwitcher.ResetToLocalPlayer();
                 Plugin.Instance.ClearPrefabs();
