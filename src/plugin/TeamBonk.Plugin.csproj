@@ -32,7 +32,6 @@
 		Compile-only: BepInEx's own runtime folder (Megabonk/dotnet) already carries
 		Microsoft.Extensions.DependencyInjection(.Abstractions) 6.0.0.0 and the runtime binds to that copy.
 		Pinned to 6.0.0 so the plugin never asks for a higher assembly version than the one it gets.
-		Reasoning and evidence: docs/AUDIT_unneeded-files.md.
 	-->
 	<PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="6.0.0" ExcludeAssets="runtime" />
 	</ItemGroup>

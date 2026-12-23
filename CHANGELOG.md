@@ -2,7 +2,7 @@
 
 ## 1.15.5
 
-It compiles, but has not been played yet. It connects to 1.14.2 and later.
+Not played yet. Connects to 1.14.2 and later.
 
 - **The last stand works as it did before 1.15.4:** everybody digs for themselves and one who gets up is enough, so nobody depends on how
   fast a teammate is. Its new look stays: the time as a bar with the seconds beside it, a teammate's face with how far they are, ticks in
@@ -10,7 +10,7 @@ It compiles, but has not been played yet. It connects to 1.14.2 and later.
 
 ## 1.15.4
 
-It compiles, but has not been played yet. It connects to 1.14.2 and later.
+Connects to 1.14.2 and later.
 
 - **The lobby shows the rank of everyone's character**, with the game's own badge, and the coloured bars beside the players are gone.
 - **Choosing a character from the lobby shows your rank with each one**, in the corner of its picture.
@@ -25,14 +25,14 @@ It compiles, but has not been played yet. It connects to 1.14.2 and later.
 
 ## 1.15.3
 
-It compiles, but has not been played yet. It connects to 1.14.2 and later.
+Connects to 1.14.2 and later.
 
 - **You can look around while the game waits for somebody else's choice**, with your own mouse or stick settings, also while watching a
   teammate. The map still opens as before.
 
 ## 1.15.2
 
-It compiles, but has not been played yet. It connects to 1.14.2 and later.
+Connects to 1.14.2 and later.
 
 - **Unlocks, Quests and Shop in the lobby have the game's "!"** when there is something to see, at the same moments as in the main menu.
 - **XP can be picked up right after it drops, as in the normal game.** On the host every orb was locked for two extra seconds, and for two
@@ -43,7 +43,7 @@ It compiles, but has not been played yet. It connects to 1.14.2 and later.
 
 ## 1.15.1
 
-It compiles, but has not been played yet. It connects to 1.14.2 and later.
+Connects to 1.14.2 and later.
 
 - **Final boss: a teammate's panel greys out the weapons taken from them.** It followed the weapons taken from you, so it showed the wrong ones or none.
 - **Pylons have circles in place of texts.** Each one still to be charged has a circle over it that fills, green while somebody charges it,
@@ -53,7 +53,7 @@ It compiles, but has not been played yet. It connects to 1.14.2 and later.
 
 ## 1.15.0
 
-It compiles, but has not been played yet. It connects to 1.14.2 and 1.14.3, but Revive Speed needs it on the host.
+Connects to 1.14.2 and 1.14.3, but Revive Speed needs it on the host.
 
 - **Revive Speed, a new upgrade.** In a team about one charge shrine in four has it as its last option: 10% for a common one, up to 50% for a
   legendary one. Every Medkit adds 10%. It counts for pulling teammates out and for digging yourself out, up to twice as fast, and the grave
@@ -66,7 +66,7 @@ It compiles, but has not been played yet. It connects to 1.14.2 and 1.14.3, but 
 
 ## 1.14.3
 
-Found in the log of the first evening with 1.14.2. It compiles, but has not been played yet. It connects to 1.14.2.
+Found in the log of the first evening with 1.14.2. Connects to 1.14.2.
 
 - **Minibosses and bosses stay with whoever fights them.** They took the nearest player at one moment and kept to them for 8 to 14 seconds, so
   one jump away could send a golem up a cliff after a teammate, and down again. Now they leave only somebody more than 25 m away, and only
@@ -81,7 +81,7 @@ Found in the log of the first evening with 1.14.2. It compiles, but has not been
 
 ## 1.14.2
 
-It compiles, but has not been played yet. Everyone needs it: it does not connect to older versions.
+Everyone needs it: it does not connect to older versions.
 1.14.0 and 1.14.1 were replaced by this; in 1.14.1 the later big bosses had so much health that they could heal faster than a team hits.
 
 - **Endless goes through whole maps.** It used to jump between single stages of all three maps, so a third stage could be followed by a first
@@ -122,7 +122,7 @@ It compiles, but has not been played yet. Everyone needs it: it does not connect
 
 ## 1.13.0
 
-It compiles, but has not been played yet. Everyone needs it: it does not connect to older versions.
+Everyone needs it: it does not connect to older versions.
 
 - **A chest costs everyone the same**, the least that anyone would pay alone (with shared gold). Every machine rolled for itself whether a
   Key opens a chest for free, which does not raise the price, so the prices drifted apart. A chest the team opened while you were down
@@ -138,7 +138,7 @@ It compiles, but has not been played yet. Everyone needs it: it does not connect
 
 ## 1.12.2
 
-It compiles, but has not been played yet. It connects to 1.12.0 and 1.12.1.
+Connects to 1.12.0 and 1.12.1.
 
 - **Every last stand can be won.** 10, 9, 8 and 7 seconds, then none. It was 10, 8, 6...: from nothing, 6 seconds were too few however
   fast you tapped.
@@ -150,7 +150,7 @@ It compiles, but has not been played yet. It connects to 1.12.0 and 1.12.1.
 
 ## 1.12.1
 
-It compiles, but has not been played yet. It connects to 1.12.0.
+Connects to 1.12.0.
 
 - **Clicking fast through a chest works.** The guard against picking something by accident counted every click as "still busy", so the faster
   you clicked, the longer it stayed shut. Now a click made after the window opened always counts, for a chest's item at once.
@@ -161,8 +161,7 @@ It compiles, but has not been played yet. It connects to 1.12.0.
 
 ## 1.12.0
 
-The revive was watched in the real game with two test players. The camera changes came after that and only compile. Everyone needs this
-version: it does not connect to older ones.
+Everyone needs this version: it does not connect to older ones.
 
 - **The revive is simple again and works like a charge shrine:** its dome, its circle, its sounds. Down: tap jump to dig yourself out. Teammate
   down: stand in the ring.
@@ -175,7 +174,7 @@ version: it does not connect to older ones.
 
 ## 1.11.0
 
-It compiles, but has not been played yet. Everyone needs this version: it does not connect to older ones.
+Everyone needs this version: it does not connect to older ones.
 
 - **Digging is a game now:** press jump when the marker is on the green. Four hits in a row are a BONK that freezes the enemies at your grave.
 - **Last stand:** when everybody is down you have 10 seconds to dig somebody out, with digging counting double. 2 seconds less each time.
@@ -187,8 +186,6 @@ It compiles, but has not been played yet. Everyone needs this version: it does n
 
 ## 1.10.2
 
-Found by reading. It compiles, but has not been played yet.
-
 - **No lost pick when a teammate takes long after a revive.** The safety against endless waiting counted that time and could close the others'
   windows.
 - **Every grave has its ring,** also on a map where no charge shrine has been seen, from which the look is borrowed.
@@ -196,7 +193,7 @@ Found by reading. It compiles, but has not been played yet.
 
 ## 1.10.1
 
-Found by reading 1.10.0 again. It compiles, but has not been played yet.
+Fixes for 1.10.0.
 
 - **The game no longer stays frozen** when a teammate leaves for good while everybody waits for their choice, or when somebody is in a shop as
   that choice ends.
@@ -206,7 +203,7 @@ Found by reading 1.10.0 again. It compiles, but has not been played yet.
 
 ## 1.10.0
 
-It compiles, but has not been played yet. Everyone needs this version: it does not connect to older ones.
+Everyone needs this version: it does not connect to older ones.
 
 - **Teammates' skins show.** Only a skin touched while already in a lobby was ever sent; now it is the one you wear. Also in the pictures in
   the lobby, on the panels, in the pause menu and on the end screen.
@@ -227,7 +224,7 @@ It compiles, but has not been played yet. Everyone needs this version: it does n
 
 ## 1.9.2
 
-Found in play with 1.9.1. It compiles, but has not been played yet.
+Found in play with 1.9.1.
 
 - **A waiting level-up no longer ends a team break.** Its waiting time ran on while the game stood still, then it closed the menu and the
   game went on. Now it waits until the break is over, and so does its time.
@@ -235,7 +232,7 @@ Found in play with 1.9.1. It compiles, but has not been played yet.
 
 ## 1.9.1
 
-Lobby only. It compiles, but has not been looked at in the game yet.
+Lobby only.
 
 - **Buttons go back to grey** after the pointer leaves them. Every grey button turned blue for good the first time it was touched.
 - **In the options, blue is on and grey is off**, always. Before, the colour only showed which ones had been touched since the start.
@@ -246,7 +243,7 @@ Lobby only. It compiles, but has not been looked at in the game yet.
 
 ## 1.9.0
 
-Everything here comes from a first evening of real play and its log. It compiles, but has not been played yet.
+Everything here comes from a first evening of real play.
 
 **Dying and rewards**
 

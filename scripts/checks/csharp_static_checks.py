@@ -12,8 +12,7 @@ edits actually produce, using tree-sitter's C# grammar:
      (`SpawnReviver`'s `desertGraveInstance`).
 
 Neither is a substitute for building. They say nothing about types, overloads, nullability or
-whether a game member exists — for that last one see the `dnfile` recipe in
-`docs/reverse-engineering/00-decompilation-guide.md`.
+whether a game member exists.
 
     pip install tree_sitter tree_sitter_c_sharp
     python3 scripts/checks/csharp_static_checks.py              # whole src/ tree

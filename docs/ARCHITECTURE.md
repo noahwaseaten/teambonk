@@ -89,7 +89,7 @@ its character.
 Positions go out unreliably at 60 (players), 40 (enemies that changed) and 20 (projectiles) times a second; events are reliable.
 Settings under `[Diagnostics]` log bandwidth, frame times and a comparison of host and client state.
 
-More detail, much of it from the projects this one is based on, is in `docs/netplay` and `docs/reverse-engineering`.
+More detail, much of it from the projects this one is based on, is in `docs/netplay`.
 
 ## Hooks on busy methods
 
