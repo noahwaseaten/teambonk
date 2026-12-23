@@ -46,7 +46,11 @@ namespace TeamBonk.Scripts.Interactables
         /// <summary>Seconds left to dig somebody out while everybody is down; otherwise 0.</summary>
         internal static float LastStandLeft { get; private set; }
 
-        internal static string LastStandCount => lastStands >= ReviveCharge.LastStands ? "This is the last one of the run" : $"{lastStands} of {ReviveCharge.LastStands} in a run";
+        /// <summary>How much of the time for it is left, 1 to 0.</summary>
+        internal static float LastStandShare => LastStandLeft / ReviveCharge.LastStandSeconds(Mathf.Max(0, lastStands - 1));
+
+        /// <summary>There is no other after this one.</summary>
+        internal static bool IsFinalStand => lastStands >= ReviveCharge.LastStands;
 
         private readonly ReviveCharge charge = new();
         private ISynchronizationService synchronizationService;

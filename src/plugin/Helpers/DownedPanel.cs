@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using TeamBonk.Common.Messages;
 using TeamBonk.Common.Models;
-using TeamBonk.Configuration;
 using TeamBonk.Scripts.Interactables;
 using TeamBonk.Scripts.Modal;
 using TeamBonk.Services;
@@ -23,7 +22,8 @@ namespace TeamBonk.Helpers
         private const float FaceSize = 82f;
         private const float CardHeight = 44f;
         private const float Gap = 8f;
-        private const float PingHintSeconds = 8f;
+        private const float BarWidth = 260f;
+        private const float HurrySeconds = 3f;
         private const float PopSeconds = 0.4f;
 
         private static readonly Color Red = new(1f, 0.3f, 0.25f);
@@ -39,8 +39,10 @@ namespace TeamBonk.Helpers
         private readonly Card teammate;
         private readonly Card rewards;
         private readonly Card watched;
-        private readonly Card ping;
-        private readonly float openedAt = Time.unscaledTime;
+        private readonly Card previous;
+        private readonly Card next;
+        private readonly RectTransform bar;
+        private readonly RectTransform barFill;
         private Image fill;
         private int rewardCount;
         private float poppedAt = -10f;
@@ -57,7 +59,10 @@ namespace TeamBonk.Helpers
             teammate = new Card(top, 232f + CardHeight + Gap);
             rewards = new Card(top, 232f + CardHeight + Gap);
             watched = new Card(bottom, 0f);
-            ping = new Card(bottom, CardHeight + Gap);
+            previous = new Card(bottom, 0f);
+            next = new Card(bottom, 0f);
+            bar = MenuKit.Box(top, "Time", (800f - BarWidth) / 2f, 47f, BarWidth, 8f, new Color(0f, 0f, 0f, 0.7f));
+            barFill = MenuKit.Box(bar, "Left", 0f, 0f, BarWidth, 8f, Color.white);
 
             var me = players.GetLocalPlayer();
             var face = me == null ? null : FaceOf(me);
@@ -109,7 +114,7 @@ namespace TeamBonk.Helpers
             }
             else
             {
-                action.Set(MenuKit.ButtonName(MyInputManager.Jump, "Jump"), Color.white, null, isLastStand ? "Dig, one of you has to get out!" : "Dig yourself out", Color.white);
+                action.Set(MenuKit.ButtonName(MyInputManager.Jump, "Jump"), Color.white, null, isLastStand ? "Dig! Save the run" : "Dig yourself out", Color.white);
             }
 
             if (isChoosing)
@@ -119,7 +124,7 @@ namespace TeamBonk.Helpers
             }
             else if (isLastStand)
             {
-                teammate.Set(null, Color.white, null, InteractableReviver.LastStandCount, MenuKit.Orange);
+                ShowClosestToGettingUp();
             }
             else
             {
@@ -134,17 +139,30 @@ namespace TeamBonk.Helpers
             }
 
             rewardCount = count;
-            rewards.Set(null, Color.white, null, count == 0 ? "" : $"{count} to pick later", MenuKit.Yellow);
+            rewards.Set(null, Color.white, null, count == 0 || isLastStand ? "" : count == 1 ? "1 reward saved for you" : $"{count} rewards saved for you", MenuKit.Yellow);
             Card.PlaceInRow(teammate, rewards);
 
             var other = players.GetPlayer(target);
             var isOneOfMany = watchable.Count > 1;
-            watched.Set(null, Color.white, other == null ? null : FaceOf(other), other == null ? "" : isOneOfMany ? $"<  {other.Name}  >" : other.Name, PlayerColours.Of(target));
-            var hint = Time.unscaledTime < openedAt + PingHintSeconds && !MyInputManager.IsUsingController();
-            ping.Set(hint ? PingKey() : null, Color.white, null, hint ? "Ping" : "", Color.white);
+            watched.Set(null, Color.white, other == null ? null : FaceOf(other), other == null ? "" : other.Name, PlayerColours.Of(target));
+
+            // On either side of who is being watched: what brings the one before and the one after.
+            var isController = MyInputManager.IsUsingController();
+            previous.Set(!isOneOfMany ? null : isController ? "<" : "Left click", Color.white, null, "", Color.white);
+            next.Set(!isOneOfMany ? null : isController ? ">" : "Right click", Color.white, null, "", Color.white);
+            Card.PlaceInRow(previous, watched, next);
         }
 
-        private static string PingKey() => ModConfig.PingKey.Value == KeyCode.Mouse2 ? "Middle mouse" : ModConfig.PingKey.Value.ToString();
+        /// <summary>Everybody digs for everybody: how far the best of the others is.</summary>
+        private void ShowClosestToGettingUp()
+        {
+            var best = players.GetAllPlayersExceptLocal()
+                .Select(p => (Player: p, Grave: InteractableReviver.Of(p.ConnectionId)))
+                .Where(p => p.Grave != null)
+                .OrderByDescending(p => p.Grave.Percent)
+                .FirstOrDefault();
+            teammate.Set(null, Color.white, best.Player == null ? null : FaceOf(best.Player), best.Player == null ? "" : $"{best.Grave.Percent}%", Color.white);
+        }
 
         /// <summary>Whom the game waits for.</summary>
         private Player Chooser()
@@ -175,8 +193,20 @@ namespace TeamBonk.Helpers
             var me = players.GetLocalPlayer();
             var grave = me == null ? null : InteractableReviver.Of(me.ConnectionId);
             var isHelped = grave != null && grave.Helpers > 0;
-            Write(title, InteractableReviver.LastStandLeft > 0f ? $"LAST STAND  {Mathf.CeilToInt(InteractableReviver.LastStandLeft)}" : "You are down!");
-            title.color = Red;
+            var left = InteractableReviver.LastStandLeft;
+            var isLastStand = left > 0f;
+            Write(title, !isLastStand ? "You are down!" : InteractableReviver.IsFinalStand ? "FINAL STAND" : "LAST STAND");
+            title.color = isLastStand && left > HurrySeconds ? MenuKit.Orange : Red;
+            title.transform.localScale = Vector3.one * (isLastStand && left <= HurrySeconds ? 1f + (0.08f * Mathf.PingPong(Time.unscaledTime * 4f, 1f)) : 1f);
+            bar.gameObject.SetActive(isLastStand);
+            if (isLastStand)
+            {
+                // The host says how long only a few times a second.
+                var wide = BarWidth * Mathf.Clamp01(InteractableReviver.LastStandShare);
+                barFill.sizeDelta = new Vector2(Mathf.Lerp(barFill.sizeDelta.x, wide, Time.unscaledDeltaTime * 10f), 8f);
+                barFill.GetComponent<RawImage>().color = title.color;
+            }
+
             Write(percent, grave == null ? "" : $"{grave.Percent}%{grave.BonusText}");
             if (fill == null && grave != null)
             {
@@ -302,14 +332,15 @@ namespace TeamBonk.Helpers
                 root.anchoredPosition = new Vector2(0f, y);
             }
 
-            /// <summary>Two cards side by side, together in the middle.</summary>
-            internal static void PlaceInRow(Card left, Card right)
+            /// <summary>Side by side, together in the middle.</summary>
+            internal static void PlaceInRow(params Card[] cards)
             {
-                if (left.width > 0f && right.width > 0f)
+                var shown = cards.Where(c => c.width > 0f).ToList();
+                var x = -(shown.Sum(c => c.width) + (Gap * (shown.Count - 1))) / 2f;
+                foreach (var card in shown)
                 {
-                    var start = -(left.width + Gap + right.width) / 2f;
-                    left.root.anchoredPosition = new Vector2(start + (left.width / 2f), left.y);
-                    right.root.anchoredPosition = new Vector2(start + left.width + Gap + (right.width / 2f), right.y);
+                    card.root.anchoredPosition = new Vector2(x + (card.width / 2f), card.y);
+                    x += card.width + Gap;
                 }
             }
 
