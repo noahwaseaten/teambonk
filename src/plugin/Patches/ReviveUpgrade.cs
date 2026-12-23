@@ -6,6 +6,7 @@ using Assets.Scripts.UI.InGame.Rewards.Effects;
 using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Microsoft.Extensions.DependencyInjection;
+using TeamBonk.Common;
 using TeamBonk.Helpers;
 using TeamBonk.Services;
 using UnityEngine;
@@ -19,20 +20,21 @@ namespace TeamBonk.Patches
     [HarmonyPatch]
     internal static class ReviveUpgradePatches
     {
-        private const EStat Marker = EStat.Unused0;
+        internal const EStat Marker = EStat.Unused0;
         private const float Chance = 0.25f;
 
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
         private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
 
-        private static float Amount(ERarity rarity) => rarity switch
+        /// <summary>Never more than there is still room for, so that nobody pays for nothing.</summary>
+        private static float Amount(ERarity rarity) => Mathf.Min(ReviveCharge.MaxSpeed - ReviveSpeed.Own, rarity switch
         {
             ERarity.Legendary => 0.5f,
             ERarity.Epic => 0.3f,
             ERarity.Rare => 0.2f,
             ERarity.Uncommon => 0.15f,
             _ => 0.1f,
-        };
+        });
 
         private static bool IsOurs(EncounterOffer offer) => offer?.effects is { Length: 1 } effects && effects[0]?.statModifier?.stat == Marker;
 
@@ -46,7 +48,7 @@ namespace TeamBonk.Patches
         {
             if (__instance.encounterType != EEncounter.RandomStats || __result == null || __result.Length < 2
                 || !synchronizationService.HasNetplaySessionStarted() || playerManagerService.IsAlone
-                || Random.value >= Chance || ReviveSpeed.IsFull)
+                || Random.value >= (Scripts.Bot.BotController.ReviveUpgradeTour ? 1f : Chance) || ReviveSpeed.IsFull)
             {
                 return;
             }
@@ -92,7 +94,9 @@ namespace TeamBonk.Patches
                 return true;
             }
 
-            ReviveSpeed.Add(Amount(__instance.rarity));
+            var amount = Amount(__instance.rarity);
+            ReviveSpeed.Add(amount);
+            UiManager.Instance.shrineLogs?.AddLog(new StatModifier { stat = Marker, modifyType = EStatModifyType.Addition, modification = amount }, true);
             return false;
         }
     }

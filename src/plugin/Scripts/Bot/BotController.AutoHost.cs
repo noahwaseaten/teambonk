@@ -314,6 +314,9 @@ namespace TeamBonk.Scripts.Bot
         /// <summary>In a run: leave through the portal once the stage time is up, otherwise wander and use what is near.</summary>
         private static readonly int extraXp = int.TryParse(System.Environment.GetEnvironmentVariable("TB_XP"), out var xp) ? xp : 0;
         private float nextExtraXp;
+        /// <summary>TB_REVIVEUP=1: the host gets a shrine's choice at once, with revive speed among it.</summary>
+        internal static readonly bool ReviveUpgradeTour = System.Environment.GetEnvironmentVariable("TB_REVIVEUP") == "1";
+        private bool tourStarted;
 
         private void TickHostRun(MyPlayer me)
         {
@@ -322,6 +325,12 @@ namespace TeamBonk.Scripts.Bot
             {
                 nextExtraXp = Time.time + 2f;
                 me.inventory.playerXp.AddXp(extraXp);
+            }
+
+            if (ReviveUpgradeTour && !tourStarted && stageStartTime > 0f && Time.time - stageStartTime > 1f)
+            {
+                tourStarted = true;
+                UnityEngine.Object.FindObjectOfType<ChargeShrine>()?.Complete();
             }
 
             var position = me.transform.position;

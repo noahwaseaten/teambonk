@@ -24,7 +24,7 @@ namespace TeamBonk.Scripts.Bot
         }
 
         /// <summary>Call when a window has just opened, so the first action waits for the input grace.</summary>
-        internal static void OnWindowOpened() => nextActionTime = Time.unscaledTime + OPEN_DELAY_SECONDS;
+        internal static void OnWindowOpened() => nextActionTime = Time.unscaledTime + (BotController.ReviveUpgradeTour ? 4f : OPEN_DELAY_SECONDS);
 
         /// <summary>Takes at most one action on <paramref name="window"/>; true when it acted.</summary>
         internal static bool TryPick(BaseEncounterWindow window)
@@ -57,7 +57,7 @@ namespace TeamBonk.Scripts.Bot
                     return false;
                 }
 
-                encounter.ChooseOffer(Random.Range(0, offers.Length));
+                encounter.ChooseOffer(BotController.ReviveUpgradeTour ? offers.Length - 1 : Random.Range(0, offers.Length));
                 return true;
             }
 

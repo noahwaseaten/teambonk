@@ -13,7 +13,7 @@ namespace TeamBonk.Helpers
     /// </summary>
     internal static class ReviveSpeed
     {
-        private const float PerMedkit = 0.1f;
+        internal const float PerMedkit = 0.1f;
 
         private static float fromShrines;
         private static bool saidMedkit;
