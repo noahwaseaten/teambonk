@@ -84,6 +84,9 @@ namespace TeamBonk.Scripts.Bot
             spawnedObjectManagerService = Plugin.Services.GetRequiredService<ISpawnedObjectManagerService>();
         }
 
+        /// <summary>TB_FPS=-1 measures how fast it can go.</summary>
+        private static readonly int framesPerSecond = int.TryParse(System.Environment.GetEnvironmentVariable("TB_FPS"), out var asked) ? asked : 30;
+
         public void Update()
         {
             if (!ModConfig.BotMode.Value)
@@ -99,10 +102,17 @@ namespace TeamBonk.Scripts.Bot
                 Plugin.Log.LogInfo($"[bot] BotMode on{(IsAutoHost ? " as auto-host" : "")}: runInBackground, muted, 30 FPS cap.");
             }
 
+            // Keys pressed in other programs reached the copies: the person at this computer saw their menus move.
+            if (Rewired.ReInput.isReady && !Rewired.ReInput.configuration.ignoreInputWhenAppNotInFocus)
+            {
+                Rewired.ReInput.configuration.ignoreInputWhenAppNotInFocus = true;
+                Plugin.Log.LogInfo("[bot] ignores keys while another window is in front.");
+            }
+
             // Every frame: the game applies its own settings again on every scene.
             AudioListener.volume = 0f;
             QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = 30;
+            Application.targetFrameRate = framesPerSecond;
             try
             {
                 LogShrine();

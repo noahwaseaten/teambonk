@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Inventory.Stats;
+using Assets.Scripts.Inventory.Stats;
 using Assets.Scripts.Menu.Shop;
 using Assets.Scripts.Inventory__Items__Pickups.Weapons;
 using HarmonyLib;
@@ -20,6 +20,15 @@ namespace TeamBonk.Patches.Weapons
 
         /// <summary>EWeapon.Shotgun: GetAttackQuantity returns a hardcoded 2, before any stat is read.</summary>
         private const int ShotgunEWeapon = 29;
+
+#if DEBUG
+        /// <summary>TB_SHOTS=100: every weapon fires that many more, to measure huge volleys.</summary>
+        private static readonly int testShots = int.TryParse(System.Environment.GetEnvironmentVariable("TB_SHOTS"), out var shots) ? shots : 0;
+
+        [HarmonyPostfix, HarmonyPriority(Priority.Last)]
+        [HarmonyPatch(nameof(WeaponUtility.GetAttackQuantity))]
+        public static void TestShots_Postfix(ref int __result) => __result += testShots;
+#endif
 
         [HarmonyPostfix]
         [HarmonyPatch(nameof(WeaponUtility.GetAttackQuantity))]

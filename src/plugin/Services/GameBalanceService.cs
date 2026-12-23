@@ -94,7 +94,7 @@ namespace TeamBonk.Services
             return GetDifficultyLevelByPlayers() switch
             {
                 DifficultyLevel.Quad or DifficultyLevel.Five or DifficultyLevel.Six => 600,
-                _ => 500,
+                _ => 550, // as many as in the game alone
             };
         }
 

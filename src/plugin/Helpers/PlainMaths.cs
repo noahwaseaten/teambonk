@@ -29,6 +29,13 @@ namespace TeamBonk.Helpers
             return length < 1e-6f ? b : new() { x = x / length, y = y / length, z = z / length, w = w / length };
         }
 
+        internal static Vector3 Forward(Quaternion q) => new()
+        {
+            x = 2f * ((q.x * q.z) + (q.w * q.y)),
+            y = 2f * ((q.y * q.z) - (q.w * q.x)),
+            z = 1f - (2f * ((q.x * q.x) + (q.y * q.y))),
+        };
+
         /// <summary>Around the vertical axis, in degrees.</summary>
         internal static Quaternion Yaw(float degrees)
         {

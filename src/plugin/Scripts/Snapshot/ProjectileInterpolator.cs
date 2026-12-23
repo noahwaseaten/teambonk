@@ -1,4 +1,6 @@
+using Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles;
 using System.Collections.Generic;
+using TeamBonk.Helpers;
 using UnityEngine;
 
 namespace TeamBonk.Scripts.Snapshot
@@ -9,6 +11,7 @@ namespace TeamBonk.Scripts.Snapshot
         /// <summary>What moves of it, found once rather than every frame.</summary>
         private readonly Dictionary<uint, Transform> movingParts = new Dictionary<uint, Transform>();
         private readonly Dictionary<uint, List<ProjectileSnapshot>> snapshotsBuffers = new Dictionary<uint, List<ProjectileSnapshot>>();
+        private readonly Dictionary<uint, ProjectileBase> bases = new Dictionary<uint, ProjectileBase>();
         // FIX P2-5: so a departed peer's projectiles can be dropped. Sender id space.
         private readonly Dictionary<uint, uint> projectileOwners = new Dictionary<uint, uint>();
 
@@ -219,6 +222,7 @@ namespace TeamBonk.Scripts.Snapshot
         {
             activeProjectiles[id] = projectile;
             movingParts.Remove(id);
+            bases.Remove(id);
             projectileOwners[id] = ownerId;
 
             // Ids are recycled; cancel a pending removal of the old one.
@@ -231,6 +235,29 @@ namespace TeamBonk.Scripts.Snapshot
             if (!snapshotsBuffers.ContainsKey(id))
             {
                 snapshotsBuffers[id] = new List<ProjectileSnapshot>();
+            }
+        }
+
+        internal int Count => activeProjectiles.Count;
+
+        /// <summary>See <c>ProjectileManagerService.HideFarAway</c>.</summary>
+        [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
+        internal void HideFarAway(int turn, Services.IPlayerManagerService players)
+        {
+            foreach (var (id, projectile) in activeProjectiles)
+            {
+                if ((id & 3) == turn && !projectile.IsGone() && projectileOwners.TryGetValue(id, out var owner) && players.IsRemoteConnectionId(owner))
+                {
+                    if (!bases.TryGetValue(id, out var received))
+                    {
+                        bases[id] = received = projectile.GetComponent<ProjectileBase>();
+                    }
+
+                    if (received != null)
+                    {
+                        Patches.Projectiles.ProjectileBasePatches.HideFarAway(received, movingParts.GetValueOrDefault(id));
+                    }
+                }
             }
         }
 
@@ -285,7 +312,7 @@ namespace TeamBonk.Scripts.Snapshot
         {
             if (activeProjectiles.TryGetValue(id, out var toDel))
             {
-                var received = toDel != null ? toDel.GetComponent<Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles.ProjectileBase>() : null;
+                var received = toDel != null ? toDel.GetComponent<ProjectileBase>() : null;
                 if (received != null)
                 {
                     Patches.Projectiles.ProjectileBasePatches.ForgetReceived(received.GetInstanceID());
@@ -294,6 +321,7 @@ namespace TeamBonk.Scripts.Snapshot
                 DestroyImmediate(toDel);
                 activeProjectiles.Remove(id);
                 movingParts.Remove(id);
+                bases.Remove(id);
             }
 
             snapshotsBuffers.Remove(id);

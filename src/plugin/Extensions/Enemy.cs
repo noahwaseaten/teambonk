@@ -7,11 +7,9 @@ namespace TeamBonk.Extensions
 {
     public static class EnemyExtensions
     {
-        public static EnemyModel ToModel(this Enemy enemy, uint enemyId)
+        /// <param name="transform">The enemy's own, which the caller keeps: this runs per enemy at 40 Hz.</param>
+        public static EnemyModel ToModel(this Enemy enemy, uint enemyId, UnityEngine.Transform transform)
         {
-            // PERF: one access; get_transform is Harmony-patched and this runs per enemy at 40 Hz.
-            var transform = enemy.transform;
-
             return new EnemyModel()
             {
                 Id = enemyId,

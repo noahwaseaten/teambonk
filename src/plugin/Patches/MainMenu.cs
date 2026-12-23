@@ -20,6 +20,7 @@ namespace TeamBonk.Patches
         [HarmonyPatch(nameof(MainMenu.Start))]
         public static void Start_Postfix(MainMenu __instance)
         {
+            Pictures.Prepare();
             var playBtn = __instance.btnPlay;
 
             var go = UnityEngine.Object.Instantiate(playBtn.gameObject);

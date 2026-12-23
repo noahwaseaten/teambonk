@@ -307,7 +307,7 @@ namespace TeamBonk.Services
         private void SendProjectilesUpdate()
         {
             SendStreamUpdate(
-                [.. projectileManagerService.GetAllProjectilesDeltaAndUpdate()],
+                projectileManagerService.GetAllProjectilesDeltaAndUpdate(),
                 (chunk, _) => new ProjectilesUpdate { Projectiles = chunk },
                 nameof(ProjectilesUpdate));
         }

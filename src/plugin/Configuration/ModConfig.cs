@@ -23,8 +23,6 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<int> ChoiceSeconds { get; private set; }
         public static ConfigEntry<bool> AllowSavesDuringNetplay { get; private set; }
         public static ConfigEntry<bool> EnabledSharedExperience { get; private set; }
-        public static ConfigEntry<bool> NoProjectileCap { get; private set; }
-        public static ConfigEntry<bool> NoEnemyCap { get; private set; }
         public static ConfigEntry<bool> ShareUnlocks { get; private set; }
         public static ConfigEntry<bool> SameStart { get; private set; }
         public static ConfigEntry<bool> ItemTrading { get; private set; }
@@ -315,9 +313,9 @@ namespace TeamBonk.Configuration
                 "Diagnostics",
                 "LogFrameTiming",
                 false,
-                "Log frame timing every 10 seconds during a session: average FPS, the 1% and 0.1% " +
+                "Log frame timing every 10 seconds during a session instead of once a minute: average FPS, the 1% and 0.1% " +
                 "lows, the worst frame, how many frames took over 33 ms and over 100 ms, gen-2 " +
-                "garbage collections, and the enemy and player count at the time. Off by default. " +
+                "garbage collections, and the enemy and player count at the time. " +
                 "Turn it on for performance testing; the lows and the >100 ms count are what show " +
                 "stutter, which an average hides. Pairs with LogAllocationRate and LogBandwidth, " +
                 "which report over the same 10 seconds."
@@ -423,21 +421,6 @@ namespace TeamBonk.Configuration
                 true,
                 "During a run, weapons, tomes and items that any player has unlocked can be offered to everyone. Nothing is unlocked " +
                 "permanently. Only the host's setting counts."
-            );
-            NoProjectileCap = config.Bind(
-                "Lobby",
-                "NoProjectileCap",
-                false,
-                "Lets a weapon fire every projectile of a big volley at once. The game normally stops at 80 and drops the rest, " +
-                "which only matters with very high Quantity. Only the host's setting counts: it applies to everyone in the session."
-            );
-            NoEnemyCap = config.Bind(
-                "Lobby",
-                "NoEnemyCap",
-                false,
-                "No limit on how many enemies can be alive at once. The game stops at 550 (400, then 300, in the Final Swarm) " +
-                "and multiplayer at 500, or 600 with four or more players. Off keeps those limits. Very large crowds cost frame rate, " +
-                "most of all on the host. Only the host's setting counts: it applies to everyone in the session."
             );
             SkipChestAnimation = config.Bind(
                 "Lobby",

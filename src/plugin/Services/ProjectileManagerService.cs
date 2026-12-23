@@ -1,9 +1,10 @@
-﻿using Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles;
+using Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles;
 using TeamBonk.Common.Models;
+using TeamBonk.Configuration;
 using TeamBonk.Extensions;
 using TeamBonk.Helpers;
+using TeamBonk.Patches.Projectiles;
 using TeamBonk.Scripts.Snapshot;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -12,7 +13,10 @@ namespace TeamBonk.Services
 {
     public interface IProjectileManagerService
     {
-        public IEnumerable<Projectile> GetAllProjectilesDeltaAndUpdate();
+        public List<Projectile> GetAllProjectilesDeltaAndUpdate();
+        public void HideFarAway();
+        /// <summary>In the air right now, whoever's they are.</summary>
+        public int Count { get; }
         public uint AddSpawnedProjectile(ProjectileBase projectile, uint ownerId);
         public KeyValuePair<uint, ProjectileBase> GetProjectileByReference(ProjectileBase projectile);
         public ProjectileBase RemoveProjectileById(uint id);
@@ -24,45 +28,72 @@ namespace TeamBonk.Services
         public void RemoveProjectilesByOwnerId(uint connectionId);
     }
 
-    internal class ProjectileManagerService : IProjectileManagerService
+    internal class ProjectileManagerService(IPlayerManagerService playerManagerService) : IProjectileManagerService
     {
-        private readonly ConcurrentDictionary<uint, ProjectileBase> spawnedProjectile = [];
-        // FIX P2-5: ids this peer allocated; received ones live in the interpolator.
-        private readonly ConcurrentDictionary<uint, uint> projectileOwners = [];
-        private Dictionary<uint, Projectile> previousSpawnedProjectilesDelta = [];
+        private sealed class Tracked
+        {
+            public ProjectileBase Projectile;
+            public uint OwnerId;
+            /// <summary>What moves of it, looked up once: that was most of the cost of a projectile here.</summary>
+            public Transform Moving;
+            public Projectile LastSent;
+        }
+
+        /// <summary>What this peer spawned; received ones live in the interpolator. Main thread only.</summary>
+        private readonly Dictionary<uint, Tracked> spawned = [];
+        /// <summary>By address: with hundreds in the air, looking through all of them for each one that ends adds up.</summary>
+        private readonly Dictionary<System.IntPtr, uint> idByAddress = [];
+        private readonly List<uint> dead = [];
+        private long streamTick;
         private uint currentProjectileId = 0;
         private ProjectileInterpolator projectileInterpolator;
 
         private const float POSITION_THRESHOLD = 0.05f;
 
-        public IEnumerable<Projectile> GetAllProjectilesDeltaAndUpdate()
+        public List<Projectile> GetAllProjectilesDeltaAndUpdate()
         {
-            // What a player leaves behind is destroyed with them; one such entry would throw here every tick for the rest of the run.
-            RemoveAllDeadProjectiles();
-            var currentProjectiles = spawnedProjectile.Select(kv => kv.Value.ToModel(kv.Key)).ToList();
-
-            if (previousSpawnedProjectilesDelta.Count == 0)
-            {
-                previousSpawnedProjectilesDelta = currentProjectiles.ToDictionary(p => p.Id);
-                return currentProjectiles;
-            }
-
+            streamTick++;
+            dead.Clear();
             var deltas = new List<Projectile>();
 
-            foreach (var current in currentProjectiles)
+            // A volley of any size costs about the same: past this many, each of them takes its turn.
+            var turns = System.Math.Min(1 + (spawned.Count / Tunables.PROJECTILES_PER_TICK), Tunables.PROJECTILE_MAX_TURNS);
+            foreach (var (id, tracked) in spawned)
             {
-                if (!previousSpawnedProjectilesDelta.TryGetValue(current.Id, out var previous) || HasDelta(previous, current))
+                // What a player leaves behind is destroyed with them; reading it would throw every tick for the rest of the run.
+                if (tracked.Projectile.IsGone())
                 {
+                    dead.Add(id);
+                    continue;
+                }
+
+                if ((streamTick + id) % turns != 0)
+                {
+                    continue;
+                }
+
+                if (tracked.Moving.IsGone())
+                {
+                    tracked.Moving = tracked.Projectile.MovingPart();
+                }
+
+                var current = tracked.Moving.ToModel(id);
+                if (tracked.LastSent == null || HasDelta(tracked.LastSent, current))
+                {
+                    tracked.LastSent = current;
                     deltas.Add(current);
                 }
             }
 
-            previousSpawnedProjectilesDelta = currentProjectiles.ToDictionary(p => p.Id);
+            foreach (var id in dead)
+            {
+                Forget(id);
+            }
 
             return deltas;
         }
 
-        private bool HasDelta(Projectile previous, Projectile current)
+        private static bool HasDelta(Projectile previous, Projectile current)
         {
             float sqrPositionDelta = PlainMaths.SqrDistance(
                 Quantizer.Dequantize(previous.Position),
@@ -72,57 +103,64 @@ namespace TeamBonk.Services
             return sqrPositionDelta > POSITION_THRESHOLD * POSITION_THRESHOLD;
         }
 
-        private void RemoveAllDeadProjectiles()
+        private ProjectileBase Forget(uint id)
         {
-            var toRemove = spawnedProjectile.Where(kv => kv.Value == null).Select(kv => kv.Key).ToList();
-            foreach (var id in toRemove)
+            if (!spawned.Remove(id, out var tracked))
             {
-                spawnedProjectile.TryRemove(id, out var _);
-                projectileOwners.TryRemove(id, out var _);
+                return null;
             }
+
+            // Pooled: the same object may be in the air again under a newer id.
+            var address = tracked.Projectile.NativePointer();
+            if (idByAddress.TryGetValue(address, out var newest) && newest == id)
+            {
+                idByAddress.Remove(address);
+            }
+
+            return tracked.Projectile;
         }
 
         public uint AddSpawnedProjectile(ProjectileBase projectile, uint ownerId)
         {
             currentProjectileId++;
-            if (!spawnedProjectile.TryAdd(currentProjectileId, projectile))
-            {
-                Plugin.Log.LogWarning($"Attempted to add a projectile that already exists. Id: {currentProjectileId}");
-                return 0;
-            }
-
-            // FIX P2-5.
-            projectileOwners[currentProjectileId] = ownerId;
-
+            spawned[currentProjectileId] = new Tracked { Projectile = projectile, OwnerId = ownerId };
+            idByAddress[projectile.NativePointer()] = currentProjectileId;
             return currentProjectileId;
         }
 
-        public KeyValuePair<uint, ProjectileBase> GetProjectileByReference(ProjectileBase projectile)
-        {
-            // By address: Unity's own comparison asks the engine about each of them.
-            var address = projectile.NativePointer();
-            return spawnedProjectile.FirstOrDefault(kv => kv.Value.NativePointer() == address);
-        }
+        public KeyValuePair<uint, ProjectileBase> GetProjectileByReference(ProjectileBase projectile) =>
+            idByAddress.TryGetValue(projectile.NativePointer(), out var id) && spawned.TryGetValue(id, out var tracked)
+                ? new(id, tracked.Projectile)
+                : default;
 
-        public ProjectileBase RemoveProjectileById(uint id)
-        {
-            projectileOwners.TryRemove(id, out var _);
+        public ProjectileBase RemoveProjectileById(uint id) => Forget(id);
 
-            if (!spawnedProjectile.TryRemove(id, out var projectile))
+        public int Count => spawned.Count + (projectileInterpolator != null ? projectileInterpolator.Count : 0);
+
+        /// <summary>Teammates' attacks far away are not drawn. Asked here, a quarter of them each frame, and not from a hook in each
+        /// projectile's own update: entering .NET for every one of them in every frame cost more than the question.</summary>
+        public void HideFarAway()
+        {
+            var turn = Time.frameCount & 3;
+            foreach (var (id, tracked) in spawned)
             {
-                Plugin.Log.LogWarning($"Attempted to remove an projectile that does not exist {id}");
-                return null;
+                if ((id & 3) == turn && playerManagerService.IsRemoteConnectionId(tracked.OwnerId) && !tracked.Projectile.IsGone())
+                {
+                    ProjectileBasePatches.HideFarAway(tracked.Projectile, tracked.Moving);
+                }
             }
 
-            return projectile;
+            if (projectileInterpolator != null)
+            {
+                projectileInterpolator.HideFarAway(turn, playerManagerService);
+            }
         }
 
         public void ResetForNextLevel()
         {
             currentProjectileId = 0;
-            spawnedProjectile.Clear();
-            projectileOwners.Clear();
-            previousSpawnedProjectilesDelta = [];
+            spawned.Clear();
+            idByAddress.Clear();
 
             if (projectileInterpolator != null)
             {
@@ -159,8 +197,8 @@ namespace TeamBonk.Services
         /// <summary>FIX P2-5.</summary>
         public void RemoveProjectilesByOwnerId(uint connectionId)
         {
-            var projectilesToRemove = projectileOwners
-                .Where(kv => kv.Value == connectionId)
+            var projectilesToRemove = spawned
+                .Where(kv => kv.Value.OwnerId == connectionId)
                 .Select(kv => kv.Key)
                 .ToList();
 

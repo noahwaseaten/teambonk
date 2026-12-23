@@ -34,6 +34,7 @@ namespace TeamBonk.Scripts.Modal
 
         private const float RefreshIntervalSeconds = 0.25f;
         private const float StatusHoldSeconds = 5f;
+        private const double BuildMilliseconds = 4;
 
         // Resolved in Awake, not statically: IL2CPP registration runs the static ctor before DI exists.
         private ILobbyViewService lobby;
@@ -148,15 +149,88 @@ namespace TeamBonk.Scripts.Modal
             root = MenuKit.Group(mainMenu.tabCharacters.transform.parent, "TeamBonkLobby");
 
             stage = new LobbyStage(mainMenu);
+            away = Away.Preparing;
+            Hidden(root, true); // the main menu stays in view until everything is there
+            opening = Opening().GetEnumerator();
+        }
 
-            BuildHome();
+        private IEnumerator<string> opening;
+        private float longestFrame;
+        private double builtIn;
+
+        /// <summary>
+        /// All screens at once were one long frame, which showed as a freeze after the click on Multiplayer. Now each frame does as many
+        /// steps as fit into a few milliseconds.
+        /// </summary>
+        [HideFromIl2Cpp]
+        private void Build()
+        {
+            // Off again before the frame ends, as it always was after building: laid out while they are new, the buttons shrink to their labels.
+            var frame = System.Diagnostics.Stopwatch.StartNew();
+            root.SetActive(true);
+            do
+            {
+                var before = frame.Elapsed.TotalMilliseconds;
+                try
+                {
+                    if (!opening.MoveNext())
+                    {
+                        opening = null;
+                        return;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Plugin.Log.LogError($"[lobby] Could not open: {ex}");
+                    opening = null;
+                    Close();
+                    return;
+                }
+
+                var took = frame.Elapsed.TotalMilliseconds - before;
+                if (took > 12)
+                {
+                    Plugin.Log.LogInfo($"[lobby] Opening: {opening.Current} took {took:F0} ms.");
+                }
+            }
+            while (frame.Elapsed.TotalMilliseconds < BuildMilliseconds);
+
+            root.SetActive(false);
+            builtIn += frame.Elapsed.TotalMilliseconds;
+        }
+
+        [HideFromIl2Cpp]
+        private IEnumerable<string> Opening()
+        {
+            foreach (var step in BuildHome())
+            {
+                yield return step;
+            }
+
             BuildEntry();
+            yield return "text entry";
             BuildWorking();
-            BuildLobby();
+            yield return "joining";
+            foreach (var step in BuildLobby())
+            {
+                yield return step;
+            }
+
             BuildInvite();
-            BuildOptions();
+            yield return "invite";
+            foreach (var step in BuildOptions())
+            {
+                yield return step;
+            }
+
             BuildRuns();
+            yield return "past runs";
             VotePanel.Prepare(kit, root.transform);
+            yield return "votes";
+            SteamFriends.Instance.Prepare();
+            yield return "Steam";
+            transport.Session.SearchLan();
+            yield return "network";
 
             HideMainMenu();
 
@@ -164,12 +238,11 @@ namespace TeamBonk.Scripts.Modal
             window = root.AddComponent<Window>();
 
             // Once, unseen: the character screen is what loads the player's last character, its skin and the model on stage.
-            away = Away.Preparing;
             Hidden(mainMenu.tabCharacters, true);
             mainMenu.GoToCharacterSelection();
             LeaveStage();
-            SteamFriends.Instance.Prepare();
-            Plugin.Log.LogInfo("[lobby] Opened.");
+            Hidden(root, false);
+            yield return "character screen";
         }
 
         // ---------------------------------------------------------------- main menu behind us
@@ -292,6 +365,7 @@ namespace TeamBonk.Scripts.Modal
             {
                 Hidden(mainMenu.tabCharacters, false);
                 prepared = true;
+                Plugin.Log.LogInfo($"[lobby] Opened, longest frame {longestFrame * 1000f:F0} ms, {builtIn:F0} ms of building.");
             }
             else if (from == Away.Character)
             {
@@ -377,6 +451,21 @@ namespace TeamBonk.Scripts.Modal
         {
             if (root == null)
             {
+                return;
+            }
+
+            if (!prepared)
+            {
+                longestFrame = Mathf.Max(longestFrame, Time.unscaledDeltaTime);
+                if (Time.unscaledDeltaTime > 0.025f)
+                {
+                    Plugin.Log.LogInfo($"[lobby] Opening: a frame of {Time.unscaledDeltaTime * 1000f:F0} ms before {opening?.Current ?? "the first screen"}.");
+                }
+            }
+
+            if (opening != null)
+            {
+                Build();
                 return;
             }
 
@@ -545,6 +634,11 @@ namespace TeamBonk.Scripts.Modal
         private Transform Screen(View kind)
         {
             var screen = MenuKit.Group(root.transform, kind.ToString());
+            foreach (var finished in screens.Values)
+            {
+                Active(finished, false); // or every further frame of the opening wakes them all again
+            }
+
             screens[kind] = screen;
             return screen.transform;
         }

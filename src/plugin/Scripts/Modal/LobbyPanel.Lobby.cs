@@ -39,7 +39,7 @@ namespace TeamBonk.Scripts.Modal
         /// <summary>One thing that can be on or off. The host decides about the run; the rest is everyone's own.</summary>
         private sealed record Rule(string Title, string Help, Func<Texture> Icon, BepInEx.Configuration.ConfigEntry<bool> Setting, Func<bool> OfHost = null);
 
-        private const float CardWidth = 210f, CardTop = -314f, CardHeight = 114f, WidestStep = 300f, ChipHeight = 52f;
+        private const float CardWidth = 210f, CardTop = -314f, CardHeight = 114f, WidestStep = 300f, ChipHeight = 52f, MenuLeft = 40f, SideWidth = 212f;
 
         private readonly List<NameCard> cards = [];
         private readonly List<(Rule Rule, RectTransform Box, TextMeshProUGUI Label)> chips = [];
@@ -51,13 +51,15 @@ namespace TeamBonk.Scripts.Modal
         private CustomButton characterButton, readyButton, mapButton;
         private uint removeArmed;
 
-        private void BuildLobby()
+        [HideFromIl2Cpp]
+        private IEnumerable<string> BuildLobby()
         {
             rules = Rules();
             var screen = Screen(View.Lobby);
             for (var i = 0; i < transport.Session.MaxPlayers; i++)
             {
                 cards.Add(BuildCard(screen));
+                yield return "players";
             }
 
             lobbyStatus = kit.Heading(MenuKit.Pinned(screen, "Status", 0.5f, 1f, 0f, -36f, 1300f, 60f, Color.clear), "", 0f, 0f, 1300f, 60f, 44f, TextAlignmentOptions.Center);
@@ -69,22 +71,26 @@ namespace TeamBonk.Scripts.Modal
                 chips.Add((rule, box, kit.Label(box, rule.Title, 58f, 0f, 300f, ChipHeight, 23f, Color.white, TextAlignmentOptions.Left)));
             }
 
-            // One row: what is about you on the left, the way into the run in the middle, the game's own screens on the right.
-            var bar = MenuKit.Group(screen, "Bar");
-            var rect = bar.GetComponent<RectTransform>();
-            rect.anchorMax = new Vector2(1f, 0f);
-            rect.offsetMax = new Vector2(0f, 98f);
-            var middle = MenuKit.Pinned(bar.transform, "Buttons", 0.5f, 1f, 0f, 0f, 1640f, 98f, Color.clear);
-            CustomButton Side(string name, string label, float x, Action onClick) => Add(kit.Button(middle, name, label, 820f + x, 17f, onClick, fontSize: 26f, width: 178f));
+            yield return "lobby";
 
-            Side("LeaveButton", "Leave", -682f, LeaveLobby);
-            characterButton = Side("CharacterButton", "Character", -494f, ChooseCharacter);
-            Side("NetplayOptionsButton", "Options", -306f, () => Open(View.Options));
-            readyButton = Add(kit.Button(middle, "LobbyReadyButton", "Ready", 820f, 8f, ToggleReady, primary: true, fontSize: 42f, width: 400f));
-            mapButton = Add(kit.Button(middle, "ChooseMapButton", "Choose Map", 820f, 8f, ChooseMap, primary: true, fontSize: 42f, width: 400f));
-            var unlocks = Side("UnlocksButton", "Unlocks", 306f, () => Visit(mainMenu.GoToUnlocks));
-            var quests = Side("QuestsButton", "Quests", 494f, () => Visit(mainMenu.GoToQuests));
-            var shop = Side("ShopButton", "Shop", 682f, () => Visit(mainMenu.GoToShop));
+            // Where the main menu has its side screens and Exit: the game's own screens, and the way out below them.
+            var menu = MenuKit.Pinned(screen, "Menu", 0f, 0f, MenuLeft, 368f, SideWidth, 324f, Color.clear);
+            CustomButton Side(Transform parent, string name, string label, float x, float y, Action onClick) => Add(kit.Button(parent, name, label, x, y, onClick, fontSize: 26f, width: SideWidth));
+
+            var unlocks = Side(menu, "UnlocksButton", "Unlocks", SideWidth / 2f, 0f, () => Visit(mainMenu.GoToUnlocks));
+            var quests = Side(menu, "QuestsButton", "Quests", SideWidth / 2f, 78f, () => Visit(mainMenu.GoToQuests));
+            var shop = Side(menu, "ShopButton", "Shop", SideWidth / 2f, 156f, () => Visit(mainMenu.GoToShop));
+            Side(menu, "LeaveButton", "Leave", SideWidth / 2f, 256f, LeaveLobby).SetColours(new Color32(0xB4, 0x2F, 0x2B, 0xFF), new Color32(0x90, 0x26, 0x22, 0xFF));
+            yield return "menu";
+
+            // What the run needs, and nothing else: who you are, the way in, and its rules.
+            var bar = MenuKit.Pinned(screen, "Buttons", 0.5f, 0f, 0f, 98f, 1000f, 98f, Color.clear);
+            const float beside = 200f + 14f + (SideWidth / 2f);
+            characterButton = Side(bar, "CharacterButton", "Character", 500f - beside, 17f, ChooseCharacter);
+            readyButton = Add(kit.Button(bar, "LobbyReadyButton", "Ready", 500f, 8f, ToggleReady, primary: true, fontSize: 42f, width: 400f));
+            mapButton = Add(kit.Button(bar, "ChooseMapButton", "Choose Map", 500f, 8f, ChooseMap, primary: true, fontSize: 42f, width: 400f));
+            Side(bar, "NetplayOptionsButton", "Options", 500f + beside, 17f, () => Open(View.Options));
+            yield return "start";
 
             menuAlerts = UnityEngine.Object.FindObjectOfType<MenuAlerts>(true);
             if (menuAlerts != null)
@@ -161,7 +167,7 @@ namespace TeamBonk.Scripts.Modal
 
             // One free place is shown, not five, and only to the one who can invite.
             var places = Math.Min(members.Count + (isHost ? 1 : 0), cards.Count);
-            var width = root.GetComponent<RectTransform>().rect.width - CardWidth - 60f;
+            var width = root.GetComponent<RectTransform>().rect.width - CardWidth - (2f * (MenuLeft + SideWidth + 24f)); // between the buttons on the left and as much on the right
             var step = Math.Min(WidestStep, places > 1 ? width / (places - 1) : 0f);
             if (members.Count != toldMembers)
             {
@@ -460,10 +466,6 @@ namespace TeamBonk.Scripts.Modal
                     ModConfig.EndlessRun, () => host.EndlessEnabled),
                 new("Instant chests", "Chest items go straight into your build, without a window.", Item(EItem.Key),
                     ModConfig.SkipChestAnimation, () => host.SkipChests),
-                new("No shot limit", "Weapons can fire more than 80 projectiles. Can cost frame rate.", Tome(ETome.Quantity),
-                    ModConfig.NoProjectileCap, () => host.NoProjectileCap),
-                new("No enemy limit", "Over 600 enemies at once. Harder, and can cost frame rate.", Item(EItem.CursedDoll),
-                    ModConfig.NoEnemyCap, () => host.NoEnemyCap),
                 new("Item trading", "Give a teammate one of your items on every stage, in the pause menu.", Item(EItem.Backpack),
                     ModConfig.ItemTrading, () => host.ItemTrading),
                 new("Save progress", "Keep the quests and silver that you earn in team runs.", Tome(ETome.Silver), ModConfig.AllowSavesDuringNetplay),
@@ -482,23 +484,21 @@ namespace TeamBonk.Scripts.Modal
         }
 
         /// <summary>The same window for all: a guest sees what the host has chosen, and changes only their own part.</summary>
-        private void BuildOptions()
+        [HideFromIl2Cpp]
+        private IEnumerable<string> BuildOptions()
         {
-            var body = kit.Window(Dimmed(View.Options), "Options", 0f, 0f, 1300f, 900f, () => Open(View.Lobby), out _);
-            var (index, top) = (0, 0f);
-            void Section(string title, IEnumerable<Rule> of, float y)
+            var body = kit.Window(Dimmed(View.Options), "Options", 0f, 0f, 1300f, 730f, () => Open(View.Lobby), out _);
+            foreach (var (title, forEveryone, top) in new[] { ("For everyone, chosen by the host", true, 18f), ("Only for you", false, 418f) })
             {
-                kit.Label(body, title, 35f, y, 1200f, 36f, 28f, MenuKit.Yellow);
-                (index, top) = (0, y + 44f);
-                foreach (var rule in of)
+                kit.Label(body, title, 35f, top, 1200f, 36f, 28f, MenuKit.Yellow);
+                var index = 0;
+                foreach (var rule in rules.Where(r => r.OfHost != null == forEveryone))
                 {
-                    AddOption(body, rule, 30f + (index % 3 * 417f), top + (index / 3 * 170f));
+                    AddOption(body, rule, 30f + (index % 3 * 417f), top + 44f + (index / 3 * 170f));
                     index++;
+                    yield return "options";
                 }
             }
-
-            Section("For everyone, chosen by the host", rules.Where(r => r.OfHost != null), 18f);
-            Section("Only for you", rules.Where(r => r.OfHost == null), 588f);
         }
 
         [HideFromIl2Cpp]

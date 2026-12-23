@@ -52,6 +52,12 @@ namespace TeamBonk.Configuration
         /// <summary>Queued enemy spawns a client applies per frame.</summary>
         internal const int MAX_ENEMY_SPAWNS_PER_FRAME = 32;
 
+        /// <summary>Past this many in the air, projectiles are read and sent in turns.</summary>
+        internal const int PROJECTILES_PER_TICK = 250;
+
+        /// <summary>Two ticks are the 100 ms that guests show projectiles late. More would make them stutter.</summary>
+        internal const int PROJECTILE_MAX_TURNS = 2;
+
         #endregion
 
         #region Transport

@@ -38,6 +38,7 @@ namespace TeamBonk.Scripts
         private IPlayerManagerService playerManagerService;
         private IPlayerStatsSyncService playerStatsSyncService;
         private IEnemyManagerService enemyManagerService;
+        private IProjectileManagerService projectileManagerService;
         private IDesyncDetectorService desyncDetectorService;
 
         /// <summary>OB-1. Polled at 2 Hz rather than hooked: stat changes come through too many paths.</summary>
@@ -131,6 +132,7 @@ namespace TeamBonk.Scripts
                     enemyManagerService ??= Plugin.Services.GetService<IEnemyManagerService>();
                     Services.FrameTimeDiagnostics.Report(
                         enemyManagerService?.TrackedEnemyCount ?? 0,
+                        projectileManagerService?.Count ?? 0,
                         playerManagerService.GetAllPlayers().Count(),
                         IsHost);
                 }
@@ -148,6 +150,8 @@ namespace TeamBonk.Scripts
                     Helpers.Ping.Tick();
                     Helpers.TeamBreak.Tick();
                     Helpers.PylonMarks.Tick();
+                    projectileManagerService ??= Plugin.Services.GetService<IProjectileManagerService>();
+                    projectileManagerService.HideFarAway();
                 }
 
                 desyncDetectorService?.Tick(Time.deltaTime);
@@ -185,41 +189,46 @@ namespace TeamBonk.Scripts
                 }
 
 
-                while (lobbyUpdateAccumulator >= lobbyUpdatetickInterval || enemyUpdateAccumulator >= enemyUpdatetickInterval || projectileUpdateAccumulator >= projectileUpdatetickInterval || tumbleWeedUpdateAccumulator >= tumbleWeedUpdatetickInterval)
+                // Once per frame at most: within one frame nothing has moved, so catching up would only make a slow frame slower.
+                if (Due(ref lobbyUpdateAccumulator, lobbyUpdatetickInterval))
                 {
-                    if (lobbyUpdateAccumulator >= lobbyUpdatetickInterval)
-                    {
-                        lobbyUpdateAccumulator -= lobbyUpdatetickInterval;
-                        stateBroadcastService.Update();
-                    }
+                    stateBroadcastService.Update();
+                }
 
-                    if (isHost && enemyUpdateAccumulator >= enemyUpdatetickInterval)
-                    {
-                        enemyUpdateAccumulator -= enemyUpdatetickInterval;
+                if (isHost && Due(ref enemyUpdateAccumulator, enemyUpdatetickInterval))
+                {
+                    // Hits before the enemy delta, so clients replay damage before the HP that includes it.
+                    synchronizationService.FlushEnemyDamage();
+                    Helpers.WeaponHitSparks.Flush();
+                    stateBroadcastService.UpdateEnemies();
+                }
 
-                        // Hits before the enemy delta, so clients replay damage before the HP that includes it.
-                        synchronizationService.FlushEnemyDamage();
-                        Helpers.WeaponHitSparks.Flush();
-                        stateBroadcastService.UpdateEnemies();
-                    }
+                if (isHost && Due(ref projectileUpdateAccumulator, projectileUpdatetickInterval))
+                {
+                    stateBroadcastService.UpdateProjectiles();
+                }
 
-                    if (isHost && projectileUpdateAccumulator >= projectileUpdatetickInterval)
-                    {
-                        projectileUpdateAccumulator -= projectileUpdatetickInterval;
-                        stateBroadcastService.UpdateProjectiles();
-                    }
-
-                    if (isHost && tumbleWeedUpdateAccumulator >= tumbleWeedUpdatetickInterval)
-                    {
-                        tumbleWeedUpdateAccumulator -= tumbleWeedUpdatetickInterval;
-                        stateBroadcastService.UpdateTumbleWeeds();
-                    }
+                if (isHost && Due(ref tumbleWeedUpdateAccumulator, tumbleWeedUpdatetickInterval))
+                {
+                    stateBroadcastService.UpdateTumbleWeeds();
                 }
             }
             catch (System.Exception ex)
             {
                 Plugin.Log.LogError($"NetworkHandler Update error: {ex}");
             }
+        }
+
+        [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
+        private static bool Due(ref float accumulator, float interval)
+        {
+            if (accumulator < interval)
+            {
+                return false;
+            }
+
+            accumulator %= interval;
+            return true;
         }
 
         /// <summary>Without a word the others would keep this place free for two minutes, and guests would wait that long for their host.

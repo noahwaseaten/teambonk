@@ -27,13 +27,9 @@ namespace TeamBonk.Services
         private static bool primed;
 
         /// <summary>True when <see cref="Report"/> is due, so its LINQ-built context is gathered once per window.</summary>
-        internal static bool Sample(bool enabled)
+        /// <param name="often">Every 10 s instead of once a minute.</param>
+        internal static bool Sample(bool often)
         {
-            if (!enabled)
-            {
-                return false;
-            }
-
             var now = Time.unscaledTime;
             if (!primed)
             {
@@ -53,10 +49,10 @@ namespace TeamBonk.Services
                 pausedFrames++;
             }
 
-            return now - lastReportTime >= REPORT_INTERVAL_SECONDS && count > 0;
+            return now - lastReportTime >= (often ? REPORT_INTERVAL_SECONDS : 60f) && count > 0;
         }
 
-        internal static void Report(int trackedEnemies, int players, bool isHost)
+        internal static void Report(int trackedEnemies, int projectiles, int players, bool isHost)
         {
             var now = Time.unscaledTime;
             var elapsed = now - lastReportTime;
@@ -95,7 +91,7 @@ namespace TeamBonk.Services
             Plugin.Log.LogInfo(
                 $"[perf] {averageFps:F0} FPS avg, 1% low {low1:F0}, 0.1% low {low01:F0}, worst {worstMs:F0} ms " +
                 $"over {count} frames / {elapsed:F1}s; {slow} frame(s) >33 ms, {hitches} >100 ms; " +
-                $"gen2 GC +{gen2 - lastGen2}; {trackedEnemies} enemies, {players} player(s), " +
+                $"gen2 GC +{gen2 - lastGen2}; {trackedEnemies} enemies, {projectiles} projectiles, {players} player(s), " +
                 $"{(isHost ? "host" : "client")}, paused {100f * pausedFrames / count:F0}%, " +
                 // Above ~2 at 30 FPS: slow frames are being paid for with extra physics steps, which makes them slower still.
                 $"{(Time.fixedTime - lastFixedTime) / Time.fixedDeltaTime / count:F1} physics steps per frame (step {Time.fixedDeltaTime * 1000f:F0} ms, limit {Time.maximumDeltaTime * 1000f:F0} ms).");

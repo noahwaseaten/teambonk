@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles;
+using Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles;
 using Assets.Scripts.Objects.Particles___Effects.ParticleOpacity;
 using HarmonyLib;
 using TeamBonk.Helpers;
@@ -77,8 +77,7 @@ namespace TeamBonk.Patches.Projectiles
                 }
                 else
                 {
-                    var localWeapons = GameManager.Instance?.player?.inventory?.weaponInventory?.weapons;
-                    if (weapon != null && localWeapons != null && localWeapons.ContainsValue(weapon))
+                    if (playerManagerService.WasOwnWeapon(weapon))
                     {
                         TrackerAttributionDiagnostics.RecordOwnWeaponHit();
                     }
@@ -130,32 +129,8 @@ namespace TeamBonk.Patches.Projectiles
             return true;
         }
 
-        [HarmonyPrefix]
-        [HarmonyPatch(nameof(ProjectileBase.Update))]
-        public static void Update_Prefix(ProjectileBase __instance)
-        {
-            // Each of them every fourth frame: there can be hundreds, and how far away they are does not change that fast.
-            if (((UnityEngine.Time.frameCount + (int)((long)__instance.NativePointer() >> 6)) & 3) != 0)
-            {
-                return;
-            }
-
-            if (!synchronizationService.HasNetplaySessionStarted())
-            {
-                return;
-            }
-
-            if (playerManagerService.GetNetPlayerByWeapon(__instance.weaponBase) == null)
-            {
-                return;
-            }
-
-            DistanceToPlayer distance = Plugin.GetDistanceToPlayer(__instance.transform.position);
-
-            var shouldHide = distance == DistanceToPlayer.Far;
-            UpdateProjectileOpacity(__instance, shouldHide);
-        }
-
+        internal static void HideFarAway(ProjectileBase projectile, UnityEngine.Transform moving) =>
+            UpdateProjectileOpacity(projectile, Plugin.GetDistanceToPlayer((moving.IsGone() ? projectile.transform : moving).position) == DistanceToPlayer.Far);
 
         /// <summary>PERF: caches the component and refreshes only when the hide state changes.</summary>
         private static void UpdateProjectileOpacity(ProjectileBase projectile, bool hide)

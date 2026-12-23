@@ -3,6 +3,9 @@
 Written 2026-10-19 as groundwork for a future feature: a configurable (or player-count-scaled)
 enemy cap. Status legend as in [`../README.md`](../README.md).
 
+**Since 2.0.2 the setting is gone.** Shots are never cut off, and enemies stop at 550 (600 from four players on), as many as
+in the game alone. A Debug host that asks for more than 600 with `TestSpawnEnemies` still lifts the limit.
+
 ## Built 2026-10-25: the No Enemy Cap lobby setting
 
 Full write-up of the three limits: [`../reverse-engineering/03-enemy-limits.md`](../reverse-engineering/03-enemy-limits.md).

@@ -21,6 +21,9 @@ namespace TeamBonk.Scripts.Modal
 
         private const float PopSeconds = 0.35f;
 
+        /// <summary>The layer of the menu's landscape.</summary>
+        private const int Ground = 1 << 8;
+
         private sealed class Figure
         {
             public Transform Place;
@@ -146,12 +149,12 @@ namespace TeamBonk.Scripts.Modal
 
                 figure.X = Mathf.Lerp(figure.X, figure.Target, step);
                 var place = home + (right * ((figure.X - homeX) * perUnit));
-                if (Physics.Raycast(place + (Vector3.up * 3f), Vector3.down, out var ground, 10f, display.layerMask)
-                    && Physics.Raycast(home + (Vector3.up * 3f), Vector3.down, out var groundAtHome, 10f, display.layerMask))
-                {
-                    place.y += ground.point.y - groundAtHome.point.y;
-                }
 
+                // The ground falls away to both sides, and people hung in the air there. They go back along the line of sight until they
+                // stand on it, and grow by as much: on the screen everyone stays as big and as high as in the middle.
+                var sight = place - eyePosition;
+                var away = Physics.Raycast(eyePosition, sight, out var ground, sight.magnitude * 1.7f, Ground) ? ground.distance / sight.magnitude : 1f;
+                place = eyePosition + (sight * away);
                 figure.Place.position = place;
 
                 // Everyone looks at the player, not past them.
@@ -159,7 +162,7 @@ namespace TeamBonk.Scripts.Modal
                 figure.Place.rotation = Quaternion.AngleAxis(towards, Vector3.up) * homeRotation;
 
                 var age = (Time.unscaledTime - figure.BornAt) / PopSeconds;
-                figure.Place.localScale = Vector3.one * (age >= 1f ? 1f : Pop(age));
+                figure.Place.localScale = Vector3.one * (away * (age >= 1f ? 1f : Pop(age)));
             }
         }
 

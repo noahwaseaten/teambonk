@@ -87,10 +87,12 @@ namespace TeamBonk.Services
         {
             current = new LobbySettings
             {
-                NoProjectileCap = ModConfig.NoProjectileCap.Value,
+                NoProjectileCap = true, // no longer a choice; still told, because guests with 2.0.1 go by it
                 EndlessEnabled = ModConfig.EndlessRun.Value,
                 SharedExperience = ModConfig.EnabledSharedExperience.Value,
-                NoEnemyCap = ModConfig.NoEnemyCap.Value,
+                #if DEBUG
+                NoEnemyCap = ModConfig.TestSpawnEnemies.Value > 600, // to measure a crowd
+#endif
                 SkipChestAnimation = ModConfig.SkipChestAnimation.Value,
                 ShrineDuoBoost = ModConfig.ShrineDuoBoost.Value,
                 ChoiceSeconds = ModConfig.ChoiceSeconds.Value,

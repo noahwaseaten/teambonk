@@ -61,6 +61,9 @@ namespace TeamBonk.Services
         /// <summary>Null for the local player's weapon. Works during a level change.</summary>
         public uint? GetWeaponOwnerId(WeaponBase weapon);
 
+        /// <summary>Right after <see cref="GetWeaponOwnerId"/> found nobody: because it is the local player's.</summary>
+        public bool WasOwnWeapon(WeaponBase weapon);
+
         /// <summary>No warning; for hit paths.</summary>
         public PlayerInventory FindPlayerInventory(uint connectionId);
 
@@ -708,6 +711,8 @@ namespace TeamBonk.Services
 
             return owner;
         }
+
+        public bool WasOwnWeapon(WeaponBase weapon) => weapon != null && ownerOfWeapon.ContainsKey(weapon.Pointer);
 
         public uint? GetItemInventoryOwnerId(System.IntPtr itemInventory)
         {

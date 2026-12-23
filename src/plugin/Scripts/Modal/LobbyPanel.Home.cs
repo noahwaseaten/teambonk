@@ -41,10 +41,12 @@ namespace TeamBonk.Scripts.Modal
         private GameObject updateCard, nobodyCard, homeStatusBox;
         private TextMeshProUGUI nameLabel, homeStatus, updateLabel;
 
-        private void BuildHome()
+        [HideFromIl2Cpp]
+        private IEnumerable<string> BuildHome()
         {
             var screen = Screen(View.Home);
             Wordmark(screen);
+            yield return "title";
 
             var middle = MenuKit.Pinned(screen, "Buttons", 0.5f, 0.5f, 0f, 170f, 520f, 420f, Color.clear);
             hostButton = Add(kit.Button(middle, "HostButton", "Host Game", 260f, 0f, () => session.Host(), primary: true, fontSize: 42f, width: 420f));
@@ -52,6 +54,8 @@ namespace TeamBonk.Scripts.Modal
             Add(kit.Button(middle, "BackButton", "Back", 260f, 210f, Leave, fontSize: 32f, width: 240f));
             homeStatusBox = kit.Card(middle, "Status", 0f, 310f, 520f, 90f).gameObject;
             homeStatus = kit.Label(homeStatusBox.transform, "", 15f, 0f, 490f, 90f, 24f, MenuKit.Orange, TextAlignmentOptions.Center);
+
+            yield return "home";
 
             var me = MenuKit.Pinned(screen, "Me", 0.5f, 0.5f, HomeX, CardTop, 240f, 132f, Color.clear);
             nameLabel = kit.Label(kit.Card(me, "Card", 0f, 0f, 240f, 56f), "", 12f, 0f, 216f, 56f, 28f, MenuKit.Yellow, TextAlignmentOptions.Center);
@@ -73,10 +77,11 @@ namespace TeamBonk.Scripts.Modal
                     Join = Add(kit.Button(card, $"JoinLobby{i}", "Join", 408f, 17f, () => JoinLobby(slot), primary: true, fontSize: 26f, width: 116f)),
                 };
                 ShrinkToFit(lines[i].Name, 18f);
+                yield return "friends";
             }
 
-            nobodyCard = kit.Card(right, "Nobody", 0f, 50f, 480f, 96f).gameObject;
-            kit.Label(nobodyCard.transform, "Nobody is hosting right now.\nWhen a friend does, join them here.", 15f, 0f, 450f, 96f, 23f, MenuKit.Soft, TextAlignmentOptions.Center);
+            nobodyCard = kit.Card(right, "Nobody", 0f, 50f, 480f, 64f).gameObject;
+            kit.Label(nobodyCard.transform, "Nobody is hosting right now", 15f, 0f, 450f, 64f, 23f, MenuKit.Soft, TextAlignmentOptions.Center);
 
             var corner = MenuKit.Pinned(screen, "Corner", 0f, 0f, 40f, 190f, 260f, 150f, Color.clear);
             runsButton = Add(kit.Button(corner, "RunsButton", "Past Runs", 130f, 0f, OpenRuns, fontSize: 26f, width: 260f));
@@ -303,6 +308,13 @@ namespace TeamBonk.Scripts.Modal
             entryText = entryText.Length > 0 ? entryText[..^1] : "";
             RefreshEntry();
         }
+
+        /// <summary>
+        /// The game presses the selected button with E and space too, and those belong to the text here: a name could not have an E in it.
+        /// While it is typed only the mouse and Enter press buttons.
+        /// </summary>
+        internal static bool IsTyping => Current != null && Current.root != null && Current.view == View.Entry && !MyInputManager.IsUsingController()
+            && !(Input.GetMouseButton(0) || Input.GetMouseButtonUp(0) || Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.KeypadEnter));
 
         /// <summary>Per frame, or fast typing loses characters.</summary>
         private void ReadTyping()

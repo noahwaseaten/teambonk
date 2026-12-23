@@ -21,7 +21,10 @@ namespace TeamBonk.Scripts.Button
 
         public override void OnClick()
         {
-            onClickAction?.Invoke();
+            if (!Modal.LobbyPanel.IsTyping)
+            {
+                onClickAction?.Invoke();
+            }
         }
 
         public override void StartHover()

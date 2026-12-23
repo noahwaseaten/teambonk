@@ -42,8 +42,7 @@ param(
     [switch] $HostVulnerable,
     # Following bots walk into burger copies (Borgor), so the eaten path runs.
     [switch] $SeekBurgers,
-    # Lobby: No Enemy Cap on the host. TestSpawnEnemies: extra skeletons the host requests, to test a cap.
-    [switch] $NoEnemyCap,
+    # Extra skeletons the host requests; more than 600 lift the limit.
     # Every player gets their own XP and choices (the shared XP is the default).
     [switch] $OwnXp,
     # Join by room code through the local relay server; -RelayOnly also forbids a direct link.
@@ -171,7 +170,6 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Bot" "AutoHostPlayers" ([string]@(Get-Copies).Count)
     Set-CfgValue $cfg "Testing" "TestSeekBurgers" $(if ($SeekBurgers) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestSpawnEnemies" $(if ($copy.AutoHost -eq "true") { [string]$TestSpawnEnemies } else { "0" })
-    Set-CfgValue $cfg "Lobby" "NoEnemyCap" $(if ($NoEnemyCap) { "true" } else { "false" })
     Set-CfgValue $cfg "Lobby" "InstantChests" $(if ($ChestWindows) { "false" } else { "true" })
     Set-CfgValue $cfg "Lobby" "ShrineDuoBoost" $(if ($DuoShrines) { "true" } else { "false" })
     Set-CfgValue $cfg "Gameplay" "ItemTrading" $(if ($env:TB_GIVE) { "true" } else { "false" })

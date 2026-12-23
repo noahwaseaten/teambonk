@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles;
+using Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles;
 using TeamBonk.Common.Models;
 using TeamBonk.Helpers;
 using UnityEngine;
@@ -7,38 +7,30 @@ namespace TeamBonk.Extensions
 {
     public static class ProjectileBaseExtensions
     {
-        public static Projectile ToModel(this ProjectileBase projectile, uint projectileId)
+        /// <summary>For some weapons only a part of the projectile moves.</summary>
+        public static Transform MovingPart(this ProjectileBase projectile)
         {
-            var projectileCringeSword = projectile.GetComponent<ProjectileCringeSword>();
-            var projectileHeroSword = projectile.GetComponent<ProjectileHeroSword>();
-            var projectileRocket = projectile.GetComponent<ProjectileRocket>();
-
-            var position = projectile.transform.position;
-            var rotation = projectile.transform.rotation;
-            if (projectileCringeSword != null)
+            var cringeSword = projectile.GetComponent<ProjectileCringeSword>();
+            if (cringeSword != null)
             {
-                position = projectileCringeSword.movingProjectile.transform.position;
-                rotation = projectileCringeSword.movingProjectile.transform.rotation;
+                return cringeSword.movingProjectile.transform;
             }
 
-            if (projectileHeroSword != null)
+            var heroSword = projectile.GetComponent<ProjectileHeroSword>();
+            if (heroSword != null)
             {
-                position = projectileHeroSword.movingProjectile.transform.position;
-                rotation = projectileHeroSword.movingProjectile.transform.rotation;
+                return heroSword.movingProjectile.transform;
             }
 
-            if (projectileRocket != null)
-            {
-                position = projectileRocket.rocket.transform.position;
-                rotation = projectileRocket.rocket.transform.rotation;
-            }
-
-            return new Projectile()
-            {
-                Id = projectileId,
-                Position = Quantizer.Quantize(position),
-                FordwardVector = Quantizer.Quantize(rotation * Vector3.forward)
-            };
+            var rocket = projectile.GetComponent<ProjectileRocket>();
+            return rocket != null && rocket.rocket != null ? rocket.rocket.transform : projectile.transform;
         }
+
+        public static Projectile ToModel(this Transform moving, uint projectileId) => new()
+        {
+            Id = projectileId,
+            Position = Quantizer.Quantize(moving.position),
+            FordwardVector = Quantizer.Quantize(PlainMaths.Forward(moving.rotation))
+        };
     }
 }

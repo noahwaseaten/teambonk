@@ -136,6 +136,7 @@ namespace TeamBonk.Services
         /// <summary>Last state put on the wire.</summary>
         private Dictionary<uint, EnemyModel> lastSentEnemies = [];
         private Dictionary<uint, long> lastSentTick = [];
+        private readonly Dictionary<uint, Transform> transforms = [];
         private long enemyStreamTick;
 
         // Reused per tick (40 Hz hot path). `selected` is copied by SendEnemiesUpdate before the next tick.
@@ -245,7 +246,12 @@ namespace TeamBonk.Services
                     continue;
                 }
 
-                var current = enemy.ToModel(id);
+                if (!transforms.TryGetValue(id, out var transform))
+                {
+                    transforms[id] = transform = enemy.transform;
+                }
+
+                var current = enemy.ToModel(id, transform);
                 if (!isKnown || HasDelta(previous, current))
                 {
                     selected.Add(current);
@@ -320,6 +326,7 @@ namespace TeamBonk.Services
             {
                 lastSentTick.Remove(id);
                 lastSentEnemies.Remove(id);
+                transforms.Remove(id);
             }
         }
 
@@ -414,6 +421,7 @@ namespace TeamBonk.Services
             }
             lastSentEnemies = [];
             lastSentTick = [];
+            transforms.Clear();
             enemyStreamTick = 0;
         }
 
