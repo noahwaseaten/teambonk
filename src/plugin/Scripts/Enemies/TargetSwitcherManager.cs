@@ -1,3 +1,4 @@
+using TeamBonk.Helpers;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -116,7 +117,7 @@ namespace TeamBonk.Scripts.Enemies
                 }
 
                 var switcher = switchers[i];
-                if (switcher == null)
+                if (switcher.IsGone())
                 {
                     // Destroyed without OnDisable firing. Remove by position — see RemoveAt.
                     RemoveAt(i);

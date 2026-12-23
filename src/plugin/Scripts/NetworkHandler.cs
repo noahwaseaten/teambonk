@@ -222,6 +222,20 @@ namespace TeamBonk.Scripts
             }
         }
 
+        /// <summary>Without a word the others would keep this place free for two minutes, and guests would wait that long for their host.
+        /// A game that starts again cannot come back to it.</summary>
+        public void OnApplicationQuit()
+        {
+            try
+            {
+                transport?.Session.Stop("closed the game");
+            }
+            catch (System.Exception ex)
+            {
+                Plugin.Log.LogWarning($"[session] No goodbye: {ex.Message}");
+            }
+        }
+
         /// <param name="keepLobby">The run is over but the players stay connected, for another one.</param>
         public void ResetNetworking(bool keepLobby = false)
         {

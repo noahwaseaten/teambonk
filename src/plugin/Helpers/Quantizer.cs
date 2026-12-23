@@ -26,7 +26,7 @@ namespace TeamBonk.Helpers
         {
             ushort QYaw = rotation.QuantizedYaw;
             float yaw = DequantizeYaw(QYaw);
-            return Quaternion.Euler(0, yaw, 0);
+            return PlainMaths.Yaw(yaw);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -50,12 +50,13 @@ namespace TeamBonk.Helpers
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Quaternion Dequantize(QuantizedVector4 qRot)
         {
-            return new Quaternion(
-                Dequantize(qRot.QuantizedX),
-                Dequantize(qRot.QuantizedY),
-                Dequantize(qRot.QuantizedZ),
-                Dequantize(qRot.QuantizedW)
-            );
+            return new Quaternion
+            {
+                x = Dequantize(qRot.QuantizedX),
+                y = Dequantize(qRot.QuantizedY),
+                z = Dequantize(qRot.QuantizedZ),
+                w = Dequantize(qRot.QuantizedW)
+            };
         }
 
 
@@ -73,11 +74,12 @@ namespace TeamBonk.Helpers
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Vector3 Dequantize(QuantizedVector3 qPos)
         {
-            return new Vector3(
-                Dequantize(qPos.QuantizedX),
-                Dequantize(qPos.QuantizedY),
-                Dequantize(qPos.QuantizedZ)
-            );
+            return new Vector3
+            {
+                x = Dequantize(qPos.QuantizedX),
+                y = Dequantize(qPos.QuantizedY),
+                z = Dequantize(qPos.QuantizedZ)
+            };
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -93,10 +95,11 @@ namespace TeamBonk.Helpers
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Vector2 Dequantize(QuantizedVector2 qPos)
         {
-            return new Vector2(
-                Dequantize(qPos.QuantizedX),
-                Dequantize(qPos.QuantizedY)
-            );
+            return new Vector2
+            {
+                x = Dequantize(qPos.QuantizedX),
+                y = Dequantize(qPos.QuantizedY)
+            };
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -109,7 +112,7 @@ namespace TeamBonk.Helpers
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static QuantizedRotation QuantizeYaw(float yawDeg)
         {
-            yawDeg = Mathf.Repeat(yawDeg, 360f);
+            yawDeg -= System.MathF.Floor(yawDeg / 360f) * 360f;
             var res = (ushort)(yawDeg / 360f * ushort.MaxValue);
             return new QuantizedRotation { QuantizedYaw = res };
         }

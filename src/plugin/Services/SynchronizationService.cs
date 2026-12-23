@@ -2969,80 +2969,10 @@ namespace TeamBonk.Services
                 return; // only tells this player what is missing
             }
 
-            if (!netplayId.HasValue)
+            // What is used here is only a part of the thing that has the id.
+            if (!netplayId.HasValue && IsPartOfAnObject(instance))
             {
-                try
-                {
-                    var id = spawnedObjectManagerService.GetByReferenceInChildren<InteractableCharacterFight>(instance.gameObject);
-                    if (id.HasValue)
-                    {
-                        netplayId = id;
-                    }
-
-                    var boomBox = spawnedObjectManagerService.GetByReferenceInChildren<InteractableBoombox>(instance.gameObject);
-                    if (boomBox.HasValue)
-                    {
-                        netplayId = boomBox;
-                    }
-
-                    var coffin = spawnedObjectManagerService.GetByReferenceInChildren<InteractableCoffin>(instance.gameObject);
-                    if (coffin.HasValue)
-                    {
-                        netplayId = coffin;
-                    }
-
-                    var present = spawnedObjectManagerService.GetByReferenceInChildren<InteractableGift>(instance.gameObject);
-                    if (present.HasValue)
-                    {
-                        netplayId = present;
-                    }
-
-                    var crypt = spawnedObjectManagerService.GetByReferenceInChildren<InteractableCrypt>(instance.gameObject);
-                    if (crypt.HasValue)
-                    {
-                        netplayId = crypt;
-                    }
-
-                    var tumbleWeed = spawnedObjectManagerService.GetByReferenceInChildren<InteractableTumbleWeed>(instance.gameObject);
-                    if (tumbleWeed.HasValue)
-                    {
-                        netplayId = tumbleWeed;
-                    }
-
-                    var reviver = spawnedObjectManagerService.GetByReferenceInChildren<InteractableReviver>(instance.gameObject);
-                    if (reviver.HasValue)
-                    {
-                        netplayId = reviver;
-                    }
-
-                    var egg = spawnedObjectManagerService.GetByReferenceInChildren<InteractableEgg>(instance.gameObject);
-                    if (egg.HasValue)
-                    {
-                        netplayId = egg;
-                    }
-
-                    var shadyGuy = spawnedObjectManagerService.GetByReferenceInChildren<InteractableShadyGuy>(instance.gameObject);
-                    if (shadyGuy.HasValue)
-                    {
-                        netplayId = shadyGuy;
-                    }
-
-                    var moai = spawnedObjectManagerService.GetByReferenceInChildren<InteractableShrineMoai>(instance.gameObject);
-                    if (moai.HasValue)
-                    {
-                        netplayId = moai;
-                    }
-
-                    var microwave = spawnedObjectManagerService.GetByReferenceInChildren<InteractableMicrowave>(instance.gameObject);
-                    if (microwave.HasValue)
-                    {
-                        netplayId = microwave;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    logger.LogWarning($"Error while getting netplayId for InteractableCharacterFight: {ex}");
-                }
+                netplayId = spawnedObjectManagerService.GetByReferenceOrParent(instance.gameObject);
             }
 
             // Not "in children": the portal is a child of the boss altar, and using the altar once the portal is open is not leaving.
@@ -3112,6 +3042,19 @@ namespace TeamBonk.Services
                 TransitionToState(endlessRunService.NextRoomKnown ? GameEvent.PortalOpened : GameEvent.FinalPortalOpened);
             }
         }
+
+        private static bool IsPartOfAnObject(BaseInteractable interactable) =>
+            interactable.GetComponent<InteractableCharacterFight>() != null
+            || interactable.GetComponent<InteractableBoombox>() != null
+            || interactable.GetComponent<InteractableCoffin>() != null
+            || interactable.GetComponent<InteractableGift>() != null
+            || interactable.GetComponent<InteractableCrypt>() != null
+            || interactable.GetComponent<InteractableTumbleWeed>() != null
+            || interactable.GetComponent<InteractableReviver>() != null
+            || interactable.GetComponent<InteractableEgg>() != null
+            || interactable.GetComponent<InteractableShadyGuy>() != null
+            || interactable.GetComponent<InteractableShrineMoai>() != null
+            || interactable.GetComponent<InteractableMicrowave>() != null;
 
         /// <summary>Everyone can use these for themselves, whoever got there first.</summary>
         private static bool IsPersonal(BaseInteractable interactable) =>
@@ -4440,7 +4383,7 @@ namespace TeamBonk.Services
                     OrbId = orbId
                 };
 
-                udpClientService.SendToAllClients(message, NetDelivery.ReliableUnordered);
+                udpClientService.SendToAllClients(message, NetDelivery.ReliableOrdered); // its end must not overtake it
 
                 nexts = finalBossOrbManagerService.GetNextTargetAndOrbId();
             }
@@ -4531,7 +4474,7 @@ namespace TeamBonk.Services
             var isHost = IsServerMode() ?? false;
             if (isHost)
             {
-                udpClientService.SendToAllClients(message, NetDelivery.ReliableUnordered);
+                udpClientService.SendToAllClients(message, NetDelivery.ReliableOrdered);
             }
             else
             {
@@ -5243,7 +5186,7 @@ namespace TeamBonk.Services
 
         public void OnInteractableFightEnemySpawned(InteractableCharacterFight instance)
         {
-            var netplayId = spawnedObjectManagerService.GetByReferenceInChildren<InteractableCharacterFight>(instance.gameObject);
+            var netplayId = spawnedObjectManagerService.GetByReferenceOrParent(instance.gameObject);
 
             if (!netplayId.HasValue)
             {

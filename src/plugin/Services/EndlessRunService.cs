@@ -124,9 +124,8 @@ namespace TeamBonk.Services
             }
             else if (!received.Remove(sequence, out room))
             {
-                logger.LogError($"[endless] Stage change {sequence} came before the host's room for it; Endless off for this run.");
-                Active = false;
-                return true;
+                room = EndlessRooms.After(current); // what the host works out too
+                logger.LogWarning($"[endless] Stage change {sequence} came before the host's room for it; going to {room}.");
             }
 
             var mapData = DataManager.Instance?.GetMap(EndlessRooms.Map(room));

@@ -24,6 +24,8 @@ namespace TeamBonk.Scripts.NetPlayer
 
         private float maxWidth;
 
+        private (int Current, int Max) shownText = (-1, -1);
+
         private float currentFillAmount = 1f;
         private float targetFillAmount = 1f;
         private float animationSpeed = 5f;
@@ -160,7 +162,17 @@ namespace TeamBonk.Scripts.NetPlayer
             if (fillRect == null || text == null) return;
 
             targetFillAmount = max > 0 ? Mathf.Clamp01(current / max) : 0f;
-            text.text = $"{(int)current}/{(int)max}";
+            ShowText(current, max);
+        }
+
+        /// <summary>Asked every frame, so only when it changes.</summary>
+        private void ShowText(float current, float max)
+        {
+            if (shownText != ((int)current, (int)max))
+            {
+                shownText = ((int)current, (int)max);
+                text.text = $"{shownText.Current}/{shownText.Max}";
+            }
         }
 
         public void UpdateBarImmediate(float current, float max)
@@ -171,7 +183,7 @@ namespace TeamBonk.Scripts.NetPlayer
             currentFillAmount = fillAmount;
             targetFillAmount = fillAmount;
             fillRect.sizeDelta = new Vector2(maxWidth * fillAmount, 0);
-            text.text = $"{(int)current}/{(int)max}";
+            ShowText(current, max);
         }
 
         public void Resize(float width, float barHeight)

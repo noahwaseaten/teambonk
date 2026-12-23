@@ -13,10 +13,8 @@ namespace TeamBonk.Services
         public float GetCreditsTimerMultiplier();
         public float GetEnemyHpMultiplier(EEnemyFlag enemyFlag);
 
-        /// <summary>Endless: the stages of this run that the game does not count for this room. 0 otherwise.</summary>
         /// <summary>From 1; 0 outside Endless.</summary>
         public int EndlessStage { get; }
-
 
         /// <summary>1 outside Endless.</summary>
         public float GetEnemyDamageMultiplier();
@@ -130,7 +128,10 @@ namespace TeamBonk.Services
             var perPlayer = isBoss
                 ? Tunables.BOSS_HP_SCALING_PER_ADDITIONAL_PLAYER
                 : Tunables.HP_SCALING_PER_ADDITIONAL_PLAYER;
-            var playerScaling = 1f + (System.Math.Max(0, PlayersCount - 1) * perPlayer);
+            // A boss is there for the whole fight, so whoever is down when it appears counts too. The crowd is lighter while somebody is
+            // missing, which leaves the others room to get them up.
+            var count = isBoss ? playerManagerService.GetAllPlayers().Count() : PlayersCount;
+            var playerScaling = 1f + (System.Math.Max(0, count - 1) * perPlayer);
 
             return playerScaling * GetEndlessHealth(isBoss);
         }

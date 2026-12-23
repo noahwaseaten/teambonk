@@ -73,12 +73,12 @@ namespace TeamBonk.Services
 
         private bool HasDelta(Projectile previous, Projectile current)
         {
-            float positionDelta = Vector3.Distance(
+            float sqrPositionDelta = PlainMaths.SqrDistance(
                 Quantizer.Dequantize(previous.Position),
                 Quantizer.Dequantize(current.Position)
             );
 
-            return positionDelta > POSITION_THRESHOLD;
+            return sqrPositionDelta > POSITION_THRESHOLD * POSITION_THRESHOLD;
         }
 
         public ProjectileBase GetProjectileById(uint id)
@@ -117,7 +117,9 @@ namespace TeamBonk.Services
 
         public KeyValuePair<uint, ProjectileBase> GetProjectileByReference(ProjectileBase projectile)
         {
-            return spawnedProjectile.FirstOrDefault(kv => kv.Value == projectile);
+            // By address: Unity's own comparison asks the engine about each of them.
+            var address = projectile.NativePointer();
+            return spawnedProjectile.FirstOrDefault(kv => kv.Value.NativePointer() == address);
         }
 
         public ProjectileBase RemoveProjectileById(uint id)
@@ -168,10 +170,8 @@ namespace TeamBonk.Services
 
         public void UnregisterProjectileFromInterpolation(uint id)
         {
-            if (projectileInterpolator != null)
-            {
-                projectileInterpolator.UnregisterProjectile(id);
-            }
+            EnsureInterpolatorExists();
+            projectileInterpolator.UnregisterProjectile(id);
         }
 
         public GameObject GetReceivedProjectile(uint id)

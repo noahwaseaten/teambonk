@@ -33,7 +33,11 @@ namespace TeamBonk.Patches.Projectiles
             }
         }
 
-        internal static void ForgetReceived(int instanceId) => receivedProjectiles.Remove(instanceId);
+        internal static void ForgetReceived(int instanceId)
+        {
+            receivedProjectiles.Remove(instanceId);
+            ForgetProjectile(instanceId);
+        }
 
         internal static void ResetReceived() => receivedProjectiles.Clear();
 
@@ -203,8 +207,14 @@ namespace TeamBonk.Patches.Projectiles
             {
                 var current = SaveManager.Instance.config.cfVisualsSettings.particle_opacity;
                 SaveManager.Instance.config.cfVisualsSettings.particle_opacity = 0f;
-                particleOpacity.Refresh(true);
-                SaveManager.Instance.config.cfVisualsSettings.particle_opacity = current;
+                try
+                {
+                    particleOpacity.Refresh(true);
+                }
+                finally
+                {
+                    SaveManager.Instance.config.cfVisualsSettings.particle_opacity = current; // it is the player's own setting
+                }
             }
             else
             {

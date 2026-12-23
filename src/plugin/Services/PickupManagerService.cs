@@ -1,6 +1,7 @@
 ﻿using Assets.Scripts.Inventory__Items__Pickups.Pickups;
 using TeamBonk.Common.Models;
 using TeamBonk.Extensions;
+using TeamBonk.Helpers;
 using MonoMod.Utils;
 using System;
 using System.Collections.Concurrent;
@@ -79,9 +80,18 @@ namespace TeamBonk.Services
             PickupLifetimeDiagnostics.RecordRegistered(pickupId);
         }
 
+        /// <summary>Asked twice for every orb of XP. Going through all of them with Unity's comparison, a magnet among a thousand orbs
+        /// stopped the game.</summary>
         public KeyValuePair<uint, Pickup> GetPickupByReference(Pickup pickup)
         {
-            return spawnedPickups.FirstOrDefault(kv => kv.Value == pickup);
+            var address = pickup.NativePointer();
+            var id = DynamicData.For(pickup).Get<uint?>("pickupId");
+            if (id.HasValue && spawnedPickups.TryGetValue(id.Value, out var known) && known.NativePointer() == address)
+            {
+                return new KeyValuePair<uint, Pickup>(id.Value, known);
+            }
+
+            return spawnedPickups.FirstOrDefault(kv => kv.Value.NativePointer() == address);
         }
 
         public Pickup GetSpawnedPickupById(uint id)

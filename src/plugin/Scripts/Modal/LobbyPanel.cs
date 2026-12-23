@@ -685,8 +685,18 @@ namespace TeamBonk.Scripts.Modal
             Refresh();
         }
 
+        /// <summary>Twice while others are there: Escape or the X by accident would end it for them too.</summary>
         private void LeaveLobby()
         {
+            var ask = lobby.IsLocalPlayerHost ? "Press again to close the lobby for everyone" : "Press again to leave the lobby";
+            if (lobby.IsInLobby && lobby.GetMembers().Count > 1 && notice != ask)
+            {
+                Notice(ask);
+                Refresh();
+                return;
+            }
+
+            Notice("");
             session.Cancel();
             Refresh();
         }
@@ -1229,7 +1239,15 @@ namespace TeamBonk.Scripts.Modal
         }
 
 #if DEBUG
-        internal void TestLeave() => GoBack();
+        internal void TestLeave()
+        {
+            Notice(""); // twice: the first only asks
+            GoBack();
+            if (lobby.IsInLobby)
+            {
+                GoBack();
+            }
+        }
 
         internal void TestRemove(uint id)
         {

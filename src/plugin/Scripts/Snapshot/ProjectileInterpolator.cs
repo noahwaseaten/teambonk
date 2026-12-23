@@ -6,12 +6,17 @@ namespace TeamBonk.Scripts.Snapshot
     public class ProjectileInterpolator : MonoBehaviour
     {
         private readonly Dictionary<uint, GameObject> activeProjectiles = new Dictionary<uint, GameObject>();
+        /// <summary>What moves of it, found once rather than every frame.</summary>
+        private readonly Dictionary<uint, Transform> movingParts = new Dictionary<uint, Transform>();
         private readonly Dictionary<uint, List<ProjectileSnapshot>> snapshotsBuffers = new Dictionary<uint, List<ProjectileSnapshot>>();
         // FIX P2-5: so a departed peer's projectiles can be dropped. Sender id space.
         private readonly Dictionary<uint, uint> projectileOwners = new Dictionary<uint, uint>();
 
         /// <summary>id -> earliest destroy time. See <see cref="UnregisterProjectile"/>.</summary>
         private readonly Dictionary<uint, double> pendingRemoval = new Dictionary<uint, double>();
+
+        /// <summary>Their end overtook their beginning, which happens when a packet is lost. They used to hang in the air for the rest of the stage.</summary>
+        private readonly HashSet<uint> endedBeforeSpawn = new HashSet<uint>();
 
         private readonly List<uint> expiredScratch = new List<uint>();
 
@@ -138,14 +143,12 @@ namespace TeamBonk.Scripts.Snapshot
 
         private void PerformInterpolation(uint projectileId, List<ProjectileSnapshot> buffer, double renderTime)
         {
-            if (!activeProjectiles.TryGetValue(projectileId, out var projectile)) return;
-
             if (!FindSnapshotPair(buffer, renderTime, out ProjectileSnapshot older, out ProjectileSnapshot newer)) return;
 
             float t = CalculateInterpolationFactor(renderTime, older.Timestamp, newer.Timestamp);
-            t = Mathf.Clamp01(t);
+            t = System.Math.Clamp(t, 0f, 1f);
 
-            InterpolateSnapshot(projectile, older, newer, t);
+            InterpolateSnapshot(projectileId, older, newer, t);
         }
 
         private bool FindSnapshotPair(List<ProjectileSnapshot> buffer, double renderTime, out ProjectileSnapshot older, out ProjectileSnapshot newer)
@@ -172,23 +175,29 @@ namespace TeamBonk.Scripts.Snapshot
             return (float)((renderTime - olderTime) / (newerTime - olderTime));
         }
 
-        private void InterpolateSnapshot(GameObject projectile, ProjectileSnapshot older, ProjectileSnapshot newer, float t)
+        private void InterpolateSnapshot(uint projectileId, ProjectileSnapshot older, ProjectileSnapshot newer, float t)
         {
-            var transform = GetProjectileTransform(projectile);
+            if (!movingParts.TryGetValue(projectileId, out var transform))
+            {
+                var projectile = activeProjectiles[projectileId];
+                movingParts[projectileId] = transform = projectile != null ? GetProjectileTransform(projectile) : null;
+            }
+
             if (transform == null)
                 return;
 
-            transform.position = Vector3.Lerp(older.Position, newer.Position, t);
+            var position = Helpers.PlainMaths.Lerp(older.Position, newer.Position, t);
 
             // LookRotation(zero) logs a warning per call and snaps to identity; keep the rotation.
             if (older.Rotation == Vector3.zero || newer.Rotation == Vector3.zero)
             {
+                transform.position = position;
                 return;
             }
 
             var olderRot = Quaternion.LookRotation(older.Rotation, Vector3.up);
             var newerRot = Quaternion.LookRotation(newer.Rotation, Vector3.up);
-            transform.rotation = Quaternion.Slerp(olderRot, newerRot, t);
+            transform.SetPositionAndRotation(position, Helpers.PlainMaths.Turn(olderRot, newerRot, t));
         }
 
         private void CleanupOldSnapshots(List<ProjectileSnapshot> buffer, double renderTime)
@@ -209,10 +218,15 @@ namespace TeamBonk.Scripts.Snapshot
         public void RegisterProjectile(uint id, GameObject projectile, uint ownerId)
         {
             activeProjectiles[id] = projectile;
+            movingParts.Remove(id);
             projectileOwners[id] = ownerId;
 
             // Ids are recycled; cancel a pending removal of the old one.
             pendingRemoval.Remove(id);
+            if (endedBeforeSpawn.Remove(id))
+            {
+                pendingRemoval[id] = Time.timeAsDouble + interpolationDelayMs;
+            }
 
             if (!snapshotsBuffers.ContainsKey(id))
             {
@@ -255,6 +269,7 @@ namespace TeamBonk.Scripts.Snapshot
         {
             if (!activeProjectiles.ContainsKey(id))
             {
+                endedBeforeSpawn.Add(id);
                 snapshotsBuffers.Remove(id);
                 projectileOwners.Remove(id);
                 pendingRemoval.Remove(id);
@@ -278,6 +293,7 @@ namespace TeamBonk.Scripts.Snapshot
 
                 DestroyImmediate(toDel);
                 activeProjectiles.Remove(id);
+                movingParts.Remove(id);
             }
 
             snapshotsBuffers.Remove(id);

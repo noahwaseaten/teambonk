@@ -42,6 +42,13 @@ namespace TeamBonk.Configuration
         /// <summary>Ticks before an unchanged enemy is re-sent. Correctness bound for lost unreliable packets.</summary>
         internal const int ENEMY_REFRESH_PERIOD_TICKS = 40;
 
+        /// <summary>Further than this from every guest, world units, an enemy is read and sent only every
+        /// <see cref="ENEMY_FAR_PERIOD_TICKS"/> ticks.</summary>
+        internal const float ENEMY_FAR_DISTANCE = 45f;
+
+        /// <summary>Three ticks are 75 ms, still less than the 100 ms that guests show enemies late, so they keep moving smoothly.</summary>
+        internal const int ENEMY_FAR_PERIOD_TICKS = 3;
+
         /// <summary>Queued enemy spawns a client applies per frame.</summary>
         internal const int MAX_ENEMY_SPAWNS_PER_FRAME = 32;
 

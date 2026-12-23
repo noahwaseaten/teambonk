@@ -635,7 +635,7 @@ namespace TeamBonk
                 distanceTargetFrame = Time.frameCount;
             }
 
-            var distance = Vector3.Distance(position, distanceTarget);
+            var distance = MathF.Sqrt(Helpers.PlainMaths.SqrDistance(position, distanceTarget));
             if (distance < Tunables.DISTANCE_CLOSE)
             {
                 return DistanceToPlayer.Close;

@@ -71,7 +71,7 @@ namespace TeamBonk.Services
 
         public void Update()
         {
-            UpdateLocalPlayer();
+            var playerUpdate = UpdateLocalPlayer();
 
             if (isGameOver)
             {
@@ -99,13 +99,10 @@ namespace TeamBonk.Services
             }
             else
             {
-                IGameNetworkMessage playerUpdate = playerManagerService.GetLocalPlayerUpdate();
-                if (playerUpdate == null)
+                if (playerUpdate != null)
                 {
-                    Plugin.Log.LogWarning("Local player update is null, cannot send to host");
-                    return;
+                    Transport.SendToHost((IGameNetworkMessage)playerUpdate, NetDelivery.Unreliable);
                 }
-                Transport.SendToHost(playerUpdate, NetDelivery.Unreliable);
             }
         }
 
@@ -179,7 +176,8 @@ namespace TeamBonk.Services
             return true;
         }
 
-        private void UpdateLocalPlayer()
+        /// <summary>Null while there is none.</summary>
+        private PlayerUpdate UpdateLocalPlayer()
         {
             var player = playerManagerService.GetLocalPlayer();
             var localPlayer = playerManagerService.GetLocalPlayerUpdate();
@@ -187,13 +185,13 @@ namespace TeamBonk.Services
             if (player == null)
             {
                 Plugin.Log.LogWarning("Local player is null");
-                return;
+                return localPlayer;
             }
 
             if (localPlayer == null)
             {
                 Plugin.Log.LogWarning("Local player update is null");
-                return;
+                return null;
             }
 
             player.Position = Quantizer.Quantize(localPlayer.Position.ToUnityVector3());
@@ -207,6 +205,7 @@ namespace TeamBonk.Services
             player.Name = localPlayer.Name;
 
             playerManagerService.UpdatePlayer(player);
+            return localPlayer;
         }
 
         /// <summary>Full record at 5 Hz; a readiness change forces one at once, since late readiness can hang the lobby barrier.</summary>

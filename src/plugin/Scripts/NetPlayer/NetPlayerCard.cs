@@ -482,6 +482,9 @@ namespace TeamBonk.Scripts.NetPlayer
             {
                 Object.Destroy(cardContainer);
             }
+
+            // All cards sit on one object. Left on it, those of every earlier stage kept running.
+            Object.Destroy(this);
         }
 
         public void hide()

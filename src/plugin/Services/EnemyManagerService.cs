@@ -229,6 +229,7 @@ namespace TeamBonk.Services
             byStaleness.Sort(StalestFirst);
             selected.Clear();
             unchanged.Clear();
+            FindViewers();
 
             // Reading an enemy is the expensive part, so it stops once the tick is full; the rest comes first next time.
             foreach (var (sentAt, id, enemy) in byStaleness)
@@ -238,8 +239,14 @@ namespace TeamBonk.Services
                     break;
                 }
 
+                var isKnown = lastSentEnemies.TryGetValue(id, out var previous);
+                if (isKnown && (enemyStreamTick + id) % Tunables.ENEMY_FAR_PERIOD_TICKS != 0 && IsFarFromGuests(previous))
+                {
+                    continue;
+                }
+
                 var current = enemy.ToModel(id);
-                if (!lastSentEnemies.TryGetValue(id, out var previous) || HasDelta(previous, current))
+                if (!isKnown || HasDelta(previous, current))
                 {
                     selected.Add(current);
                 }
@@ -265,6 +272,37 @@ namespace TeamBonk.Services
             return selected;
         }
 
+        private readonly List<Vector3> viewers = [];
+
+        /// <summary>Where guests are looking at enemies. Whoever is down watches a teammate, which may be anybody.</summary>
+        private void FindViewers()
+        {
+            viewers.Clear();
+            var players = playerManagerService.GetAllPlayers().ToList();
+            var isAnyDown = players.Any(p => p.Hp == 0);
+            foreach (var player in players)
+            {
+                if (isAnyDown || !playerManagerService.IsLocalConnectionId(player.ConnectionId))
+                {
+                    viewers.Add(Quantizer.Dequantize(player.Position));
+                }
+            }
+        }
+
+        private bool IsFarFromGuests(EnemyModel enemy)
+        {
+            var place = Quantizer.Dequantize(enemy.Position);
+            foreach (var viewer in viewers)
+            {
+                if (PlainMaths.SqrDistance(viewer, place) < Tunables.ENEMY_FAR_DISTANCE * Tunables.ENEMY_FAR_DISTANCE)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         /// <summary>Drops stream bookkeeping for despawned enemies so it does not grow all stage.</summary>
         private void PruneDespawned()
         {
@@ -287,20 +325,20 @@ namespace TeamBonk.Services
 
         private bool HasDelta(EnemyModel previous, EnemyModel current)
         {
-            float positionDelta = Vector3.Distance(
+            float sqrPositionDelta = PlainMaths.SqrDistance(
                 Quantizer.Dequantize(previous.Position),
                 Quantizer.Dequantize(current.Position)
             );
 
-            float yawDelta = Mathf.Abs(
+            float yawDelta = System.Math.Abs(
                 Quantizer.DequantizeYaw(previous.Yaw)
                 - Quantizer.DequantizeYaw(current.Yaw)
             );
 
-            float hpDelta = Mathf.Abs(previous.Hp - current.Hp);
+            float hpDelta = System.Math.Abs(previous.Hp - current.Hp);
 
             return previous.Debuffs != current.Debuffs ||
-                   positionDelta > Tunables.ENEMY_POSITION_THRESHOLD ||
+                   sqrPositionDelta > Tunables.ENEMY_POSITION_THRESHOLD * Tunables.ENEMY_POSITION_THRESHOLD ||
                    yawDelta > Tunables.ENEMY_YAW_THRESHOLD ||
                    hpDelta > Tunables.ENEMY_HP_THRESHOLD;
         }

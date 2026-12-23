@@ -240,7 +240,8 @@ namespace TeamBonk.Scripts
 
             foreach (var hit in hits)
             {
-                if (hit.collider == null) continue;
+                // First: only a few of the many things in the way are nearer than the nearest so far.
+                if (hit.distance >= closestDistance || hit.collider == null) continue;
 
                 GameObject obj = hit.collider.gameObject;
 
@@ -261,10 +262,7 @@ namespace TeamBonk.Scripts
                     continue;
                 }
 
-                if (hit.distance < closestDistance)
-                {
-                    closestDistance = hit.distance;
-                }
+                closestDistance = hit.distance;
             }
 
             return closestDistance;

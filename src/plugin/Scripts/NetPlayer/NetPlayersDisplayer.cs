@@ -130,6 +130,10 @@ namespace TeamBonk.Scripts.NetPlayer
             }
 
             playerCards.Add(playerCard);
+            if (isHidden)
+            {
+                playerCard.hide();
+            }
 
             RescaleAndRepositionAllCards();
 

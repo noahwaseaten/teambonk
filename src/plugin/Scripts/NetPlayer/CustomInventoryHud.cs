@@ -158,10 +158,7 @@ namespace TeamBonk.Scripts.NetPlayer
             }
 
             lastWeaponLevels[weapon] = lvl;
-
-            Il2CppSystem.Collections.Generic.Dictionary<string, string> smartStrings = new();
-            smartStrings.Add("level", lvl.ToString());
-            itemUI.t_level.text = Assets.Scripts.UI.Localization.LocalizationUtility.GetLocalizedString("Game_HUD", "LEVEL", smartStrings);
+            itemUI.t_level.text = lvl.ToString(); // "LVL 1" runs into the next one at this size
         }
 
         public void UpdateTomeLevel(ETome tome, int lvl)
@@ -183,10 +180,7 @@ namespace TeamBonk.Scripts.NetPlayer
             }
 
             lastTomeLevels[tome] = lvl;
-
-            Il2CppSystem.Collections.Generic.Dictionary<string, string> smartStrings = new();
-            smartStrings.Add("level", lvl.ToString());
-            itemUI.t_level.text = Assets.Scripts.UI.Localization.LocalizationUtility.GetLocalizedString("Game_HUD", "LEVEL", smartStrings);
+            itemUI.t_level.text = lvl.ToString();
         }
 
         private void ClearWeapons()

@@ -18,7 +18,9 @@ namespace TeamBonk.Services
         public void SetSpawnedObject(uint id, GameObject spawned);
         public uint? GetByReference(GameObject obj);
         public T GetSpecific<T>() where T : MonoBehaviour;
-        public uint? GetByReferenceInChildren<T>(GameObject obj) where T : MonoBehaviour;
+
+        /// <summary>The object itself, or the nearest one it is part of.</summary>
+        public uint? GetByReferenceOrParent(GameObject obj);
         public void ResetForNextLevel();
         public Material GetExtraEnemyMaterial(EEnemy enemyName);
         public IEnumerable<TumbleWeedModel> GetAllTumbleWeedsDeltaAndUpdate();
@@ -43,6 +45,9 @@ namespace TeamBonk.Services
 
         private const float TUMBLEWEED_POSITION_THRESHOLD = 0.1f;
 
+        /// <summary>Host only. Apart from the rest: they are asked for 20 times a second, and a map has some 750 objects.</summary>
+        private readonly Dictionary<uint, GameObject> tumbleWeeds = [];
+
         /// <summary>Host side.</summary>
         public uint AddSpawnedObject(GameObject obj)
         {
@@ -54,6 +59,12 @@ namespace TeamBonk.Services
                 Plugin.Log.LogWarning($"Attempted to add an object that already exists. ObjectId: {newId} , stackTrace: {System.Environment.StackTrace}");
                 return 0;
             }
+
+            if (obj.GetComponent<InteractableTumbleWeed>() != null)
+            {
+                tumbleWeeds[newId] = obj;
+            }
+
             return newId;
         }
 
@@ -100,9 +111,11 @@ namespace TeamBonk.Services
 
         public uint? GetByReference(GameObject obj)
         {
+            // By address: Unity's own comparison asks the engine about each of them.
+            var address = obj.NativePointer();
             foreach (var kv in spawnedObjects)
             {
-                if (kv.Value == obj)
+                if (kv.Value is not null && kv.Value.NativePointer() == address)
                 {
                     return kv.Key;
                 }
@@ -127,6 +140,7 @@ namespace TeamBonk.Services
             previousTumbleWeedsDelta.Clear();
             //spawnedObjects.Values.ToList().ForEach(Object.Destroy);
             spawnedObjects.Clear();
+            tumbleWeeds.Clear();
 
             // OB-35: the interpolator outlives the scene; ids restart, so stale entries would alias.
             if (tumbleWeedInterpolator != null)
@@ -135,21 +149,16 @@ namespace TeamBonk.Services
             }
         }
 
-        public uint? GetByReferenceInChildren<T>(GameObject obj) where T : MonoBehaviour
+        public uint? GetByReferenceOrParent(GameObject obj)
         {
-            foreach (var kv in spawnedObjects)
+            for (var place = obj.transform; place != null; place = place.parent)
             {
-                if (kv.Value == null)
+                if (GetByReference(place.gameObject) is { } id)
                 {
-                    continue;
-                }
-
-                var childComponent = kv.Value.GetComponentInChildren<T>();
-                if (childComponent != null && childComponent.gameObject == obj)
-                {
-                    return kv.Key;
+                    return id;
                 }
             }
+
             return null;
         }
 
@@ -157,19 +166,15 @@ namespace TeamBonk.Services
         {
             var currentTumbleWeeds = new List<TumbleWeedModel>();
 
-            foreach (var kv in spawnedObjects)
+            foreach (var kv in tumbleWeeds)
             {
-                if (kv.Value != null)
+                if (!kv.Value.IsGone())
                 {
-                    var interactable = kv.Value.GetComponent<InteractableTumbleWeed>();
-                    if (interactable != null)
+                    currentTumbleWeeds.Add(new TumbleWeedModel
                     {
-                        currentTumbleWeeds.Add(new TumbleWeedModel
-                        {
-                            NetplayId = kv.Key,
-                            Position = Quantizer.Quantize(interactable.transform.position)
-                        });
-                    }
+                        NetplayId = kv.Key,
+                        Position = Quantizer.Quantize(kv.Value.transform.position)
+                    });
                 }
             }
 
@@ -237,6 +242,7 @@ namespace TeamBonk.Services
         public void RemoveSpawnedObject(uint id, GameObject obj, bool destroyObject = true)
         {
             spawnedObjects.TryRemove(id, out _);
+            tumbleWeeds.Remove(id);
             if (obj != null && destroyObject)
             {
                 GameObject.DestroyImmediate(obj);

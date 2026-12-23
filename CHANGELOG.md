@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.15.6
+
+Not played yet, and the speed changes are not measured. Connects to 1.14.2 and later.
+
+- **Less work per frame for host and guests.** Enemies, projectiles, tumbleweeds, teammates' cards and damage bookkeeping ask the game for much
+  less. Enemies far from every guest are sent a third as often. A magnet over a thousand orbs and each use of a shrine or shop no longer
+  search through everything on the map.
+- **Bosses have the whole team's health even if somebody is down when they appear.** Until now such a boss had the health for the players
+  still standing. Ordinary enemies still get lighter while a teammate is down.
+- **Closing the game tells the others at once.** They waited two minutes for a player who was not coming back.
+- **Leaving a lobby with others in it asks first,** so Escape by accident no longer closes it for everyone.
+- Projectiles no longer hang in the air on a guest's screen after a lost packet, and the final boss's orbs cannot get stuck the same way.
+- Endless stays on if a guest misses the message about the next map.
+- Teammates no longer turn north for a moment when they start to walk.
+- Teammates' cards show levels as plain numbers. With three or more players "LVL 1" ran into the next one.
+- Teammates' cards from earlier stages kept running in the background; they are removed now.
+
 ## 1.15.5
 
 Not played yet. Connects to 1.14.2 and later.

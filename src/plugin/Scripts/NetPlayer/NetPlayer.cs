@@ -82,23 +82,20 @@ namespace TeamBonk.Scripts.NetPlayer
                 hasInitializedConstantAttacks = true;
             }
 
+            if (constantAttacks.Count == 0)
+            {
+                return;
+            }
+
+            var body = Model.transform;
+            var position = body.position;
+            var rotation = body.rotation;
+            var up = rotation * Vector3.up;
             foreach (var constantAttack in constantAttacks.Values) //Needed as the ConstantAttacks to update
             {
-                constantAttack.transform.position = this.Model.transform.position;
-
-                if (constantAttack is ProjectileDragonsBreath)
-                {
-                    constantAttack.transform.rotation = this.Model.transform.rotation;
-                }
-                else
-                {
-                    constantAttack.transform.up = this.Model.transform.up;
-                    constantAttack.transform.Rotate(
-                        this.Model.transform.up,
-                        MyTime.time * 20f * constantAttack.GetAuraRotationSpeed(),
-                        Space.World
-                    );
-                }
+                constantAttack.transform.SetPositionAndRotation(position, constantAttack is ProjectileDragonsBreath
+                    ? rotation
+                    : Quaternion.AngleAxis(MyTime.time * 20f * constantAttack.GetAuraRotationSpeed(), up) * Quaternion.FromToRotation(Vector3.up, up));
             }
 
 

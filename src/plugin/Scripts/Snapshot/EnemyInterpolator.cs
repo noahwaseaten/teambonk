@@ -1,4 +1,5 @@
 using Assets.Scripts.Actors.Enemies;
+using TeamBonk.Helpers;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -8,6 +9,9 @@ namespace TeamBonk.Scripts.Snapshot
     public class EnemyInterpolator : MonoBehaviour
     {
         private Enemy enemy;
+
+        // Each look-up and each write is a call into the engine, and this runs for every enemy in every frame.
+        private Transform body;
 
         private readonly List<EnemySnapshot> snapshotsBuffer = new List<EnemySnapshot>();
 
@@ -46,6 +50,7 @@ namespace TeamBonk.Scripts.Snapshot
         public void Initialize(Enemy enemy)
         {
             this.enemy = enemy;
+            body = enemy.transform;
             snapshotsBuffer.Clear(); // of the enemy it was before
 
             // Idempotent backup in case Il2CppInterop does not wire OnEnable.
@@ -84,26 +89,18 @@ namespace TeamBonk.Scripts.Snapshot
             if (!FindSnapshotPair(renderTime, out EnemySnapshot older, out EnemySnapshot newer))
                 return;
 
-            enemy.hp = newer.Hp;
+            enemy._hp_k__BackingField = newer.Hp; // the same as hp, without a call into the game
 
-            float dist = Vector3.Distance(older.Position, newer.Position);
-            if (dist > 2.0f)
+            if (PlainMaths.SqrDistance(older.Position, newer.Position) > 2f * 2f)
             {
-                enemy.transform.position = newer.Position;
-                enemy.transform.rotation = newer.Rotation;
+                body.SetPositionAndRotation(newer.Position, newer.Rotation);
                 return;
             }
 
             float t = CalculateInterpolationFactor(renderTime, older.Timestamp, newer.Timestamp);
-            t = Mathf.Clamp01(t);
+            t = System.Math.Clamp(t, 0f, 1f);
 
-            if (enemy.transform == null)
-            {
-                return;
-            }
-
-            enemy.transform.position = Vector3.Lerp(older.Position, newer.Position, t);
-            enemy.transform.rotation = Quaternion.Slerp(older.Rotation, newer.Rotation, t);
+            body.SetPositionAndRotation(PlainMaths.Lerp(older.Position, newer.Position, t), PlainMaths.Turn(older.Rotation, newer.Rotation, t));
         }
 
         private bool FindSnapshotPair(double renderTime, out EnemySnapshot older, out EnemySnapshot newer)

@@ -109,15 +109,17 @@ namespace TeamBonk.Scripts.Snapshot
                 modelTransform.position = Vector3.Lerp(older.Position, newer.Position, t);
             }
 
+            // Without a direction, somebody stands still.
             if (newer.Rotation != Quaternion.identity)
             {
+                var from = older.Rotation != Quaternion.identity ? older.Rotation : newer.Rotation;
                 if (hoverAnimations != null)
                 {
-                    hoverAnimations.defaultRotation = Quaternion.Slerp(older.Rotation, newer.Rotation, t).eulerAngles;
+                    hoverAnimations.defaultRotation = Quaternion.Slerp(from, newer.Rotation, t).eulerAngles;
                 }
                 else
                 {
-                    modelTransform.rotation = Quaternion.Slerp(older.Rotation, newer.Rotation, t);
+                    modelTransform.rotation = Quaternion.Slerp(from, newer.Rotation, t);
                 }
             }
 

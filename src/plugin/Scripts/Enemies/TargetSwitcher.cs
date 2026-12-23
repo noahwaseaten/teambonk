@@ -187,11 +187,10 @@ namespace TeamBonk.Scripts.Enemies
         /// <summary>Driven by <see cref="TargetSwitcherManager"/> instead of a per-enemy <c>Update</c>.</summary>
         internal void Tick(float deltaTime)
         {
-            if (enemy == null) return;
-
             timer += deltaTime;
             if (timer >= delay)
             {
+                if (enemy == null) return;
                 if (!synchronizationService.HasNetplaySessionStarted()) return;
 
                 PickACloseTarget();

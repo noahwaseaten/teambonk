@@ -574,6 +574,25 @@ namespace TeamBonk.Services
             return removed;
         }
 
+        // Asked for with every tick and changed every few seconds; reading it takes dozens of calls into the game.
+        private const float InventoryAgeSeconds = 0.25f;
+        private InventoryInfo localInventory;
+        private nint localInventoryOf;
+        private float localInventoryUntil;
+
+        private InventoryInfo LocalInventory(PlayerInventory inventory)
+        {
+            var owner = inventory.Pointer;
+            if (localInventory == null || localInventoryOf != owner || Time.unscaledTime >= localInventoryUntil)
+            {
+                localInventory = inventory.ToInventoryInfos();
+                localInventoryOf = owner;
+                localInventoryUntil = Time.unscaledTime + InventoryAgeSeconds;
+            }
+
+            return localInventory;
+        }
+
         public PlayerUpdate? GetLocalPlayerUpdate()
         {
             var player = GameManager.Instance.player;
@@ -616,7 +635,7 @@ namespace TeamBonk.Services
                 MaxHp = (uint)Math.Max(0, player.inventory.playerHealth.maxHp),
                 Shield = (uint)Math.Max(0, player.inventory.playerHealth.shield),
                 MaxShield = (uint)Math.Max(0, player.inventory.playerHealth.maxShield),
-                Inventory = player.inventory.ToInventoryInfos(),
+                Inventory = LocalInventory(player.inventory),
                 Name = Configuration.ModConfig.PlayerName.Value
             };
         }
@@ -648,11 +667,46 @@ namespace TeamBonk.Services
                 .ToList();
         }
 
+        // Asked for every hit and every projectile in every frame, mostly about the same few weapons. Kept for one frame only.
+        // "Nobody" is kept just for the player's own: a teammate's new weapon belongs to nobody until it is in their list.
+        private int weaponOwnersFrame = -1;
+        private readonly Dictionary<IntPtr, NetPlayer> avatarOfWeapon = [];
+        private readonly Dictionary<IntPtr, uint?> ownerOfWeapon = [];
+
+        private void ForgetLastFramesWeapons()
+        {
+            var frame = Time.frameCount;
+            if (frame != weaponOwnersFrame)
+            {
+                weaponOwnersFrame = frame;
+                avatarOfWeapon.Clear();
+                ownerOfWeapon.Clear();
+            }
+        }
+
+        private static bool IsOwnWeapon(WeaponBase weapon) =>
+            GameManager.Instance?.player?.inventory?.weaponInventory?.weapons?.ContainsValue(weapon) ?? false;
+
         public NetPlayer GetNetPlayerByWeapon(WeaponBase weapon)
         {
-            // Inventory arrives after spawn, and a throw in a hit prefix aborts the hit.
-            return spawnedPlayers.Values
-                .FirstOrDefault(np => np.Inventory?.weaponInventory?.weapons?.ContainsValue(weapon) ?? false);
+            if (weapon == null)
+            {
+                return null;
+            }
+
+            ForgetLastFramesWeapons();
+            if (!avatarOfWeapon.TryGetValue(weapon.Pointer, out var avatar))
+            {
+                // Inventory arrives after spawn, and a throw in a hit prefix aborts the hit.
+                avatar = spawnedPlayers.Values
+                    .FirstOrDefault(np => np.Inventory?.weaponInventory?.weapons?.ContainsValue(weapon) ?? false);
+                if (avatar != null || IsOwnWeapon(weapon))
+                {
+                    avatarOfWeapon[weapon.Pointer] = avatar;
+                }
+            }
+
+            return avatar;
         }
 
         public PlayerInventory FindPlayerInventory(uint connectionId)
@@ -667,16 +721,28 @@ namespace TeamBonk.Services
                 return null;
             }
 
+            ForgetLastFramesWeapons();
+            if (ownerOfWeapon.TryGetValue(weapon.Pointer, out var owner))
+            {
+                return owner;
+            }
+
             foreach (var kv in playerInventories)
             {
                 var weapons = kv.Value?.weaponInventory?.weapons;
                 if (weapons != null && weapons.ContainsValue(weapon))
                 {
-                    return kv.Key;
+                    owner = kv.Key;
+                    break;
                 }
             }
 
-            return null;
+            if (owner != null || IsOwnWeapon(weapon))
+            {
+                ownerOfWeapon[weapon.Pointer] = owner;
+            }
+
+            return owner;
         }
 
         public uint? GetItemInventoryOwnerId(System.IntPtr itemInventory)
