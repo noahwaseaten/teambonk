@@ -4,6 +4,7 @@ using TeamBonk.Common.Messages;
 using TeamBonk.Common.Models;
 using TeamBonk.Scripts.Interactables;
 using TeamBonk.Scripts.Modal;
+using TeamBonk.Scripts.NetPlayer;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using TMPro;
@@ -22,7 +23,9 @@ namespace TeamBonk.Helpers
         private const float FaceSize = 82f;
         private const float CardHeight = 44f;
         private const float Gap = 8f;
-        private const float BarWidth = 260f;
+        private const float BarWidth = 340f;
+        private const float BarHeight = 34f;
+        private const float BarRoom = 48f;
         private const float HurrySeconds = 3f;
         private const float PopSeconds = 0.4f;
 
@@ -41,9 +44,8 @@ namespace TeamBonk.Helpers
         private readonly Card watched;
         private readonly Card previous;
         private readonly Card next;
-        private readonly RectTransform bar;
-        private readonly RectTransform barFill;
-        private readonly TextMeshProUGUI seconds;
+        private readonly RectTransform content;
+        private readonly DisplayBar bar;
         private int beatSecond;
         private Image fill;
         private int rewardCount;
@@ -54,19 +56,17 @@ namespace TeamBonk.Helpers
             top = Area(screen, 1f, -215f);
             bottom = Area(screen, 0f, 220f);
             title = Text(top, 0f, 46f);
-            circle = Area(top, 1f, -58f);
+            bar = new DisplayBar(top, (800f - BarWidth) / 2f, 58f, BarWidth, BarHeight, hasText: true);
+            content = Area(top, 1f, 0f);
+            circle = Area(content, 1f, -58f);
             circle.sizeDelta = Vector2.one * CircleSize;
-            percent = Text(top, 192f, 26f);
-            action = new Card(top, 232f);
-            teammate = new Card(top, 232f + CardHeight + Gap);
-            rewards = new Card(top, 232f + CardHeight + Gap);
+            percent = Text(content, 192f, 26f);
+            action = new Card(content, 232f);
+            teammate = new Card(content, 232f + CardHeight + Gap);
+            rewards = new Card(content, 232f + CardHeight + Gap);
             watched = new Card(bottom, 0f);
             previous = new Card(bottom, 0f);
             next = new Card(bottom, 0f);
-            bar = MenuKit.Box(top, "Time", (800f - BarWidth) / 2f, 47f, BarWidth, 8f, Color.black);
-            barFill = MenuKit.Box(bar, "Left", 0f, 0f, BarWidth, 8f, Color.white);
-            seconds = Text(top, 36f, 24f);
-            seconds.rectTransform.anchoredPosition += new Vector2((BarWidth / 2f) + 22f, 0f);
 
             var me = players.GetLocalPlayer();
             var face = me == null ? null : FaceOf(me);
@@ -203,19 +203,19 @@ namespace TeamBonk.Helpers
             title.color = isLastStand && left > HurrySeconds ? MenuKit.Orange : Red;
             title.transform.localScale = Vector3.one * (isLastStand && left <= HurrySeconds ? 1f + (0.08f * Mathf.PingPong(Time.unscaledTime * 4f, 1f)) : 1f);
             var second = Mathf.CeilToInt(left);
-            bar.gameObject.SetActive(isLastStand);
-            Write(seconds, isLastStand ? second.ToString() : "");
-            seconds.color = title.color;
+            bar.SetShown(isLastStand);
+            content.anchoredPosition = new Vector2(0f, isLastStand ? -BarRoom : 0f);
             if (isLastStand)
             {
-                // The host says how long only a few times a second.
-                var wide = BarWidth * Mathf.Clamp01(InteractableReviver.LastStandShare);
-                barFill.sizeDelta = new Vector2(Mathf.Lerp(barFill.sizeDelta.x, wide, Time.unscaledDeltaTime * 10f), 8f);
-                barFill.GetComponent<RawImage>().color = title.color;
+                // The host says how long only a few times a second; the bar glides in between.
+                bar.Set(InteractableReviver.LastStandShare, second, -1, title.color, unit: "");
                 if (second != beatSecond && second <= HurrySeconds)
                 {
                     MenuKit.PlaySelectSfx();
+                    bar.Flash(Color.white, 0.3f, 4f);
                 }
+
+                bar.Animate();
 
                 beatSecond = second;
             }

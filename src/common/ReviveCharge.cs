@@ -69,6 +69,10 @@ namespace TeamBonk.Common
             Progress = Math.Min(1f, Progress + fromKills + (seconds * fromHelpers));
         }
 
+        /// <summary>The longer the run, the faster everybody is, and the harder it gets to stay in a small ring.</summary>
+        public static float RingRadius(float runSeconds) =>
+            10f + (float.IsFinite(runSeconds) ? 4f * Math.Clamp(runSeconds / 900f, 0f, 1f) : 0f);
+
         /// <summary>It comes from other machines, too.</summary>
         public static float LimitSpeed(float speed) => float.IsFinite(speed) ? Math.Clamp(speed, 1f, MaxSpeed) : 1f;
 

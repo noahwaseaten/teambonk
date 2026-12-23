@@ -624,9 +624,9 @@ namespace TeamBonk.Patches
                 heardSecond = second;
                 Banner.Show("hurry", new Banner.Message
                 {
-                    Title = "Pick one!",
+                    Title = "Your team is waiting!",
                     Colour = second <= 5 ? MenuKit.Red : MenuKit.Orange,
-                    Detail = $"The first one is picked for you in {second}",
+                    Detail = $"The first option gets picked in {second}",
                     TimeLeft = left / WarnSeconds,
                 });
                 if (now >= nextAutoPickTime)

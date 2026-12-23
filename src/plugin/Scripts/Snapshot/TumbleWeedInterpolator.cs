@@ -1,3 +1,4 @@
+using TeamBonk.Helpers;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -145,11 +146,7 @@ namespace TeamBonk.Scripts.Snapshot
 
         private void InterpolateSnapshot(GameObject tumbleWeedObj, TumbleWeedSnapshot older, TumbleWeedSnapshot newer, float t)
         {
-            var interactable = tumbleWeedObj.GetComponent<InteractableTumbleWeed>();
-            if (interactable == null || interactable.transform == null)
-                return;
-
-            interactable.transform.position = Vector3.Lerp(older.Position, newer.Position, t);
+            tumbleWeedObj.transform.position = PlainMaths.Lerp(older.Position, newer.Position, t);
         }
 
         private void CleanupOldSnapshots(List<TumbleWeedSnapshot> buffer, double renderTime)

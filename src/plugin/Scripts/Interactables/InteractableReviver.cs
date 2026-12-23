@@ -23,9 +23,10 @@ namespace TeamBonk.Scripts.Interactables
     /// </summary>
     public class InteractableReviver : BaseInteractable
     {
-        private const float RingRadius = 9f;
+        /// <summary>The dome gets wider, not higher, or it would be in front of everything.</summary>
+        private const float DomeHeight = 9f;
         /// <summary>A jump, or a step in the ground, does not leave the ring.</summary>
-        private const float RingAbove = 15f;
+        private const float RingAbove = 18f;
         private const float RingBelow = 6f;
         private const float FreezeRadius = 14f;
         private const float FreezeSeconds = 3f;
@@ -52,7 +53,11 @@ namespace TeamBonk.Scripts.Interactables
         /// <summary>There is no other after this one.</summary>
         internal static bool IsFinalStand => lastStands >= ReviveCharge.LastStands;
 
+        private static readonly Color edgeColour = new(0.45f, 0.8f, 1f);
+
         private readonly ReviveCharge charge = new();
+        // ponytail: everybody works it out from the shared run clock; send it with the grave if somebody who rejoins next to an old one ever minds
+        private float ringRadius;
         private ISynchronizationService synchronizationService;
         private IPlayerManagerService playerManagerService;
         private IEnemyManagerService enemyManagerService;
@@ -66,7 +71,7 @@ namespace TeamBonk.Scripts.Interactables
         private AudioSource abortSound;
         private AudioSource digSound;
         private bool wasCharging;
-        private Material plainRing;
+        private Material edge;
         private uint ownerId;
         private bool finished;
         private float nextSendAt;
@@ -119,7 +124,7 @@ namespace TeamBonk.Scripts.Interactables
                 var more = (byte)(progress.Souls - grave.souls);
                 for (var i = 0; i < (more < 128 ? Mathf.Min(more, 3) : 0); i++)
                 {
-                    var edge = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * (RingRadius * 0.8f);
+                    var edge = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * (grave.ringRadius * 0.8f);
                     GraveSoul.Fly(grave.transform.position + edge + Vector3.up, grave.transform.position, ShrineParts.Dome, ShrineParts.DomeLook);
                 }
 
@@ -138,6 +143,7 @@ namespace TeamBonk.Scripts.Interactables
         public void Initialize(GameObject explodeFxPrefab, uint owner)
         {
             ownerId = owner;
+            ringRadius = ReviveCharge.RingRadius(MyTime.runTimer);
             rest = transform.rotation;
 
             // Nobody gets stuck on it, least of all the player who comes back in the middle of a crowd.
@@ -192,11 +198,11 @@ namespace TeamBonk.Scripts.Interactables
         /// <summary>The charge shrine's dome, circle and sounds.</summary>
         private void AddRing()
         {
+            AddEdge();
             ShrineParts.Find();
             if (ShrineParts.DomeLook == null)
             {
-                Plugin.Log.LogInfo("[revive] no charge shrine seen yet; this grave gets a plain ring.");
-                AddPlainRing();
+                Plugin.Log.LogInfo("[revive] no charge shrine seen yet; this grave has no dome.");
                 return;
             }
 
@@ -204,7 +210,7 @@ namespace TeamBonk.Scripts.Interactables
             ring.transform.SetParent(transform, false);
             ring.transform.position = transform.position;
             ring.transform.rotation = Quaternion.identity;
-            ring.transform.localScale = Vector3.one * (RingRadius / ShrineParts.Dome.bounds.extents.x / transform.lossyScale.x);
+            ring.transform.localScale = new Vector3(ringRadius, DomeHeight, ringRadius) / (ShrineParts.Dome.bounds.extents.x * transform.lossyScale.x);
             ring.AddComponent<MeshFilter>().sharedMesh = ShrineParts.Dome;
             ring.AddComponent<MeshRenderer>().sharedMaterial = ShrineParts.DomeLook;
 
@@ -254,23 +260,34 @@ namespace TeamBonk.Scripts.Interactables
             }
         }
 
-        /// <summary>The ring is the only thing that says where to stand, so there must be one on every map.</summary>
-        private void AddPlainRing()
+        /// <summary>A line on the ground: the dome cannot be seen from the inside, and is not there on every map.</summary>
+        private void AddEdge()
         {
             const int corners = 64;
             var line = new GameObject("TeamBonkGraveRing").AddComponent<LineRenderer>();
             line.transform.SetParent(transform, true);
             line.useWorldSpace = true;
             line.loop = true;
-            line.widthMultiplier = 0.3f;
+            line.widthMultiplier = 0.35f;
+            line.startColor = line.endColor = edgeColour;
             line.positionCount = corners;
+            var height = transform.position.y;
             for (var i = 0; i < corners; i++)
             {
-                line.SetPosition(i, transform.position + (Quaternion.Euler(0f, i * 360f / corners, 0f) * Vector3.forward * RingRadius) + (Vector3.up * 0.4f));
+                var at = transform.position + (Quaternion.Euler(0f, i * 360f / corners, 0f) * Vector3.forward * ringRadius);
+                // From a little above the last corner: from higher up it finds the tops of the trees.
+                var from = new Vector3(at.x, height + 2f, at.z);
+                if (Physics.Raycast(from, Vector3.down, out var ground, 2f + RingBelow, GameManager.Instance.whatIsGround))
+                {
+                    at = ground.point;
+                }
+
+                height = at.y;
+                line.SetPosition(i, at + (Vector3.up * 0.4f));
             }
 
-            plainRing = new Material(Shader.Find("Sprites/Default"));
-            line.sharedMaterial = plainRing;
+            edge = new Material(Shader.Find("Sprites/Default"));
+            line.sharedMaterial = edge;
         }
 
         public override bool CanInteract() => false;
@@ -338,7 +355,7 @@ namespace TeamBonk.Scripts.Interactables
         internal bool IsInRing(Vector3 at)
         {
             var from = at - transform.position;
-            return from.y < RingAbove && from.y > -RingBelow && new Vector2(from.x, from.z).magnitude <= RingRadius;
+            return from.y < RingAbove && from.y > -RingBelow && new Vector2(from.x, from.z).magnitude <= ringRadius;
         }
 
         /// <summary>Tapping is fastest; holding works too.</summary>
@@ -554,9 +571,9 @@ namespace TeamBonk.Scripts.Interactables
                 Enemy.A_EnemyDied -= enemyDiedDelegate;
             }
 
-            if (plainRing != null)
+            if (edge != null)
             {
-                Destroy(plainRing);
+                Destroy(edge);
             }
 
             if (circle != null)

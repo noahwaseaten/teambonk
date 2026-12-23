@@ -30,12 +30,17 @@ namespace TeamBonk.Helpers
             }
 
             var flags = 0;
+            var left = debuffs.Count;
             foreach (var debuff in all)
             {
                 if (debuffs.ContainsKey(debuff))
                 {
                     flags |= (int)debuff;
                     Report("host has", debuff);
+                    if (--left == 0)
+                    {
+                        break;
+                    }
                 }
             }
 

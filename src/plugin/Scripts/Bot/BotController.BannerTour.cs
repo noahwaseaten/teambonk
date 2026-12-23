@@ -27,14 +27,13 @@ namespace TeamBonk.Scripts.Bot
             [
                 Banner.Choosing(other),
                 Banner.Choosing(team),
-                new() { Title = "Pick one!", Colour = MenuKit.Orange, Detail = "The first one is picked for you in 7", TimeLeft = 0.7f },
+                new() { Title = "Your team is waiting!", Colour = MenuKit.Orange, Detail = "The first option gets picked in 7", TimeLeft = 0.7f },
                 new() { Title = "Level up!", Colour = MenuKit.Yellow, Detail = "You choose in 2", At = Banner.Place.Low },
                 new() { Title = $"{Banner.Names(other)} is down!", Colour = MenuKit.Red, Detail = "Stand in the ring at their grave", Players = other },
                 new() { Title = $"{Banner.Names(other)} is back!", Colour = MenuKit.Green, Players = other },
                 new() { Title = "Skeleton King has appeared!", Colour = MenuKit.Red },
                 new() { Title = "Ready to choose?", Key = "Space", Detail = "Let go of it, or just click" },
                 new() { Title = "Your team is still fighting!", Colour = MenuKit.Orange, Detail = "Pauses once everyone is in the menu", Players = team, Dimmed = other, At = Banner.Place.Bottom },
-                new() { Title = "Endless - Stage 3: Forest 3 of 3, big boss next", Colour = MenuKit.Yellow, Detail = "Find the portal to go on" },
             ];
             if (bannerAt < all.Length)
             {

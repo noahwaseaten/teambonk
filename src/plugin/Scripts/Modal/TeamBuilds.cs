@@ -60,7 +60,7 @@ namespace TeamBonk.Scripts.Modal
             {
                 var stage = VotePanel.AddFrame(panel.transform, "Endless", 0f, y, Width, 72f);
                 y += 78f;
-                var text = MenuKit.Label(font, stage, $"{EndlessRooms.Describe(endless.CurrentRoom, endless.Transitions)}\n{EndlessRooms.Goal(endless.CurrentRoom)}",
+                var text = MenuKit.Label(font, stage, $"<size=22><color=#F0FF00>{EndlessRooms.Name(endless.Transitions)}</color></size>\n{EndlessRooms.Goal(endless.CurrentRoom)}",
                     Margin, 12f, Width - (2f * Margin), 48f, 16f, Color.white, TextAlignmentOptions.Left);
                 text.enableWordWrapping = false;
             }

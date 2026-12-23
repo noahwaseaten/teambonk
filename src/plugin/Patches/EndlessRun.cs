@@ -43,56 +43,45 @@ namespace TeamBonk.Patches
             => !InEndless || endlessRunService.OnStageLoadRequested(finalStageRequested: true);
     }
 
-    /// <summary>Says at the start of a room which stage of the run it is.</summary>
-    [HarmonyPatch(typeof(GameManager))]
-    internal static class EndlessArrivalPatches
-    {
-        private const float Seconds = 6f;
-
-        private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
-        private static readonly IEndlessRunService endlessRunService = Plugin.Services.GetService<IEndlessRunService>();
-
-        private static int announced = -1;
-
-        [HarmonyPostfix]
-        [HarmonyPatch(nameof(GameManager.Update))]
-        public static void Update_Postfix(GameManager __instance)
-        {
-            var rooms = endlessRunService.Active ? endlessRunService.Transitions : -1;
-            if (rooms == announced || (rooms >= 0
-                && (!synchronizationService.HasNetplaySessionStarted() || !__instance.IsPlaying() || Banner.Shown != null)))
-            {
-                return;
-            }
-
-            announced = rooms;
-            if (rooms < 0)
-            {
-                return;
-            }
-
-            Banner.ShowNews(new Banner.Message
-            {
-                Title = EndlessRooms.Describe(endlessRunService.CurrentRoom, rooms),
-                Colour = Scripts.Modal.MenuKit.Yellow,
-                Detail = EndlessRooms.Goal(endlessRunService.CurrentRoom),
-            }, Seconds);
-        }
-    }
-
-    /// <summary>The game's title card names the tier, a second number that has nothing to do with the stage.</summary>
+    /// <summary>The game's title card names the tier, a second number that has nothing to do with the stage of an Endless run.</summary>
     [HarmonyPatch(typeof(MapTitle))]
     internal static class EndlessTitlePatches
     {
         private static readonly IEndlessRunService endlessRunService = Plugin.Services.GetService<IEndlessRunService>();
 
+        private const string GoalName = "TeamBonkGoal";
+
         [HarmonyPostfix]
         [HarmonyPatch(nameof(MapTitle.SetMapText))]
-        public static void SetMapText_Postfix(MapTitle __instance)
+        [HarmonyPatch(nameof(MapTitle.SetGraveyardText))]
+        public static void SetText_Postfix(MapTitle __instance)
         {
-            if (endlessRunService.Active && __instance.t_tier != null)
+            var isEndless = endlessRunService.Active;
+            if (isEndless && __instance.t_tier != null)
             {
-                __instance.t_tier.text = $"Stage {endlessRunService.Transitions + 1}";
+                __instance.t_tier.text = EndlessRooms.Name(endlessRunService.Transitions);
+            }
+
+            // What to do here, in place of the joke under the map's name. The game types that one letter by letter, so it gets a label of its own.
+            var joke = __instance.t_description;
+            if (joke == null)
+            {
+                return;
+            }
+
+            var goal = joke.transform.parent.Find(GoalName);
+            if (goal == null && isEndless)
+            {
+                goal = UnityEngine.Object.Instantiate(joke.gameObject, joke.transform.parent, false).transform;
+                goal.name = GoalName;
+                goal.SetSiblingIndex(joke.transform.GetSiblingIndex());
+            }
+
+            joke.enabled = !isEndless; // the game switches the object itself on again
+            if (goal != null)
+            {
+                goal.gameObject.SetActive(isEndless);
+                goal.GetComponent<TMPro.TextMeshProUGUI>().text = isEndless ? EndlessRooms.Goal(endlessRunService.CurrentRoom) : "";
             }
         }
     }

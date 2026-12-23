@@ -56,19 +56,15 @@ namespace TeamBonk.Helpers
             _ => 0,
         };
 
-        /// <summary>"Endless - Stage 6: Desert 2 of 4", and what comes after a big boss.</summary>
-        internal static string Describe(EndlessRoom room, int roomsBefore) =>
-            $"Endless - Stage {roomsBefore + 1}: {Map(room)} " + (IsBoss(room)
-                ? $"big boss, then {Map(After(room))}"
-                : $"{(System.Array.IndexOf(Route, room) % RoomsPerMap) + 1} of {RoomsPerMap}" + (IsBoss(After(room)) ? ", big boss next" : ""));
+        internal static string Name(int roomsBefore) => $"Stage {roomsBefore + 1}";
 
         internal static string Goal(EndlessRoom room) => room switch
         {
-            EndlessRoom.Crypt1 or EndlessRoom.Crypt2 => "Find the way out to go on",
-            EndlessRoom.Graveyard => "Find the keys and open the crypt to go on",
-            EndlessRoom.Forest3 or EndlessRoom.Desert3 => "Find the portal to go on",
-            _ when IsBoss(room) => "Beat it to go on",
-            _ => "Beat the boss at the portal to go on",
+            EndlessRoom.Crypt1 or EndlessRoom.Crypt2 => "Find the way out",
+            EndlessRoom.Graveyard => "Find the keys and open the crypt",
+            EndlessRoom.Forest3 or EndlessRoom.Desert3 => "Find the portal to the big boss",
+            _ when IsBoss(room) => $"Beat the big boss to reach the {Map(After(room))}",
+            _ => "Beat the boss at the portal",
         };
 
         internal static EndlessRoom? FromStage(EMap map, int index, bool finalBoss)

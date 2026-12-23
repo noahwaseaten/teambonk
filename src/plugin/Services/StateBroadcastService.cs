@@ -45,6 +45,7 @@ namespace TeamBonk.Services
         // 5 Hz at 60 Hz ticks, plus immediately on any IsReady change.
         private const int FULL_PLAYER_RECORD_EVERY_N_TICKS = 12;
 
+        private readonly List<PlayerState> playerStates = [];
         private int playerRecordTick;
         private readonly Dictionary<uint, bool> lastSentReadiness = [];
         private bool isGameOver = false;
@@ -243,11 +244,11 @@ namespace TeamBonk.Services
 
         private void SendPlayersStateUpdate()
         {
-            var states = new List<PlayerState>();
+            playerStates.Clear();
 
             foreach (var player in playerManagerService.GetAllPlayers())
             {
-                states.Add(new PlayerState
+                playerStates.Add(new PlayerState
                 {
                     ConnectionId = player.ConnectionId,
                     Position = player.Position,
@@ -259,8 +260,8 @@ namespace TeamBonk.Services
             }
 
             SendStreamUpdate(
-                states,
-                (chunk, _) => new PlayersStateUpdate { States = chunk },
+                playerStates,
+                static (chunk, _) => new PlayersStateUpdate { States = chunk },
                 nameof(PlayersStateUpdate));
         }
 

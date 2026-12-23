@@ -59,6 +59,7 @@ param(
     # The client sees the attacks of its teammates faded; the host does not, to compare.
     [switch] $FadeOnClient,
     [switch] $OpenPauseMenu,
+    [switch] $Endless,
     [switch] $SeekShadyGuy,
     # Bots teleport to every kind of interactable and use it.
     [switch] $SeekEverything,
@@ -195,8 +196,7 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Diagnostics" "LogBandwidth" "true"
     Set-CfgValue $cfg "Diagnostics" "LogDesync" "true"
     Set-CfgValue $cfg "Diagnostics" "LogFrameTiming" "true"
-    # Endless starts in crypt rooms, which have no boss portal for the auto-host to take.
-    Set-CfgValue $cfg "Lobby" "EndlessRun" "false"
+    Set-CfgValue $cfg "Lobby" "EndlessRun" $(if ($Endless) { "true" } else { "false" })
     # Both copies share one Megabonk save folder; a test session must not write it.
     Set-CfgValue $cfg "Gameplay" "AllowSavesDuringNetplay" "false"
     Set-CfgValue (Join-Path $copy.Path "BepInEx\config\BepInEx.cfg") "Logging.Disk" "WriteUnityLog" "true"

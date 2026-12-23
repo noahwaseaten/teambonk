@@ -91,11 +91,12 @@ namespace TeamBonk.Scripts.NetPlayer
             var position = body.position;
             var rotation = body.rotation;
             var up = rotation * Vector3.up;
+            var upright = Quaternion.FromToRotation(Vector3.up, up);
             foreach (var constantAttack in constantAttacks.Values) //Needed as the ConstantAttacks to update
             {
                 constantAttack.transform.SetPositionAndRotation(position, constantAttack is ProjectileDragonsBreath
                     ? rotation
-                    : Quaternion.AngleAxis(MyTime.time * 20f * constantAttack.GetAuraRotationSpeed(), up) * Quaternion.FromToRotation(Vector3.up, up));
+                    : Quaternion.AngleAxis(MyTime.time * 20f * constantAttack.GetAuraRotationSpeed(), up) * upright);
             }
 
 
@@ -607,7 +608,6 @@ namespace TeamBonk.Scripts.NetPlayer
 
                 var localPlayerPos = GameManager.Instance.player.transform.position;
                 var netPlayerPos = NameplateAnchor();
-                var distance = Vector3.Distance(localPlayerPos, netPlayerPos);
 
                 // A coffin has to be found, so its marker shows from anywhere.
                 if (isDead)
@@ -623,7 +623,7 @@ namespace TeamBonk.Scripts.NetPlayer
                     return;
                 }
 
-                if (distance > NAMEPLATE_MAX_DISTANCE)
+                if (PlainMaths.SqrDistance(localPlayerPos, netPlayerPos) > NAMEPLATE_MAX_DISTANCE * NAMEPLATE_MAX_DISTANCE)
                 {
                     nameplate.SetActive(false);
                     return;

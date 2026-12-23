@@ -31,6 +31,13 @@ public class ReviveChargeTests
         return ticks / 100f;
     }
 
+    [Theory]
+    [InlineData(0f, 10f)]
+    [InlineData(450f, 12f)]
+    [InlineData(5000f, 14f)]
+    [InlineData(float.NaN, 10f)]
+    public void The_ring_grows_with_the_run(float seconds, float radius) => Assert.Equal(radius, ReviveCharge.RingRadius(seconds), 3);
+
     [Fact]
     public void Nothing_comes_by_itself_and_help_is_faster_than_digging()
     {

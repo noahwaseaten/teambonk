@@ -43,8 +43,8 @@ namespace TeamBonk.Scripts.NetPlayer
 
         internal void SetShown(bool isShown) => root.gameObject.SetActive(isShown);
 
-        /// <param name="max">Below 0: <paramref name="current"/> is a percentage.</param>
-        internal void Set(float share, int current, int max, Color newColour, bool atOnce = false)
+        /// <param name="max">Below 0: <paramref name="current"/> is a percentage, or whatever <paramref name="unit"/> says.</param>
+        internal void Set(float share, int current, int max, Color newColour, bool atOnce = false, string unit = "%")
         {
             target = Mathf.Clamp01(share);
             shown = atOnce ? target : shown;
@@ -52,7 +52,7 @@ namespace TeamBonk.Scripts.NetPlayer
             if (text != null && numbers != (current, max))
             {
                 numbers = (current, max);
-                text.text = max < 0 ? $"{current}%" : $"{current}/{max}";
+                text.text = max < 0 ? $"{current}{unit}" : $"{current}/{max}";
             }
         }
 
