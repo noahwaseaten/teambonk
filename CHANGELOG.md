@@ -10,8 +10,10 @@ It compiles, but has not been played yet. It connects to 1.14.2 and later.
   no longer shows with nothing to claim.
 - **The screen while you are down is clearer.** "1 reward saved for you" in place of a number in a square; with two or more teammates to watch,
   the left and right click that switch between them stand beside the name; the ping hint is gone.
-- **The last stand** shows its time as a bar that runs out and how far your teammate has dug, and says "Dig! Save the run". The second one,
-  after which there is no other, is called the final stand.
+- **The last stand is one fight for the whole team.** Everybody digs for whoever is closest to getting up, and all screens show the same
+  circle with that player's face. Together you are faster, but every dig counts a little less the more of you are down, and the others stay
+  down until they are helped. The time is a bar that runs out while the edges of the screen turn red, the last three seconds beat, and the
+  second one, after which there is no other, is called the final stand. Still two in a run, of 10 and 9 seconds.
 
 ## 1.15.3
 

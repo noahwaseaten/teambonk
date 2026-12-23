@@ -79,6 +79,17 @@ public class ReviveChargeTests
     }
 
     [Fact]
+    public void In_a_last_stand_everybody_digs_for_the_same_one()
+    {
+        var first = new ReviveCharge();
+        var second = new ReviveCharge();
+        Assert.True(first.Dig(true, 1f, first, 2));
+        Assert.True(second.Dig(true, 1f, first, 2)); // at the same moment: each has their own limit
+        Assert.Equal(0f, second.Progress);
+        Assert.Equal(ReviveCharge.PerDig * ReviveCharge.LastStandPower * (1f + ReviveCharge.ExtraDigger), first.Progress, 3);
+    }
+
+    [Fact]
     public void A_swarm_does_not_make_it_instant_but_a_boss_does()
     {
         Assert.True(SecondsToFill(5, killsPerSecond: 500) > 1.5f);
