@@ -214,6 +214,12 @@ namespace TeamBonk.Scripts.Bot
             if (Time.time >= nextFrailTime)
             {
                 nextFrailTime = Time.time + (ModConfig.TestFrailSeconds.Value * (IsAutoHost ? 2.4f : 1f));
+                if (System.Environment.GetEnvironmentVariable("TB_FALL") == "1")
+                {
+                    health.KillPlayer(); // to see the end of a run without waiting for it
+                    return;
+                }
+
                 health.shield = 0f;
                 health.hp = 1;
                 Plugin.Log.LogInfo("[bot] down to 1 health.");

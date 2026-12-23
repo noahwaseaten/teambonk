@@ -46,6 +46,7 @@ namespace TeamBonk.Scripts.Modal
 
         private static GameObject template;
         private static GameObject emptyFrame;
+        private static GameObject emptyCard;
 
         private readonly float openedAt = Time.unscaledTime;
         private GameObject panel;
@@ -72,6 +73,9 @@ namespace TeamBonk.Scripts.Modal
                 emptyFrame = kit.Panel(parent, "TeamBonkFrame", 0f, 0f, Width, Height).parent.gameObject;
                 emptyFrame.transform.SetParent(null, false);
                 UnityEngine.Object.DontDestroyOnLoad(emptyFrame);
+                emptyCard = kit.Card(parent, "TeamBonkCard", 0f, 0f, Width, Height).gameObject;
+                emptyCard.transform.SetParent(null, false);
+                UnityEngine.Object.DontDestroyOnLoad(emptyCard);
 
                 kit.Portrait(window, Margin, 12f, 46f);
                 Label(window, "Name", 68f, 12f, Width - 68f - Margin, 20f, MenuKit.Yellow);
@@ -131,6 +135,20 @@ namespace TeamBonk.Scripts.Modal
             frame.GetComponent<Image>().raycastTarget = false;
             MenuKit.Place(frame, parent, x, y, width, height);
             return frame.Find("Body").GetComponent<RectTransform>();
+        }
+
+        /// <summary>The thin bordered card of the lobby, for a word or two during a run.</summary>
+        internal static RectTransform AddCard(Transform parent, string name, float x, float y, float width, float height)
+        {
+            if (emptyCard == null)
+            {
+                return MenuKit.Box(parent, name, x, y, width, height, new Color32(0x25, 0x24, 0x28, 0xFF));
+            }
+
+            var card = UnityEngine.Object.Instantiate(emptyCard).GetComponent<RectTransform>();
+            card.name = name;
+            MenuKit.Place(card, parent, x, y, width, height);
+            return card;
         }
 
         /// <summary>The border of the game's portraits, which outside of the main menu exists only here. Null if that failed.</summary>

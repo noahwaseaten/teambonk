@@ -63,7 +63,7 @@ namespace TeamBonk.Helpers
             watched = new Card(bottom, 0f);
             previous = new Card(bottom, 0f);
             next = new Card(bottom, 0f);
-            bar = MenuKit.Box(top, "Time", (800f - BarWidth) / 2f, 47f, BarWidth, 8f, new Color(0f, 0f, 0f, 0.7f));
+            bar = MenuKit.Box(top, "Time", (800f - BarWidth) / 2f, 47f, BarWidth, 8f, Color.black);
             barFill = MenuKit.Box(bar, "Left", 0f, 0f, BarWidth, 8f, Color.white);
             seconds = Text(top, 36f, 24f);
             seconds.rectTransform.anchoredPosition += new Vector2((BarWidth / 2f) + 22f, 0f);
@@ -276,10 +276,10 @@ namespace TeamBonk.Helpers
             return label;
         }
 
-        /// <summary>A dark strip like the game's own objectives: a key or a number, a face, and a word or two. As wide as it has to be; gone without content.</summary>
+        /// <summary>One of the thin bordered cards: a key or a number, a face, and a word or two. As wide as it has to be; gone without content.</summary>
         private sealed class Card
         {
-            private const float Pad = 8f;
+            private const float Pad = 10f;
             private const float Picture = 32f;
             private const float CapSize = 30f;
 
@@ -294,7 +294,7 @@ namespace TeamBonk.Helpers
             internal Card(Transform parent, float top)
             {
                 y = -(top + (CardHeight / 2f));
-                root = MenuKit.Box(parent, "Card", 0f, 0f, CardHeight, CardHeight, new Color(0f, 0f, 0f, 0.7f));
+                root = VotePanel.AddCard(parent, "Card", 0f, 0f, CardHeight, CardHeight);
                 root.anchorMin = root.anchorMax = new Vector2(0.5f, 1f);
                 root.pivot = new Vector2(0.5f, 0.5f);
                 label = Text(root, 0f, 26f);
