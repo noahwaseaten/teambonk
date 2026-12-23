@@ -47,6 +47,11 @@
 	</Target>
 
 	<ItemGroup>
+	  <EmbeddedResource Include="..\..\images\wordmark.png" LogicalName="wordmark.png" />
+	  <EmbeddedResource Include="..\..\images\icon.png" LogicalName="icon.png" />
+	</ItemGroup>
+
+	<ItemGroup>
 	  <ProjectReference Include="..\common\TeamBonk.Common.csproj" />
 	</ItemGroup>
 
@@ -126,7 +131,7 @@
 			<HintPath>$(AssemblyPath)/Coffee.UIParticle.dll</HintPath>
 			<Private>false</Private>
 		</Reference>
-		<!-- Only to block the game's own leaderboard and stats uploads during a co-op run. -->
+		<!-- To block the game's own leaderboard and stats uploads during a co-op run, and to hear of accepted invites. -->
 		<Reference Include="com.rlabrecque.steamworks.net">
 			<HintPath>$(AssemblyPath)/com.rlabrecque.steamworks.net.dll</HintPath>
 			<Private>false</Private>

@@ -14,7 +14,7 @@ namespace TeamBonk.Scripts.Modal
     /// </summary>
     internal sealed class MenuKit(MainMenu menu)
     {
-        internal static readonly Color Yellow = new(1f, 0.93f, 0.1f);
+        internal static readonly Color Yellow = new Color32(0xF0, 0xFF, 0x00, 0xFF); // the titles in the game's own cards
         internal static readonly Color Soft = new(1f, 1f, 1f, 0.6f);
         internal static readonly Color Green = new(0.35f, 0.95f, 0.4f);
         internal static readonly Color Orange = new(1f, 0.7f, 0.3f);
@@ -26,6 +26,8 @@ namespace TeamBonk.Scripts.Modal
         private readonly Color blue = menu.mapSelectionUi.btnConfirm.GetComponent<MyButtonNormal>().background.color;
         private readonly Color grey = menu.btnUnlocks.GetComponent<MyButtonNormal>().defaultColor;
         private readonly Image plainFrame = menu.tabMaps.transform.Find("Maps And Stats/W_Stats").GetComponent<Image>();
+
+        private readonly Image questBorder = menu.quickQuests.GetComponentInChildren<QuickQuestsWindow>(true)?.prefab.transform.Find("Image")?.GetComponent<Image>();
 
         internal static GameObject Group(Transform parent, string name)
         {
@@ -104,6 +106,38 @@ namespace TeamBonk.Scripts.Modal
             return image;
         }
 
+        private static readonly Color CardColour = new Color32(0x25, 0x24, 0x28, 0xE6);
+
+        /// <summary>The thin bordered card that the main menu shows the next quests in.</summary>
+        internal RectTransform Card(Transform parent, string name, float x, float y, float width, float height)
+        {
+            var card = Box(parent, name, x, y, width, height, CardColour);
+            var source = questBorder;
+            if (source != null)
+            {
+                var border = Group(card, "Border").AddComponent<Image>();
+                border.sprite = source.sprite;
+                border.type = source.type;
+                border.pixelsPerUnitMultiplier = source.pixelsPerUnitMultiplier;
+                border.raycastTarget = false;
+            }
+
+            return card;
+        }
+
+        /// <summary>
+        /// A box that keeps its place in every screen format: from the middle (0.5) or an edge (0 or 1) of the parent, x to the
+        /// right and y up. Inside it, things are placed as usual.
+        /// </summary>
+        internal static RectTransform Pinned(Transform parent, string name, float anchorX, float anchorY, float x, float y, float width, float height, Color color)
+        {
+            var box = Box(parent, name, 0f, 0f, width, height, color);
+            box.anchorMin = box.anchorMax = new Vector2(anchorX, anchorY);
+            box.pivot = new Vector2(anchorX, 1f);
+            box.anchoredPosition = new Vector2(x, y);
+            return box;
+        }
+
         internal static RectTransform Box(Transform parent, string name, float x, float y, float width, float height, Color color)
         {
             var image = new GameObject(name).AddComponent<RawImage>();
@@ -141,6 +175,16 @@ namespace TeamBonk.Scripts.Modal
         internal TextMeshProUGUI Label(Transform parent, string text, float x, float y, float width, float height, float size, Color color,
             TextAlignmentOptions align = TextAlignmentOptions.TopLeft)
             => Label(menu.btnPlay.GetComponentInChildren<TextMeshProUGUI>().font, parent, text, x, y, width, height, size, color, align);
+
+        /// <summary>Text straight on the scenery, like the line under the game's own title.</summary>
+        internal TextMeshProUGUI Heading(Transform parent, string text, float x, float y, float width, float height, float size, TextAlignmentOptions align)
+        {
+            var label = Label(parent, text, x, y, width, height, size, new Color32(0xEE, 0xFF, 0x2C, 0xFF), align);
+            label.enableWordWrapping = false;
+            label.outlineColor = Color.black;
+            label.outlineWidth = 0.2f;
+            return label;
+        }
 
         internal static TextMeshProUGUI Label(TMP_FontAsset font, Transform parent, string text, float x, float y, float width, float height, float size,
             Color color, TextAlignmentOptions align)

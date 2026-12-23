@@ -120,8 +120,17 @@ namespace TeamBonk.Services
                 .OrderByDescending(p => p.IsHost)
                 .ThenBy(p => p.ConnectionId)
                 .Select(p => new LobbyMemberView(p.ConnectionId, p.Name, p.IsHost, p.ConnectionId == localId, IsReady(p.ConnectionId), p.Character, p.Skin))
+#if DEBUG
+                .Concat(Enumerable.Range(0, TestFriends).Select(i => new LobbyMemberView(100u + (uint)i, new[] { "Theo", "Mia", "A very long name", "Sam", "Jo" }[i],
+                    false, false, i != 1, new uint[] { 4, 1, 7, 12, 20 }[i], "")))
+#endif
                 .ToList();
         }
+
+#if DEBUG
+        /// <summary>Test harness only: this many friends who are not there.</summary>
+        internal static int TestFriends;
+#endif
 
         public bool IsLocalPlayerReady
         {

@@ -42,6 +42,12 @@ namespace TeamBonk.Services
             transport.Join(target.Trim());
         }
 
+        public void JoinFriend(ulong friend)
+        {
+            Begin(Role.Client, $"Joining {SteamFriends.Instance.NameOf(friend)}...");
+            transport.JoinFriend(friend);
+        }
+
         public void Cancel()
         {
             if (State == NetplayConnectState.Idle)

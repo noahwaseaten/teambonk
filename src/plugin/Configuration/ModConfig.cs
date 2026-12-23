@@ -10,6 +10,7 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<string> PlayerName { get; private set; }
         public static ConfigEntry<bool> FadeTeammateAttacks { get; private set; }
         public static ConfigEntry<float> TeammateAttackOpacity { get; private set; }
+        public static ConfigEntry<bool> CheckForUpdates { get; private set; }
         public static ConfigEntry<KeyCode> PingKey { get; private set; }
         public static ConfigEntry<KeyCode> VoteYesKey { get; private set; }
         public static ConfigEntry<KeyCode> VoteNoKey { get; private set; }
@@ -77,7 +78,13 @@ namespace TeamBonk.Configuration
                 "FadeTeammateAttacks",
                 false,
                 "Show the attacks of teammates see-through, so that your own stand out. Nothing is hidden, and only your own screen " +
-                "changes. Also in the lobby, under Options."
+                "changes. Also in the lobby, under Options, and in the game's settings."
+            );
+            CheckForUpdates = config.Bind(
+                "Player",
+                "CheckForUpdates",
+                true,
+                "Ask GitHub once per start whether there is a newer TeamBonk, and say so on the multiplayer screen. Nothing is downloaded."
             );
             TeammateAttackOpacity = config.Bind(
                 "Player",
@@ -126,8 +133,8 @@ namespace TeamBonk.Configuration
                 "Network",
                 "HostPort",
                 Common.Net.SessionTransport.DefaultPort,
-                "UDP port used when you host. The next free port is used if it is taken. Forward this port on your router to let " +
-                "friends join by your public IP address without a server."
+                "UDP port used when you host. The next free port is used if it is taken. If friends cannot join with your " +
+                "invite code, forwarding this port on your router helps. Joining through Steam never needs that."
             );
             RelayOnly = config.Bind(
                 "Network",

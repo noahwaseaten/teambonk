@@ -1,0 +1,202 @@
+using System.Collections.Generic;
+using System.Linq;
+using TeamBonk.Helpers;
+using UnityEngine;
+
+namespace TeamBonk.Scripts.Modal
+{
+    /// <summary>
+    /// The team in person: everyone in the lobby stands on the stage of the character selection, in the skin they wear, and a dark
+    /// figure marks the free place. Our own character is the game's own model, so the character screen keeps working as it is.
+    /// </summary>
+    internal sealed class LobbyStage(MainMenu menu)
+    {
+        internal readonly record struct Person(uint Id, ECharacter Character, string Skin, float X);
+
+        /// <summary>The figure for the free place.</summary>
+        internal const uint Nobody = uint.MaxValue;
+
+        /// <summary>The player of this copy, before and in the lobby.</summary>
+        internal const uint Me = uint.MaxValue - 1;
+
+        private const float PopSeconds = 0.35f;
+
+        private sealed class Figure
+        {
+            public Transform Place;
+            public PlayerRenderer Renderer;
+            public ECharacter Character;
+            public string Skin;
+            public float X, Target, BornAt;
+        }
+
+        private readonly Dictionary<uint, Figure> figures = [];
+        private CharacterDisplay display;
+        private Vector3 home;
+        private Quaternion homeRotation;
+
+        /// <summary>X is in the menu's units from the middle of the screen.</summary>
+        internal void Show(IReadOnlyList<Person> people)
+        {
+            if (display == null)
+            {
+                display = Object.FindObjectOfType<CharacterDisplay>();
+                if (display == null)
+                {
+                    return;
+                }
+
+                (home, homeRotation) = (display.transform.position, display.transform.rotation);
+            }
+
+            foreach (var gone in figures.Keys.Where(id => people.All(p => p.Id != id)).ToList())
+            {
+                Remove(gone);
+            }
+
+            foreach (var person in people)
+            {
+                if (!figures.TryGetValue(person.Id, out var figure))
+                {
+                    figure = figures[person.Id] = new Figure { X = person.X, BornAt = Time.unscaledTime };
+                    (figure.Place, figure.Renderer) = person.Id == Me ? (display.transform, null) : NewPlace();
+                    figure.Character = (ECharacter)(-1);
+                }
+
+                figure.Target = person.X;
+                if (person.Id != Me && (figure.Character != person.Character || figure.Skin != person.Skin))
+                {
+                    (figure.Character, figure.Skin) = (person.Character, person.Skin);
+                    Dress(figure, person);
+                }
+            }
+
+            Tick();
+        }
+
+        private (Transform, PlayerRenderer) NewPlace()
+        {
+            // Asleep until it has been emptied: the copy would follow our own choice of character.
+            var holder = new GameObject("TeamBonkHolder");
+            holder.SetActive(false);
+            var copy = Object.Instantiate(display.gameObject, holder.transform, true);
+            copy.name = "Teammate";
+            var copied = copy.GetComponent<CharacterDisplay>();
+            var renderer = copied.playerRenderer;
+            Object.DestroyImmediate(copied);
+
+            // The body that our own character is wearing right now came along in the copy.
+            var body = display.playerRenderer.rendererObject;
+            var worn = body == null ? null : renderer.transform.Find(body.name);
+            if (worn != null)
+            {
+                Object.DestroyImmediate(worn.gameObject);
+            }
+
+            copy.transform.SetParent(display.transform.parent, true);
+            Object.Destroy(holder);
+            return (copy.transform, renderer);
+        }
+
+        private void Dress(Figure figure, Person person)
+        {
+            var data = DataManager.Instance.GetCharacterData(person.Character);
+            if (data == null || figure.Renderer == null)
+            {
+                return;
+            }
+
+            figure.Renderer.SetCharacter(data, null, Vector3.zero);
+            if (person.Id == Nobody)
+            {
+                figure.Renderer.SetMaterial(display.lockedMaterial);
+            }
+            else if (Skins.Find(person.Character, person.Skin) is { } skin)
+            {
+                figure.Renderer.SetSkin(skin);
+            }
+
+            figure.BornAt = Time.unscaledTime;
+        }
+
+        /// <summary>Per frame: people make room for each other, and whoever is new or has changed pops up.</summary>
+        internal void Tick()
+        {
+            if (display == null || figures.Count == 0)
+            {
+                return;
+            }
+
+            var eye = menu.menuCamera.characterSelectionTransform;
+            var camera = menu.menuCamera.camera;
+            var (eyePosition, right, forward) = (eye.position, eye.right, eye.forward);
+            var depth = Vector3.Dot(home - eyePosition, forward);
+            var halfWidth = depth * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) * camera.aspect;
+            var canvas = menu.tabCharacters.transform.parent.GetComponent<RectTransform>().rect.width;
+            var perUnit = halfWidth / (canvas * 0.5f);
+            var homeX = Vector3.Dot(home - eyePosition, right) / perUnit;
+            var step = 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime);
+
+            foreach (var figure in figures.Values)
+            {
+                if (figure.Place == null)
+                {
+                    continue;
+                }
+
+                figure.X = Mathf.Lerp(figure.X, figure.Target, step);
+                var place = home + (right * ((figure.X - homeX) * perUnit));
+                if (Physics.Raycast(place + (Vector3.up * 3f), Vector3.down, out var ground, 10f, display.layerMask)
+                    && Physics.Raycast(home + (Vector3.up * 3f), Vector3.down, out var groundAtHome, 10f, display.layerMask))
+                {
+                    place.y += ground.point.y - groundAtHome.point.y;
+                }
+
+                figure.Place.position = place;
+
+                // Everyone looks at the player, not past them.
+                var towards = Vector3.SignedAngle(home - eyePosition, place - eyePosition, Vector3.up);
+                figure.Place.rotation = Quaternion.AngleAxis(towards, Vector3.up) * homeRotation;
+
+                var age = (Time.unscaledTime - figure.BornAt) / PopSeconds;
+                figure.Place.localScale = Vector3.one * (age >= 1f ? 1f : Pop(age));
+            }
+        }
+
+        /// <summary>From small to a little too big to right.</summary>
+        internal static float Pop(float t) => 1f + (2.7f * Mathf.Pow(t - 1f, 3f)) + (1.7f * Mathf.Pow(t - 1f, 2f));
+
+        private void Remove(uint id)
+        {
+            if (figures.Remove(id, out var figure) && figure.Place != null)
+            {
+                if (figure.Renderer == null)
+                {
+                    PutBack();
+                }
+                else
+                {
+                    Object.Destroy(figure.Place.gameObject);
+                }
+            }
+        }
+
+        private void PutBack()
+        {
+            if (display != null)
+            {
+                display.transform.SetPositionAndRotation(home, homeRotation);
+                display.transform.localScale = Vector3.one;
+            }
+        }
+
+        /// <summary>The stage belongs to the game's own screens again.</summary>
+        internal void Clear()
+        {
+            foreach (var id in figures.Keys.ToList())
+            {
+                Remove(id);
+            }
+        }
+    }
+}

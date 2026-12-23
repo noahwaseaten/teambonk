@@ -30,7 +30,7 @@ namespace TeamBonk.Helpers
         internal static void EndRun() => team = [];
 
         internal static Color Of(uint player) =>
-            palette[Math.Max(0, Array.IndexOf(team.Length > 0 ? team : Now(), player)) % palette.Length];
+            palette[(Array.IndexOf(team.Length > 0 ? team : Now(), player) is var place and >= 0 ? (uint)place : player) % palette.Length];
 
         private static uint[] Now() =>
             Plugin.Services.GetRequiredService<IPlayerManagerService>().GetAllPlayers().Select(p => p.ConnectionId).OrderBy(id => id).ToArray();

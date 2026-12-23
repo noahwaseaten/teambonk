@@ -119,6 +119,11 @@ namespace TeamBonk.Scripts.Bot
 
 
             BotFirstLaunch.Confirm();
+            if (TickGallery())
+            {
+                return;
+            }
+
             UpdateSessionState();
             TickRunEnd();
 

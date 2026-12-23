@@ -1,0 +1,99 @@
+// Debug-only test tooling. See docs/netplay/05-local-testing.md.
+#if DEBUG
+using System.Collections;
+using System.IO;
+using TeamBonk.Helpers;
+using TeamBonk.Scripts.Modal;
+using TeamBonk.Services;
+using UnityEngine;
+
+namespace TeamBonk.Scripts.Bot
+{
+    /// <summary>TB_GALLERY=folder: one copy opens every multiplayer screen with made-up friends, saves a picture of each, and closes.</summary>
+    public partial class BotController
+    {
+        private static readonly string gallery = System.Environment.GetEnvironmentVariable("TB_GALLERY");
+        private bool galleryStarted;
+
+        /// <summary>True: nothing else for the bot to do.</summary>
+        private bool TickGallery()
+        {
+            if (string.IsNullOrEmpty(gallery))
+            {
+                return false;
+            }
+
+            if (!galleryStarted && WindowManager.activeWindow != null && WindowManager.activeWindow.name == "Menu" && Plugin.Instance.PlayTogetherButton != null)
+            {
+                galleryStarted = true;
+                CoroutineRunner.Instance.Run(ShowGallery());
+            }
+
+            return true;
+        }
+
+        private IEnumerator ShowGallery()
+        {
+            var number = 0;
+            string note = null;
+
+            // The picture is taken from outside (artifacts/shots.ps1), which removes the note again.
+            void Shot(string name) => File.WriteAllText(note = Path.Combine(gallery, $"{number++:00}-{name}.want"), "");
+            static WaitForSecondsRealtime Wait(float seconds) => new(seconds);
+
+            yield return Wait(3f);
+            Shot("menu");
+            while (File.Exists(note)) yield return null;
+            Plugin.Instance.PlayTogetherButton.OnClick();
+            yield return Wait(2f);
+            Shot("home-empty");
+            while (File.Exists(note)) yield return null;
+            LobbyPanel.TestShowLobbies();
+            yield return Wait(1f);
+            Shot("home");
+            while (File.Exists(note)) yield return null;
+            LobbyPanel.Current.TestOpen(0);
+            yield return Wait(1f);
+            Shot("join");
+            while (File.Exists(note)) yield return null;
+            LobbyPanel.Current.TestOpen(1);
+            netplaySessionService.Host();
+            yield return Wait(3f);
+            Shot("lobby-1");
+            while (File.Exists(note)) yield return null;
+            foreach (var (count, name) in new[] { (1, "lobby-2"), (3, "lobby-4"), (5, "lobby-6") })
+            {
+                LobbyViewService.TestFriends = count;
+                yield return Wait(0.45f);
+                Shot($"{name}-arriving");
+                while (File.Exists(note)) yield return null;
+                yield return Wait(2f);
+                Shot(name);
+                while (File.Exists(note)) yield return null;
+            }
+
+            LobbyViewService.TestFriends = 2;
+            LobbyPanel.Current.TestOpen(6);
+            yield return Wait(2f);
+            Shot("invite");
+            while (File.Exists(note)) yield return null;
+            LobbyPanel.Current.TestOpen(2);
+            yield return Wait(2f);
+            Shot("invite-shown");
+            while (File.Exists(note)) yield return null;
+            LobbyPanel.Current.TestOpen(3);
+            yield return Wait(1f);
+            Shot("options");
+            while (File.Exists(note)) yield return null;
+            LobbyPanel.Current.TestOpen(4);
+            yield return Wait(1f);
+            LobbyPanel.Current.TestOpen(5);
+            yield return Wait(2f);
+            Shot("characters");
+            while (File.Exists(note)) yield return null;
+            Plugin.Log.LogInfo("[gallery] done.");
+            Application.Quit();
+        }
+    }
+}
+#endif

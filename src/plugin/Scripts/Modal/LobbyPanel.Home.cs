@@ -1,0 +1,408 @@
+using Assets.Scripts.Managers;
+using TeamBonk.Common.Net;
+using TeamBonk.Configuration;
+using TeamBonk.Helpers;
+using TeamBonk.Scripts.Button;
+using TeamBonk.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Il2CppInterop.Runtime.Attributes;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TeamBonk.Scripts.Modal
+{
+    /// <summary>
+    /// The multiplayer screen, laid out like the game's own main menu: big buttons in the middle, small ones in the corner. The
+    /// player already stands on the stage, to the left, where the lobby then fills up beside them.
+    /// </summary>
+    internal partial class LobbyPanel
+    {
+        private const float HomeX = -500f;
+
+        /// <summary>A lobby that can be joined with one press: a friend's on Steam, or one on this network.</summary>
+        private sealed record OpenLobby(string Name, string Where, int Players, int MaxPlayers, bool Joinable, bool SameVersion, ulong Friend, Action Join);
+
+        private sealed class LobbyLine
+        {
+            public GameObject Root;
+            public RawImage Picture;
+            public TextMeshProUGUI Name, Where;
+            public CustomButton Join;
+        }
+
+        private readonly LobbyLine[] lines = new LobbyLine[5];
+        private List<OpenLobby> openLobbies = [];
+        private readonly Dictionary<ulong, Texture2D> pictures = [];
+        private CustomButton hostButton, serverButton;
+        private GameObject updateCard, nobodyCard, homeStatusBox;
+        private TextMeshProUGUI nameLabel, homeStatus, updateLabel;
+
+        private void BuildHome()
+        {
+            var screen = Screen(View.Home);
+            Wordmark(screen);
+
+            var middle = MenuKit.Pinned(screen, "Buttons", 0.5f, 0.5f, 0f, 170f, 520f, 420f, Color.clear);
+            hostButton = Add(kit.Button(middle, "HostButton", "Host Game", 260f, 0f, () => session.Host(), primary: true, fontSize: 42f, width: 420f));
+            Add(kit.Button(middle, "JoinButton", "Join With Code", 260f, 105f, () => OpenEntry(Entry.Join, ""), fontSize: 42f, width: 420f));
+            Add(kit.Button(middle, "BackButton", "Back", 260f, 210f, Leave, fontSize: 32f, width: 240f));
+            homeStatusBox = kit.Card(middle, "Status", 0f, 310f, 520f, 90f).gameObject;
+            homeStatus = kit.Label(homeStatusBox.transform, "", 15f, 0f, 490f, 90f, 24f, MenuKit.Orange, TextAlignmentOptions.Center);
+
+            var me = MenuKit.Pinned(screen, "Me", 0.5f, 0.5f, HomeX, CardTop, 240f, 132f, Color.clear);
+            nameLabel = kit.Label(kit.Card(me, "Card", 0f, 0f, 240f, 56f), "", 12f, 0f, 216f, 56f, 28f, MenuKit.Yellow, TextAlignmentOptions.Center);
+            ShrinkToFit(nameLabel, 18f);
+            Add(kit.Button(me, "NameButton", "Change Name", 120f, 66f, () => OpenEntry(Entry.Name, ModConfig.PlayerName.Value), fontSize: 22f, width: 200f));
+
+            var right = MenuKit.Pinned(screen, "FriendsToJoin", 1f, 0.5f, -60f, 215f, 480f, 600f, Color.clear);
+            kit.Heading(right, "Join a friend", 4f, 0f, 476f, 40f, 32f, TextAlignmentOptions.Left);
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var slot = i;
+                var card = kit.Card(right, $"Friend{i}", 0f, 50f + (i * 104f), 480f, 96f);
+                lines[i] = new LobbyLine
+                {
+                    Root = card.gameObject,
+                    Picture = kit.Portrait(card, 10f, 10f, 76f),
+                    Name = kit.Label(card, "", 100f, 16f, 235f, 36f, 28f, Color.white),
+                    Where = kit.Label(card, "", 100f, 54f, 235f, 30f, 21f, MenuKit.Soft),
+                    Join = Add(kit.Button(card, $"JoinLobby{i}", "Join", 408f, 17f, () => JoinLobby(slot), primary: true, fontSize: 26f, width: 116f)),
+                };
+                ShrinkToFit(lines[i].Name, 18f);
+            }
+
+            nobodyCard = kit.Card(right, "Nobody", 0f, 50f, 480f, 96f).gameObject;
+            kit.Label(nobodyCard.transform, "Nobody is hosting right now.\nWhen a friend does, join them here.", 15f, 0f, 450f, 96f, 23f, MenuKit.Soft, TextAlignmentOptions.Center);
+
+            serverButton = Add(kit.Button(MenuKit.Pinned(screen, "Corner", 0f, 0f, 40f, 110f, 260f, 70f, Color.clear), "ServerButton", "Server", 130f, 0f,
+                () => OpenEntry(Entry.Server, ServerSetting()), fontSize: 26f, width: 260f));
+
+            var update = MenuKit.Pinned(screen, "Update", 0f, 1f, 40f, -40f, 470f, 90f, Color.clear);
+            updateCard = update.gameObject;
+            var note = kit.Card(update, "Card", 0f, 0f, 470f, 90f);
+            updateLabel = kit.Label(note, "", 20f, 0f, 300f, 90f, 26f, MenuKit.Yellow, TextAlignmentOptions.Left);
+            Add(kit.Button(note, "UpdateButton", "Get It", 392f, 15f, UpdateCheck.OpenPage, fontSize: 24f, width: 124f));
+        }
+
+        [HideFromIl2Cpp]
+        private static void Wordmark(Transform screen)
+        {
+            var texture = Pictures.Wordmark;
+            if (texture != null)
+            {
+                MenuKit.Pinned(screen, "Wordmark", 0.5f, 0.5f, 0f, 500f, 760f, 760f * texture.height / texture.width, Color.white).GetComponent<RawImage>().texture = texture;
+            }
+        }
+
+        private void RefreshHome()
+        {
+            transport.Session.SearchLan();
+            openLobbies = SteamFriends.Instance.Lobbies()
+                .Select(l => new OpenLobby(l.Name, "On Steam", l.Players, l.MaxPlayers, l.Joinable, l.SameVersion, l.Friend, () => session.JoinFriend(l.Friend)))
+                .Concat(transport.Session.LanGames
+                    .Select(g => new OpenLobby(g.HostName, "On your network", g.Players, g.MaxPlayers, g.Joinable, g.SameVersion, 0, () => session.Join($"{g.Address}:{g.Port}"))))
+                .OrderByDescending(l => l.Joinable && l.SameVersion)
+                .ToList();
+            var newer = UpdateCheck.Newer;
+#if DEBUG
+            openLobbies.AddRange(TestLobbies);
+            newer = TestScreens ? "1.17" : newer;
+#endif
+
+            Text(nameLabel, ModConfig.PlayerName.Value);
+            MenuKit.SetLabel(serverButton, ServerSetting().Length == 0 ? "Server: Off" : "Server: On");
+            Active(nobodyCard, openLobbies.Count == 0);
+            Active(updateCard, newer.Length > 0);
+            Text(updateLabel, $"TeamBonk {newer} is out");
+
+            if (session.StatusMessage != shownSessionMessage)
+            {
+                shownSessionMessage = session.StatusMessage;
+                Notice(shownSessionMessage);
+            }
+
+            Text(homeStatus, notice.Length > 0 ? notice : session.StatusMessage ?? ""); // why the last session ended stays readable
+            Active(homeStatusBox, homeStatus.text.Length > 0);
+
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var shown = i < openLobbies.Count;
+                Active(lines[i].Root, shown);
+                if (shown)
+                {
+                    var one = openLobbies[i];
+                    lines[i].Picture.texture = one.Friend != 0 ? Picture(one.Friend) : Pictures.Icon;
+                    Text(lines[i].Name, one.Name);
+                    Text(lines[i].Where, !one.SameVersion ? "Other TeamBonk version"
+                        : one.Players >= one.MaxPlayers ? "Lobby is full"
+                        : !one.Joinable ? "Already in a run"
+                        : $"{one.Players} of {one.MaxPlayers} players");
+                    Enable(lines[i].Join, one.SameVersion && one.Joinable);
+                }
+            }
+        }
+
+        /// <summary>A friend's picture on Steam, through the game's own loader for its leaderboards.</summary>
+        private Texture Picture(ulong friend)
+        {
+            if (!pictures.TryGetValue(friend, out var picture))
+            {
+                try
+                {
+                    picture = Assets.Scripts.Steam.SteamUtility.LoadAvatar(friend, 1);
+                }
+                catch (Exception ex)
+                {
+                    Plugin.Log.LogWarning($"[steam] no picture: {ex.Message}");
+                }
+
+                pictures[friend] = picture;
+            }
+
+            return picture != null ? picture : Pictures.Icon;
+        }
+
+        private void JoinLobby(int slot)
+        {
+            if (slot < openLobbies.Count)
+            {
+                openLobbies[slot].Join();
+                Refresh();
+            }
+        }
+
+        private static string ServerSetting() =>
+            ModConfig.ServerAddress.Value.Length == 0 ? "" : $"{ModConfig.ServerAddress.Value}:{ModConfig.ServerPort.Value}";
+
+        // ---------------------------------------------------------------- lobby
+
+        // ---------------------------------------------------------------- joining
+
+        private TextMeshProUGUI workingLabel;
+
+        private void BuildWorking()
+        {
+            var body = kit.Window(Dimmed(View.Working), "Multiplayer", 0f, 0f, 760f, 430f, () => session.Cancel(), out _);
+            workingLabel = kit.Label(body, "", 20f, 20f, 720f, 60f, 28f, Color.white, TextAlignmentOptions.Center);
+            replyLabel = kit.Label(body, "", 20f, 85f, 720f, 70f, 52f, MenuKit.Yellow, TextAlignmentOptions.Center);
+            replyHint = kit.Label(body, "", 20f, 160f, 720f, 60f, 22f, MenuKit.Soft, TextAlignmentOptions.Top);
+            copyReplyButton = Add(kit.Button(body, "CopyReplyButton", "Copy", 250f, 235f, () => Copy(transport.Session.PublicCode, "")));
+            cancelButton = Add(kit.Button(body, "LobbyStopButton", "Cancel", 510f, 235f, () => session.Cancel()));
+        }
+
+        private TextMeshProUGUI replyLabel, replyHint;
+        private CustomButton copyReplyButton, cancelButton;
+
+        private void RefreshWorking()
+        {
+            var reply = transport.Session.NeedsReplyByHand ? transport.Session.PublicCode : "";
+            Text(workingLabel, reply.Length > 0 ? "Still trying. This reply code can help:" : session.StatusMessage);
+            Text(replyLabel, reply);
+            Text(replyHint, reply.Length == 0 ? ""
+                : transport.Session.IsHardToReach ? "Your internet connection may block this. If it fails, host the game yourself."
+                : "Copy it and send it to the host. A Paste Reply button appears in their lobby.");
+            Show(copyReplyButton, reply.Length > 0);
+            cancelButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(reply.Length > 0 ? 510f : 380f, -235f);
+        }
+
+        // ---------------------------------------------------------------- text entry
+
+        private const int MaxEntryLength = 64;
+
+        /// <summary>For players without a keyboard: pick one character at a time.</summary>
+        private const string Letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:-";
+
+        private Entry entry;
+        private string entryText = "";
+        private int letter;
+        private TextMeshProUGUI entryTitle, entryLabel, entryHint, entryStatus;
+        private RectTransform entryWindow;
+        private CustomButton pasteButton, confirmButton, addButton, nextButton, previousButton, deleteButton;
+
+        private void BuildEntry()
+        {
+            var body = kit.Window(Dimmed(View.Entry), "Join Game", 0f, 0f, 760f, 560f, () => SetView(View.Home), out entryTitle);
+            entryHint = kit.Label(body, "", 20f, 25f, 720f, 34f, 24f, MenuKit.Soft, TextAlignmentOptions.Top);
+            var box = MenuKit.Box(body, "Input", 60f, 75f, 640f, 90f, new Color(0f, 0f, 0f, 0.55f));
+            entryLabel = kit.Label(box, "", 10f, 0f, 620f, 90f, 44f, Color.white, TextAlignmentOptions.Center);
+            entryStatus = kit.Label(body, "", 20f, 172f, 720f, 34f, 22f, MenuKit.Orange, TextAlignmentOptions.Top);
+
+            previousButton = Add(kit.Button(body, "EntryPreviousLetterButton", "<", 130f, 215f, () => StepLetter(-1)));
+            addButton = Add(kit.Button(body, "EntryAddLetterButton", "A", 290f, 215f, AddLetter));
+            nextButton = Add(kit.Button(body, "EntryNextLetterButton", ">", 450f, 215f, () => StepLetter(1)));
+            deleteButton = Add(kit.Button(body, "EntryDeleteLetterButton", "Delete", 620f, 215f, DeleteLetter));
+
+            pasteButton = Add(kit.Button(body, "EntryPasteButton", "Paste", 260f, 215f, Paste, fontSize: 32f, width: 220f));
+            confirmButton = Add(kit.Button(body, "EntryConfirmButton", "Join", 500f, 215f, ConfirmEntry, primary: true, fontSize: 32f, width: 220f));
+            entryWindow = body.parent.GetComponent<RectTransform>();
+        }
+
+        private void OpenEntry(Entry kind, string text)
+        {
+            entry = kind;
+            entryText = text;
+            Notice("");
+            SetView(View.Entry);
+        }
+
+        private void RefreshEntry()
+        {
+            Text(entryTitle, entry switch { Entry.Join => "Join Game", Entry.Name => "Your Name", _ => "Online Server" });
+            Text(entryHint, entry switch
+            {
+                Entry.Join => "Type or paste the code that your friend sent you",
+                Entry.Name => "What your friends will see",
+                _ => "Address of a TeamBonk server, for room codes over the internet",
+            });
+            Text(entryLabel, entryText + (Time.unscaledTime % 1f < 0.5f ? "_" : " "));
+            Text(entryStatus, notice);
+            MenuKit.SetLabel(confirmButton, entry == Entry.Join ? "Join" : "Save");
+
+            var controller = MyInputManager.IsUsingController();
+            foreach (var button in new[] { previousButton, addButton, nextButton, deleteButton })
+            {
+                Show(button, controller);
+            }
+
+            // The letters take a row of their own above the other two.
+            entryWindow.sizeDelta = new Vector2(760f, controller ? 480f : 390f);
+            var y = controller ? -305f : -215f;
+            pasteButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(260f, y);
+            confirmButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(500f, y);
+
+            MenuKit.SetLabel(previousButton, $"< {LetterAt(-1)}");
+            MenuKit.SetLabel(addButton, $"Add {LetterAt(0)}");
+            MenuKit.SetLabel(nextButton, $"{LetterAt(1)} >");
+        }
+
+        private char LetterAt(int step) => Letters[(letter + step + Letters.Length) % Letters.Length];
+
+        private void StepLetter(int step)
+        {
+            letter = (letter + step + Letters.Length) % Letters.Length;
+            RefreshEntry();
+        }
+
+        private void AddLetter()
+        {
+            if (entryText.Length < MaxEntryLength)
+            {
+                entryText += LetterAt(0);
+                RefreshEntry();
+            }
+        }
+
+        private void DeleteLetter()
+        {
+            entryText = entryText.Length > 0 ? entryText[..^1] : "";
+            RefreshEntry();
+        }
+
+        /// <summary>Per frame, or fast typing loses characters.</summary>
+        private void ReadTyping()
+        {
+            if ((Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) && Input.GetKeyDown(KeyCode.V))
+            {
+                Paste();
+                return;
+            }
+
+            var typed = Input.inputString;
+            if (string.IsNullOrEmpty(typed))
+            {
+                return;
+            }
+
+            foreach (var c in typed)
+            {
+                if (c == '\b')
+                {
+                    DeleteLetter();
+                }
+                else if (!char.IsControl(c) && entryText.Length < MaxEntryLength)
+                {
+                    // Codes are upper case; addresses do not care.
+                    entryText += entry == Entry.Join ? char.ToUpperInvariant(c) : c;
+                }
+            }
+
+            RefreshEntry();
+
+            // W, A, S and D also move the selection; keep Enter on JOIN.
+            ButtonManager.ForceHoverButton(confirmButton);
+        }
+
+        private static string ReadClipboard()
+        {
+            try
+            {
+                return GUIUtility.systemCopyBuffer?.Trim() ?? "";
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning($"[lobby] Could not read the clipboard: {ex.GetType().Name}: {ex.Message}");
+                return "";
+            }
+        }
+
+        private void Paste()
+        {
+            var text = ReadClipboard();
+            if (text.Length == 0)
+            {
+                Notice("The clipboard is empty");
+            }
+            else
+            {
+                entryText = text.Length > MaxEntryLength ? text[..MaxEntryLength] : text;
+            }
+
+            RefreshEntry();
+        }
+
+        private void ConfirmEntry()
+        {
+            var text = entryText.Trim();
+            switch (entry)
+            {
+                case Entry.Join:
+                    if (text.Length == 0)
+                    {
+                        Notice("Enter a room code or an address first");
+                        return;
+                    }
+
+                    view = View.Home;
+                    session.Join(text);
+                    Refresh();
+                    return;
+
+                case Entry.Name:
+                    ModConfig.PlayerName.Value = SessionTransport.CleanName(text);
+                    break;
+
+                case Entry.Server when text.Length == 0:
+                    ModConfig.ServerAddress.Value = "";
+                    break;
+
+                case Entry.Server:
+                    if (!SessionTransport.TryParseAddress(text, out var host, out var port, RelayServer.DefaultPort))
+                    {
+                        Notice("That is not an address. Example: play.example.org:27100");
+                        return;
+                    }
+
+                    ModConfig.ServerAddress.Value = host;
+                    ModConfig.ServerPort.Value = port;
+                    break;
+            }
+
+            ModConfig.Save();
+            SetView(View.Home);
+        }
+    }
+}

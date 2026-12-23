@@ -49,6 +49,7 @@ namespace TeamBonk.Patches
 
             Plugin.Instance.PlayTogetherButton = customButton;
             Plugin.Instance.SetMainMenu(__instance);
+            SteamInvites.Follow();
         }
 
         [HarmonyPrefix]

@@ -237,6 +237,8 @@ namespace TeamBonk
             var goNetworkHandler = new GameObject("NetworkHandler");
             GameObject.DontDestroyOnLoad(goNetworkHandler);
             NetworkHandler = goNetworkHandler.AddComponent<NetworkHandler>();
+            TeamBonk.Services.SteamInvites.Start();
+            Helpers.UpdateCheck.Start();
 #if DEBUG
             // Read once at load; toggling BotMode needs a restart.
             if (Configuration.ModConfig.BotMode.Value)

@@ -26,6 +26,8 @@ namespace TeamBonk.Services
             { ("TeamBonk", "Reconnected_Description"), "You are back in the game" },
             { ("TeamBonk", "SessionEnded"), "Session ended" },
             { ("TeamBonk", "SessionEnded_Description"), "{0}" },
+            { ("TeamBonk", "InviteWaiting"), "Invite accepted" },
+            { ("TeamBonk", "InviteWaiting_Description"), "Go back to the main menu to join {0}" },
             { ("TeamBonk", "PlayerJoined"), "Player joined" },
             { ("TeamBonk", "PlayerJoined_Description"), "{0} joined" },
         };

@@ -24,6 +24,9 @@ namespace TeamBonk.Services
         /// <summary>A room code, a copied invite (<c>CODE@server:port</c>), or an address with an optional port.</summary>
         void Join(string target);
 
+        /// <summary>A friend on Steam who has a lobby open.</summary>
+        void JoinFriend(ulong friend);
+
         /// <summary>Safe when idle.</summary>
         void Cancel();
     }

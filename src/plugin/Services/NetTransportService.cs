@@ -39,6 +39,7 @@ namespace TeamBonk.Services
 
         public bool Host()
         {
+            UseSteam();
             var seed = Random.Shared.Next(1, int.MaxValue);
             var shared = ModConfig.EnabledSharedExperience.Value;
             var welcome = MemoryPackSerializer.Serialize(new SessionWelcome { Seed = seed, SharedExperience = shared });
@@ -54,6 +55,28 @@ namespace TeamBonk.Services
             playerManagerService.AddPlayer(Session.LocalId, isHost: true, isSelf: true);
             Plugin.Instance.Mode.EnabledSharedExperience = shared;
             return true;
+        }
+
+        public bool JoinFriend(ulong friend)
+        {
+            UseSteam();
+            return Session.JoinFriend(ModConfig.PlayerName.Value, friend);
+        }
+
+        /// <summary>Guests can come both ways into the same lobby: through Steam, or directly with a code.</summary>
+        private void UseSteam()
+        {
+            SteamFriends.Instance.Prepare();
+            Session.Friends = SteamFriends.Instance.IsAvailable ? SteamFriends.Instance : null;
+        }
+
+        /// <summary>Host, now and then: what friends on Steam see of this lobby.</summary>
+        public void ShowToFriends()
+        {
+            if (Session.IsHost)
+            {
+                SteamFriends.Instance.ShowLobby(Session.PeerIds.Count() + 1, Session.MaxPlayers, !Session.Locked);
+            }
         }
 
         /// <summary><paramref name="target"/> is a room code, or an address with an optional port.</summary>
@@ -95,7 +118,11 @@ namespace TeamBonk.Services
             : Session.IsHost ? $"{localAddress ??= SessionTransport.LocalAddress}:{Session.Port}" : "";
 
         /// <summary>Host: the run is starting; from here only returning players get in.</summary>
-        public void Lock() => Session.Locked = true;
+        public void Lock()
+        {
+            Session.Locked = true;
+            ShowToFriends();
+        }
 
         public void Reset()
         {
@@ -103,6 +130,7 @@ namespace TeamBonk.Services
             lostLinks.Clear();
             localAddress = null;
             lastState = SessionState.Idle;
+            SteamFriends.Instance.HideLobby();
             Session.Stop();
         }
 

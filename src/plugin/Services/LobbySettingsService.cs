@@ -19,6 +19,7 @@ namespace TeamBonk.Services
         int ChoiceSeconds { get; }
 
         bool SameStart { get; }
+        bool SkipChests { get; }
 
         /// <summary>What any player can be offered this run; empty when unlocks are not shared.</summary>
         UnlockSet TeamUnlocks { get; }
@@ -59,6 +60,8 @@ namespace TeamBonk.Services
         public int ChoiceSeconds => current.ChoiceSeconds;
 
         public bool SameStart => current.SameStart;
+
+        public bool SkipChests => current.SkipChestAnimation;
 
         public UnlockSet TeamUnlocks => current.TeamUnlocks;
 

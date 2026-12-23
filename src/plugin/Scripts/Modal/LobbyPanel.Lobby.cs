@@ -1,0 +1,530 @@
+using Assets.Scripts._Data.Tomes;
+using Assets.Scripts.Inventory__Items__Pickups.Items;
+using Assets.Scripts.Managers;
+using TeamBonk.Common.Net;
+using TeamBonk.Configuration;
+using TeamBonk.Helpers;
+using TeamBonk.Scripts.Button;
+using TeamBonk.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Il2CppInterop.Runtime.Attributes;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TeamBonk.Scripts.Modal
+{
+    /// <summary>
+    /// The lobby: the whole team side by side on the stage, what it is waiting for above them, and one bar of buttons below.
+    /// Inviting and the options open over it.
+    /// </summary>
+    internal partial class LobbyPanel
+    {
+        /// <summary>Under everyone on the stage: who they are and whether they are ready. The free place has the invite.</summary>
+        private sealed class NameCard
+        {
+            public RectTransform Root;
+            public GameObject Filled, Free;
+            public RawImage RankFrame, RankIcon;
+            public TextMeshProUGUI Name, Character, Rank, Status;
+            public int ShownRank = -1;
+            public CustomButton Remove, Invite;
+            public float Target;
+            public uint Id;
+        }
+
+        /// <summary>One thing that can be on or off. The host decides about the run; the rest is everyone's own.</summary>
+        private sealed record Rule(string Title, string Help, Func<Texture> Icon, BepInEx.Configuration.ConfigEntry<bool> Setting, Func<bool> OfHost = null);
+
+        private const float CardWidth = 210f, CardTop = -314f, CardHeight = 114f, WidestStep = 300f, ChipHeight = 52f;
+
+        private readonly List<NameCard> cards = [];
+        private readonly List<(Rule Rule, RectTransform Box, TextMeshProUGUI Label)> chips = [];
+        private readonly List<(Rule Rule, CustomButton Button, TextMeshProUGUI State)> toggles = [];
+        private List<Rule> rules;
+        private LobbyStage stage;
+        private TextMeshProUGUI lobbyStatus;
+        private CustomButton characterButton, readyButton, mapButton;
+        private uint removeArmed;
+
+        private void BuildLobby()
+        {
+            rules = Rules();
+            var screen = Screen(View.Lobby);
+            for (var i = 0; i < transport.Session.MaxPlayers; i++)
+            {
+                cards.Add(BuildCard(screen));
+            }
+
+            lobbyStatus = kit.Heading(MenuKit.Pinned(screen, "Status", 0.5f, 1f, 0f, -36f, 1300f, 60f, Color.clear), "", 0f, 0f, 1300f, 60f, 44f, TextAlignmentOptions.Center);
+            foreach (var rule in rules.Where(r => r.OfHost != null))
+            {
+                var box = kit.Card(screen, rule.Title, 0f, 0f, 200f, ChipHeight);
+                box.anchorMin = box.anchorMax = box.pivot = new Vector2(0.5f, 1f);
+                Icon(box, rule, 10f, 7f, 38f);
+                chips.Add((rule, box, kit.Label(box, rule.Title, 58f, 0f, 300f, ChipHeight, 23f, Color.white, TextAlignmentOptions.Left)));
+            }
+
+            // One row: what is about you on the left, the way into the run in the middle, the game's own screens on the right.
+            var bar = MenuKit.Group(screen, "Bar");
+            var rect = bar.GetComponent<RectTransform>();
+            rect.anchorMax = new Vector2(1f, 0f);
+            rect.offsetMax = new Vector2(0f, 98f);
+            var middle = MenuKit.Pinned(bar.transform, "Buttons", 0.5f, 1f, 0f, 0f, 1640f, 98f, Color.clear);
+            CustomButton Side(string name, string label, float x, Action onClick) => Add(kit.Button(middle, name, label, 820f + x, 17f, onClick, fontSize: 26f, width: 178f));
+
+            Side("LeaveButton", "Leave", -700f, LeaveLobby);
+            characterButton = Side("CharacterButton", "Character", -510f, ChooseCharacter);
+            Side("NetplayOptionsButton", "Options", -320f, () => Open(View.Options));
+            readyButton = Add(kit.Button(middle, "LobbyReadyButton", "Ready", 820f, 8f, ToggleReady, primary: true, fontSize: 42f, width: 400f));
+            mapButton = Add(kit.Button(middle, "ChooseMapButton", "Choose Map", 820f, 8f, ChooseMap, primary: true, fontSize: 42f, width: 400f));
+            var unlocks = Side("UnlocksButton", "Unlocks", 320f, () => Visit(mainMenu.GoToUnlocks));
+            var quests = Side("QuestsButton", "Quests", 510f, () => Visit(mainMenu.GoToQuests));
+            var shop = Side("ShopButton", "Shop", 700f, () => Visit(mainMenu.GoToShop));
+
+            menuAlerts = UnityEngine.Object.FindObjectOfType<MenuAlerts>(true);
+            if (menuAlerts != null)
+            {
+                unlocksAlert = AddAlert(unlocks, menuAlerts.alertUnlocks);
+                questsAlert = AddAlert(quests, menuAlerts.alertQuests);
+                shopAlert = AddAlert(shop, menuAlerts.alertShop);
+            }
+        }
+
+        private MenuAlerts menuAlerts;
+        private GameObject unlocksAlert, questsAlert, shopAlert;
+
+        /// <summary>A copy of the main menu's "!".</summary>
+        [HideFromIl2Cpp]
+        private static GameObject AddAlert(CustomButton button, GameObject original)
+        {
+            // Beside the button, not in it: a button cuts off whatever stands out over its edge.
+            var copy = UnityEngine.Object.Instantiate(original, button.transform.parent, false);
+            copy.name = "Alert";
+            copy.SetActive(false);
+            copy.GetComponent<RawImage>().raycastTarget = false; // it lies over the button
+            var place = copy.GetComponent<RectTransform>();
+            place.anchorMin = place.anchorMax = new Vector2(0f, 1f);
+            place.pivot = new Vector2(0.5f, 0.5f);
+            place.anchoredPosition = button.GetComponent<RectTransform>().anchoredPosition + new Vector2((button.Width / 2f) - 6f, -4f);
+            place.sizeDelta = new Vector2(48f, 48f);
+            place.localRotation = Quaternion.identity; // it was copied in the middle of its wobble
+            var wobble = copy.GetComponent<AlertIcon>();
+            if (wobble != null)
+            {
+                wobble.defaultZRot = original.GetComponent<AlertIcon>().defaultZRot;
+            }
+
+            return copy;
+        }
+
+        private void ShowAlerts()
+        {
+            if (unlocksAlert != null)
+            {
+                unlocksAlert.SetActive(MenuNews.Unlocks(menuAlerts.alertUnlocks, mainMenu.tabUnlocks));
+                questsAlert.SetActive(MenuNews.Quests(menuAlerts.alertQuests));
+                shopAlert.SetActive(MenuNews.Shop(menuAlerts.alertShop));
+            }
+        }
+
+        [HideFromIl2Cpp]
+        private NameCard BuildCard(Transform screen)
+        {
+            var card = new NameCard { Root = MenuKit.Pinned(screen, "Player", 0.5f, 0.5f, 0f, CardTop, CardWidth, CardHeight, Color.clear) };
+            card.Filled = MenuKit.Group(card.Root, "Filled");
+            Transform filled = kit.Card(card.Filled.transform, "Card", 0f, 0f, CardWidth, CardHeight);
+            card.Name = kit.Label(filled, "", 12f, 9f, CardWidth - 24f, 34f, 27f, Color.white, TextAlignmentOptions.Center);
+            ShrinkToFit(card.Name, 16f);
+            card.Character = kit.Label(filled, "", 0f, 43f, CardWidth, 30f, 21f, Color.white, TextAlignmentOptions.Left);
+            card.Character.enableWordWrapping = false;
+            card.RankFrame = MenuKit.Box(filled, "RankFrame", 0f, 43f, 26f, 30f, Color.white).GetComponent<RawImage>();
+            card.RankIcon = MenuKit.Box(card.RankFrame.transform, "RankIcon", 4f, 6f, 18f, 18f, Color.white).GetComponent<RawImage>();
+            card.Rank = kit.Label(filled, "", 0f, 43f, 60f, 30f, 21f, Color.white, TextAlignmentOptions.Left);
+            card.Status = kit.Label(filled, "", 0f, 74f, CardWidth, 30f, 22f, Color.white, TextAlignmentOptions.Center);
+            card.Remove = Add(kit.Cross(filled, CardWidth - 22f, -8f, () => RemovePlayer(card.Id)));
+            card.Free = MenuKit.Group(card.Root, "Free");
+            card.Invite = Add(kit.Button(card.Free.transform, "InviteButton", "Invite", CardWidth / 2f, 28f, InviteOrPaste, primary: true, fontSize: 28f, width: 180f));
+            return card;
+        }
+
+        private void RefreshLobby()
+        {
+            var isHost = lobby.IsLocalPlayerHost;
+            var members = lobby.GetMembers();
+            var host = members.FirstOrDefault(m => m.IsHost);
+            transport.ShowToFriends();
+
+            // One free place is shown, not five, and only to the one who can invite.
+            var places = Math.Min(members.Count + (isHost ? 1 : 0), cards.Count);
+            var width = root.GetComponent<RectTransform>().rect.width - CardWidth - 60f;
+            var step = Math.Min(WidestStep, places > 1 ? width / (places - 1) : 0f);
+            var people = new List<LobbyStage.Person>();
+            for (var i = 0; i < cards.Count; i++)
+            {
+                var card = cards[i];
+                var isNew = !card.Root.gameObject.activeSelf;
+                Active(card.Root.gameObject, i < places);
+                if (i >= places)
+                {
+                    continue;
+                }
+
+                card.Target = (i - ((places - 1) / 2f)) * step;
+                if (isNew)
+                {
+                    card.Root.anchoredPosition = new Vector2(card.Target, CardTop);
+                }
+
+                var filled = i < members.Count;
+                Active(card.Filled, filled);
+                Active(card.Free, !filled);
+                if (filled)
+                {
+                    var member = members[i];
+                    RefreshCard(card, member, isHost);
+                    people.Add(new(member.IsLocal ? LobbyStage.Me : member.ConnectionId, (ECharacter)member.Character, member.Skin, card.Target));
+                }
+                else
+                {
+                    MenuKit.SetLabel(card.Invite, HasReply ? "Paste Reply" : "Invite");
+                    people.Add(new(LobbyStage.Nobody, ECharacter.Fox, "", card.Target));
+                }
+            }
+
+            stage.Show(people);
+
+            // Only what is on: a list of everything that is off tells nobody anything.
+            var on = chips.Where(c => IsOn(c.Rule)).ToList();
+            var x = -((on.Sum(c => 74f + c.Label.preferredWidth) + (10f * (on.Count - 1))) / 2f);
+            foreach (var (rule, box, label) in chips)
+            {
+                var shown = IsOn(rule);
+                Active(box.gameObject, shown);
+                if (shown)
+                {
+                    var wide = 74f + label.preferredWidth;
+                    box.sizeDelta = new Vector2(wide, ChipHeight);
+                    box.anchoredPosition = new Vector2(x + (wide / 2f), -114f);
+                    x += wide + 10f;
+                }
+            }
+
+            Show(mapButton, isHost);
+            Enable(mapButton, lobby.AreGuestsReady);
+            Show(readyButton, !isHost);
+            MenuKit.SetLabel(readyButton, lobby.IsLocalPlayerReady ? "Not Ready" : "Ready");
+
+            var waitingFor = members.Where(m => !m.IsHost && !m.IsReady).Select(m => m.Name).ToList();
+            var (text, color) = notice.Length > 0 ? (notice, MenuKit.Orange)
+                : transport.Session.State == SessionState.Reconnecting ? ("Connection lost. Reconnecting...", MenuKit.Orange)
+                : isHost && members.Count < 2 ? ("Invite a friend to begin", Color.white)
+                : isHost && waitingFor.Count > 0 ? ($"Waiting for {string.Join(", ", waitingFor)}", Color.white)
+                : isHost ? ("Everyone is ready!", MenuKit.Green)
+                : host.IsReady ? ($"{host.Name} is choosing the map", MenuKit.Green)
+                : !lobby.IsLocalPlayerReady ? ("Pick your character, then press Ready", Color.white)
+                : waitingFor.Count > 0 ? ($"Waiting for {string.Join(", ", waitingFor)}", Color.white)
+                : ($"Waiting for {host.Name} to choose the map", Color.white);
+            Text(lobbyStatus, text);
+            lobbyStatus.color = color;
+        }
+
+        [HideFromIl2Cpp]
+        private void RefreshCard(NameCard card, LobbyMemberView member, bool isHost)
+        {
+            var colour = Helpers.PlayerColours.Of(member.ConnectionId);
+            card.Id = member.ConnectionId;
+            Text(card.Name, member.Name);
+            card.Name.color = colour;
+
+            var data = DataManager.Instance.GetCharacterData((ECharacter)member.Character);
+            Text(card.Character, data == null ? "" : data.GetName());
+            ShowRank(card, member.IsLocal ? PlayerStatsSyncService.OwnRank() : (int)(stats.GetRemoteStat(member.ConnectionId, PlayerStatsSyncService.RankKey) ?? 0f));
+
+            var suspended = transport.IsSuspended(member.ConnectionId);
+            var (status, color) = suspended ? ("Reconnecting...", MenuKit.Orange)
+                : member.IsHost ? (member.IsReady ? "Choosing the map" : "Host", MenuKit.Yellow)
+                : member.IsReady ? ("Ready", MenuKit.Green)
+                : ("Not ready", MenuKit.Soft);
+
+            // The connection is only worth a word when it is a slow one.
+            var ping = member.IsLocal || suspended ? 0 : transport.GetLatency(member.ConnectionId);
+            Text(card.Status, ping < 120 ? status : $"{status}, {ping} ms");
+            card.Status.color = color;
+            Show(card.Remove, isHost && !member.IsLocal);
+        }
+
+        /// <summary>The character's name with the game's own badge and the rank behind it, in the middle. 0: not known (an older version of the mod).</summary>
+        [HideFromIl2Cpp]
+        private static void ShowRank(NameCard card, int rank)
+        {
+            Active(card.RankFrame.gameObject, rank > 0);
+            Text(card.Rank, rank > 0 ? rank.ToString() : "");
+            var name = card.Character.preferredWidth;
+            var x = (CardWidth - name - (rank > 0 ? 10f + 26f + 6f + card.Rank.preferredWidth : 0f)) / 2f;
+            card.Character.rectTransform.anchoredPosition = new Vector2(x, -43f);
+            card.RankFrame.rectTransform.anchoredPosition = new Vector2(x + name + 10f, -43f);
+            card.Rank.rectTransform.anchoredPosition = new Vector2(x + name + 42f, -43f);
+            if (rank > 0 && card.ShownRank != rank)
+            {
+                card.ShownRank = rank;
+                Assets.Scripts.Menu.Shop.Rank.Ranks.GetRankTextures(rank, out var frame, out var icon, out var iconColour, out var frameColour);
+                card.RankFrame.texture = frame;
+                card.RankFrame.color = frameColour;
+                card.RankIcon.texture = icon;
+                card.RankIcon.color = iconColour;
+            }
+        }
+
+        /// <summary>Per frame: the cards stay under the figures.</summary>
+        private void MoveTeam()
+        {
+            var step = 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime);
+            foreach (var card in cards)
+            {
+                var at = card.Root.anchoredPosition;
+                if (Mathf.Abs(at.x - card.Target) > 0.1f)
+                {
+                    card.Root.anchoredPosition = new Vector2(Mathf.Lerp(at.x, card.Target, step), CardTop);
+                }
+            }
+
+            stage.Tick();
+        }
+
+        private void ToggleReady()
+        {
+            lobby.ToggleLocalReady();
+            Refresh();
+        }
+
+        /// <summary>Twice, so that a slip does not throw a friend out.</summary>
+        private void RemovePlayer(uint id)
+        {
+            if (removeArmed != id || notice.Length == 0)
+            {
+                removeArmed = id;
+                Notice($"Press X again to remove {transport.Session.NameOf(id)}");
+            }
+            else
+            {
+                removeArmed = 0;
+                Notice("");
+                transport.Session.Kick(id, "The host removed you from this lobby.");
+            }
+
+            Refresh();
+        }
+
+        /// <summary>Invites without a server: the friend's answer opens our router for them.</summary>
+        private void PasteReply()
+        {
+            Notice(transport.Session.AcceptReply(ReadClipboard())
+                ? "Letting your friend in. This can take a few seconds."
+                : "Copy your friend's reply code first. It starts with RE-");
+            Refresh();
+        }
+
+        private void CopyInvite() => Copy(lobby.Invite, "Copied. Send it to your friends!");
+
+        private void Copy(string text, string done)
+        {
+            try
+            {
+                GUIUtility.systemCopyBuffer = text;
+                Notice(done);
+            }
+            catch (Exception ex)
+            {
+                // Another program can hold the clipboard.
+                Plugin.Log.LogWarning($"[lobby] Could not copy the invite: {ex.GetType().Name}: {ex.Message}");
+                Notice("Could not copy. Please type it out.");
+            }
+
+            Refresh();
+        }
+
+        /// <summary>Twice while others are there: Escape or the X by accident would end it for them too.</summary>
+        private void LeaveLobby()
+        {
+            var ask = lobby.IsLocalPlayerHost ? "Press again to close the lobby for everyone" : "Press again to leave the lobby";
+            if (lobby.IsInLobby && lobby.GetMembers().Count > 1 && notice != ask)
+            {
+                Notice(ask);
+                Refresh();
+                return;
+            }
+
+            Notice("");
+            session.Cancel();
+            Refresh();
+        }
+
+        // ---------------------------------------------------------------- inviting
+
+        private CustomButton steamButton, showCodeButton, copyButton;
+        private TextMeshProUGUI codeLabel, codeHint, steamHint;
+        private bool showsCode;
+
+        /// <summary>Only in the rare case that a friend had to send their reply code by hand.</summary>
+        private bool HasReply => lobby.LobbyCode.Length == 0 && transport.Session.PublicCode.Length > 0
+            && ReadClipboard().StartsWith("RE-", StringComparison.OrdinalIgnoreCase);
+
+        private void InviteOrPaste()
+        {
+            if (HasReply)
+            {
+                PasteReply();
+            }
+            else
+            {
+                Open(View.Invite);
+            }
+        }
+
+        /// <summary>A window of its own, so that the code is never on the screen that a stream shows.</summary>
+        private void BuildInvite()
+        {
+            var body = kit.Window(Dimmed(View.Invite), "Invite Friends", 0f, 20f, 680f, 530f, () => Open(View.Lobby), out _);
+            kit.Label(body, "On Steam", 40f, 22f, 600f, 34f, 26f, MenuKit.Yellow);
+            steamButton = Add(kit.Button(body, "SteamInviteButton", "Choose Friends", 340f, 64f, SteamFriends.Instance.Invite, primary: true, fontSize: 32f, width: 600f));
+            steamHint = kit.Label(body, "Start the game through Steam to invite friends there.", 40f, 74f, 600f, 40f, 22f, MenuKit.Soft, TextAlignmentOptions.Center);
+            kit.Label(body, "With a code", 40f, 170f, 600f, 34f, 26f, MenuKit.Yellow);
+            var box = MenuKit.Box(body, "Code", 40f, 212f, 600f, 72f, new Color(0f, 0f, 0f, 0.55f));
+            codeLabel = kit.Label(box, "", 0f, 0f, 600f, 72f, 40f, Color.white, TextAlignmentOptions.Center);
+            codeLabel.enableWordWrapping = false;
+            showCodeButton = Add(kit.Button(body, "ShowCodeButton", "Show", 187f, 298f, () =>
+            {
+                showsCode = !showsCode;
+                Refresh();
+            }, fontSize: 28f, width: 294f));
+            copyButton = Add(kit.Button(body, "CopyInviteButton", "Copy", 493f, 298f, CopyInvite, fontSize: 28f, width: 294f));
+            codeHint = kit.Label(body, "", 40f, 382f, 600f, 90f, 22f, MenuKit.Soft, TextAlignmentOptions.Top);
+        }
+
+        private void RefreshInvite()
+        {
+            var viaSteam = SteamFriends.Instance.CanInvite;
+            Show(steamButton, viaSteam);
+            Active(steamHint.gameObject, !viaSteam);
+
+            var code = lobby.LobbyCode;
+#if DEBUG
+            code = TestScreens ? "TB-ABCD-EFGH-JKMN-PQRS" : code; // the real one would be in the pictures
+#endif
+            var direct = code.Length == 0 && transport.Session.PublicCode.Length > 0;
+            Text(codeLabel, !showsCode ? "Hidden" : code.Length > 0 ? code : lobby.Invite);
+            codeLabel.color = showsCode ? Color.white : MenuKit.Soft;
+            MenuKit.SetLabel(showCodeButton, showsCode ? "Hide" : "Show");
+            Text(codeHint, notice.Length > 0 ? notice
+                : code.Length > 0 ? "It works for this lobby only. The next one gets a new code."
+                : ServerSetting().Length > 0 ? transport.Session.ServerStatus
+                : direct && transport.Session.IsHardToReach ? "Your internet connection may block codes. Invite through Steam, or let a friend host."
+                : direct ? "It works for this lobby only. Your internet address can be read from it, so give it to friends only."
+                : "For friends on your network. They also see this lobby by themselves.");
+            codeHint.color = notice.Length > 0 ? MenuKit.Green : MenuKit.Soft;
+        }
+
+        // ---------------------------------------------------------------- options
+
+        [HideFromIl2Cpp]
+        private static List<Rule> Rules()
+        {
+            var host = Plugin.Services.GetRequiredService<ILobbySettingsService>();
+            static Func<Texture> Tome(ETome tome) => () => DataManager.Instance.tomeData.ContainsKey(tome) ? DataManager.Instance.GetTome(tome).icon : null; // some are not in the game yet
+            static Func<Texture> Item(EItem item) => () => DataManager.Instance.itemData.ContainsKey(item) ? DataManager.Instance.GetItem(item).icon : null;
+            return
+            [
+                new("Shared XP", "Everyone gets the same XP and gold and levels up together.", Tome(ETome.Xp),
+                    ModConfig.EnabledSharedExperience, () => Plugin.Instance.Mode.EnabledSharedExperience ?? true),
+                new("Same start", "The same level-up and shrine choices for all in stage 1. Needs Shared XP.", Item(EItem.Mirror),
+                    ModConfig.SameStart, () => host.SameStart),
+                new("Duo shrines", "Shrines and pylons charge twice as fast with two players in them.", Item(EItem.HolyBook),
+                    ModConfig.ShrineDuoBoost, () => host.ShrineDuoBoost),
+                new("Endless", "Stage after stage, each harder, until the whole team is down.", Item(EItem.TimeBracelet),
+                    ModConfig.EndlessRun, () => host.EndlessEnabled),
+                new("Instant chests", "Chest items go straight into your build, without a window.", Item(EItem.Key),
+                    ModConfig.SkipChestAnimation, () => host.SkipChests),
+                new("No shot limit", "Weapons can fire more than 80 projectiles. Can cost frame rate.", Tome(ETome.Quantity),
+                    ModConfig.NoProjectileCap, () => host.NoProjectileCap),
+                new("No enemy limit", "More than 600 enemies at once. Harder, and can cost a lot of frame rate.", Item(EItem.CursedDoll),
+                    ModConfig.NoEnemyCap, () => host.NoEnemyCap),
+                new("Save progress", "Keep the quests and silver that you earn in team runs.", Tome(ETome.Silver), ModConfig.AllowSavesDuringNetplay),
+                new("Fade teammates", "Your teammates' attacks become see-through, so that yours stand out.", Item(EItem.Ghost), ModConfig.FadeTeammateAttacks),
+            ];
+        }
+
+        private bool IsOn(Rule rule) => rule.OfHost == null || lobby.IsLocalPlayerHost ? rule.Setting.Value : rule.OfHost();
+
+        [HideFromIl2Cpp]
+        private static void Icon(Transform parent, Rule rule, float x, float y, float size)
+        {
+            var picture = MenuKit.Box(parent, "Icon", x, y, size, size, Color.white).GetComponent<RawImage>();
+            picture.texture = rule.Icon();
+            picture.enabled = picture.texture != null;
+        }
+
+        /// <summary>The same window for all: a guest sees what the host has chosen, and changes only their own part.</summary>
+        private void BuildOptions()
+        {
+            var body = kit.Window(Dimmed(View.Options), "Options", 0f, 0f, 1300f, 900f, () => Open(View.Lobby), out _);
+            var (index, top) = (0, 0f);
+            void Section(string title, IEnumerable<Rule> of, float y)
+            {
+                kit.Label(body, title, 35f, y, 1200f, 36f, 28f, MenuKit.Yellow);
+                (index, top) = (0, y + 44f);
+                foreach (var rule in of)
+                {
+                    AddOption(body, rule, 30f + (index % 3 * 417f), top + (index / 3 * 170f));
+                    index++;
+                }
+            }
+
+            Section("For everyone, chosen by the host", rules.Where(r => r.OfHost != null), 18f);
+            Section("Only for you", rules.Where(r => r.OfHost == null), 588f);
+        }
+
+        [HideFromIl2Cpp]
+        private void AddOption(Transform body, Rule rule, float x, float y)
+        {
+            var card = kit.Card(body, rule.Title, x, y, 405f, 158f);
+            Icon(card, rule, 16f, 14f, 58f);
+            ShrinkToFit(kit.Label(card, rule.Title, 88f, 14f, 195f, 58f, 27f, Color.white, TextAlignmentOptions.Left), 20f);
+            kit.Label(card, rule.Help, 18f, 84f, 370f, 66f, 21f, MenuKit.Soft);
+            var state = kit.Label(card, "", 290f, 14f, 98f, 58f, 26f, Color.white, TextAlignmentOptions.Center);
+            var button = Add(kit.Button(card, $"{rule.Title}Toggle", "ON", 338f, 14f, () =>
+            {
+                rule.Setting.Value = !rule.Setting.Value;
+                ModConfig.Save(); // on every press, or quitting before a run would revert it
+                TellRules();
+                Refresh();
+            }, fontSize: 24f, width: 100f));
+            toggles.Add((rule, button, state));
+        }
+
+        /// <summary>Host: so that everyone sees in their lobby what kind of run it will be. It is sent again when the run starts.</summary>
+        private void TellRules()
+        {
+            if (lobby.IsLocalPlayerHost)
+            {
+                Plugin.Services.GetRequiredService<ILobbySettingsService>().BroadcastToClients();
+            }
+        }
+
+        private void RefreshOptions()
+        {
+            foreach (var (rule, button, state) in toggles)
+            {
+                var (on, mine) = (IsOn(rule), rule.OfHost == null || lobby.IsLocalPlayerHost);
+                Show(button, mine);
+                MenuKit.SetLabel(button, on ? "ON" : "OFF");
+                kit.SetBlue(button, on);
+                Text(state, mine ? "" : on ? "ON" : "OFF");
+                state.color = on ? MenuKit.Green : MenuKit.Soft;
+            }
+        }
+    }
+}
