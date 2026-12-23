@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.15.5
+
+It compiles, but has not been played yet. It connects to 1.14.2 and later.
+
+- **The last stand works as it did before 1.15.4:** everybody digs for themselves and one who gets up is enough, so nobody depends on how
+  fast a teammate is. Its new look stays: the time as a bar with the seconds beside it, a teammate's face with how far they are, ticks in
+  the last three seconds, and "final stand" for the second and last one. The red screen edges are gone.
+
 ## 1.15.4
 
 It compiles, but has not been played yet. It connects to 1.14.2 and later.

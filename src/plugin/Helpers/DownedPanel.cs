@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using Assets.Scripts.Utility;
 using TeamBonk.Common.Messages;
 using TeamBonk.Common.Models;
 using TeamBonk.Scripts.Interactables;
@@ -44,9 +43,7 @@ namespace TeamBonk.Helpers
         private readonly Card next;
         private readonly RectTransform bar;
         private readonly RectTransform barFill;
-        private readonly RawImage face;
-        private readonly RawImage edges;
-        private static Texture2D edgesLook;
+        private readonly TextMeshProUGUI seconds;
         private int beatSecond;
         private Image fill;
         private int rewardCount;
@@ -68,15 +65,16 @@ namespace TeamBonk.Helpers
             next = new Card(bottom, 0f);
             bar = MenuKit.Box(top, "Time", (800f - BarWidth) / 2f, 47f, BarWidth, 8f, new Color(0f, 0f, 0f, 0.7f));
             barFill = MenuKit.Box(bar, "Left", 0f, 0f, BarWidth, 8f, Color.white);
+            seconds = Text(top, 36f, 24f);
+            seconds.rectTransform.anchoredPosition += new Vector2((BarWidth / 2f) + 22f, 0f);
 
-            face = MenuKit.Box(circle, "Face", (CircleSize - FaceSize) / 2f, (CircleSize - FaceSize) / 2f, FaceSize, FaceSize, Color.white).GetComponent<RawImage>();
-            edges = MenuKit.Box(screen, "TeamBonkEdges", 0f, 0f, 0f, 0f, Color.clear).GetComponent<RawImage>();
-            edges.texture = Edges();
-            var all = edges.rectTransform;
-            all.anchorMin = Vector2.zero;
-            all.anchorMax = Vector2.one;
-            all.offsetMin = all.offsetMax = Vector2.zero;
-            all.SetAsFirstSibling(); // under everything
+            var me = players.GetLocalPlayer();
+            var face = me == null ? null : FaceOf(me);
+            if (face != null)
+            {
+                var picture = MenuKit.Box(circle, "Face", (CircleSize - FaceSize) / 2f, (CircleSize - FaceSize) / 2f, FaceSize, FaceSize, Color.white);
+                picture.GetComponent<RawImage>().texture = face;
+            }
         }
 
         /// <summary>The screen it was on went down with its stage.</summary>
@@ -88,7 +86,6 @@ namespace TeamBonk.Helpers
         {
             top.gameObject.SetActive(isShown);
             bottom.gameObject.SetActive(isShown);
-            edges.gameObject.SetActive(isShown);
         }
 
         internal void Remove()
@@ -97,7 +94,6 @@ namespace TeamBonk.Helpers
             {
                 Object.Destroy(top.gameObject);
                 Object.Destroy(bottom.gameObject);
-                Object.Destroy(edges.gameObject);
             }
         }
 
@@ -122,7 +118,7 @@ namespace TeamBonk.Helpers
             }
             else
             {
-                action.Set(MenuKit.ButtonName(MyInputManager.Jump, "Jump"), Color.white, null, isLastStand ? "Dig together!" : "Dig yourself out", Color.white);
+                action.Set(MenuKit.ButtonName(MyInputManager.Jump, "Jump"), Color.white, null, isLastStand ? "Dig! One of you has to get up" : "Dig yourself out", Color.white);
             }
 
             if (isChoosing)
@@ -132,9 +128,7 @@ namespace TeamBonk.Helpers
             }
             else if (isLastStand)
             {
-                var first = InteractableReviver.Leading();
-                var firstPlayer = first == null ? null : players.GetPlayer(first.OwnerId);
-                teammate.Set(null, Color.white, null, firstPlayer == null ? "" : players.IsLocalConnectionId(first.OwnerId) ? "You get up first" : $"{firstPlayer.Name} gets up first", Color.white);
+                ShowClosestToGettingUp();
             }
             else
             {
@@ -161,6 +155,17 @@ namespace TeamBonk.Helpers
             previous.Set(!isOneOfMany ? null : isController ? "<" : "Left click", Color.white, null, "", Color.white);
             next.Set(!isOneOfMany ? null : isController ? ">" : "Right click", Color.white, null, "", Color.white);
             Card.PlaceInRow(previous, watched, next);
+        }
+
+        /// <summary>Everybody digs for everybody: how far the best of the others is.</summary>
+        private void ShowClosestToGettingUp()
+        {
+            var best = players.GetAllPlayersExceptLocal()
+                .Select(p => (Player: p, Grave: InteractableReviver.Of(p.ConnectionId)))
+                .Where(p => p.Grave != null)
+                .OrderByDescending(p => p.Grave.Percent)
+                .FirstOrDefault();
+            teammate.Set(null, Color.white, best.Player == null ? null : FaceOf(best.Player), best.Player == null ? "" : $"{best.Grave.Percent}%", Color.white);
         }
 
         /// <summary>Whom the game waits for.</summary>
@@ -190,40 +195,30 @@ namespace TeamBonk.Helpers
         internal void Animate()
         {
             var me = players.GetLocalPlayer();
-            var isLastStand = InteractableReviver.LastStandLeft > 0f;
-
-            // In a last stand everybody digs for the same one, and sees the same circle.
-            var grave = isLastStand ? InteractableReviver.Leading() : me == null ? null : InteractableReviver.Of(me.ConnectionId);
-            var shownPlayer = grave == null ? me : players.GetPlayer(grave.OwnerId) ?? me;
-            var look = shownPlayer == null ? null : FaceOf(shownPlayer);
-            face.enabled = look != null;
-            face.texture = look;
+            var grave = me == null ? null : InteractableReviver.Of(me.ConnectionId);
             var isHelped = grave != null && grave.Helpers > 0;
             var left = InteractableReviver.LastStandLeft;
+            var isLastStand = left > 0f;
             Write(title, !isLastStand ? "You are down!" : InteractableReviver.IsFinalStand ? "FINAL STAND" : "LAST STAND");
             title.color = isLastStand && left > HurrySeconds ? MenuKit.Orange : Red;
             title.transform.localScale = Vector3.one * (isLastStand && left <= HurrySeconds ? 1f + (0.08f * Mathf.PingPong(Time.unscaledTime * 4f, 1f)) : 1f);
+            var second = Mathf.CeilToInt(left);
             bar.gameObject.SetActive(isLastStand);
+            Write(seconds, isLastStand ? second.ToString() : "");
+            seconds.color = title.color;
             if (isLastStand)
             {
                 // The host says how long only a few times a second.
                 var wide = BarWidth * Mathf.Clamp01(InteractableReviver.LastStandShare);
                 barFill.sizeDelta = new Vector2(Mathf.Lerp(barFill.sizeDelta.x, wide, Time.unscaledDeltaTime * 10f), 8f);
                 barFill.GetComponent<RawImage>().color = title.color;
-
-                var second = Mathf.CeilToInt(left);
-                if (second != beatSecond && second <= HurrySeconds && !MyTime.paused)
+                if (second != beatSecond && second <= HurrySeconds)
                 {
                     MenuKit.PlaySelectSfx();
                 }
 
                 beatSecond = second;
             }
-
-            // Closing in from the edges as the time runs out.
-            edges.color = isLastStand
-                ? new Color(0.8f, 0f, 0f, Mathf.Lerp(0.85f, 0.3f, InteractableReviver.LastStandShare) * (0.8f + (0.2f * Mathf.PingPong(Time.unscaledTime * 2f, 1f))))
-                : Color.clear;
 
             Write(percent, grave == null ? "" : $"{grave.Percent}%{grave.BonusText}");
             if (fill == null && grave != null)
@@ -242,30 +237,6 @@ namespace TeamBonk.Helpers
             var isPressed = MyInputManager.GetButton(MyInputManager.Jump) || MyInputManager.GetButton(MyInputManager.JumpBhop);
             action.Press(isPressed || Mathf.Repeat(Time.unscaledTime, 0.5f) > 0.4f);
             rewards.Pop(1f - Mathf.Clamp01((Time.unscaledTime - poppedAt) / PopSeconds));
-        }
-
-        /// <summary>Clear in the middle, full at the edges.</summary>
-        private static Texture2D Edges()
-        {
-            if (edgesLook != null)
-            {
-                return edgesLook;
-            }
-
-            const int size = 32;
-            edgesLook = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
-            for (var x = 0; x < size; x++)
-            {
-                for (var y = 0; y < size; y++)
-                {
-                    var from = new Vector2((x + 0.5f) / size, (y + 0.5f) / size) - new Vector2(0.5f, 0.5f);
-                    var alpha = Mathf.Clamp01((from.magnitude * 2f) - 0.6f);
-                    edgesLook.SetPixel(x, y, new Color(1f, 1f, 1f, alpha * alpha));
-                }
-            }
-
-            edgesLook.Apply();
-            return edgesLook;
         }
 
         private static void Write(TextMeshProUGUI label, string text)

@@ -364,31 +364,14 @@ namespace TeamBonk.Scripts.Interactables
             }
         }
 
-        /// <summary>Without whoever lost the connection: nobody would dig there.</summary>
-        private static IEnumerable<InteractableReviver> Digging() =>
-            byOwner.Values.Where(g => g != null && !g.finished && !g.transport.IsSuspended(g.ownerId));
-
-        /// <summary>Whom everybody digs for in a last stand: the one who is closest to getting up. The same on every machine.</summary>
-        internal static InteractableReviver Leading() => Digging()
-            .OrderByDescending(g => g.synchronizationService.IsServerMode() == true ? g.charge.Progress * 100f : g.Percent)
-            .ThenBy(g => g.ownerId)
-            .FirstOrDefault();
-
         /// <summary>Host.</summary>
         internal static void OnDug(uint owner)
         {
             var grave = Of(owner);
-            if (grave == null || grave.finished)
+            if (grave != null && !grave.finished && grave.charge.Dig(LastStandLeft > 0f, ReviveSpeed.Of(owner)))
             {
-                return;
-            }
-
-            var isLastStand = LastStandLeft > 0f;
-            var target = isLastStand ? Leading() ?? grave : grave;
-            if (grave.charge.Dig(isLastStand, ReviveSpeed.Of(owner), target.charge, Mathf.Max(1, Digging().Count())))
-            {
-                target.digs++;
-                target.Shake();
+                grave.digs++;
+                grave.Shake();
             }
         }
 

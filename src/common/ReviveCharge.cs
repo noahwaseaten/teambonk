@@ -15,8 +15,6 @@ namespace TeamBonk.Common
 
         /// <summary>When everybody is down every dig counts this much more.</summary>
         public const float LastStandPower = 2.5f;
-        /// <summary>Everybody digs for the same one then. What every digger after the first adds: together they are faster, but not twice as fast.</summary>
-        public const float ExtraDigger = 0.4f;
         /// <summary>A charge shrine takes 5.</summary>
         public const float HelperSeconds = 6f;
         /// <summary>Every helper after the first counts for this much of one.</summary>
@@ -37,9 +35,7 @@ namespace TeamBonk.Common
 
         /// <summary>False when it came too soon after the last one.</summary>
         /// <param name="speed">Does not count in a last stand, which can be won without.</param>
-        /// <param name="into">Whom it helps, in a last stand: how fast one can dig is still this player's own limit.</param>
-        /// <param name="diggers">How many are down.</param>
-        public bool Dig(bool isLastStand, float speed = 1f, ReviveCharge? into = null, int diggers = 1)
+        public bool Dig(bool isLastStand, float speed = 1f)
         {
             if (sinceDig < DigSecondsLimit)
             {
@@ -47,9 +43,7 @@ namespace TeamBonk.Common
             }
 
             sinceDig = 0f;
-            var power = isLastStand ? LastStandPower * (1f + ((diggers - 1) * ExtraDigger)) / diggers : speed;
-            into ??= this;
-            into.Progress = Math.Min(1f, into.Progress + (PerDig * power));
+            Progress = Math.Min(1f, Progress + (PerDig * (isLastStand ? LastStandPower : speed)));
             return true;
         }
 
