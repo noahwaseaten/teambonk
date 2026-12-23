@@ -77,14 +77,14 @@ namespace TeamBonk.Scripts.Modal
             var middle = MenuKit.Pinned(bar.transform, "Buttons", 0.5f, 1f, 0f, 0f, 1640f, 98f, Color.clear);
             CustomButton Side(string name, string label, float x, Action onClick) => Add(kit.Button(middle, name, label, 820f + x, 17f, onClick, fontSize: 26f, width: 178f));
 
-            Side("LeaveButton", "Leave", -700f, LeaveLobby);
-            characterButton = Side("CharacterButton", "Character", -510f, ChooseCharacter);
-            Side("NetplayOptionsButton", "Options", -320f, () => Open(View.Options));
+            Side("LeaveButton", "Leave", -682f, LeaveLobby);
+            characterButton = Side("CharacterButton", "Character", -494f, ChooseCharacter);
+            Side("NetplayOptionsButton", "Options", -306f, () => Open(View.Options));
             readyButton = Add(kit.Button(middle, "LobbyReadyButton", "Ready", 820f, 8f, ToggleReady, primary: true, fontSize: 42f, width: 400f));
             mapButton = Add(kit.Button(middle, "ChooseMapButton", "Choose Map", 820f, 8f, ChooseMap, primary: true, fontSize: 42f, width: 400f));
-            var unlocks = Side("UnlocksButton", "Unlocks", 320f, () => Visit(mainMenu.GoToUnlocks));
-            var quests = Side("QuestsButton", "Quests", 510f, () => Visit(mainMenu.GoToQuests));
-            var shop = Side("ShopButton", "Shop", 700f, () => Visit(mainMenu.GoToShop));
+            var unlocks = Side("UnlocksButton", "Unlocks", 306f, () => Visit(mainMenu.GoToUnlocks));
+            var quests = Side("QuestsButton", "Quests", 494f, () => Visit(mainMenu.GoToQuests));
+            var shop = Side("ShopButton", "Shop", 682f, () => Visit(mainMenu.GoToShop));
 
             menuAlerts = UnityEngine.Object.FindObjectOfType<MenuAlerts>(true);
             if (menuAlerts != null)
@@ -499,11 +499,11 @@ namespace TeamBonk.Scripts.Modal
         private void AddOption(Transform body, Rule rule, float x, float y)
         {
             var card = kit.Card(body, rule.Title, x, y, 405f, 158f);
-            Icon(card, rule, 16f, 14f, 58f);
-            ShrinkToFit(kit.Label(card, rule.Title, 88f, 14f, 195f, 58f, 27f, Color.white, TextAlignmentOptions.Left), 20f);
+            Icon(card, rule, 16f, 8f, 58f);
+            ShrinkToFit(kit.Label(card, rule.Title, 88f, 8f, 195f, 58f, 27f, Color.white, TextAlignmentOptions.Left), 20f);
             kit.Label(card, rule.Help, 18f, 84f, 370f, 66f, 21f, MenuKit.Soft);
-            var state = kit.Label(card, "", 290f, 14f, 98f, 58f, 26f, Color.white, TextAlignmentOptions.Center);
-            var button = Add(kit.Button(card, $"{rule.Title}Toggle", "ON", 338f, 14f, () =>
+            var state = kit.Label(card, "", 290f, 8f, 98f, 58f, 26f, Color.white, TextAlignmentOptions.Center);
+            var button = Add(kit.Button(card, $"{rule.Title}Toggle", "ON", 338f, 6f, () =>
             {
                 rule.Setting.Value = !rule.Setting.Value;
                 ModConfig.Save(); // on every press, or quitting before a run would revert it

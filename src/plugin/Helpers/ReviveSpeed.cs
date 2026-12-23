@@ -16,7 +16,6 @@ namespace TeamBonk.Helpers
         internal const float PerMedkit = 0.1f;
 
         private static float fromShrines;
-        private static bool saidMedkit;
 
         internal static bool IsFull => Own >= ReviveCharge.MaxSpeed;
 
@@ -40,26 +39,9 @@ namespace TeamBonk.Helpers
             Plugin.Log.LogInfo($"[revive] this player's revive speed is x{Own:F2} now.");
         }
 
-        /// <summary>The item itself says nothing about it, so it is said once a run.</summary>
-        internal static void NoteMedkit()
-        {
-            if (!saidMedkit && Banner.Shown == null && !Plugin.Services.GetRequiredService<IPlayerManagerService>().IsAlone)
-            {
-                saidMedkit = true;
-                Banner.ShowNews(new Banner.Message
-                {
-                    Title = $"+{PerMedkit * 100f:F0}% Revive Speed",
-                    Colour = Scripts.Modal.MenuKit.Green,
-                    Detail = "Your medkit also helps your team up faster",
-                    Picture = DataManager.Instance.GetItem(EItem.Medkit)?.GetIcon(),
-                }, 3f);
-            }
-        }
-
         internal static void Reset()
         {
             fromShrines = 0f;
-            saidMedkit = false;
         }
     }
 }

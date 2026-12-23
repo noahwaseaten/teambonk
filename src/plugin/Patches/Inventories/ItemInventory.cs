@@ -27,10 +27,6 @@ namespace TeamBonk.Patches.Inventories
             }
 
             synchronizationService.OnItemAdded(eItem);
-            if (eItem == EItem.Medkit)
-            {
-                Helpers.ReviveSpeed.NoteMedkit();
-            }
         }
 
         [HarmonyPostfix]

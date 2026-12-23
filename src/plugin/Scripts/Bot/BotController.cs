@@ -469,6 +469,11 @@ namespace TeamBonk.Scripts.Bot
             {
                 if (pauseMenuOpenedAt >= 0f && now - pauseMenuOpenedAt > 5f && pause.current == pause.main)
                 {
+                    foreach (var shown in UiManager.Instance.pause.inventory.itemContainers) // what hovering over an item says
+                    {
+                        Plugin.Log.LogInfo($"[bot] tooltip: {shown.toolTipObject.text.Replace("\n", " / ")}");
+                    }
+
                     pause.GoToOptions();
                 }
 

@@ -39,7 +39,7 @@ namespace TeamBonk.Patches
         private static bool IsOurs(EncounterOffer offer) => offer?.effects is { Length: 1 } effects && effects[0]?.statModifier?.stat == Marker;
 
         private static string Describe(EncounterOffer offer) =>
-            $"Gain <b><color=#24ff36>{Amount(offer.rarity) * 100f:F0}%</color></b> <color=#ffe88a>Revive Speed</color>\n<size=75%>Pull teammates and yourself out faster";
+            $"Gain <b><color=#24ff36>{Amount(offer.rarity) * 100f:F0}%</color></b> <color=#ffe88a>Revive Speed</color>";
 
         /// <summary>Before the finalizer of SameStart, so that a roll shared by the team is shared here too.</summary>
         [HarmonyPostfix]
