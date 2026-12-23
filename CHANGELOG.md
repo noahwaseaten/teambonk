@@ -5,7 +5,8 @@
 Connects to 2.0.0 and 2.0.1, but the fixes for speed help most when everyone updates. Tested in short sessions with two copies on one PC and up to
 550 enemies, not in a full run.
 
-- The game runs faster with a big crowd. The host reads and sends enemies with far less work, and guests place them with less.
+- The mod itself needs less of the processor with a big crowd, for the host and for guests. The average frame rate of the host stayed about the same
+  in the tests: most of the time goes to the game's own physics, enemies and drawing.
 - A level-up no longer makes the game stand still while the panel of stats is laid out. This was the longest stutter with many enemies, and it is
   Megabonk's own.
 - Shots that hit at point-blank range, or that the game used again, stayed on the other players' PCs until the stage ended. Now they go away, so the
