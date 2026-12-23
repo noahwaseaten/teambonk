@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.1.0
+
+Connects to 2.0.0 and 2.0.1, but the fixes for speed help most when everyone updates. Tested in short sessions with two copies on one PC and up to
+550 enemies, not in a full run.
+
+- The game runs faster with a big crowd. The host reads and sends enemies with far less work, and guests place them with less.
+- A level-up no longer makes the game stand still while the panel of stats is laid out. This was the longest stutter with many enemies, and it is
+  Megabonk's own.
+- Shots that hit at point-blank range, or that the game used again, stayed on the other players' PCs until the stage ended. Now they go away, so the
+  frame rate doesn't sink during a long stage.
+- The options "No shot limit" and "No enemy limit" are gone. Shots are never cut off any more, and up to 550 enemies can be alive at once, as many
+  as in the game alone (600 from four players on).
+- **New lobby screen:** Unlocks, Quests and Shop are on the left like in the main menu, with a red Leave button under them. Character, Choose Map or
+  Ready, and Options are at the bottom.
+- Multiplayer opens without the big stutter.
+- Players stand on the ground in the lobby and on the Multiplayer screen.
+- Typing an E in your name or a code no longer presses the button.
+- The Multiplayer screen no longer explains where friends will show up.
+
 ## 2.0.1
 
 Connects to 2.0.0. The fixes only do something on the host's side. Tested with automated tests, not in the game.
