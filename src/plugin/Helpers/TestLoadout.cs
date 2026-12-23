@@ -55,7 +55,7 @@ namespace TeamBonk.Helpers
 
         private static IEnumerator SpawnTestEnemies(int count)
         {
-            yield return new UnityEngine.WaitForSecondsRealtime(30f);
+            yield return new UnityEngine.WaitForSecondsRealtime(Environment.GetEnvironmentVariable("TB_CROWD") == "1" ? 12f : 30f);
 
             var manager = Assets.Scripts.Managers.EnemyManager.Instance;
             var data = DataManager.Instance?.GetEnemyData(Actors.Enemies.EEnemy.Skeleton);
@@ -86,6 +86,17 @@ namespace TeamBonk.Helpers
             }
 
             Plugin.Log.LogInfo($"[enemy-cap] test spawn: requested {count}, spawned {spawned}, peak alive {peak}, max reported {manager.GetNumMaxEnemies()}.");
+
+            // TB_CROWD=1: new ones for the dead, so that a crowd can be measured for as long as it takes.
+            while (Environment.GetEnvironmentVariable("TB_CROWD") == "1" && manager != null)
+            {
+                for (var i = 0; i < 15 && manager.numEnemies < count; i++)
+                {
+                    manager.SpawnEnemy(data, 0, false, 0, true);
+                }
+
+                yield return new UnityEngine.WaitForSeconds(0.1f);
+            }
         }
 
         private static IEnumerator GrantAfterPeersSpawn(string spec)

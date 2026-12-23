@@ -46,6 +46,7 @@ namespace TeamBonk.Services
         private readonly List<uint> dead = [];
         private long streamTick;
         private uint currentProjectileId = 0;
+        private uint farAwayTurn;
         private ProjectileInterpolator projectileInterpolator;
 
         private const float POSITION_THRESHOLD = 0.05f;
@@ -135,16 +136,37 @@ namespace TeamBonk.Services
 
         public ProjectileBase RemoveProjectileById(uint id) => Forget(id);
 
+#if DEBUG
+        private float nextCensus;
+
+        /// <summary>Every 10 s: which ones stay behind, and in what state.</summary>
+        private void Census()
+        {
+            if (Time.unscaledTime < nextCensus)
+            {
+                return;
+            }
+
+            nextCensus = Time.unscaledTime + 10f;
+            var kinds = spawned.Where(s => !s.Value.Projectile.IsGone()).GroupBy(s => s.Value.Projectile.name).Select(k =>
+                $"{k.Key} {k.Count()} (off {k.Count(s => !s.Value.Projectile.gameObject.activeInHierarchy)}, reused {k.Count() - k.Select(s => s.Value.Projectile.NativePointer()).Distinct().Count()}, oldest {currentProjectileId - k.Min(s => s.Key)} ago)");
+            Plugin.Log.LogInfo($"[proj-census] {spawned.Count} own: {string.Join("; ", kinds)}; {(projectileInterpolator != null ? projectileInterpolator.Count : 0)} received.");
+        }
+#endif
+
         public int Count => spawned.Count + (projectileInterpolator != null ? projectileInterpolator.Count : 0);
 
-        /// <summary>Teammates' attacks far away are not drawn. Asked here, a quarter of them each frame, and not from a hook in each
+        /// <summary>Teammates' attacks far away are not drawn. Asked here, an eighth of them each time, and not from a hook in each
         /// projectile's own update: entering .NET for every one of them in every frame cost more than the question.</summary>
         public void HideFarAway()
         {
-            var turn = Time.frameCount & 3;
+#if DEBUG
+            Census();
+#endif
+            var turn = farAwayTurn++ & 7;
             foreach (var (id, tracked) in spawned)
             {
-                if ((id & 3) == turn && playerManagerService.IsRemoteConnectionId(tracked.OwnerId) && !tracked.Projectile.IsGone())
+                if ((id & 7) == turn && playerManagerService.IsRemoteConnectionId(tracked.OwnerId) && !tracked.Projectile.IsGone())
                 {
                     ProjectileBasePatches.HideFarAway(tracked.Projectile, tracked.Moving);
                 }

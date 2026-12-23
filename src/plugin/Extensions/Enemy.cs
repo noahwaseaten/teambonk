@@ -8,15 +8,17 @@ namespace TeamBonk.Extensions
     public static class EnemyExtensions
     {
         /// <param name="transform">The enemy's own, which the caller keeps: this runs per enemy at 40 Hz.</param>
-        public static EnemyModel ToModel(this Enemy enemy, uint enemyId, UnityEngine.Transform transform)
+        /// <summary>Of a living object. The addresses are those of <paramref name="enemy"/> and <paramref name="transform"/>.</summary>
+        internal static EnemyModel ToModel(this Enemy enemy, uint enemyId, UnityEngine.Transform transform, nint address, nint transformAddress)
         {
+            RawEngine.Read(transformAddress, transform, out var position, out var rotation);
             return new EnemyModel()
             {
                 Id = enemyId,
-                Position = Quantizer.Quantize(transform.position),
-                Yaw = Quantizer.QuantizeYaw(transform.eulerAngles.y),
-                Hp = enemy.hp,
-                Debuffs = EnemyDebuffMirror.Read(enemy)
+                Position = Quantizer.Quantize(position),
+                Yaw = Quantizer.QuantizeYaw(PlainMaths.YawOf(rotation)),
+                Hp = RawEngine.Hp(address, enemy),
+                Debuffs = RawEngine.HasNoDebuffs(address) ? (byte)0 : EnemyDebuffMirror.Read(enemy)
             };
         }
 

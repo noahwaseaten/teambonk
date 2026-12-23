@@ -97,6 +97,7 @@ namespace TeamBonk.Scripts.Bot
             if (!announced)
             {
                 announced = true;
+                Helpers.MethodTable.Write();
                 // An unfocused player may pause.
                 Application.runInBackground = true;
                 Plugin.Log.LogInfo($"[bot] BotMode on{(IsAutoHost ? " as auto-host" : "")}: runInBackground, muted, 30 FPS cap.");
@@ -115,6 +116,8 @@ namespace TeamBonk.Scripts.Bot
             Application.targetFrameRate = framesPerSecond;
             try
             {
+                TickLab();
+                Helpers.MethodTable.NoteSlowFrame();
                 LogShrine();
             }
             catch (System.Exception ex) when (!shrineFailed)

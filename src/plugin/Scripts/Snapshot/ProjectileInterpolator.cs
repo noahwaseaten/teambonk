@@ -242,11 +242,11 @@ namespace TeamBonk.Scripts.Snapshot
 
         /// <summary>See <c>ProjectileManagerService.HideFarAway</c>.</summary>
         [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
-        internal void HideFarAway(int turn, Services.IPlayerManagerService players)
+        internal void HideFarAway(uint turn, Services.IPlayerManagerService players)
         {
             foreach (var (id, projectile) in activeProjectiles)
             {
-                if ((id & 3) == turn && !projectile.IsGone() && projectileOwners.TryGetValue(id, out var owner) && players.IsRemoteConnectionId(owner))
+                if ((id & 7) == turn && !projectile.IsGone() && projectileOwners.TryGetValue(id, out var owner) && players.IsRemoteConnectionId(owner))
                 {
                     if (!bases.TryGetValue(id, out var received))
                     {

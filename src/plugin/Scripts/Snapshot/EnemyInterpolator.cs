@@ -12,6 +12,12 @@ namespace TeamBonk.Scripts.Snapshot
 
         // Each look-up and each write is a call into the engine, and this runs for every enemy in every frame.
         private Transform body;
+        private nint enemyAddress;
+
+        /// <summary>0 until there is an enemy. See <see cref="RawEngine"/>.</summary>
+        internal nint BodyAddress;
+
+        internal bool HasNoDebuffs => enemyAddress != 0 && RawEngine.HasNoDebuffs(enemyAddress);
 
         private readonly List<EnemySnapshot> snapshotsBuffer = new List<EnemySnapshot>();
 
@@ -51,6 +57,13 @@ namespace TeamBonk.Scripts.Snapshot
         {
             this.enemy = enemy;
             body = enemy.transform;
+            BodyAddress = body.NativePointer();
+            enemyAddress = enemy.NativePointer();
+            if (enemy.rb != null)
+            {
+                enemy.rb.interpolation = RigidbodyInterpolation.None; // it is placed in every frame here; the engine smoothed it a second time
+            }
+
             snapshotsBuffer.Clear(); // of the enemy it was before
 
             // Idempotent backup in case Il2CppInterop does not wire OnEnable.
@@ -89,18 +102,18 @@ namespace TeamBonk.Scripts.Snapshot
             if (!FindSnapshotPair(renderTime, out EnemySnapshot older, out EnemySnapshot newer))
                 return;
 
-            enemy._hp_k__BackingField = newer.Hp; // the same as hp, without a call into the game
+            RawEngine.SetHp(enemyAddress, enemy, newer.Hp);
 
             if (PlainMaths.SqrDistance(older.Position, newer.Position) > 2f * 2f)
             {
-                body.SetPositionAndRotation(newer.Position, newer.Rotation);
+                RawEngine.Place(BodyAddress, body, newer.Position, newer.Rotation);
                 return;
             }
 
             float t = CalculateInterpolationFactor(renderTime, older.Timestamp, newer.Timestamp);
             t = System.Math.Clamp(t, 0f, 1f);
 
-            body.SetPositionAndRotation(PlainMaths.Lerp(older.Position, newer.Position, t), PlainMaths.Turn(older.Rotation, newer.Rotation, t));
+            RawEngine.Place(BodyAddress, body, PlainMaths.Lerp(older.Position, newer.Position, t), PlainMaths.Turn(older.Rotation, newer.Rotation, t));
         }
 
         private bool FindSnapshotPair(double renderTime, out EnemySnapshot older, out EnemySnapshot newer)

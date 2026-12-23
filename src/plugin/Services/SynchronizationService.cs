@@ -1519,6 +1519,8 @@ namespace TeamBonk.Services
         {
             var instance = IL2CPP.PointerToValueGeneric<ProjectileBase>(proj.Pointer, false, false);
 
+            OnProjectileDone(instance); // the game took it out of its pool again without having said that it had ended
+
             // FIX P2-5: the manager needs the owner.
             var ownerId = owner ?? playerManagerService.GetLocalPlayer().ConnectionId;
             var netplayId = projectileManagerService.AddSpawnedProjectile(instance, ownerId);
@@ -1682,6 +1684,13 @@ namespace TeamBonk.Services
             DynamicData.For(instance).Set("ownerId", ownerId);
 
             udpClientService.SendToAllClients(message, NetDelivery.ReliableUnordered);
+
+            // At point-blank range it hits while it is being made: the game ends it first and reports it as spawned afterwards. Nobody would
+            // ever hear of its end, and every guest kept a copy for the rest of the stage.
+            if (!instance.gameObject.activeSelf)
+            {
+                OnProjectileDone(instance);
+            }
         }
 
         private void OnReceivedSpawnedProjectile(AbstractSpawnedProjectile projectile)
@@ -2043,8 +2052,6 @@ namespace TeamBonk.Services
                     continue;
                 }
 
-                EnemyDebuffMirror.Apply(enemy, enemyModel.Debuffs);
-
                 if (!interpolatorOf.TryGetValue(enemyModel.Id, out var interpolator))
                 {
                     interpolator = enemy.GetComponent<EnemyInterpolator>();
@@ -2056,9 +2063,12 @@ namespace TeamBonk.Services
                     interpolatorOf[enemyModel.Id] = interpolator;
                 }
 
-                var snapshot = enemyModel.ToSnapshot(Time.timeAsDouble);
+                if (enemyModel.Debuffs != 0 || !interpolator.HasNoDebuffs)
+                {
+                    EnemyDebuffMirror.Apply(enemy, enemyModel.Debuffs);
+                }
 
-                interpolator.AddSnapshot(snapshot);
+                interpolator.AddSnapshot(enemyModel.ToSnapshot(Time.timeAsDouble));
             }
         }
 

@@ -88,7 +88,7 @@ namespace TeamBonk.Scripts.Snapshot
                 }
 
                 var interpolator = interpolators[i];
-                if (interpolator.IsGone())
+                if (interpolator.BodyAddress != 0 ? RawEngine.IsGone(interpolator.BodyAddress) : interpolator.IsGone())
                 {
                     RemoveAt(i);
                     continue;

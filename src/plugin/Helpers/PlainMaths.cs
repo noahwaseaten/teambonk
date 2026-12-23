@@ -36,6 +36,10 @@ namespace TeamBonk.Helpers
             z = 1f - (2f * ((q.x * q.x) + (q.y * q.y))),
         };
 
+        /// <summary>The same as <c>eulerAngles.y</c> of anything that is not lying on its face, but from -180 to 180.</summary>
+        internal static float YawOf(Quaternion q) =>
+            MathF.Atan2(2f * ((q.x * q.z) + (q.w * q.y)), 1f - (2f * ((q.x * q.x) + (q.y * q.y)))) * (180f / MathF.PI);
+
         /// <summary>Around the vertical axis, in degrees.</summary>
         internal static Quaternion Yaw(float degrees)
         {

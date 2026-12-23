@@ -151,7 +151,11 @@ namespace TeamBonk.Scripts
                     Helpers.TeamBreak.Tick();
                     Helpers.PylonMarks.Tick();
                     projectileManagerService ??= Plugin.Services.GetService<IProjectileManagerService>();
-                    projectileManagerService.HideFarAway();
+                    farAwayAccumulator += Time.unscaledDeltaTime;
+                    if (Due(ref farAwayAccumulator, FarAwaySeconds))
+                    {
+                        projectileManagerService.HideFarAway();
+                    }
                 }
 
                 desyncDetectorService?.Tick(Time.deltaTime);
@@ -218,6 +222,10 @@ namespace TeamBonk.Scripts
                 Plugin.Log.LogError($"NetworkHandler Update error: {ex}");
             }
         }
+
+        /// <summary>An eighth of the projectiles each time, so each one twice a second whatever the frame rate.</summary>
+        private const float FarAwaySeconds = 1f / 16f;
+        private float farAwayAccumulator;
 
         [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
         private static bool Due(ref float accumulator, float interval)

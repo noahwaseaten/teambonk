@@ -1,4 +1,5 @@
 using Assets.Scripts.Actors.Enemies;
+using TeamBonk.Helpers;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using MonoMod.Utils;
@@ -20,6 +21,9 @@ namespace TeamBonk.Scripts.Enemies
         private DynamicData enemyData;
         // PERF 1C: cached; `enemy.transform` is an interop call. Refreshed wherever `enemy` changes.
         private Transform enemyTransform;
+
+        /// <summary>0 until there is an enemy. See <see cref="RawEngine"/>.</summary>
+        internal nint BodyAddress;
 
         /// <summary>A boss stays with whoever fights it. It used to take the nearest at one moment for the next 8 to 14 seconds, and one jump
         /// away from it was enough to send it up a cliff after a teammate.</summary>
@@ -48,6 +52,7 @@ namespace TeamBonk.Scripts.Enemies
             enemy = targetEnemy;
             enemyData = DynamicData.For(enemy);
             enemyTransform = targetEnemy.transform;
+            BodyAddress = enemyTransform.NativePointer();
             timer = 0f;
             delay = Random.Range(0.3f, 1f); // it may not stand in its place yet
 

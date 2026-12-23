@@ -117,7 +117,7 @@ namespace TeamBonk.Scripts.Enemies
                 }
 
                 var switcher = switchers[i];
-                if (switcher.IsGone())
+                if (switcher.BodyAddress != 0 ? RawEngine.IsGone(switcher.BodyAddress) : switcher.IsGone())
                 {
                     // Destroyed without OnDisable firing. Remove by position — see RemoveAt.
                     RemoveAt(i);
