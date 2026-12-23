@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.1
+
+Connects to 2.0.0 and later. If you host, please update. Tested in short sessions with two copies on one PC and with automated tests.
+
+- One attack fires at most 500 projectiles. 2.1.0 had no limit at all, so a player with a tampered game could freeze the host with an absurd number.
+  Megabonk itself stops at 80.
+- The host no longer accepts stats from a player that aren't numbers.
+- Arrows, and any other shot that ends without the game saying so, now go away for the other players too. 2.1.0 only fixed this for some weapons.
+
 ## 2.1.0
 
 Connects to 2.0.0 and 2.0.1, but the fixes for speed help most when everyone updates. Tested in short sessions with two copies on one PC and up to

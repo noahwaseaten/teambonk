@@ -110,7 +110,7 @@ namespace TeamBonk.Patches
                 originals[key] = (__instance, __instance.maxNumProjectilesWithoutInterval);
             }
 
-            __instance.maxNumProjectilesWithoutInterval = int.MaxValue;
+            __instance.maxNumProjectilesWithoutInterval = Configuration.Tunables.MAX_VOLLEY;
         }
 
         private static void Restore(WeaponAttack attack)

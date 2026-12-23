@@ -87,6 +87,18 @@ namespace TeamBonk.Tests
         }
 
         [Fact]
+        public void AbsurdStatsFromATeammateAreCut()
+        {
+            var message = new TeamBonk.Common.Messages.GameNetworkMessages.PlayerStatsChanged
+            {
+                Stats = new() { [16] = 1e30f, [45] = -1e30f, [9] = 1200f, [10] = float.NaN, [11] = float.PositiveInfinity }
+            };
+            message.Clean(500, 16, 45);
+
+            Assert.Equal(new() { [16] = 500f, [45] = -500f, [9] = 1200f }, message.Stats);
+        }
+
+        [Fact]
         public void AbsurdNumbersFromATeammateBreakNothing()
         {
             var run = Run(chests: int.MaxValue, kills: int.MaxValue);

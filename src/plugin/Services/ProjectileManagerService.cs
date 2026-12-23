@@ -164,13 +164,26 @@ namespace TeamBonk.Services
             Census();
 #endif
             var turn = farAwayTurn++ & 7;
+            var ended = new List<ProjectileBase>();
             foreach (var (id, tracked) in spawned)
             {
-                if ((id & 7) == turn && playerManagerService.IsRemoteConnectionId(tracked.OwnerId) && !tracked.Projectile.IsGone())
+                if ((id & 7) != turn || tracked.Projectile.IsGone())
+                {
+                    continue;
+                }
+
+                if (!tracked.Projectile.gameObject.activeSelf)
+                {
+                    ended.Add(tracked.Projectile);
+                }
+                else if (playerManagerService.IsRemoteConnectionId(tracked.OwnerId))
                 {
                     ProjectileBasePatches.HideFarAway(tracked.Projectile, tracked.Moving);
                 }
             }
+
+            // Arrows go back to their pool without a word: they would hang in the air for everybody else.
+            ended.ForEach(ProjectileBasePatches.Ended);
 
             if (projectileInterpolator != null)
             {

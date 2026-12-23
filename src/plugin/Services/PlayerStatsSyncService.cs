@@ -239,6 +239,7 @@ namespace TeamBonk.Services
                 return;
             }
 
+            message.Clean(Configuration.Tunables.MAX_VOLLEY, (int)EStat.Projectiles, (int)EStat.ProjectileBounces);
             remoteStats.TryGetValue(message.OwnerId, out var previous);
             remoteStats[message.OwnerId] = new Dictionary<int, float>(message.Stats);
 

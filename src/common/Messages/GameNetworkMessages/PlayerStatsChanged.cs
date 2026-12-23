@@ -15,5 +15,21 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
 
         /// <summary>Keyed by <c>EStat</c> as int. An absent key means unknown, not zero.</summary>
         public Dictionary<int, float> Stats { get; set; } = new();
+
+        /// <summary>The host fires a guest's weapons by these numbers: one that is none counts as unknown, and the counts get an end.</summary>
+        public void Clean(float most, params int[] counts)
+        {
+            foreach (var (stat, value) in new Dictionary<int, float>(Stats))
+            {
+                if (!float.IsFinite(value))
+                {
+                    Stats.Remove(stat);
+                }
+                else if (System.Array.IndexOf(counts, stat) >= 0)
+                {
+                    Stats[stat] = System.Math.Clamp(value, -most, most);
+                }
+            }
+        }
     }
 }

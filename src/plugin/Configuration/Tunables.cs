@@ -52,6 +52,9 @@ namespace TeamBonk.Configuration
         /// <summary>Queued enemy spawns a client applies per frame.</summary>
         internal const int MAX_ENEMY_SPAWNS_PER_FRAME = 32;
 
+        /// <summary>The most one attack fires; the game stops at 80. The host fires for guests by the number they send, so it needs an end.</summary>
+        internal const int MAX_VOLLEY = 500;
+
         /// <summary>Past this many in the air, projectiles are read and sent in turns.</summary>
         internal const int PROJECTILES_PER_TICK = 250;
 

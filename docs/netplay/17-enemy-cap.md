@@ -3,7 +3,7 @@
 Written 2026-10-19 as groundwork for a future feature: a configurable (or player-count-scaled)
 enemy cap. Status legend as in [`../README.md`](../README.md).
 
-**Since 2.1.0 the setting is gone.** Shots are never cut off, and enemies stop at 550 (600 from four players on), as many as
+**Since 2.1.0 the setting is gone.** One attack fires up to 500 shots (`Tunables.MAX_VOLLEY`), and enemies stop at 550 (600 from four players on), as many as
 in the game alone. A Debug host that asks for more than 600 with `TestSpawnEnemies` still lifts the limit.
 
 ## Built 2026-10-25: the No Enemy Cap lobby setting

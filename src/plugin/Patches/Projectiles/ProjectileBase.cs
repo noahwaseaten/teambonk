@@ -123,10 +123,15 @@ namespace TeamBonk.Patches.Projectiles
                 return false;
             }
 
-            synchronizationService.OnProjectileDone(__instance);
-            ForgetProjectile(__instance.GetInstanceID());
+            Ended(__instance);
 
             return true;
+        }
+
+        internal static void Ended(ProjectileBase projectile)
+        {
+            synchronizationService.OnProjectileDone(projectile);
+            ForgetProjectile(projectile.GetInstanceID());
         }
 
         internal static void HideFarAway(ProjectileBase projectile, UnityEngine.Transform moving) =>
