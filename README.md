@@ -28,8 +28,8 @@ there are ten seconds to save the run.
 - **Your friends don't need your unlocks.** What one of you has unlocked can show up for everyone during the run.
 - **Dead players still have something to do.** You dig yourself out, teammates speed it up, and every enemy killed on the grave
   helps.
-- **The game knows you're a team.** Two players charge shrines, pylons and boss lamps twice as fast, and enemies and bosses get
-  more health for every extra player.
+- **The game knows you're a team.** Enemies and bosses get more health for every extra player. With **Duo shrines** on, two players
+  charge shrines, pylons and boss lamps twice as fast.
 - **You see your friends' builds in action:** their skins, weapons, auras and projectiles. If it gets too
   much, one option fades their attacks.
 - **Join through Steam or with a code.** Invite your Steam friends from the lobby, or send them a code to paste. You don't have to open
