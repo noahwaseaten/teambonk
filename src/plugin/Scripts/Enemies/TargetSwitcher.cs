@@ -222,6 +222,11 @@ namespace TeamBonk.Scripts.Enemies
             else if (lastOnGround is { } back && !Physics.Raycast(at, Vector3.down, DeepestGround, ground))
             {
                 enemyTransform.position = back + Vector3.up;
+                if (enemy.rb != null)
+                {
+                    enemy.rb.velocity = Vector3.zero; // as fast as it was falling, it would go through the ground again
+                }
+
                 Plugin.Log.LogInfo($"[boss] {enemy.enemyData?.enemyName} fell through the map at {at}; back to {back}.");
             }
         }

@@ -49,7 +49,13 @@ namespace TeamBonk.Scripts.Modal
                     return;
                 }
 
-                (home, homeRotation) = (display.transform.position, display.transform.rotation);
+                home = display.transform.position;
+                // Facing the camera. Not the display's own rotation: after a run it can still be unturned here, and everyone stood backwards.
+                homeRotation = Quaternion.Euler(0f, menu.menuCamera.characterSelectionTransform.eulerAngles.y + 180f, 0f);
+#if DEBUG
+                Say("first");
+                CoroutineRunner.Instance.Run(SayLater());
+#endif
             }
 
             foreach (var gone in figures.Keys.Where(id => people.All(p => p.Id != id)).ToList())
@@ -88,10 +94,10 @@ namespace TeamBonk.Scripts.Modal
             var renderer = copied.playerRenderer;
             Object.DestroyImmediate(copied);
 
-            // The body that our own character is wearing right now came along in the copy.
+            // The body that our own character is wearing right now came along in the copy. So did the one before it, if it was changed in
+            // this frame: the game removes that only at the end of the frame, and with the same character both have the same name.
             var body = display.playerRenderer.rendererObject;
-            var worn = body == null ? null : renderer.transform.Find(body.name);
-            if (worn != null)
+            while (body != null && renderer.transform.Find(body.name) is var worn && worn != null)
             {
                 Object.DestroyImmediate(worn.gameObject);
             }
@@ -165,6 +171,34 @@ namespace TeamBonk.Scripts.Modal
                 figure.Place.localScale = Vector3.one * (away * (age >= 1f ? 1f : Pop(age)));
             }
         }
+
+#if DEBUG
+        private System.Collections.IEnumerator SayLater()
+        {
+            yield return new WaitForSecondsRealtime(4f);
+            Say("after 4 s");
+        }
+
+        private void Say(string when)
+        {
+            var eye = menu.menuCamera.characterSelectionTransform;
+            var body = display.playerRenderer.rendererObject;
+            Plugin.Log.LogInfo($"[figures] {when}: home {homeRotation.eulerAngles.y:F0}, eye {eye.eulerAngles.y:F0}, display active {display.gameObject.activeInHierarchy}, "
+                + $"body {body?.name} active {body?.activeInHierarchy} turned {(body == null ? 0f : body.transform.localEulerAngles.y):F0}.");
+            foreach (var (id, figure) in figures)
+            {
+                var renderer = figure.Renderer == null ? display.playerRenderer : figure.Renderer;
+                var parts = "";
+                for (var i = 0; i < renderer.transform.childCount; i++)
+                {
+                    var child = renderer.transform.GetChild(i);
+                    parts += $" {child.name}{(child.gameObject.activeInHierarchy ? "" : "(off)")} {child.eulerAngles.y:F0};";
+                }
+
+                Plugin.Log.LogInfo($"[figures]   {id} {figure.Character}: place {figure.Place.eulerAngles.y:F0}, renderer {renderer.transform.eulerAngles.y:F0},{parts}");
+            }
+        }
+#endif
 
         /// <summary>From small to a little too big to right.</summary>
         internal static float Pop(float t) => 1f + (2.7f * Mathf.Pow(t - 1f, 3f)) + (1.7f * Mathf.Pow(t - 1f, 2f));

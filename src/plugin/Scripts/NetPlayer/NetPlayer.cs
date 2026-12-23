@@ -47,6 +47,7 @@ namespace TeamBonk.Scripts.NetPlayer
         private TextMeshProUGUI nameplateText;
         private GraveMarker graveMarker;
         private bool isDead;
+        private float nextTickErrorAt;
         private const float NAMEPLATE_MAX_DISTANCE = 100f;
         private const float NAMEPLATE_Y_OFFSET = 5.0f;
         private const float NAMEPLATE_Y_OFFSET_GRAVE = 9.0f; // above the tombstone and whoever stands there
@@ -69,7 +70,7 @@ namespace TeamBonk.Scripts.NetPlayer
                 return;
             }
 
-            if (GameManager.Instance.player.inventory != null && !hasInitializedConstantAttacks)
+            if (!hasInitializedConstantAttacks && GameManager.Instance != null && GameManager.Instance.player != null && GameManager.Instance.player.inventory != null)
             {
                 RefreshConstantAttack(new());
                 hasInitializedConstantAttacks = true;
@@ -87,6 +88,11 @@ namespace TeamBonk.Scripts.NetPlayer
             var upright = Quaternion.FromToRotation(Vector3.up, up);
             foreach (var constantAttack in constantAttacks.Values) //Needed as the ConstantAttacks to update
             {
+                if (constantAttack == null)
+                {
+                    continue; // one that is gone must not stop the others
+                }
+
                 constantAttack.transform.SetPositionAndRotation(position, constantAttack is ProjectileDragonsBreath
                     ? rotation
                     : Quaternion.AngleAxis(MyTime.time * 20f * constantAttack.GetAuraRotationSpeed(), up) * upright);
@@ -133,7 +139,11 @@ namespace TeamBonk.Scripts.NetPlayer
             }
             catch (System.Exception ex)
             {
-                Plugin.Log.LogError($"Error in Inventory.PhysicsTick: {ex}");
+                if (Time.unscaledTime >= nextTickErrorAt) // it comes back 50 times a second
+                {
+                    nextTickErrorAt = Time.unscaledTime + 10f;
+                    Plugin.Log.LogError($"Error in Inventory.PhysicsTick: {ex}");
+                }
             }
             finally
             {
@@ -203,7 +213,7 @@ namespace TeamBonk.Scripts.NetPlayer
             var characterData = DataManager.Instance.GetCharacterData(eCharacter);
             this.Model = GameObject.Instantiate(characterData.prefab);
             this.Model.name = $"NetPlayer_{connectionId}_{eCharacter}";
-            inventory = playerManagerService.GetPlayerInventory(connectionId);
+            inventory = playerManagerService.FindPlayerInventory(connectionId);
 
             if (inventory == null)
             {
@@ -492,6 +502,10 @@ namespace TeamBonk.Scripts.NetPlayer
                     }
 
                     TeammateLook.Apply(attack.gameObject, connectionId);
+                    if (isDead)
+                    {
+                        attack.SetActive(false); // until they are back
+                    }
                 }
             }
             finally
@@ -648,11 +662,7 @@ namespace TeamBonk.Scripts.NetPlayer
             var meshRenderer = minimapIcon.GetComponent<MeshRenderer>();
             if (meshRenderer != null)
             {
-                var uiColor = PlayerColours.Of(connectionId);
-                var material = new Material(meshRenderer.material);
-                material.color = uiColor;
-
-                meshRenderer.material = material;
+                meshRenderer.material.color = PlayerColours.Of(connectionId); // already a copy of its own
             }
         }
 
@@ -673,6 +683,12 @@ namespace TeamBonk.Scripts.NetPlayer
                 playerManagerService.UnqueueNetplayerPositionRequest();
                 ItemInventory.A_ItemAdded = original;
             }
+
+            Plugin.Log.LogDebug($"[items] {connectionId} has {inventory.itemInventory.GetAmount(item)} {item} now.");
+            if (item == EItem.Beacon)
+            {
+                Patches.BeaconPatches.Refresh();
+            }
         }
 
         public void RemoveItem(EItem item)
@@ -690,6 +706,11 @@ namespace TeamBonk.Scripts.NetPlayer
             {
                 playerManagerService.UnqueueNetplayerPositionRequest();
                 ItemInventory.A_ItemRemoved = original;
+            }
+
+            if (item == EItem.Beacon)
+            {
+                Patches.BeaconPatches.Refresh();
             }
         }
 
@@ -724,7 +745,7 @@ namespace TeamBonk.Scripts.NetPlayer
                 // Event is silenced, so toggle this avatar's constant attack directly.
                 if (constantAttacks.TryGetValue(eWeapon, out var constantAttack) && constantAttack != null)
                 {
-                    constantAttack.gameObject.SetActive(enabled);
+                    constantAttack.gameObject.SetActive(enabled && !isDead);
                 }
 
                 if (!enabled)
@@ -773,12 +794,22 @@ namespace TeamBonk.Scripts.NetPlayer
                 return;
             }
 
-            playerRenderer.rendererObject.SetActive(true);
-            playerRenderer.SetHat(hatData);
-
-            playerRenderer.hatTransform.SetParent(head);
-            playerRenderer.hatTransform.position = head.position;
-            playerRenderer.rendererObject.SetActive(false);
+            var renderer = playerRenderer;
+            renderer.rendererObject.SetActive(true);
+            try
+            {
+                renderer.SetHat(hatData);
+                var hat = renderer.hatTransform;
+                if (hat != null)
+                {
+                    hat.SetParent(head);
+                    hat.position = head.position;
+                }
+            }
+            finally
+            {
+                renderer.rendererObject.SetActive(false); // or a second body stands there
+            }
         }
 
         public void OnDied()
@@ -801,14 +832,14 @@ namespace TeamBonk.Scripts.NetPlayer
             ShowConstantAttacks(true);
         }
 
-        /// <summary>Auras, shields and beams are not part of the model.</summary>
+        /// <summary>Auras, shields and beams are not part of the model. What the final boss has taken stays away.</summary>
         private void ShowConstantAttacks(bool show)
         {
-            foreach (var attack in constantAttacks.Values)
+            foreach (var (weapon, attack) in constantAttacks)
             {
                 if (attack != null)
                 {
-                    attack.gameObject.SetActive(show);
+                    attack.gameObject.SetActive(show && !CustomInventoryHud.IsTaken(connectionId, weapon));
                 }
             }
         }

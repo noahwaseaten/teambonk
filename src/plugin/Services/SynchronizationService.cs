@@ -152,6 +152,7 @@ namespace TeamBonk.Services
         /// <summary>OB-6. Client: our bar filled first; ask the host to complete this shrine.</summary>
         public void RequestChargeShrineCompletion(ChargeShrine shrine);
         public void OnChangeGold(int amount);
+        void ApplyHeldBack();
     }
     internal class SynchronizationService : ISynchronizationService
     {
@@ -381,6 +382,7 @@ namespace TeamBonk.Services
             DesyncDetectorService.ClearEnemyDiedReceived();
             pendingSharedXp = 0;
             pendingSharedGold = 0;
+            forAvatars.Clear();
             toSpawns.Clear();
             toUpdate.Clear();
             cryptUpdateAttempts.Clear();
@@ -490,6 +492,7 @@ namespace TeamBonk.Services
                 return;
             }
 
+            var now = Time.timeAsDouble;
             var projectileSnapshots = new List<ProjectileSnapshot>();
             foreach (var proj in projectiles)
             {
@@ -497,7 +500,7 @@ namespace TeamBonk.Services
 
                 projectileSnapshots.Add(new ProjectileSnapshot
                 {
-                    Timestamp = Time.timeAsDouble,
+                    Timestamp = now,
                     Id = proj.Id,
                     Position = Quantizer.Dequantize(proj.Position),
                     Rotation = Quantizer.Dequantize(proj.FordwardVector)
@@ -1130,7 +1133,7 @@ namespace TeamBonk.Services
             }
         }
 
-        private IEnumerator NewObjectToSpawnRoutine() //TODO: add a auto cancel after X seconds
+        private IEnumerator NewObjectToSpawnRoutine()
         {
             var token = cancellationToken;
             while (!token.IsCancellationRequested)
@@ -1143,7 +1146,18 @@ namespace TeamBonk.Services
                     {
                         if (toSpawns.TryTake(out var toSpawn))
                         {
-                            if (SpawnObject(toSpawn))
+                            bool isDone;
+                            try
+                            {
+                                isDone = SpawnObject(toSpawn);
+                            }
+                            catch (Exception ex)
+                            {
+                                logger.LogWarning($"Dropped {toSpawn.PrefabName} ({toSpawn.Id}), which could not be placed: {ex.Message}");
+                                isDone = true; // the others still have to come
+                            }
+
+                            if (isDone)
                             {
                                 spawnAttempts.Remove(toSpawn.Id);
                             }
@@ -1400,6 +1414,28 @@ namespace TeamBonk.Services
                 return;
             }
 
+            enemy.hp = spawnedEnemy.Hp;
+            enemy.controlHp = spawnedEnemy.Hp;
+            enemy.maxHp = spawnedEnemy.Hp;
+            enemy._hp_k__BackingField = spawnedEnemy.Hp;
+
+            // First of all: if something below fails, it is still an enemy that moves and can die.
+            // Enemies are pooled: another one with every use made a guest's game slower the longer a run went on.
+            var interpolator = enemy.gameObject.GetComponent<EnemyInterpolator>();
+            if (interpolator == null)
+            {
+                interpolator = enemy.gameObject.AddComponent<EnemyInterpolator>();
+            }
+
+            interpolator.Initialize(enemy);
+            interpolatorOf[spawnedEnemy.Id] = interpolator;
+            enemyManagerService.SetSpawnedEnemy(spawnedEnemy.Id, enemy);
+
+            // OB-9: apply a rescale that outran this spawn.
+            ApplyPendingRescaledHp(spawnedEnemy.Id, enemy);
+
+            DynamicData.For(enemy).Set("targetId", spawnedEnemy.TargetId);
+
             var enemyName = enemy.enemyData.enemyName;
             var extraMaterial = spawnedObjectManagerService.GetExtraEnemyMaterial(enemyName);
             if (extraMaterial != null)
@@ -1414,11 +1450,6 @@ namespace TeamBonk.Services
 
                 Il2CppFindHelper.RuntimeSetSharedMaterials(enemy.renderer, [original, clone]);
             }
-
-            enemy.hp = spawnedEnemy.Hp;
-            enemy.controlHp = spawnedEnemy.Hp;
-            enemy.maxHp = spawnedEnemy.Hp;
-            enemy._hp_k__BackingField = spawnedEnemy.Hp;
 
             if (BossDiagnostics.IsBoss(enemy))
             {
@@ -1489,22 +1520,6 @@ namespace TeamBonk.Services
                     UiManager.Instance.objective.OnBossSpawned();
                 }
             }
-
-            // Enemies are pooled: another one with every use made a guest's game slower the longer a run went on.
-            var interpolator = enemy.gameObject.GetComponent<EnemyInterpolator>();
-            if (interpolator == null)
-            {
-                interpolator = enemy.gameObject.AddComponent<EnemyInterpolator>();
-            }
-
-            interpolator.Initialize(enemy);
-            interpolatorOf[spawnedEnemy.Id] = interpolator;
-            enemyManagerService.SetSpawnedEnemy(spawnedEnemy.Id, enemy);
-
-            // OB-9: apply a rescale that outran this spawn.
-            ApplyPendingRescaledHp(spawnedEnemy.Id, enemy);
-
-            DynamicData.For(enemy).Set("targetId", spawnedEnemy.TargetId);
 
         }
 
@@ -1821,21 +1836,7 @@ namespace TeamBonk.Services
                             DynamicData.For(projectileShotgun).Set("netplayId", projectile.Id);
                             DynamicData.For(projectileShotgun).Set("ownerId", projectile.OwnerId);
 
-                            if (attack.prefabMuzzle != null)
-                            {
-                                var muzzle = GameObject.Instantiate(attack.prefabMuzzle);
-                                AttackMuzzle attMuzzle = muzzle.GetComponent<AttackMuzzle>();
-                                attMuzzle.transform.position = Quantizer.Dequantize(message.MuzzlePosition);
-                                attMuzzle.transform.eulerAngles = Quantizer.Dequantize(message.MuzzleRotation);
-                                attMuzzle.Set(1, WeaponUtility.GetBurstInterval(weapon));
-                                attMuzzle.Play();
-
-                                RandomSfx muzzleSfx = muzzle.GetComponent<RandomSfx>();
-                                if (muzzleSfx != null)
-                                {
-                                    muzzleSfx.Play();
-                                }
-                            }
+                            PlayMuzzle(attack, weapon, Quantizer.Dequantize(message.MuzzlePosition), Quantizer.Dequantize(message.MuzzleRotation));
                             break;
                         case EWeapon.Sword:
                             var swordProjectileInstance = proj.GetComponent<ProjectileMelee>();
@@ -1895,21 +1896,7 @@ namespace TeamBonk.Services
                             DynamicData.For(revolverProjectileInstance).Set("netplayId", projectile.Id);
                             DynamicData.For(revolverProjectileInstance).Set("ownerId", projectile.OwnerId);
 
-                            if (attack.prefabMuzzle != null)
-                            {
-                                var muzzle = GameObject.Instantiate(attack.prefabMuzzle);
-                                AttackMuzzle attMuzzle = muzzle.GetComponent<AttackMuzzle>();
-                                attMuzzle.transform.position = Quantizer.Dequantize(messageRevolver.MuzzlePosition);
-                                attMuzzle.transform.eulerAngles = Quantizer.Dequantize(messageRevolver.MuzzleRotation);
-                                attMuzzle.Set(1, WeaponUtility.GetBurstInterval(weapon));
-                                attMuzzle.Play();
-
-                                RandomSfx muzzleSfx = muzzle.GetComponent<RandomSfx>();
-                                if (muzzleSfx != null)
-                                {
-                                    muzzleSfx.Play();
-                                }
-                            }
+                            PlayMuzzle(attack, weapon, Quantizer.Dequantize(messageRevolver.MuzzlePosition), Quantizer.Dequantize(messageRevolver.MuzzleRotation));
                             break;
                         case EWeapon.Sniper:
                             var messageSniper = projectile as SpawnedSniperProjectile;
@@ -1921,21 +1908,7 @@ namespace TeamBonk.Services
                             sniperProjectileInstance.transform.eulerAngles = Quantizer.Dequantize(projectile.Rotation);
                             DynamicData.For(sniperProjectileInstance).Set("netplayId", projectile.Id);
                             DynamicData.For(sniperProjectileInstance).Set("ownerId", projectile.OwnerId);
-                            if (attack.prefabMuzzle != null)
-                            {
-                                var muzzle = GameObject.Instantiate(attack.prefabMuzzle);
-                                AttackMuzzle attMuzzle = muzzle.GetComponent<AttackMuzzle>();
-                                attMuzzle.transform.position = Quantizer.Dequantize(messageSniper.MuzzlePosition);
-                                attMuzzle.transform.eulerAngles = Quantizer.Dequantize(messageSniper.MuzzleRotation);
-                                attMuzzle.Set(1, WeaponUtility.GetBurstInterval(weapon));
-                                attMuzzle.Play();
-
-                                RandomSfx muzzleSfx = muzzle.GetComponent<RandomSfx>();
-                                if (muzzleSfx != null)
-                                {
-                                    muzzleSfx.Play();
-                                }
-                            }
+                            PlayMuzzle(attack, weapon, Quantizer.Dequantize(messageSniper.MuzzlePosition), Quantizer.Dequantize(messageSniper.MuzzleRotation));
                             break;
 
                         default:
@@ -1986,6 +1959,30 @@ namespace TeamBonk.Services
         }
 
 
+        /// <summary>The flash and the sound of a teammate's shot. Every shot brings its own, so it has to go again.</summary>
+        private static void PlayMuzzle(WeaponAttack attack, WeaponBase weapon, Vector3 position, Vector3 angles)
+        {
+            if (attack.prefabMuzzle == null)
+            {
+                return;
+            }
+
+            var muzzle = GameObject.Instantiate(attack.prefabMuzzle);
+            GameObject.Destroy(muzzle, 3f);
+            muzzle.transform.position = position;
+            muzzle.transform.eulerAngles = angles;
+
+            var flash = muzzle.GetComponent<AttackMuzzle>();
+            flash.Set(1, WeaponUtility.GetBurstInterval(weapon));
+            flash.Play();
+
+            var sound = muzzle.GetComponent<RandomSfx>();
+            if (sound != null)
+            {
+                sound.Play();
+            }
+        }
+
         public void OnSelectedCharacter()
         {
             ECharacter character = CharacterMenu.selectedCharacter;
@@ -2011,7 +2008,7 @@ namespace TeamBonk.Services
             }
             else
             {
-                udpClientService.SendToAllClients(message, NetDelivery.ReliableUnordered);
+                udpClientService.SendToAllClients(message, NetDelivery.ReliableOrdered);
             }
         }
 
@@ -2044,6 +2041,7 @@ namespace TeamBonk.Services
 
         private void OnReceivedEnemiesUpdate(IEnumerable<EnemyModel> enemiesModel)
         {
+            var now = Time.timeAsDouble;
             foreach (var enemyModel in enemiesModel)
             {
                 var enemy = enemyManagerService.GetEnemyById(enemyModel.Id);
@@ -2068,7 +2066,7 @@ namespace TeamBonk.Services
                     EnemyDebuffMirror.Apply(enemy, enemyModel.Debuffs);
                 }
 
-                interpolator.AddSnapshot(enemyModel.ToSnapshot(Time.timeAsDouble));
+                interpolator.AddSnapshot(enemyModel.ToSnapshot(now));
             }
         }
 
@@ -2453,6 +2451,11 @@ namespace TeamBonk.Services
                 Plugin.CAN_SPAWN_PICKUPS = false;
             }
 
+            if (spawnedPickup == null)
+            {
+                return;
+            }
+
             //if (spawnedPickup.ePickup == EPickup.Xp && !IsSharedExperienceEnabled())
             //{
             //    spawnedPickup.value = gameBalanceService.GetPickupXpValue();
@@ -2552,16 +2555,14 @@ namespace TeamBonk.Services
                 var isServer = IsServerMode() ?? false;
                 var netPlayer = playerManagerService.GetNetPlayerByNetplayId(applied.OwnerId);
 
-                if (isServer && pickup.ePickup == EPickup.Rage) //Apply rage on server since projectiles are spawned server side
-                {
-                    playerManagerService.AddGetNetplayerPositionRequest(applied.OwnerId);
-                    netPlayer.Inventory.statusEffects.OnPickupTriggered(pickup);
-                    playerManagerService.UnqueueNetplayerPositionRequest();
-                }
-
+                playerManagerService.AddGetNetplayerPositionRequest(applied.OwnerId);
                 try
                 {
-                    playerManagerService.AddGetNetplayerPositionRequest(applied.OwnerId);
+                    if (isServer && pickup.ePickup == EPickup.Rage) //Apply rage on server since projectiles are spawned server side
+                    {
+                        netPlayer?.Inventory?.statusEffects.OnPickupTriggered(pickup);
+                    }
+
                     switch (pickup.ePickup)
                     {
                         case EPickup.Rage:
@@ -2585,7 +2586,7 @@ namespace TeamBonk.Services
                             copiedHastePickup.useFeetPosition = false;
                             copiedHastePickup.Set();
                             break;
-                        case EPickup.Nuke:
+                        case EPickup.Nuke when netPlayer != null && netPlayer.Model != null:
                             var nuke = EffectManager.Instance.nukePickup;
                             var explosion = GameObject.Instantiate(nuke).GetComponent<Explosion>();
                             explosion.transform.position = netPlayer.Model.transform.position;
@@ -2621,7 +2622,7 @@ namespace TeamBonk.Services
 
             Transform target;
             var netPlayer = playerManagerService.GetNetPlayerByNetplayId(player.PlayerId);
-            if (netPlayer == null)
+            if (netPlayer == null || netPlayer.Model == null)
             {
                 if (player.PlayerId == playerManagerService.GetLocalPlayer().ConnectionId)
                 {
@@ -2852,10 +2853,11 @@ namespace TeamBonk.Services
 
         private void OnReceivedWeaponAdded(WeaponAdded added)
         {
+            ApplyForAvatars();
             var player = playerManagerService.GetNetPlayerByNetplayId(added.OwnerId);
             if (player == null)
             {
-                logger.LogWarning($"Player not found for ConnectionId: {added.OwnerId} when processing OnReceivedWeaponAdded.");
+                forAvatars.Add((added.OwnerId, () => OnReceivedWeaponAdded(added)));
                 return;
             }
 
@@ -2928,10 +2930,11 @@ namespace TeamBonk.Services
 
         private void OnReceivedTomeAdded(TomeAdded added)
         {
+            ApplyForAvatars();
             var player = playerManagerService.GetNetPlayerByNetplayId(added.OwnerId);
             if (player == null)
             {
-                logger.LogWarning($"Player not found for ConnectionId: {added.OwnerId} when processing OnReceivedTomeAdded.");
+                forAvatars.Add((added.OwnerId, () => OnReceivedTomeAdded(added)));
                 return;
             }
 
@@ -3406,8 +3409,15 @@ namespace TeamBonk.Services
                         if (interactableTumbleWeed != null)
                         {
                             playerManagerService.AddGetNetplayerPositionRequest(used.OwnerId);
-                            interactableTumbleWeed.Interact();
-                            playerManagerService.UnqueueNetplayerPositionRequest();
+                            try
+                            {
+                                interactableTumbleWeed.Interact();
+                            }
+                            finally
+                            {
+                                playerManagerService.UnqueueNetplayerPositionRequest();
+                            }
+
                             break;
                         }
 
@@ -3628,6 +3638,10 @@ namespace TeamBonk.Services
             return true;
         }
 
+        /// <summary>Host, out of the ring of something that is finished: every step over its edge told the whole team.</summary>
+        private bool HasNothingToStop(uint netplayId, ConcurrentDictionary<uint, ICollection<uint>> chargingPlayers) =>
+            (IsServerMode() ?? false) && !(chargingPlayers.TryGetValue(netplayId, out var chargers) && chargers?.Count > 0);
+
         public bool OnStartingToChargingShrine(uint shrineNetplayId)
         {
             IGameNetworkMessage message = new StartingChargingShrine
@@ -3820,6 +3834,11 @@ namespace TeamBonk.Services
 
         public bool OnStoppingChargingShrine(uint shrineNetplayId)
         {
+            if (HasNothingToStop(shrineNetplayId, shrineChargingPlayers))
+            {
+                return false;
+            }
+
             IGameNetworkMessage message = new StoppingChargingShrine
             {
                 ShrineNetplayId = shrineNetplayId,
@@ -3862,14 +3881,14 @@ namespace TeamBonk.Services
 
                 if (spawnedObj == null)
                 {
-                    logger.LogWarning("Spawned object not found in SpawnedObjectManagerService when processing OnReceivedStartingToChargingShrine.");
+                    logger.LogWarning("Spawned object not found in SpawnedObjectManagerService when processing OnReceivedStoppingChargingShrine.");
                     return;
                 }
 
                 var shrineObj = spawnedObj.GetComponent<ChargeShrine>();
                 if (shrineObj == null)
                 {
-                    logger.LogWarning("ChargeShrine component not found on spawned object when processing OnReceivedStartingToChargingShrine.");
+                    logger.LogWarning("ChargeShrine component not found on spawned object when processing OnReceivedStoppingChargingShrine.");
                     return;
                 }
 
@@ -3887,14 +3906,14 @@ namespace TeamBonk.Services
 
                 if (spawnedObj == null)
                 {
-                    logger.LogWarning("Spawned object not found in SpawnedObjectManagerService when processing OnReceivedStartingToChargingShrine.");
+                    logger.LogWarning("Spawned object not found in SpawnedObjectManagerService when processing OnReceivedStoppingChargingShrine.");
                     return;
                 }
 
                 var shrineObj = spawnedObj.GetComponent<ChargeShrine>();
                 if (shrineObj == null)
                 {
-                    logger.LogWarning("ChargeShrine component not found on spawned object when processing OnReceivedStartingToChargingShrine.");
+                    logger.LogWarning("ChargeShrine component not found on spawned object when processing OnReceivedStoppingChargingShrine.");
                     return;
                 }
 
@@ -4213,6 +4232,11 @@ namespace TeamBonk.Services
 
         public bool OnStoppingChargingPylon(uint pylonNetplayId)
         {
+            if (HasNothingToStop(pylonNetplayId, pylonChargingPlayers))
+            {
+                return false;
+            }
+
             // Pylon-only log, kept at the call site (P2-3).
             logger.LogInfo($"Player {playerManagerService.GetLocalPlayer().ConnectionId} stopping charging pylon {pylonNetplayId}");
 
@@ -4297,6 +4321,11 @@ namespace TeamBonk.Services
 
         public bool OnStoppingChargingLamp(uint lampNetplayId)
         {
+            if (HasNothingToStop(lampNetplayId, lampsChargingPlayers))
+            {
+                return false;
+            }
+
             IGameNetworkMessage message = new StoppingChargingLamp
             {
                 LampNetplayId = lampNetplayId,
@@ -4407,7 +4436,13 @@ namespace TeamBonk.Services
 
         private void OnReceivedFinalBossOrbsSpawned(FinalBossOrbSpawned spawned)
         {
-            var bossPosition = MusicController.Instance.finalFightController.boss.transform.position;
+            var boss = MusicController.Instance?.finalFightController?.boss;
+            if (boss == null)
+            {
+                return; // dead here already
+            }
+
+            var bossPosition = boss.transform.position;
 
             switch (spawned.OrbType)
             {
@@ -5228,6 +5263,12 @@ namespace TeamBonk.Services
                 return;
             }
             var interactable = spawnedObj.GetComponentInChildren<InteractableCharacterFight>();
+            if (interactable == null)
+            {
+                logger.LogWarning($"Object {spawned.NetplayId} is no InteractableCharacterFight here; its enemy does not spawn.");
+                return;
+            }
+
             interactable.SpawnEnemy();
         }
 
@@ -5252,10 +5293,11 @@ namespace TeamBonk.Services
 
         private void OnReceivedItemAdded(ItemAdded added)
         {
+            ApplyForAvatars();
             var netPlayer = playerManagerService.GetNetPlayerByNetplayId(added.OwnerId);
             if (netPlayer == null)
             {
-                logger.LogWarning("NetPlayer not found in PlayerManagerService when processing OnReceivedItemAdded.");
+                forAvatars.Add((added.OwnerId, () => OnReceivedItemAdded(added)));
                 return;
             }
 
@@ -5264,6 +5306,8 @@ namespace TeamBonk.Services
             {
                 netPlayer.AddItem(item);
             }
+
+            Plugin.Instance.NetPlayersDisplayer.ShowFind(added.OwnerId, item);
         }
 
         public void OnItemRemoved(EItem item)
@@ -5287,10 +5331,11 @@ namespace TeamBonk.Services
 
         private void OnReceivedItemRemoved(ItemRemoved removed)
         {
+            ApplyForAvatars();
             var netPlayer = playerManagerService.GetNetPlayerByNetplayId(removed.OwnerId);
             if (netPlayer == null)
             {
-                logger.LogWarning("NetPlayer not found in PlayerManagerService when processing OnReceivedItemRemoved.");
+                forAvatars.Add((removed.OwnerId, () => OnReceivedItemRemoved(removed)));
                 return;
             }
 
@@ -5323,20 +5368,16 @@ namespace TeamBonk.Services
 
         private void OnReceivedWeaponToggled(WeaponToggled toggled)
         {
+            ApplyForAvatars();
             Scripts.NetPlayer.CustomInventoryHud.NoteWeapon(toggled.OwnerId, (EWeapon)toggled.EWeapon, toggled.Enabled); // even if their avatar is not here yet
             logger.LogInfo($"[weapons] the boss {(toggled.Enabled ? "gives" : "takes")} {(EWeapon)toggled.EWeapon} {(toggled.Enabled ? "back to" : "from")} {toggled.OwnerId}.");
             var netPlayer = playerManagerService.GetNetPlayerByNetplayId(toggled.OwnerId);
             if (netPlayer == null)
             {
-                logger.LogWarning("NetPlayer not found in PlayerManagerService when processing OnReceivedWeaponToggled.");
+                forAvatars.Add((toggled.OwnerId, () => OnReceivedWeaponToggled(toggled)));
                 return;
             }
-            var weaponInventory = netPlayer.Inventory.weaponInventory;
-            if (weaponInventory == null)
-            {
-                logger.LogWarning("WeaponInventory not found on NetPlayer when processing OnReceivedWeaponToggled.");
-                return;
-            }
+
             using (Plugin.SuppressOutbound())
             {
                 netPlayer.ToggleWeapon((EWeapon)toggled.EWeapon, toggled.Enabled);
@@ -5458,14 +5499,7 @@ namespace TeamBonk.Services
 
         private void OnReceivedHatChanged(HatChanged changed)
         {
-            var netPlayer = playerManagerService.GetNetPlayerByNetplayId(changed.OwnerId);
-            if (netPlayer == null)
-            {
-                logger.LogWarning("NetPlayer not found in PlayerManagerService when processing OnReceivedHatChanged.");
-                return;
-            }
-
-            // Mirrored onto the record: a later avatar rebuild reads the record, not the event.
+            // First: an avatar that is built later reads the record, not the event.
             var owner = playerManagerService.GetPlayer(changed.OwnerId);
             if (owner != null)
             {
@@ -5473,11 +5507,18 @@ namespace TeamBonk.Services
                 playerManagerService.UpdatePlayer(owner);
             }
 
+            var netPlayer = playerManagerService.GetNetPlayerByNetplayId(changed.OwnerId);
+            if (netPlayer == null)
+            {
+                return;
+            }
+
             var hatData = DataManager.Instance.GetHat((EHat)changed.EHat);
 
             using (Plugin.SuppressOutbound())
             {
                 netPlayer.SetHat(hatData);
+                netPlayer.BuiltWithHat = (uint)changed.EHat; // or it is put on a second time
             }
         }
 
@@ -5634,9 +5675,57 @@ namespace TeamBonk.Services
             }
         }
 
-        /// <summary>Shared XP that arrived while this peer had no player (stage load); added with the next gain.</summary>
+        /// <summary>What concerns a teammate whose avatar is not here yet (stage load). Dropped, their items would be missing here for the rest of the run.</summary>
+        private readonly List<(uint Owner, Action Apply)> forAvatars = [];
+
+        private void ApplyForAvatars()
+        {
+            if (forAvatars.Count == 0)
+            {
+                return;
+            }
+
+            var due = forAvatars.ToArray();
+            forAvatars.Clear(); // whatever is still too early puts itself back, in the same order
+            foreach (var (owner, apply) in due)
+            {
+                if (playerManagerService.IsLocalConnectionId(owner) || playerManagerService.GetPlayer(owner) == null)
+                {
+                    continue; // left
+                }
+
+                try
+                {
+                    apply();
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning($"Something held back for {owner} failed: {ex}");
+                }
+            }
+        }
+
+        /// <summary>Every frame: what came at a moment when it could not be applied.</summary>
+        public void ApplyHeldBack()
+        {
+            ApplyForAvatars();
+            if (pendingSharedXp > 0)
+            {
+                AddSharedXp();
+            }
+
+            AddSharedGold();
+        }
+
+        /// <summary>Shared XP that has not been added yet; more than a moment only without a player (stage load).</summary>
         private int pendingSharedXp;
         private int pendingSharedGold;
+
+        /// <summary>For how many frames in a row the game has taken none of it.</summary>
+        private int refusedGoldFrames;
+
+        /// <summary>While a teammate's gold arrives here, for the books in the log.</summary>
+        internal static bool IsTeamGold { get; private set; }
 
         /// <summary>
         /// Adds the sender's GAIN: gains commute, totals lose in-flight pickups (PlayerXp.AddXp, VA 0x1803C5440).
@@ -5656,15 +5745,19 @@ namespace TeamBonk.Services
                 return;
             }
 
-            // No player yet (scene loading): hold the gain.
+            pendingSharedXp = (int)Math.Min(1_000_000_000L, (long)pendingSharedXp + xp.Amount);
+            AddSharedXp(xp.Xp);
+        }
+
+        private void AddSharedXp(int sendersTotal = 0)
+        {
             var playerXp = GameManager.Instance?.player?.inventory?.playerXp;
             if (playerXp == null)
             {
-                pendingSharedXp += xp.Amount;
-                return;
+                return; // scene loading
             }
 
-            var amount = xp.Amount + pendingSharedXp;
+            var amount = pendingSharedXp;
             pendingSharedXp = 0;
 
             using (Plugin.SuppressOutbound())
@@ -5672,10 +5765,10 @@ namespace TeamBonk.Services
                 playerXp.xp += amount;
 
                 // OB-31: raise to the sender's total; it never exceeds the shared total, so cannot over-count.
-                if (xp.Xp > playerXp.xp)
+                if (sendersTotal > playerXp.xp)
                 {
-                    Plugin.Log.LogInfo($"[xp] behind the shared total by {xp.Xp - playerXp.xp}; raising {playerXp.xp} -> {xp.Xp} (level {playerXp.level}).");
-                    playerXp.xp = xp.Xp;
+                    Plugin.Log.LogInfo($"[xp] behind the shared total by {sendersTotal - playerXp.xp}; raising {playerXp.xp} -> {sendersTotal} (level {playerXp.level}).");
+                    playerXp.xp = sendersTotal;
                 }
 
                 // Amount 0 adds nothing; it is what runs the level-up check against the new total.
@@ -5948,45 +6041,70 @@ namespace TeamBonk.Services
                 return;
             }
 
-            // Guarded: network callback during teardown or stage change.
-            var inventory = GameManager.Instance == null || GameManager.Instance.player == null
-                ? null
-                : GameManager.Instance.player.inventory;
-
             if (changed.Amount <= 0)
             {
                 return;
             }
 
-            // No player yet (scene loading): hold the gain, like XP.
-            pendingSharedGold += changed.Amount;
+            // Capped far above any run: a sum that wrapped around would take gold away.
+            pendingSharedGold = (int)Math.Min(1_000_000_000L, (long)pendingSharedGold + changed.Amount);
+            AddSharedGold();
+        }
+
+        /// <summary>Every frame too: what came while there was no player yet (scene loading), or more than the game takes at once.</summary>
+        private void AddSharedGold()
+        {
+            var inventory = pendingSharedGold <= 0 || GameManager.Instance == null || GameManager.Instance.player == null
+                ? null
+                : GameManager.Instance.player.inventory;
             if (inventory == null)
             {
                 return;
             }
 
-            var amount = pendingSharedGold;
-            pendingSharedGold = 0;
+            var before = pendingSharedGold;
             using (Plugin.SuppressOutbound())
             {
-                AddExactGold(inventory, amount);
+                pendingSharedGold = AddExactGold(inventory, before);
+            }
+
+            refusedGoldFrames = pendingSharedGold == before ? refusedGoldFrames + 1 : 0;
+            if (pendingSharedGold > 0 && refusedGoldFrames == 0)
+            {
+                logger.LogInfo($"[gold] {pendingSharedGold} of {before} from the team did not fit into this frame (the game's limit is {PlayerInventory.maxGoldPerFrame}); the rest follows.");
+            }
+            else if (refusedGoldFrames > 120)
+            {
+                logger.LogWarning($"[gold] The game takes no more gold: {pendingSharedGold} from the team dropped at {inventory.goldInt}, full {inventory.hasHitGoldCap}.");
+                pendingSharedGold = refusedGoldFrames = 0;
             }
         }
 
         /// <summary>
         /// ChangeGold multiplies a gain by this player's own gold bonus, and a teammate's gain already has theirs: with both, two players
-        /// drift apart. What it added too much (or too little) goes back the same way; the game keeps the books itself.
+        /// drift apart. What it added too much goes back the same way; the game keeps the books itself. And it takes only so much gold in one
+        /// frame, which this player's own gains may have used up: when time runs again after a stop everything pays at once.
         /// </summary>
-        private static void AddExactGold(PlayerInventory inventory, int amount)
+        /// <returns>What it did not take, for later.</returns>
+        private static int AddExactGold(PlayerInventory inventory, int amount)
         {
             var target = inventory.goldInt + amount;
-            inventory.ChangeGold(amount);
-
-            var off = target - inventory.goldInt;
-            if (off != 0)
+            IsTeamGold = true;
+            try
             {
-                inventory.ChangeGold(off); // almost always taking back, and spending has no bonus
+                PlayerInventory.goldThisFrame = 0;
+                inventory.ChangeGold(amount);
+                if (inventory.goldInt > target)
+                {
+                    inventory.ChangeGold(target - inventory.goldInt); // spending has no bonus
+                }
             }
+            finally
+            {
+                IsTeamGold = false;
+            }
+
+            return Math.Max(0, target - inventory.goldInt);
         }
     }
 }

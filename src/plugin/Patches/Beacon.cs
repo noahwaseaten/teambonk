@@ -2,6 +2,7 @@ using Assets.Scripts.Inventory.Stats;
 using Assets.Scripts.Inventory__Items__Pickups.Items;
 using Assets.Scripts.Menu.Shop;
 using HarmonyLib;
+using TeamBonk.Helpers;
 using TeamBonk.Patches.Items;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,6 +36,18 @@ namespace TeamBonk.Patches
                 .Where(p => p.Items != null && p.Items.GetAmount(EItem.Beacon) > 0)
                 .OrderByDescending(p => p.Items.GetAmount(EItem.Beacon)).ThenBy(p => p.Id).FirstOrDefault();
             return best.Items == null || playerManagerService.IsLocalConnectionId(best.Id) ? null : best;
+        }
+
+        /// <summary>A teammate got or lost one. The rings only listen to this player's own items.</summary>
+        internal static void Refresh()
+        {
+            foreach (var ring in Il2CppFindHelper.FindAll<HealingZone>())
+            {
+                if (ring != null && ring.gameObject.activeInHierarchy)
+                {
+                    ring.RefreshStats();
+                }
+            }
         }
 
         [HarmonyPostfix]

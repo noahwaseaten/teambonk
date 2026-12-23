@@ -22,6 +22,7 @@ namespace TeamBonk.Helpers
 
         /// <summary>For the log: how many are choosing, 0 for the menu, -1 for no break.</summary>
         private static int reason = -1;
+        private static float since;
 
         /// <summary>The game stands still because of this, and not because of a reward.</summary>
         internal static bool IsOn { get; private set; }
@@ -59,7 +60,7 @@ namespace TeamBonk.Helpers
 
             var inWindow = ui.encounterWindows.encounterInProgress;
             var now = Patches.EncounterWindowPatches.IsCatchingUp ? Busy.Choosing
-                : ui.pause.IsPaused() ? Busy.Menu
+                : ui.pause.IsPaused() && ui.pause.current != ui.pause.map ? Busy.Menu // two looks at the map are no break
                 : inWindow && Plugin.Services.GetRequiredService<IEncounterService>().IsPersonal ? Busy.Shop
                 : Patches.EncounterWindowPatches.IsAway ? Busy.Away
                 : Busy.No;
@@ -89,15 +90,16 @@ namespace TeamBonk.Helpers
                 if (reason != choosing.Count)
                 {
                     reason = choosing.Count;
-                    Plugin.Log.LogInfo(reason == 0 ? "[break] The whole team is in the menu: the game stands still."
-                        : $"[break] {string.Join(", ", choosing)} chooses what came while they were down: the game stands still.");
+                    since = Time.unscaledTime;
+                    Plugin.Log.LogInfo($"[break] {System.DateTime.Now:HH:mm:ss} " + (reason == 0 ? "The whole team is in the menu: the game stands still."
+                        : $"{string.Join(", ", choosing)} chooses what came while they were down: the game stands still."));
                 }
             }
             else if (IsOn)
             {
                 IsOn = false;
                 reason = -1;
-                Plugin.Log.LogInfo("[break] Over.");
+                Plugin.Log.LogInfo($"[break] Over after {Time.unscaledTime - since:F0} s.");
                 Patches.PauseUiPatches.WaitingOver();
                 // A reward that everyone chooses ends its own pause; the fight goes on around a shop.
                 if (!inWindow || Plugin.Services.GetRequiredService<IEncounterService>().IsPersonal)

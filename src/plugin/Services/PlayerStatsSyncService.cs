@@ -25,6 +25,9 @@ namespace TeamBonk.Services
         /// <summary>OB-26: what everyone plays with.</summary>
         float GetTeamDifficulty(float localDifficulty);
 
+        /// <summary>For what the team rolls together. The mean, so that chests are as generous as before.</summary>
+        float GetTeamLuck(float own);
+
         void Reset();
     }
 
@@ -58,6 +61,7 @@ namespace TeamBonk.Services
             (int)EStat.FreezeChance,              // 43
             (int)EStat.PoisonDamageMultiplier,    // 56
             (int)EStat.Thorns,                    // 3  -- OB-43, WeaponUtility.GetWeaponDamage
+            (int)EStat.Luck,                      // 30 -- GetTeamLuck
             BaseDamageKey,
             ChestPriceKey,
             ReviveSpeedKey,
@@ -240,6 +244,20 @@ namespace TeamBonk.Services
             }
 
             message.Clean(Configuration.Tunables.MAX_VOLLEY, (int)EStat.Projectiles, (int)EStat.ProjectileBounces);
+
+            // From the lobby. After a run a guest's opens later than the host's, and had missed what everyone said before.
+            if (message.Stats.Count == 1 && message.Stats.ContainsKey(RankKey) && (Plugin.Instance?.NetworkHandler?.IsHost ?? false))
+            {
+                SendRank();
+                foreach (var (id, known) in remoteStats)
+                {
+                    if (id != message.OwnerId && known.TryGetValue(RankKey, out var rank))
+                    {
+                        transport.SendToAllClients(new PlayerStatsChanged { OwnerId = id, Stats = new Dictionary<int, float> { [RankKey] = rank } }, NetDelivery.ReliableOrdered);
+                    }
+                }
+            }
+
             remoteStats.TryGetValue(message.OwnerId, out var previous);
             remoteStats[message.OwnerId] = new Dictionary<int, float>(message.Stats);
 
@@ -340,6 +358,22 @@ namespace TeamBonk.Services
             teamDifficulty = sum / count;
             LogTeamDifficultyIfChanged(local, count);
             return teamDifficulty;
+        }
+
+        public float GetTeamLuck(float own)
+        {
+            var (sum, count) = (own, 1);
+            foreach (var player in playerManagerService.GetAllPlayersExceptLocal())
+            {
+                var remote = GetRemoteStat(player.ConnectionId, (int)EStat.Luck);
+                if (remote.HasValue && float.IsFinite(remote.Value))
+                {
+                    sum += Math.Clamp(remote.Value, -1f, 100f);
+                    count++;
+                }
+            }
+
+            return sum / count;
         }
 
         // On change only; compare numbers before building strings (runs per frame).

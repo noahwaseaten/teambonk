@@ -348,6 +348,8 @@ namespace TeamBonk.Services
                 - Quantizer.DequantizeYaw(current.Yaw)
             );
 
+            yawDelta = System.Math.Min(yawDelta, 360f - yawDelta); // from 359 to 1 is a small turn
+
             float hpDelta = System.Math.Abs(previous.Hp - current.Hp);
 
             return previous.Debuffs != current.Debuffs ||

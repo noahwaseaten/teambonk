@@ -11,39 +11,38 @@ namespace TeamBonk.Patches.Inventories
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
 
 
+        /// <summary>
+        /// This player's own, whatever led to it. Not <c>CAN_SEND_MESSAGES</c>: that is off while a teammate's chest opens for this player
+        /// too, and what came out of those chests the others never heard of.
+        /// </summary>
+        private static bool IsMine(ItemInventory items) => synchronizationService.HasNetplaySessionStarted()
+            && GameManager.Instance?.player?.inventory?.itemInventory is { } mine && mine.Pointer == items.Pointer;
+
+        /// <summary>The other overload comes through here.</summary>
         [HarmonyPostfix]
-        [HarmonyPatch(nameof(ItemInventory.AddItem), [typeof(EItem)])]
-        public static void AddItem_Postfix(EItem eItem)
+        [HarmonyPatch(nameof(ItemInventory.AddItem), [typeof(EItem), typeof(int)])]
+        public static void AddItem_Postfix(ItemInventory __instance, EItem eItem, int count)
         {
             Interactables.ChestAnimationSkipPatches.NoteItem(eItem);
-            if (!synchronizationService.HasNetplaySessionStarted())
+            if (!IsMine(__instance))
             {
                 return;
             }
 
-            if (!Plugin.CAN_SEND_MESSAGES)
+            for (var i = 0; i < count; i++)
             {
-                return;
+                synchronizationService.OnItemAdded(eItem);
             }
-
-            synchronizationService.OnItemAdded(eItem);
         }
 
         [HarmonyPostfix]
         [HarmonyPatch(nameof(ItemInventory.RemoveItem))]
-        public static void RemoveItem_Postfix(EItem eItem)
+        public static void RemoveItem_Postfix(ItemInventory __instance, EItem eItem)
         {
-            if (!synchronizationService.HasNetplaySessionStarted())
+            if (IsMine(__instance))
             {
-                return;
+                synchronizationService.OnItemRemoved(eItem);
             }
-
-            if (!Plugin.CAN_SEND_MESSAGES)
-            {
-                return;
-            }
-
-            synchronizationService.OnItemRemoved(eItem);
         }
     }
 }

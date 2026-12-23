@@ -93,7 +93,12 @@ namespace TeamBonk.Patches
             var netplayerId = playerManagerService.PeakNetplayerPositionRequest();
             if (netplayerId.HasValue)
             {
-                target = playerManagerService.GetNetPlayerByNetplayId(netplayerId.Value).Model.transform;
+                var model = playerManagerService.GetNetPlayerByNetplayId(netplayerId.Value)?.Model;
+                if (model != null)
+                {
+                    target = model.transform;
+                }
+
                 return true;
             }
 

@@ -18,7 +18,7 @@ their own build.
 - 12 team quests in their own tab of the Quests screen, for two or more players.
 - Endless goes through whole maps, and every stage is harder than the last.
 
-![A vote: summon the boss, F1 yes, F2 no](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/vote.jpg)
+![A vote: summon the boss, yes or no](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/vote.jpg)
 
 ## Installing
 

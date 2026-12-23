@@ -183,6 +183,11 @@ namespace TeamBonk.Scripts.Bot
         /// <summary>Clicks through the game's own end screens, back to the menu.</summary>
         private void TickRunEnd()
         {
+            if (BotRewards.IsMapTour && IsAutoHost && synchronizationService.HasNetplaySessionStarted())
+            {
+                BotRewards.TickMapTour();
+            }
+
             if (!synchronizationService.HasRunEnded() || Time.unscaledTime < nextEndPress)
             {
                 return;

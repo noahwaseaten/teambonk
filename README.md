@@ -24,7 +24,7 @@ there are ten seconds to save the run.
 - **Nobody dies while picking an upgrade.** Level-ups, chests and shrines freeze the game for the whole team
   while everyone picks. If someone falls asleep, the game picks for them.
 - **The big calls are a team vote.** When somebody wants to wake the boss or use a greed shrine, a small notice pops up. You
-  press <kbd>F1</kbd> or <kbd>F2</kbd> and keep fighting.
+  left click for yes or right click for no, and keep fighting.
 - **Your friends don't need your unlocks.** What one of you has unlocked can show up for everyone during the run.
 - **Dead players still have something to do.** You dig yourself out, teammates speed it up, and every enemy killed on the grave
   helps.
@@ -94,7 +94,7 @@ Some connections, mostly mobile internet, don't allow direct links with a code. 
 
 - Everyone picks from their own offers. On the first stage they're the same for all of you, so nobody starts out ahead. After
   that you have your own luck
-- Chests are always random, and cost the same for everyone
+- Chests cost the same for everyone and give everyone the same rarity, but each player gets a random item
 - Shops don't stop the others. The game goes on, and nothing can hurt you in there
 - If you were down when a reward came, it's saved for you
 
@@ -102,7 +102,7 @@ Some connections, mostly mobile internet, don't allow direct links with a code. 
 
 ### Votes
 
-<img src="docs/images/vote.jpg" alt="A vote: summon the boss, F1 yes, F2 no" align="right" width="360"/>
+<img src="docs/images/vote.jpg" alt="A vote: summon the boss, yes or no" align="right" width="360"/>
 
 Leaving the stage, summoning the boss, cursed and greed shrines and the crypts change the run for everyone, so the team votes.
 The notice sits under the minimap and shows who asked, how far away it is and who said what. If two of you ask for something, the
@@ -149,7 +149,7 @@ stay under **Past Runs** on the Multiplayer screen.
 
 | Key | What it does |
 | --- | --- |
-| <kbd>F1</kbd> <kbd>F2</kbd> | Vote yes or no |
+| Left click, right click | Vote yes or no (<kbd>F1</kbd> and <kbd>F2</kbd> if you turn mouse voting off in the settings) |
 | <kbd>Middle mouse</kbd> | Point at something |
 | <kbd>Jump</kbd> | Dig, while you're down |
 | <kbd>Tab</kbd> | Open the map, also while you wait for someone's choice |

@@ -28,6 +28,27 @@ namespace TeamBonk.Patches.Inventories
             return true;
         }
 
+        private static int found, fromTeam, everyoneForThemselves, spent;
+
+        /// <summary>For the log: two players whose gold differs can be compared line by line.</summary>
+        private static void Note(int change)
+        {
+            if (SynchronizationService.IsTeamGold)
+            {
+                fromTeam += change;
+            }
+            else if (change >= 0)
+            {
+                found += Plugin.CAN_SEND_MESSAGES ? change : 0;
+                everyoneForThemselves += Plugin.CAN_SEND_MESSAGES ? 0 : change;
+            }
+            else
+            {
+                spent -= change;
+                Plugin.Log.LogInfo($"[gold] Paid {-change}. Since the start of the game: found {found}, from the team {fromTeam}, other {everyoneForThemselves}, spent {spent}.");
+            }
+        }
+
         [HarmonyPrefix]
         [HarmonyPatch(nameof(PlayerInventory.ChangeGold))]
         public static void ChangeGold_Prefix(PlayerInventory __instance, out int __state)
@@ -55,12 +76,13 @@ namespace TeamBonk.Patches.Inventories
             Plugin.Log.LogInfo($"[gold] {amount:+#;-#;0} -> {__instance.goldInt}{(Plugin.CAN_SEND_MESSAGES ? "" : " (applied from the network)")}");
 #endif
 
+            var gained = __instance.goldInt - __state;
+            Note(gained);
             if (!Plugin.CAN_SEND_MESSAGES)
             {
                 return;
             }
 
-            var gained = __instance.goldInt - __state;
             if (amount < 0 || gained <= 0)
             {
                 return;

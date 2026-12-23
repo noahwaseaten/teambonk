@@ -37,13 +37,16 @@ namespace TeamBonk.Services
     {
         private readonly ConcurrentDictionary<uint, GameObject> spawnedObjects = [];
         private readonly ConcurrentDictionary<EEnemy, Material> extraEnemyMaterial = [];
-        private readonly ConcurrentDictionary<uint, TumbleWeedModel> previousTumbleWeedsDelta = [];
+        private readonly Dictionary<uint, (TumbleWeedModel Model, float At)> sentTumbleWeeds = [];
         private ConcurrentQueue<EItemRarity> shadyGuyRarityRequest = [];
         private TumbleWeedInterpolator tumbleWeedInterpolator;
         // FIX P0-3: int for Interlocked; 0 is the failure sentinel.
         private int currentObjectId = 0;
 
         private const float TUMBLEWEED_POSITION_THRESHOLD = 0.1f;
+
+        /// <summary>Packets get lost: one that came to rest would stay in the wrong place for a guest.</summary>
+        private const float TUMBLEWEED_REFRESH_SECONDS = 1f;
 
         /// <summary>Host only. Apart from the rest: they are asked for 20 times a second, and a map has some 750 objects.</summary>
         private readonly Dictionary<uint, GameObject> tumbleWeeds = [];
@@ -137,7 +140,7 @@ namespace TeamBonk.Services
             Plugin.Log.LogInfo($"[objects] Next level: clearing {spawnedObjects.Count} registered object(s); ids restart at 1.");
 
             Interlocked.Exchange(ref currentObjectId, 0);
-            previousTumbleWeedsDelta.Clear();
+            sentTumbleWeeds.Clear();
             //spawnedObjects.Values.ToList().ForEach(Object.Destroy);
             spawnedObjects.Clear();
             tumbleWeeds.Clear();
@@ -164,48 +167,24 @@ namespace TeamBonk.Services
 
         public IEnumerable<TumbleWeedModel> GetAllTumbleWeedsDeltaAndUpdate()
         {
-            var currentTumbleWeeds = new List<TumbleWeedModel>();
-
-            foreach (var kv in tumbleWeeds)
+            var changed = new List<TumbleWeedModel>();
+            var now = Time.unscaledTime;
+            foreach (var (id, weed) in tumbleWeeds)
             {
-                if (!kv.Value.IsGone())
+                if (weed.IsGone())
                 {
-                    currentTumbleWeeds.Add(new TumbleWeedModel
-                    {
-                        NetplayId = kv.Key,
-                        Position = Quantizer.Quantize(kv.Value.transform.position)
-                    });
+                    continue;
+                }
+
+                var current = new TumbleWeedModel { NetplayId = id, Position = Quantizer.Quantize(weed.transform.position) };
+                if (!sentTumbleWeeds.TryGetValue(id, out var last) || now - last.At > TUMBLEWEED_REFRESH_SECONDS || HasTumbleWeedDelta(last.Model, current))
+                {
+                    changed.Add(current);
+                    sentTumbleWeeds[id] = (current, now);
                 }
             }
 
-            if (previousTumbleWeedsDelta.Count == 0)
-            {
-                foreach (var tumbleWeed in currentTumbleWeeds)
-                {
-                    previousTumbleWeedsDelta.TryAdd(tumbleWeed.NetplayId, tumbleWeed);
-                }
-                return currentTumbleWeeds;
-            }
-
-            var deltas = new List<TumbleWeedModel>();
-
-            foreach (var current in currentTumbleWeeds)
-            {
-                if (!previousTumbleWeedsDelta.TryGetValue(current.NetplayId, out var previous) || HasTumbleWeedDelta(previous, current))
-                {
-                    deltas.Add(current);
-                    previousTumbleWeedsDelta[current.NetplayId] = current;
-                }
-            }
-
-            var currentIds = currentTumbleWeeds.Select(t => t.NetplayId).ToHashSet();
-            var keysToRemove = previousTumbleWeedsDelta.Keys.Where(id => !currentIds.Contains(id)).ToList();
-            foreach (var key in keysToRemove)
-            {
-                previousTumbleWeedsDelta.TryRemove(key, out _);
-            }
-
-            return deltas;
+            return changed;
         }
 
         private bool HasTumbleWeedDelta(TumbleWeedModel previous, TumbleWeedModel current)
@@ -243,6 +222,7 @@ namespace TeamBonk.Services
         {
             spawnedObjects.TryRemove(id, out _);
             tumbleWeeds.Remove(id);
+            sentTumbleWeeds.Remove(id);
             if (obj != null && destroyObject)
             {
                 GameObject.DestroyImmediate(obj);

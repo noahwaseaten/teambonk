@@ -206,19 +206,7 @@ namespace TeamBonk.Scripts.Modal
 
                 ShowFace("Portrait/Icon", vote.AskedBy);
 
-                for (var i = 0; i < Slots; i++)
-                {
-                    var face = body.Find("Voter" + i);
-                    face.gameObject.SetActive(i < vote.Voters.Length);
-                    if (i < vote.Voters.Length)
-                    {
-                        // Side by side, and overlapping like cards in a hand when there are many.
-                        var step = Mathf.Min(FaceSize + 4f, (FacesWidth - FaceSize) / Mathf.Max(1, vote.Voters.Length - 1));
-                        face.GetComponent<RectTransform>().anchoredPosition = new Vector2(Width - Margin - FaceSize - (i * step), -KeyRow);
-                        ShowFace("Voter" + i, vote.Voters[i]);
-                    }
-                }
-
+                ShowVoters(vote);
                 Text("Name").color = PlayerColours.Of(vote.AskedBy);
                 MarkOnMinimap(vote);
 
@@ -263,6 +251,8 @@ namespace TeamBonk.Scripts.Modal
             place = null;
         }
 
+        private int shownVoters;
+
         private void ShowFace(string image, uint player)
         {
             var asker = Plugin.Services.GetRequiredService<IPlayerManagerService>().GetPlayer(player);
@@ -290,12 +280,14 @@ namespace TeamBonk.Scripts.Modal
             strip.localScale = new Vector3(1f, stripOpen, 1f);
         }
 
+        private static bool UsesMouse => ModConfig.VoteWithMouse.Value && !MyInputManager.IsUsingController();
+
         /// <summary>The player's own keys; on a controller a tap and a hold of the interact button.</summary>
         private static (string Yes, string No) KeyNames()
         {
             if (!MyInputManager.IsUsingController())
             {
-                return (ModConfig.VoteYesKey.Value.ToString(), ModConfig.VoteNoKey.Value.ToString());
+                return UsesMouse ? ("Left click", "Right click") : (ModConfig.VoteYesKey.Value.ToString(), ModConfig.VoteNoKey.Value.ToString());
             }
 
             var map = MyInputManager.GetPlayer().controllers.maps.GetFirstElementMapWithAction(ControllerType.Joystick, MyInputManager.Interact, true);
@@ -306,15 +298,23 @@ namespace TeamBonk.Scripts.Modal
         {
             var (yes, no) = KeyNames();
             var row = MenuKit.Box(body, "Keys", Margin, KeyRow, 1f, KeySize, Color.clear);
-            var x = AddKey(row, 0f, yes, "Yes", MenuKit.Green);
-            AddKey(row, x + 12f, no, "No", MenuKit.Red);
+            var x = AddKey(row, 0f, yes, "Yes", MenuKit.Green, isLeft: true);
+            AddKey(row, x + (UsesMouse ? 18f : 12f), no, "No", MenuKit.Red, isLeft: false);
         }
 
-        /// <summary>A key cap and what it does. Returns where it ends.</summary>
-        private float AddKey(Transform row, float x, string key, string meaning, Color color)
+        /// <summary>A key cap, or the mouse with that button lit, and what it does. Returns where it ends.</summary>
+        private float AddKey(Transform row, float x, string key, string meaning, Color color, bool isLeft)
         {
             var font = Text("Prompt").font;
-            var width = MenuKit.SetKey(MenuKit.KeyCap(font, row, x, 0f, KeySize, out var name), name, key, KeySize);
+            var width = KeySize * 11f / 13f;
+            if (UsesMouse)
+            {
+                MenuKit.Box(row, "Mouse", x, 0f, width, KeySize, Color.white).GetComponent<RawImage>().texture = Pictures.Mouse(isLeft, color);
+            }
+            else
+            {
+                width = MenuKit.SetKey(MenuKit.KeyCap(font, row, x, 0f, KeySize, out var name), name, key, KeySize);
+            }
 
             x += width + 6f;
             var label = MenuKit.Label(font, row, meaning, x, 0f, 60f, KeySize, 20f, color, TextAlignmentOptions.Left);
@@ -426,8 +426,30 @@ namespace TeamBonk.Scripts.Modal
             panel.GetComponent<RectTransform>().anchoredPosition = new Vector2(-20f + (((Width * Scale) + 40f) * left * left * left), -BelowMinimap);
         }
 
+        private void ShowVoters(VoteState vote)
+        {
+            shownVoters = vote.Voters.Length;
+            for (var i = 0; i < Slots; i++)
+            {
+                var face = body.Find("Voter" + i);
+                face.gameObject.SetActive(i < vote.Voters.Length);
+                if (i < vote.Voters.Length)
+                {
+                    // Side by side, and overlapping like cards in a hand when there are many.
+                    var step = Mathf.Min(FaceSize + 4f, (FacesWidth - FaceSize) / Mathf.Max(1, vote.Voters.Length - 1));
+                    face.GetComponent<RectTransform>().anchoredPosition = new Vector2(Width - Margin - FaceSize - (i * step), -KeyRow);
+                    ShowFace("Voter" + i, vote.Voters[i]);
+                }
+            }
+        }
+
         private void ShowVotes(VoteState vote)
         {
+            if (vote.Voters.Length != shownVoters)
+            {
+                ShowVoters(vote); // somebody died or left
+            }
+
             for (var i = 0; i < Mathf.Min(vote.Voters.Length, Slots); i++)
             {
                 var yes = vote.Yes.Contains(vote.Voters[i]);

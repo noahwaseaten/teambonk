@@ -109,33 +109,34 @@ namespace TeamBonk.Patches
                 return false;
             }
 
-            var xpPickups = pickupManagerService.GetAllPickupXp();
-            foreach ((var pickupId, var pickup) in xpPickups)
+            // Without a body here (just joined, about to leave) nobody can be flown to; the orbs go to the others.
+            var targets = new System.Collections.Generic.List<(uint Id, Transform Body)>();
+            foreach (var player in playerManagerService.GetAllPlayersAlive())
             {
-                var dynPickup = DynamicData.For(pickup);
-
-                var randomConnectionId = playerManagerService.GetRandomPlayerAliveConnectionId();
-                if (randomConnectionId.HasValue)
+                if (playerManagerService.IsLocalConnectionId(player.ConnectionId))
                 {
-                    if (playerManagerService.IsLocalConnectionId(randomConnectionId.Value))
-                    {
-                        dynPickup.Set("ownerId", playerManagerService.GetLocalPlayer().ConnectionId);
-                        pickup.StartFollowingPlayer(GameManager.Instance.player.transform);
-                        synchronizationService.SendPickupFollowingPlayer(playerManagerService.GetLocalPlayer().ConnectionId, pickupId);
-                        continue;
-                    }
-                    else
-                    {
-                        var randomNetPlayer = playerManagerService.GetNetPlayerByNetplayId(randomConnectionId.Value);
-                        if (randomNetPlayer != null)
-                        {
-                            dynPickup.Set("ownerId", randomNetPlayer.ConnectionId);
-                            pickup.StartFollowingPlayer(randomNetPlayer.Model.transform);
-                            synchronizationService.SendPickupFollowingPlayer(randomNetPlayer.ConnectionId, pickupId);
-                            continue;
-                        }
-                    }
+                    targets.Add((player.ConnectionId, GameManager.Instance.player.transform));
+                    continue;
                 }
+
+                var netPlayer = playerManagerService.GetNetPlayerByNetplayId(player.ConnectionId);
+                if (netPlayer != null && netPlayer.Model != null)
+                {
+                    targets.Add((player.ConnectionId, netPlayer.Model.transform));
+                }
+            }
+
+            if (targets.Count == 0)
+            {
+                return false;
+            }
+
+            foreach ((var pickupId, var pickup) in pickupManagerService.GetAllPickupXp())
+            {
+                var (id, body) = targets[Random.Range(0, targets.Count)];
+                DynamicData.For(pickup).Set("ownerId", id);
+                pickup.StartFollowingPlayer(body);
+                synchronizationService.SendPickupFollowingPlayer(id, pickupId);
             }
 
             return false;

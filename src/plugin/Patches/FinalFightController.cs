@@ -27,7 +27,22 @@ namespace TeamBonk.Patches
             }
 
             synchronizationService.ForgetPylonChargers();
+            before = UnityEngine.Random.state;
             UnityEngine.Random.InitState(playerManagerService.GetSeed());
+        }
+
+        private static UnityEngine.Random.State? before;
+
+        /// <summary>Only the pylons: with the seed left in place, everything random after each pylon phase came out the same as after the last.</summary>
+        [HarmonyFinalizer]
+        [HarmonyPatch(nameof(FinalFightController.StartPylons))]
+        public static void StartPylons_Finalizer()
+        {
+            if (before is { } state)
+            {
+                UnityEngine.Random.state = state;
+                before = null;
+            }
         }
 
         /// <summary>

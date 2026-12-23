@@ -33,8 +33,11 @@ namespace TeamBonk.Patches
                 return;
             }
 
+            // While waiting, the game's own window is still "in progress" but hidden; a shop is really there.
+            var hasWindow = UiManager.Instance.encounterWindows.encounterInProgress && (encounterService.IsPersonal || !encounterService.IsWaiting);
+
             // Tab also by itself: under a window the game may not listen to its own map button.
-            if (IsStandingStill && (MyInputManager.GetButtonDown(MyInputManager.MapOverlay) || UnityEngine.Input.GetKeyDown(UnityEngine.KeyCode.Tab))
+            if (IsStandingStill && !hasWindow && (MyInputManager.GetButtonDown(MyInputManager.MapOverlay) || UnityEngine.Input.GetKeyDown(UnityEngine.KeyCode.Tab))
                 && pause.IsPaused() == wasOpen && UnityEngine.Time.unscaledTime > toggledAt + 0.15f)
             {
                 toggledAt = UnityEngine.Time.unscaledTime; // the two may come a frame apart
@@ -44,21 +47,35 @@ namespace TeamBonk.Patches
                 }
                 else
                 {
-                    pause.Pause();
-                    pause.GoToMap();
-                    if (!pause.IsPaused())
-                    {
-                        Plugin.Log.LogWarning("[map] The map did not open while waiting.");
-                    }
+                    OpenMap(pause);
                 }
             }
 
             isForWaiting |= IsStandingStill && pause.IsPaused() && !wasOpen;
             wasOpen = pause.IsPaused();
 
-            // While waiting, the game's own window is still "in progress" but hidden; a shop is really there.
-            var hasWindow = UiManager.Instance.encounterWindows.encounterInProgress && (encounterService.IsPersonal || !encounterService.IsWaiting);
             LookAround.Tick(IsStandingStill && !wasOpen && !hasWindow && !EncounterWindowPatches.IsAway); // the caught cursor would look like a return
+        }
+
+        internal static void OpenMap(PauseUi pause)
+        {
+            pause.Pause();
+            if (!pause.IsPaused())
+            {
+                // The game refuses after some windows. Going to the map all the same gave the focus to a page nobody saw, and the next
+                // reward could not be clicked.
+                pause.gameObject.SetActive(true);
+            }
+
+            if (pause.IsPaused())
+            {
+                pause.GoToMap();
+            }
+            else
+            {
+                pause.gameObject.SetActive(false);
+                Plugin.Log.LogWarning("[map] The map did not open while waiting.");
+            }
         }
 
         /// <summary>From any of its pages: the menu opens again on the one it was closed on.</summary>

@@ -334,7 +334,7 @@ namespace TeamBonk.Helpers
             Plugin.Log.LogDebug($"[ping] {string.Join(" + ", who)}: {(what.Length == 0 ? "a spot" : what)}, {(outline.IsShown ? "outlined" : "no outline")}");
 
             var metres = -1;
-            for (var t = 0f; t < ShowSeconds; t += Time.unscaledDeltaTime)
+            for (var t = 0f; t < ShowSeconds; t += MyTime.paused ? 0f : Time.unscaledDeltaTime) // behind a level-up nobody sees it
             {
                 // The stage ended, or the same player pointed at something else.
                 if (spot == null || mark.Root == null || GameManager.Instance == null || GameManager.Instance.player == null)

@@ -1,5 +1,46 @@
 # Changelog
 
+## 2.2.0
+
+Connects to 2.0.0 and later. Everyone in the lobby should update, because most of these fixes need the new version on both sides. Tested in six short
+sessions with two copies on one PC and with automated tests, not in a full run. The healing ring of a Beacon didn't come up in them.
+
+- Vote with the mouse: left click is yes, right click is no. "Vote with" in the game's settings switches back to F1 and F2.
+- A chest gives everyone the same rarity. If you get a legendary item, so does your teammate, but which one is still random for each of you.
+  The roll uses the team's average luck.
+- New: when a teammate gets a legendary item, its icon shows on their card for five seconds.
+- Items out of a chest that a teammate opened are told to the others. Before, a Beacon from such a chest gave the healing ring to its owner only.
+- A ring that is already there grows for everyone when a teammate finds another Beacon.
+- Gold from teammates that Megabonk doesn't accept in one frame is added in the next frames.
+- The window of a Charge Shrine has the right height again. 2.1.0 broke it.
+- Tab opens the map while you wait for someone after a chest.
+- Two players looking at the map no longer stop the game.
+- Guests no longer see everyone from behind in the lobby after a run, and they see everyone's rank there.
+- Weapons, tomes and items that a teammate gets while your game is still loading the next stage are added once their character is there. Before, they
+  could be missing on your side for the rest of the run.
+- XP from teammates that arrives during loading is added right after it, not with their next gain.
+- Chests keep their particle effects after the first time you waited for someone.
+- A vote no longer waits for someone who dies or loses the connection while it is open. The others decide.
+- A boss that fell through the map and is put back no longer falls through a second time from its own speed.
+- XP pulled in by a magnet goes only to players whose character is in the stage. One who was still loading could stop the whole pull.
+- Pings stay up for their full time when a level-up comes in between.
+- After each pylon phase of the final boss, the random part of its attacks repeated. Now only the places of the pylons are fixed.
+- Tumbleweeds that came to rest are sent again every second, so a lost packet no longer leaves one in the wrong place for a guest.
+- The map is uncovered around a teammate when they move, instead of 50 times a second. It still keeps up while they run.
+- Watching a teammate costs less when a lot of XP lies around them.
+- The team list on the end screen is rebuilt only when a number changes. It used to do that every few seconds, and wrote the file of past runs each time.
+- Each shotgun, revolver and sniper shot of a teammate left its muzzle flash object behind on a guest's PC. They are removed after three seconds.
+- An object of the map that a guest can't place is skipped. Before, everything that came after it could be missing for the rest of the stage.
+- An enemy whose setup fails halfway on a guest's PC still moves and can be killed.
+- An aura or shield that the final boss took stays gone when its owner is revived, until the boss gives it back.
+- An aura picked while its owner is down shows up when they are back, not before.
+- A Slutty Cannon rocket or a burger whose end arrives before its start no longer stays on the map.
+- A rocket that was used to show a teammate's shot works normally when your own cannon uses it next.
+- Switching characters quickly in the lobby always ends on the last one for guests too.
+- The hat of a teammate is put on once, and a failed hat no longer leaves a second body standing there.
+- Shields, lasers and dragon's breath of a player who just left no longer cause errors.
+- Teammate cards, enemy updates and the "Protected" text do less work in each frame.
+
 ## 2.1.2
 
 Connects to 2.0.0 and later. Everyone with 2.1.0 or 2.1.1 has to update. Tested with one copy that presses the buttons like a mouse does.

@@ -1,5 +1,7 @@
 using Assets.Scripts._Data;
 using Assets.Scripts.Inventory__Items__Pickups;
+using Assets.Scripts.Inventory__Items__Pickups.Interactables;
+using Assets.Scripts.Inventory__Items__Pickups.Items;
 using Assets.Scripts.Managers;
 using Assets.Scripts.Saves___Serialization.Progression.Achievements;
 using Assets.Scripts.Saves___Serialization.Progression.Unlocks;
@@ -19,7 +21,8 @@ namespace TeamBonk.Patches
     /// <summary>
     /// On the first stage everyone is offered the same: the third level-up, Moai or shrine is the same roll for all, and each still
     /// picks for their own build. The game keeps its own odds: only its two random generators are set for the length of a roll.
-    /// Not chests: they are a surprise without a choice, and the same for all would only make everyone's items alike.
+    /// Of a chest only the rarity is the same, on every stage: nobody gets a common item next to somebody's legendary one, and the
+    /// items stay a surprise that is different for everyone.
     /// </summary>
     [HarmonyPatch]
     internal static class SameStartPatches
@@ -27,10 +30,12 @@ namespace TeamBonk.Patches
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
         private static readonly ILobbySettingsService lobbySettingsService = Plugin.Services.GetService<ILobbySettingsService>();
         private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
+        private static readonly IPlayerStatsSyncService playerStatsSyncService = Plugin.Services.GetService<IPlayerStatsSyncService>();
 
         private static readonly SharedRoll rolls = new();
 
         private const int RefreshKind = 1000;
+        private const int ChestKind = 2000;
 
         /// <summary>Set while a shared roll runs.</summary>
         private static int? seed;
@@ -49,13 +54,18 @@ namespace TeamBonk.Patches
                 return false;
             }
 
+            // A refresh belongs to the offers it replaces, and must not use up the next level-up's roll.
+            Start(isRefreshing ? rolls.Next(lastSeed, RefreshKind) : rolls.Next(playerManagerService.GetSeed(), kind));
+            lastSeed = isRefreshing ? lastSeed : seed.Value;
+            return true;
+        }
+
+        private static void Start(int with)
+        {
             unityBefore = Random.state;
             gameBefore = MyRandom.random;
-            // A refresh belongs to the offers it replaces, and must not use up the next level-up's roll.
-            seed = isRefreshing ? rolls.Next(lastSeed, RefreshKind) : rolls.Next(playerManagerService.GetSeed(), kind);
-            lastSeed = isRefreshing ? lastSeed : seed.Value;
+            seed = with;
             Seed();
-            return true;
         }
 
         private static void Seed()
@@ -74,6 +84,43 @@ namespace TeamBonk.Patches
             seed = null;
             Random.state = unityBefore;
             MyRandom.random = gameBefore;
+        }
+
+        // ---------------------------------------------------------------- chests
+
+        /// <summary>
+        /// Everyone gets something from every chest, so everybody's third chest has the same rarity, with the luck of the whole team.
+        /// Rolled beside the game's own roll, which has the same odds but also rules of its own: a fresh save's first chest always came out common.
+        /// </summary>
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(ItemUtility), nameof(ItemUtility.GetRandomChestItem))]
+        public static void Chest_Prefix(EChest chestType, float luck, out EItemRarity? __state)
+        {
+            __state = null;
+            if (!seed.HasValue && chestType is (EChest.Normal or EChest.Free or EChest.FreeCrypt)
+                && synchronizationService.HasNetplaySessionStarted() && synchronizationService.IsSharedExperienceEnabled())
+            {
+                Start(rolls.Next(playerManagerService.GetSeed(), ChestKind));
+                try
+                {
+                    __state = Rarity.GetItemRarity(playerStatsSyncService.GetTeamLuck(luck));
+                }
+                finally
+                {
+                    End(true);
+                }
+            }
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(ItemUtility), nameof(ItemUtility.GetRandomChestItem))]
+        public static void Chest_Postfix(ref ItemData __result, EItemRarity? __state)
+        {
+            if (__state.HasValue && __result != null && __result.rarity <= EItemRarity.Legendary)
+            {
+                __result = ItemUtility.GetRandomItemFromRarity(__state.Value) ?? __result; // which one is each player's own luck
+                Plugin.Log.LogInfo($"[chest] {__state.Value} for everyone: {__result.eItem}, {__result.rarity}.");
+            }
         }
 
         // ---------------------------------------------------------------- level-ups, balance shrine

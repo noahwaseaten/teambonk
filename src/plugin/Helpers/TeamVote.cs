@@ -332,6 +332,7 @@ namespace TeamBonk.Helpers
             var elapsed = 0f;
             var heldFor = -1f;
             var wasFree = false;
+            var playingFor = 0f;
             var hasAnswered = false;
             var panel = new VotePanel(current);
 
@@ -351,11 +352,27 @@ namespace TeamBonk.Helpers
                     break;
                 }
 
+                // Who died or lost the connection meanwhile will not answer; the others need not wait for them.
+                if (isHost && !isPaused && Time.frameCount % 15 == 0)
+                {
+                    var here = Voters();
+                    var left = current.Voters.Where(v => here.Contains(v) || current.Yes.Contains(v) || current.No.Contains(v)).ToArray();
+                    if (left.Length < current.Voters.Length)
+                    {
+                        current.Voters = left;
+                        Publish(current, timeUp: false);
+                    }
+                }
+
                 var canAnswer = !hasAnswered && CanAnswer(me);
                 bool? answer = null;
+                playingFor = IsPlaying() ? playingFor + Time.unscaledDeltaTime : 0f;
                 if (canAnswer && !isPaused && elapsed > DeafSeconds)
                 {
-                    answer = Input.GetKeyDown(ModConfig.VoteYesKey.Value) ? true : Input.GetKeyDown(ModConfig.VoteNoKey.Value) ? false : null;
+                    // The second click of a double click on a window that is gone is no answer.
+                    answer = ModConfig.VoteWithMouse.Value
+                        ? playingFor < DeafSeconds ? null : Input.GetKeyDown(KeyCode.Mouse0) ? true : Input.GetKeyDown(KeyCode.Mouse1) ? false : null
+                        : Input.GetKeyDown(ModConfig.VoteYesKey.Value) ? true : Input.GetKeyDown(ModConfig.VoteNoKey.Value) ? false : null;
                 }
 
                 // Both this frame and the last: a chest that was just opened is gone already, but the press was for the chest.

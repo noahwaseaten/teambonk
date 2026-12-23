@@ -56,7 +56,9 @@ its character.
   offers, and the host releases everyone once all have reported.
 - **Same start** (`Patches/SameStart.cs`, `SharedRoll`): on the first stage level-ups, Moai and shrines are rolled from the session's seed
   and the number of the reward, so nothing needs to be sent. New weapons and tomes come from one queue for the team; whoever cannot take
-  one gets the next. Chests are not included: they offer no choice, and would only make everyone's items alike.
+  one gets the next.
+- Chests share their rarity on every stage, rolled from the same seed with the average luck of the team. Which item of that rarity it is,
+  each game rolls for itself.
 - Choosing has a time limit (30 seconds by default). When it runs out the first offer is taken, so nobody loses a reward and
   nobody is held up. A lost connection stops counting at once.
 - A dead player's rewards wait until they are revived.

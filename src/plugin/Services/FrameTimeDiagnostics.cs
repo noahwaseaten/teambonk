@@ -1,3 +1,4 @@
+using Assets.Scripts.Managers;
 using Assets.Scripts.Utility;
 using TeamBonk.Configuration;
 using System;
@@ -21,6 +22,12 @@ namespace TeamBonk.Services
         private static int count;
         private static int next;
         private static int pausedFrames;
+
+        /// <summary>Of the whole time, not only of the samples that still fit.</summary>
+        private static int frames;
+        private static float longest;
+        private static float seconds;
+        private static float pausedSeconds;
         private static int lastGen2;
         private static float lastReportTime = -999f;
         private static float lastFixedTime;
@@ -37,7 +44,16 @@ namespace TeamBonk.Services
                 return false;
             }
 
-            samples[next] = Time.unscaledDeltaTime;
+            var took = Time.unscaledDeltaTime;
+            samples[next] = took;
+            longest = Math.Max(longest, took);
+            seconds += took;
+            frames++;
+            if (took > 1f)
+            {
+                Plugin.Log.LogWarning($"[perf] {DateTime.Now:HH:mm:ss} one frame took {took:F1} s.");
+            }
+
             next = (next + 1) % MAX_SAMPLES;
             if (count < MAX_SAMPLES)
             {
@@ -47,6 +63,7 @@ namespace TeamBonk.Services
             if (MyTime.paused)
             {
                 pausedFrames++;
+                pausedSeconds += took;
             }
 
             return now - lastReportTime >= (often ? REPORT_INTERVAL_SECONDS : 60f) && count > 0;
@@ -89,12 +106,13 @@ namespace TeamBonk.Services
             var gen2 = GC.CollectionCount(2);
 
             Plugin.Log.LogInfo(
-                $"[perf] {averageFps:F0} FPS avg, 1% low {low1:F0}, 0.1% low {low01:F0}, worst {worstMs:F0} ms " +
+                $"[perf] {DateTime.Now:HH:mm:ss} {averageFps:F0} FPS avg, 1% low {low1:F0}, 0.1% low {low01:F0}, worst {worstMs:F0} ms " +
                 $"over {count} frames / {elapsed:F1}s; {slow} frame(s) >33 ms, {hitches} >100 ms; " +
                 $"gen2 GC +{gen2 - lastGen2}; {trackedEnemies} enemies, {projectiles} projectiles, {players} player(s), " +
-                $"{(isHost ? "host" : "client")}, paused {100f * pausedFrames / count:F0}%, " +
+                $"{(isHost ? "host" : "client")}, paused {100f * pausedFrames / frames:F0}%, longest of all {longest * 1000f:F0} ms, " +
+                $"{(frames - pausedFrames) / Math.Max(seconds - pausedSeconds, 0.001f):F0} FPS playing and {pausedFrames / Math.Max(pausedSeconds, 0.001f):F0} paused, stage {MapController.index + 1}, " +
                 // Above ~2 at 30 FPS: slow frames are being paid for with extra physics steps, which makes them slower still.
-                $"{(Time.fixedTime - lastFixedTime) / Time.fixedDeltaTime / count:F1} physics steps per frame (step {Time.fixedDeltaTime * 1000f:F0} ms, limit {Time.maximumDeltaTime * 1000f:F0} ms).");
+                $"{(Time.fixedTime - lastFixedTime) / Time.fixedDeltaTime / frames:F1} physics steps per frame (step {Time.fixedDeltaTime * 1000f:F0} ms, limit {Time.maximumDeltaTime * 1000f:F0} ms).");
 
             Prime(now);
         }
@@ -113,6 +131,10 @@ namespace TeamBonk.Services
             count = 0;
             next = 0;
             pausedFrames = 0;
+            frames = 0;
+            longest = 0f;
+            seconds = 0f;
+            pausedSeconds = 0f;
             lastFixedTime = Time.fixedTime;
             lastGen2 = GC.CollectionCount(2);
         }

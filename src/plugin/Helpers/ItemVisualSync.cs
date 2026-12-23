@@ -94,6 +94,10 @@ namespace TeamBonk.Helpers
         private static readonly HashSet<int> rocketCopyIds = new();
         private static bool endingCopy;
 
+        /// <summary>Ends that overtook their beginning. Without this the late one would never go away.</summary>
+        private static readonly HashSet<(uint Sender, uint Id)> endedRockets = new();
+        private static readonly HashSet<uint> eatenBorgors = new();
+
         private static uint nextBorgorId;
         private static readonly Dictionary<int, uint> borgorIds = new();
         private static readonly Dictionary<uint, Borgar> borgors = new();
@@ -582,6 +586,11 @@ namespace TeamBonk.Helpers
 
                 case ItemVisualKind.BorgorSpawn:
                     {
+                        if (eatenBorgors.Remove(e.Id))
+                        {
+                            return true;
+                        }
+
                         var obj = PoolManager.Instance?.borgorPool?.Get();
                         var borgar = obj != null ? obj.GetComponent<Borgar>() : null;
                         if (borgar == null)
@@ -600,6 +609,7 @@ namespace TeamBonk.Helpers
                     {
                         if (!borgors.TryGetValue(e.Id, out var borgar) || borgar == null || !borgar.gameObject.activeSelf)
                         {
+                            eatenBorgors.Add(e.Id);
                             return false;
                         }
 
@@ -751,6 +761,11 @@ namespace TeamBonk.Helpers
 
         private static bool SpawnRocketCopy(uint sender, ItemVisualEntry e, Vector3 pos)
         {
+            if (endedRockets.Remove((sender, e.Id)))
+            {
+                return true; // its explosion is drawn already
+            }
+
             var obj = PoolManager.Instance?.rocketPool?.Get();
             var rocket = obj != null ? obj.GetComponent<Rocket>() : null;
             if (rocket == null)
@@ -778,8 +793,18 @@ namespace TeamBonk.Helpers
 
         private static bool EndRocketCopy(uint sender, ItemVisualEntry e, Vector3 pos)
         {
-            if (!rocketCopies.Remove((sender, e.Id), out var rocket) || rocket == null || !rocket.gameObject.activeSelf)
+            if (!rocketCopies.Remove((sender, e.Id), out var rocket))
             {
+                endedRockets.Add((sender, e.Id));
+            }
+
+            if (rocket == null || !rocket.gameObject.activeSelf)
+            {
+                if (rocket != null)
+                {
+                    rocketCopyIds.Remove(rocket.GetInstanceID()); // back in the pool: the next one to take it may be a real rocket
+                }
+
                 // The copy is gone: draw the explosion Rocket.ProjectileDone would have.
                 var explosion = PoolManager.Instance?.explosionPool?.Get();
                 if (explosion == null)
@@ -905,6 +930,8 @@ namespace TeamBonk.Helpers
             sentRockets.Clear();
             rocketCopies.Clear();
             rocketCopyIds.Clear();
+            endedRockets.Clear();
+            eatenBorgors.Clear();
             nextRocketId = 0;
             nextBorgorId = 0;
             borgorIds.Clear();

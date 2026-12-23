@@ -27,7 +27,6 @@ namespace TeamBonk.Scripts
 
         private Transform targetTransform = null;
         private uint targetPlayer;
-        private string targetPlayerName = "";
         private bool isFollowingTarget = false;
 
         private float yaw = 0f;
@@ -147,12 +146,6 @@ namespace TeamBonk.Scripts
                 playerCam.enabled = false;
             }
 
-            var playerModel = playerManager.GetAllPlayersExceptLocal().FirstOrDefault(p => p.ConnectionId == target.ConnectionId);
-            if (playerModel != null)
-            {
-                targetPlayerName = playerModel.Name;
-            }
-
             targetTransform = target.Model.transform;
             targetPlayer = targetId;
             isFollowingTarget = true;
@@ -189,7 +182,6 @@ namespace TeamBonk.Scripts
 
             isFollowingTarget = false;
             targetTransform = null;
-            targetPlayerName = "";
 
             lastPlayerRotation = null;
 
@@ -205,7 +197,6 @@ namespace TeamBonk.Scripts
         {
             isFollowingTarget = false;
             targetTransform = null;
-            targetPlayerName = "";
             lastPlayerRotation = null;
             smoothedTargetPosition = Vector3.zero;
             currentZ = cameraDistance;
@@ -232,6 +223,7 @@ namespace TeamBonk.Scripts
             {
                 // First: only a few of the many things in the way are nearer than the nearest so far.
                 if (hit.distance >= closestDistance || hit.collider == null) continue;
+                if (hit.collider.isTrigger) continue; // most of them: XP, zones, things to pick up
 
                 GameObject obj = hit.collider.gameObject;
 
@@ -242,7 +234,6 @@ namespace TeamBonk.Scripts
                 if (obj.CompareTag("Ignore")) continue;
                 if (obj.CompareTag("Interactable")) continue;
                 if (obj.GetComponentInChildren<Enemy>() != null) continue;
-                if (hit.collider.isTrigger) continue;
                 // A big banana counted as a wall, and the view jumped right up to the player.
                 if (hit.collider.GetComponentInParent<ProjectileBase>() != null) continue;
 

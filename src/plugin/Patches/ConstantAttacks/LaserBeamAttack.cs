@@ -28,11 +28,9 @@ namespace TeamBonk.Patches.ConstantAttacks
             {
                 return;
             }
-            var ownerPlayer = playerManagerService.GetPlayer(ownerId.Value);
-            var localPlayer = playerManagerService.GetLocalPlayer();
-            if (ownerPlayer.ConnectionId != localPlayer.ConnectionId)
+            if (playerManagerService.IsRemoteConnectionId(ownerId.Value))
             {
-                playerManagerService.AddGetNetplayerPositionRequest(ownerPlayer.ConnectionId);
+                playerManagerService.AddGetNetplayerPositionRequest(ownerId.Value);
                 __state = true;
             }
         }

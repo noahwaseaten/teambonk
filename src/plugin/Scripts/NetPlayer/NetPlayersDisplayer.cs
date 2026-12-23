@@ -1,4 +1,5 @@
 using Assets.Scripts._Data.Tomes;
+using Assets.Scripts.Inventory__Items__Pickups.Items;
 using TeamBonk.Common.Messages;
 using TeamBonk.Common.Models;
 using TeamBonk.Services;
@@ -53,14 +54,22 @@ namespace TeamBonk.Scripts.NetPlayer
             ClearAllPlayers();
         }
 
+        internal void ShowFind(uint playerId, EItem item)
+        {
+            var data = DataManager.Instance.GetItem(item);
+            if (data != null && data.rarity == EItemRarity.Legendary)
+            {
+                playerCards.FirstOrDefault(card => card.Player.ConnectionId == playerId)?.ShowFind(data);
+            }
+        }
+
         public void RemovePlayer(uint playerId)
         {
             var toRemove = playerCards.FirstOrDefault(card => card.Player.ConnectionId == playerId);
 
             if (toRemove == null)
             {
-                Plugin.Log.LogWarning($"Cannot remove player card for player ID {playerId}: card not found");
-                return;
+                return; // the cards went with the stage
             }
 
             toRemove.Destroy();
@@ -90,7 +99,7 @@ namespace TeamBonk.Scripts.NetPlayer
 
             playerCard.Initialize(player, UiManager.Instance.encounterWindows.transform);
 
-            var inventory = playerManagerService.GetPlayerInventory(player.ConnectionId);
+            var inventory = playerManagerService.FindPlayerInventory(player.ConnectionId);
             if (inventory != null)
             {
                 playerCard.SetInventory(inventory);

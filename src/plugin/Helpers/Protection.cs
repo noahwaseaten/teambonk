@@ -15,6 +15,7 @@ namespace TeamBonk.Helpers
 
         private static Coroutine routine;
         private static TMPro.TextMeshProUGUI label;
+        private static string shown;
 
         internal static bool IsActive { get; private set; }
 
@@ -121,11 +122,16 @@ namespace TeamBonk.Helpers
                 rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
                 rect.anchoredPosition = new Vector2(0f, 105f);
                 rect.sizeDelta = new Vector2(800f, 44f);
+                shown = null;
             }
 
             label.enabled = true;
-            label.color = color;
-            label.text = text;
+            if (text != shown) // asked every frame, new once a second
+            {
+                shown = text;
+                label.color = color;
+                label.text = text;
+            }
         }
     }
 }

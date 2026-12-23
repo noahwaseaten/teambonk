@@ -51,7 +51,6 @@ namespace TeamBonk.Services
 
         public void ResetForNextLevel();
         public void AddPlayerInventory(uint connectionId, PlayerInventory inventory);
-        public PlayerInventory GetPlayerInventory(uint connectionId);
 
         /// <summary>Teammates' inventories; unlike avatars, these survive a level change.</summary>
         public ICollection<PlayerInventory> GetRemoteInventories();
@@ -297,6 +296,9 @@ namespace TeamBonk.Services
                 logger.LogWarning($"Could not stop pickups following {connectionId}: {ex.Message}");
             }
 
+            CleanQueue(getNetplayerPositionQueue, connectionId);
+            CleanPositionRequests(connectionId);
+
             if (GameManager.Instance?.player == null)
             {
                 return;
@@ -314,9 +316,6 @@ namespace TeamBonk.Services
             {
                 GameObject.Destroy(toDelete.gameObject);
             }
-
-            CleanQueue(getNetplayerPositionQueue, connectionId);
-            CleanPositionRequests(connectionId);
         }
 
         private static void CleanQueue(ConcurrentQueue<uint> queue, uint connectionId)
@@ -825,7 +824,14 @@ namespace TeamBonk.Services
             {
                 p.IsReady = false;
             });
-            spawnedPlayers.ToList().ForEach(p => p.Value.gameObject.SetActive(false));
+            foreach (var avatar in spawnedPlayers.Values)
+            {
+                if (avatar != null)
+                {
+                    avatar.gameObject.SetActive(false);
+                }
+            }
+
             spawnedPlayers.Clear();
             getNetplayerPositionQueue.Clear();
             getNetplayerPositionRequests.Clear();
@@ -833,24 +839,12 @@ namespace TeamBonk.Services
             ResetStalePositionRequestDiagnostics();
         }
 
-        //TODO: cleanup inventories at some point
         public void AddPlayerInventory(uint connectionId, PlayerInventory inventory)
         {
             if (!playerInventories.TryAdd(connectionId, inventory))
             {
                 logger.LogWarning($"Failed to add PlayerInventory for ConnectionId: {connectionId}");
             }
-        }
-
-        public PlayerInventory GetPlayerInventory(uint connectionId)
-        {
-            if (!playerInventories.TryGetValue(connectionId, out var inventory))
-            {
-                logger.LogWarning($"PlayerInventory not found for ConnectionId: {connectionId}");
-                return null;
-            }
-
-            return inventory;
         }
 
         public ICollection<PlayerInventory> GetRemoteInventories()

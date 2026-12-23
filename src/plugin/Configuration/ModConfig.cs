@@ -12,6 +12,7 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<float> TeammateAttackOpacity { get; private set; }
         public static ConfigEntry<bool> CheckForUpdates { get; private set; }
         public static ConfigEntry<KeyCode> PingKey { get; private set; }
+        public static ConfigEntry<bool> VoteWithMouse { get; private set; }
         public static ConfigEntry<KeyCode> VoteYesKey { get; private set; }
         public static ConfigEntry<KeyCode> VoteNoKey { get; private set; }
         public static ConfigEntry<string> ServerAddress { get; private set; }
@@ -98,8 +99,9 @@ namespace TeamBonk.Configuration
                 "Shows the team what you are looking at. Mouse2 is the middle mouse button. On a controller it is the interact button, " +
                 "with nothing in reach."
             );
-            VoteYesKey = config.Bind("Keys", "VoteYes", KeyCode.F1, "Yes in a team vote. On a controller: tap the interact button.");
-            VoteNoKey = config.Bind("Keys", "VoteNo", KeyCode.F2, "No in a team vote. On a controller: hold the interact button.");
+            VoteWithMouse = config.Bind("Keys", "VoteWithMouse", true, "Left click is yes and right click is no in a team vote. Off: the two keys below. Also in the game's settings.");
+            VoteYesKey = config.Bind("Keys", "VoteYes", KeyCode.F1, "Yes in a team vote, with VoteWithMouse off. On a controller: tap the interact button.");
+            VoteNoKey = config.Bind("Keys", "VoteNo", KeyCode.F2, "No in a team vote, with VoteWithMouse off. On a controller: hold the interact button.");
             ServerAddress = config.Bind(
                 "Network",
                 "ServerAddress",

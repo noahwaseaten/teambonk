@@ -34,17 +34,15 @@ namespace TeamBonk.Patches.ConstantAttacks
             }
 
             var playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
-            var ownerPlayer = playerManagerService.GetPlayer(ownerId.Value);
-            var localPlayer = playerManagerService.GetLocalPlayer();
-            var isLocal = ownerPlayer.ConnectionId == localPlayer.ConnectionId;
+            var isLocal = playerManagerService.IsLocalConnectionId(ownerId.Value);
 
             if (isLocal)
             {
                 LocalShields = __instance.currentAmount;
             }
-            else
+            else if (playerManagerService.GetPlayer(ownerId.Value) is { } owner) // or they have just left
             {
-                ShowRemoteShieldCount(__instance, ownerPlayer.AnimatorState.AegisShields);
+                ShowRemoteShieldCount(__instance, owner.AnimatorState.AegisShields);
             }
 
             return isLocal;

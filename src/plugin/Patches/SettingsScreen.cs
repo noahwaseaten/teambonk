@@ -9,13 +9,13 @@ using UnityEngine.UI;
 
 namespace TeamBonk.Patches
 {
-    /// <summary>Our one setting that is worth changing in the middle of a run, as a row like the others in the game's own settings.</summary>
+    /// <summary>What is worth changing in the middle of a run, as rows like the others in the game's own settings.</summary>
     [HarmonyPatch(typeof(Settings))]
     internal static class SettingsScreenPatches
     {
-        private const string RowName = "TeamBonkFade", HeaderName = "TeamBonkHeader";
+        private const string FadeRow = "TeamBonkFade", VoteRow = "TeamBonkVote", HeaderName = "TeamBonkHeader";
 
-        private static TextMeshProUGUI value;
+        private static TextMeshProUGUI fade, vote;
 
         [HarmonyPostfix]
         [HarmonyPatch(nameof(Settings.Start))] // not Rebuild: its code is shared with two other classes (SharedCodeCheck)
@@ -29,22 +29,26 @@ namespace TeamBonk.Patches
                     return; // the game makes its own rows first
                 }
 
-                if (__instance.gameContent.Find(RowName) == null)
+                if (__instance.gameContent.Find(FadeRow) == null)
                 {
-                    AddRow(__instance);
+                    AddRows(__instance);
                 }
 
-                ShowValue(); // the lobby has the same switch
+                ShowValues(); // the lobby has a switch for the first too
             }
             catch (Exception ex)
             {
-                Plugin.Log.LogWarning($"[settings] no row for teammates' attacks, the lobby still has it: {ex}");
+                Plugin.Log.LogWarning($"[settings] no TeamBonk rows, the config file still has them: {ex}");
             }
         }
 
-        private static void ShowValue() => value.text = ModConfig.FadeTeammateAttacks.Value ? "On" : "Off";
+        private static void ShowValues()
+        {
+            fade.text = ModConfig.FadeTeammateAttacks.Value ? "On" : "Off";
+            vote.text = ModConfig.VoteWithMouse.Value ? "Mouse" : $"{ModConfig.VoteYesKey.Value} / {ModConfig.VoteNoKey.Value}";
+        }
 
-        private static void AddRow(Settings settings)
+        private static void AddRows(Settings settings)
         {
             var content = settings.gameContent;
 
@@ -56,26 +60,30 @@ namespace TeamBonk.Patches
             UnityEngine.Object.DestroyImmediate(header.GetComponent<SettingsHeaderMonoObject>());
             header.name = HeaderName;
             header.GetComponentInChildren<TextMeshProUGUI>(true).text = "TeamBonk";
-            var row = MakeRow(settings, holder.transform);
+            var fadeRow = MakeRow(settings, holder.transform, FadeRow, "Fade teammates' attacks", ModConfig.FadeTeammateAttacks, TeammateLook.Switched, out fade);
+            var voteRow = MakeRow(settings, holder.transform, VoteRow, "Vote with", ModConfig.VoteWithMouse, null, out vote);
             header.transform.SetParent(content, false);
-            row.transform.SetParent(content, false);
+            fadeRow.transform.SetParent(content, false);
+            voteRow.transform.SetParent(content, false);
             UnityEngine.Object.Destroy(holder);
 
             // First, so that nobody has to scroll for it.
             header.transform.SetSiblingIndex(0);
-            row.transform.SetSiblingIndex(1);
+            fadeRow.transform.SetSiblingIndex(1);
+            voteRow.transform.SetSiblingIndex(2);
             settings.gameContentNav?.Refresh();
         }
 
-        private static GameObject MakeRow(Settings settings, Transform holder)
+        private static GameObject MakeRow(Settings settings, Transform holder, string name, string title, BepInEx.Configuration.ConfigEntry<bool> setting,
+            Action onSwitched, out TextMeshProUGUI value)
         {
             var row = UnityEngine.Object.Instantiate(settings.enumPrefab, holder, false);
-            row.name = RowName;
+            row.name = name;
 
-            var setting = row.GetComponent<EnumSetting>();
-            value = setting.valueText;
-            setting.settingName.text = "Fade teammates' attacks";
-            UnityEngine.Object.DestroyImmediate(setting);
+            var theirs = row.GetComponent<EnumSetting>();
+            value = theirs.valueText;
+            theirs.settingName.text = title;
+            UnityEngine.Object.DestroyImmediate(theirs);
 
             var original = row.GetComponent<MyButtonSetting>();
             var (background, normal, hover, button) = (original.background, original.defaultColor, original.hoverColor, original.button);
@@ -91,10 +99,10 @@ namespace TeamBonk.Patches
 
             ours.SetOnClickAction(() =>
             {
-                ModConfig.FadeTeammateAttacks.Value = !ModConfig.FadeTeammateAttacks.Value;
+                setting.Value = !setting.Value;
                 ModConfig.Save();
-                TeammateLook.Switched();
-                ShowValue();
+                onSwitched?.Invoke();
+                ShowValues();
             });
 
             return row;

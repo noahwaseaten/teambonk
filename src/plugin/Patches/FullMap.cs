@@ -14,6 +14,11 @@ namespace TeamBonk.Patches
 
         private static int begunOn;
 
+        // Revealing draws into the map's picture, and this runs 50 times a second for every teammate.
+        private const float RevealMetres = 1f;
+        private const float RevealSeconds = 0.5f;
+        private static readonly System.Collections.Generic.Dictionary<uint, (UnityEngine.Vector3 At, float When)> revealed = [];
+
         private static UnityEngine.Transform ownArrow;
         private static UnityEngine.Vector3 ownArrowScale;
 
@@ -63,6 +68,7 @@ namespace TeamBonk.Patches
                 }
 
                 begunOn = __instance.GetInstanceID();
+                revealed.Clear();
             }
 
             var netPlayers = playerManagerService.GetAllSpawnedNetPlayers();
@@ -71,11 +77,20 @@ namespace TeamBonk.Patches
             {
                 if (netPlayer?.Model != null && netPlayer.Model.activeSelf)
                 {
+                    var at = netPlayer.Model.transform.position;
+                    if (revealed.TryGetValue(netPlayer.ConnectionId, out var last) && UnityEngine.Time.time - last.When < RevealSeconds
+                        && Helpers.PlainMaths.SqrDistance(last.At, at) < RevealMetres * RevealMetres)
+                    {
+                        continue;
+                    }
+
+                    revealed[netPlayer.ConnectionId] = (at, UnityEngine.Time.time);
+
                     // Push and pop in one method, so try/finally (P1-11).
                     playerManagerService.AddGetNetplayerPositionRequest(netPlayer.ConnectionId);
                     try
                     {
-                        __instance.QueueRevealFog(netPlayer.Model.transform.position);
+                        __instance.QueueRevealFog(at);
                         __instance.RevealFog();
                     }
                     finally

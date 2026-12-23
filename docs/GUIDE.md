@@ -50,8 +50,8 @@ If you were down or busy when a reward came, it's saved for you, also across sta
 
 ## Votes
 
-<kbd>F1</kbd> is yes, <kbd>F2</kbd> is no. On a controller, tap the interact button for yes and hold it for no. Using the same
-shrine, altar or portal yourself counts as a yes.
+Left click is yes, right click is no. "Vote with" in the game's settings switches to <kbd>F1</kbd> and <kbd>F2</kbd>. On a
+controller, tap the interact button for yes and hold it for no. Using the same shrine, altar or portal yourself counts as a yes.
 
 - More than half have to agree. With two players, one no is enough to stop it.
 - Not answering blocks nobody. After 10 seconds it happens, unless there are as many against it as for it.

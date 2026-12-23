@@ -24,7 +24,53 @@ namespace TeamBonk.Scripts.Bot
         }
 
         /// <summary>Call when a window has just opened, so the first action waits for the input grace.</summary>
-        internal static void OnWindowOpened() => nextActionTime = Time.unscaledTime + (BotController.ReviveUpgradeTour ? 4f : OPEN_DELAY_SECONDS);
+        internal static void OnWindowOpened()
+        {
+            nextActionTime = Time.unscaledTime + (BotController.ReviveUpgradeTour ? 4f : IsMapTour && !Configuration.ModConfig.AutoHost.Value ? 5f : OPEN_DELAY_SECONDS + 0.3f);
+            isNew = true;
+        }
+
+        private static bool isNew;
+
+        /// <summary>TB_MAP=1: the client takes its time, and the host opens the map meanwhile, as with Tab.</summary>
+        internal static readonly bool IsMapTour = System.Environment.GetEnvironmentVariable("TB_MAP") == "1";
+
+        private static float waitingSince = -1f;
+
+        internal static void TickMapTour()
+        {
+            var isWaiting = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<Services.IEncounterService>(Plugin.Services).IsWaiting;
+            var now = Time.unscaledTime;
+            waitingSince = !isWaiting ? -1f : waitingSince < 0f ? now : waitingSince;
+            if (isWaiting && now > waitingSince + 1f)
+            {
+                waitingSince = float.MaxValue; // once for each wait
+                var pause = UiManager.Instance.pause;
+                var refused = !pause.CanPause();
+                Patches.PauseUiPatches.OpenMap(pause);
+                Plugin.Log.LogInfo($"[maptour] refused by the game {refused}; open {pause.IsPaused()}, page {pause.current?.name}, focus {WindowManager.activeWindow?.name}.");
+            }
+        }
+
+        /// <summary>Could a player answer it?</summary>
+        private static void Describe(BaseEncounterWindow window)
+        {
+            var buttons = 0;
+            var pressable = 0;
+            foreach (var button in Il2CppFindHelper.RuntimeGetComponentsInChildren<UnityEngine.UI.Button>(window))
+            {
+                buttons++;
+                pressable += button.IsInteractable() ? 1 : 0;
+            }
+
+            var sizes = "";
+            for (var part = window.GetComponent<EncounterUi>()?.t_name?.transform; part != null && part != window.transform.parent; part = part.parent)
+            {
+                sizes += $" {part.name} {part.GetComponent<RectTransform>().rect.height:F0}";
+            }
+
+            Plugin.Log.LogInfo($"[window] {window.name}: {pressable} of {buttons} buttons can be pressed, focus {WindowManager.activeWindow?.name}, cursor {Cursor.lockState}.{sizes}");
+        }
 
         /// <summary>Takes at most one action on <paramref name="window"/>; true when it acted.</summary>
         internal static bool TryPick(BaseEncounterWindow window)
@@ -35,6 +81,11 @@ namespace TeamBonk.Scripts.Bot
             }
 
             nextActionTime = Time.unscaledTime + ACTION_INTERVAL_SECONDS;
+            if (isNew)
+            {
+                isNew = false;
+                Describe(window);
+            }
 
             var levelup = window.GetComponent<LevelupScreen>();
             if (levelup != null)

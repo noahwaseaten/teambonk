@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Scripts.Saves___Serialization.Progression.Stats;
+using MemoryPack;
 using Microsoft.Extensions.DependencyInjection;
 using TeamBonk.Common.Messages.GameNetworkMessages;
 using TeamBonk.Common.Net;
@@ -146,9 +147,14 @@ namespace TeamBonk.Helpers
             }
 
             stats.Clean();
+            var isNews = !lines.TryGetValue(stats.PlayerId, out var last)
+                || !MemoryPackSerializer.Serialize(last.Stats).AsSpan().SequenceEqual(MemoryPackSerializer.Serialize(stats));
             lines[stats.PlayerId] = new Line(player.Name, player.Character, players.IsLocalConnectionId(stats.PlayerId), stats);
             QuestBook.Update();
-            Scripts.Modal.TeamSummary.Refresh();
+            if (isNews) // it builds the whole list again and writes it to the file of past runs
+            {
+                Scripts.Modal.TeamSummary.Refresh();
+            }
         }
     }
 }

@@ -34,6 +34,8 @@ namespace TeamBonk.Scripts.NetPlayer
             takenChanges++;
         }
 
+        internal static bool IsTaken(uint player, EWeapon weapon) => taken.Contains((player, weapon));
+
         internal static void ResetRun()
         {
             taken.Clear();

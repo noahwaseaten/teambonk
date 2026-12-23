@@ -127,9 +127,26 @@ namespace TeamBonk.Patches
         internal static void RoundOver()
         {
             PauseUiPatches.WaitingOver();
+            ShowParticles();
             roundStartedAt = -1f;
             owed = UiManager.Instance.encounterWindows.rewardQueue.Count;
             Breathe();
+        }
+
+        /// <summary>Switched off while this player waits. They have to come back, or chests have no sparkles after the first round.</summary>
+        private static readonly System.Collections.Generic.List<UIParticleRenderer> hiddenParticles = [];
+
+        private static void ShowParticles()
+        {
+            foreach (var particles in hiddenParticles)
+            {
+                if (particles != null)
+                {
+                    particles.enabled = true;
+                }
+            }
+
+            hiddenParticles.Clear();
         }
 
         private static void Breathe() => breatheUntil = Time.time
@@ -157,6 +174,7 @@ namespace TeamBonk.Patches
             carried.Clear();
             isOnTheWay = hasJustArrived = false;
             announcement = null;
+            hiddenParticles.Clear();
         }
 
         private static bool IsChest(EEncounter encounter) =>
@@ -359,7 +377,7 @@ namespace TeamBonk.Patches
             }
 
             windowOpenedAt = Time.unscaledTime;
-            Plugin.Log.LogDebug($"[round] opened {open}, {UiManager.Instance.encounterWindows.rewardQueue.Count} more; a level-up would wait {breatheUntil - Time.time:F0} s.");
+            Plugin.Log.LogDebug($"[round] {System.DateTime.Now:HH:mm:ss} opened {open}, {UiManager.Instance.encounterWindows.rewardQueue.Count} more; a level-up would wait {breatheUntil - Time.time:F0} s.");
 
             // The last round's wait may have hidden this window (RewardFinished_Prefix). A personal one too: left hidden, it
             // counts as open forever and no reward ever comes again.
@@ -434,6 +452,7 @@ namespace TeamBonk.Patches
 
             NoticeReturn();
             PauseUiPatches.TickMap();
+            synchronizationService.ApplyHeldBack();
 
             // First: a stuck peer is paused or dead, so the early returns below would skip it.
             if (synchronizationService.IsSharedExperienceEnabled() && encounterService.HasWaitedTooLong())
@@ -641,6 +660,9 @@ namespace TeamBonk.Patches
             if (now >= nextAutoPickTime)
             {
                 nextAutoPickTime = now + 0.5f;
+                var window = windows.activeEncounterWindow;
+                Plugin.Log.LogInfo($"[round] {open} ran out of time, open for {now - windowOpenedAt:F0} s: the first option. Shown {window != null && window.gameObject.activeInHierarchy}, "
+                    + $"answers {window?.GetComponent<CanvasGroup>()?.interactable}, focus {WindowManager.activeWindow?.name}, cursor {Cursor.lockState}, player there {!IsAway}.");
                 IsAway = true;
                 // A window that broke has nothing to pick, and must not hold everybody forever.
                 if (left < -GiveUpSeconds)
@@ -730,7 +752,11 @@ namespace TeamBonk.Patches
 
             foreach (var particles in Il2CppFindHelper.RuntimeGetComponentsInChildren<UIParticleRenderer>(ui))
             {
-                particles.enabled = false;
+                if (particles.enabled)
+                {
+                    particles.enabled = false;
+                    hiddenParticles.Add(particles);
+                }
             }
 
             return false;
