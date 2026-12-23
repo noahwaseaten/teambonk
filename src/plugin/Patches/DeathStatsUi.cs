@@ -24,7 +24,10 @@ namespace TeamBonk.Patches
             try
             {
                 var screen = UnityEngine.Object.FindObjectOfType<DeathScreen>();
-                Helpers.PastRuns.Begin(screen != null && screen.tierVictory);
+                var won = screen != null && screen.tierVictory;
+                Helpers.PastRuns.Begin(won);
+                Helpers.QuestBook.OnRunOver(won);
+                Helpers.TeamStats.IsOver = true;
                 Helpers.TeamStats.Send();
                 Scripts.Modal.TeamSummary.Show(__instance);
             }

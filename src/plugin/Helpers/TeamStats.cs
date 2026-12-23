@@ -27,6 +27,12 @@ namespace TeamBonk.Helpers
         /// <summary>The local player's coffin count, and how many they opened for others.</summary>
         internal static int Downs, Revives;
 
+        /// <summary>For the team quests. Only the host knows who stands in a shrine.</summary>
+        internal static int SharedShrines, PointedChests;
+
+        /// <summary>The end screen is open.</summary>
+        internal static bool IsOver;
+
         private static double bossDamage, biggestHit;
 
         /// <summary>Every hit of the local player, so it only looks at plain fields.</summary>
@@ -54,9 +60,11 @@ namespace TeamBonk.Helpers
         internal static void Reset()
         {
             lines.Clear();
-            Downs = Revives = 0;
+            Downs = Revives = SharedShrines = PointedChests = 0;
+            IsOver = false;
             bossDamage = biggestHit = 0d;
             nextSend = 0f;
+            QuestBook.Reset();
         }
 
         /// <summary>Per frame, during a run.</summary>
@@ -88,6 +96,9 @@ namespace TeamBonk.Helpers
                 Crits = RunStats.GetStat(EMyStat.crits),
                 Revives = Revives,
                 Downs = Downs,
+                SharedShrines = SharedShrines,
+                PointedChests = PointedChests,
+                IsFinal = IsOver,
             };
 
             if (RunStats.damageSources != null)
@@ -104,6 +115,9 @@ namespace TeamBonk.Helpers
                 }
             }
 
+#if DEBUG
+            stats.Kills *= QuestBook.IsTest ? 1000 : 1;
+#endif
             Receive(stats);
             var transport = Plugin.Services.GetRequiredService<INetTransport>();
             if (transport.IsHost() == true)
@@ -133,6 +147,7 @@ namespace TeamBonk.Helpers
 
             stats.Clean();
             lines[stats.PlayerId] = new Line(player.Name, player.Character, players.IsLocalConnectionId(stats.PlayerId), stats);
+            QuestBook.Update();
             Scripts.Modal.TeamSummary.Refresh();
         }
     }

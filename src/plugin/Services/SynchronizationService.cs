@@ -905,6 +905,7 @@ namespace TeamBonk.Services
                 case GameEvent.PortalOpened:
                     currentState = State.LoadingNextLevel;
 
+                    QuestBook.OnStageLeft();
                     TeamVote.Stop();
                     TeammateLook.Reset();
                     EncounterWindowPatches.BeforeNextLevel();
@@ -927,6 +928,7 @@ namespace TeamBonk.Services
                     break;
                 case GameEvent.FinalPortalOpened:
                     currentState = State.Endgame;
+                    QuestBook.OnStageLeft();
                     break;
                 case GameEvent.GameOver:
                     currentState = State.GameOver;
@@ -2968,6 +2970,8 @@ namespace TeamBonk.Services
             {
                 return; // only tells this player what is missing
             }
+
+            QuestBook.OnUsed(instance);
 
             // What is used here is only a part of the thing that has the id.
             if (!netplayId.HasValue && IsPartOfAnObject(instance))
@@ -5857,7 +5861,9 @@ namespace TeamBonk.Services
 
             IGameNetworkMessage message = new ChargeShrineCompleted { ShrineNetplayId = shrineNetplayId.Value };
             udpClientService.SendToAllClients(message, NetDelivery.ReliableOrdered);
-            logger.LogInfo($"OB-6: shrine {shrineNetplayId.Value} completed on the host; told every client.");
+            var together = shrineChargingPlayers.TryGetValue(shrineNetplayId.Value, out var chargers) && chargers != null ? chargers.Count : 0;
+            TeamStats.SharedShrines += together > 1 ? 1 : 0;
+            logger.LogInfo($"OB-6: shrine {shrineNetplayId.Value} completed on the host with {together} in it; told every client.");
         }
 
         /// <summary>Shrines this client has already asked about, so a request is sent once.</summary>

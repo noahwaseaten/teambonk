@@ -28,6 +28,8 @@ namespace TeamBonk.Services
             { ("TeamBonk", "SessionEnded_Description"), "{0}" },
             { ("TeamBonk", "InviteWaiting"), "Invite accepted" },
             { ("TeamBonk", "InviteWaiting_Description"), "Go back to the main menu to join {0}" },
+            { ("TeamBonk", "TeamQuest"), "Quest complete!" },
+            { ("TeamBonk", "TeamQuest_Description"), "{0}" },
             { ("TeamBonk", "PlayerJoined"), "Player joined" },
             { ("TeamBonk", "PlayerJoined_Description"), "{0} joined" },
         };

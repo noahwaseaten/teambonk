@@ -13,6 +13,11 @@ namespace TeamBonk.Helpers
     {
         internal static bool Quests(GameObject menusMark) => Ask("quests", menusMark, () =>
         {
+            if (QuestBook.HasUnclaimed)
+            {
+                return true;
+            }
+
             foreach (var type in Enum.GetValues<EAchievementType>())
             {
                 MyAchievements.GetAchievementTypeProgress(type, out _, out _, out var unclaimed);

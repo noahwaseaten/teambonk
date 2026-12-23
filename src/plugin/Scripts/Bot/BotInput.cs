@@ -60,7 +60,7 @@ namespace TeamBonk.Scripts.Bot
 
             if (votedOn != vote.VoteId)
             {
-                var refuses = vote.Topic == 1 && !refusedOnce;
+                var refuses = vote.Topic == 1 && !refusedOnce && System.Environment.GetEnvironmentVariable("TB_QUESTS") != "scene";
                 refusedOnce |= refuses;
                 votedOn = vote.VoteId;
                 votePressed = false;

@@ -242,6 +242,11 @@ namespace TeamBonk.Helpers
 
             var enemy = ping.EnemyId == 0 ? null : Enemies.GetEnemyById(ping.EnemyId);
             var thing = ping.EnemyId == 0 ? ThingAt(spot.transform.position) : null;
+            if (thing != null && !Players.IsLocalConnectionId(ping.OwnerId))
+            {
+                QuestBook.OnPointed(thing);
+            }
+
             var what = enemy != null ? enemy.enemyData.GetName() : thing != null ? NameOf(thing) : "";
             CoroutineRunner.Instance.Run(Run(spot, who, what, thing, enemy, ping.EnemyId, PlayerColours.Of(ping.OwnerId)));
         }

@@ -52,6 +52,41 @@ namespace TeamBonk.Scripts.Bot
             for (var i = 0; i < all.Count; i++) dead += all[i] == null ? 1 : 0;
             Plugin.Log.LogInfo($"[settings] dead buttons: {dead} of {all.Count}");
             while (File.Exists(note)) yield return null;
+            Configuration.ModConfig.AllowSavesDuringNetplay.Value = true; // gallery.sh puts the settings back
+            QuestBook.TestFill();
+            Plugin.Instance.GetMainMenu().GoToQuests();
+            yield return Wait(1f);
+            var quests = UnityEngine.Object.FindObjectOfType<QuestsWindowNew>(true);
+            quests.tabNavigation.ButtonPressed(quests.tabNavigation.buttons.Length - 1, true);
+            yield return Wait(1f);
+            Shot("quests");
+            while (File.Exists(note)) yield return null;
+            var silver = SaveManager.Instance.progression.silver;
+            var content = quests.tabVertNavigation.buttonsParent.transform;
+            for (var i = 0; i < content.childCount; i++)
+            {
+                if (content.GetChild(i).gameObject.activeSelf)
+                {
+                    content.GetChild(i).GetComponent<MyButton>().OnClick(); // the first can be claimed
+                    content.GetChild(i).GetComponent<MyButton>().StartHover();
+                    break;
+                }
+            }
+
+            yield return Wait(1f);
+            Plugin.Log.LogInfo($"[picture] silver {silver} -> {SaveManager.Instance.progression.silver}");
+            Shot("quests-claimed");
+            while (File.Exists(note)) yield return null;
+            quests.tabNavigation.ButtonPressed(0, true);
+            yield return Wait(1f);
+            Shot("quests-first-tab");
+            while (File.Exists(note)) yield return null;
+            if (System.Environment.GetEnvironmentVariable("TB_QUESTSONLY") == "1")
+            {
+                Application.Quit();
+                yield break;
+            }
+
             Plugin.Instance.GetMainMenu().GoToMenu();
             yield return Wait(1f);
             Plugin.Instance.PlayTogetherButton.OnClick();

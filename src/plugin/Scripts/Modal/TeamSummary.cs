@@ -23,6 +23,7 @@ namespace TeamBonk.Scripts.Modal
         private static Transform list;
         private static TextMeshProUGUI title;
         private static readonly List<GameObject> rows = [];
+        private static readonly List<GameObject> questEntries = [];
 
         // The game's own pieces: the border of a damage row, and the framed character of the summary.
         private static TMP_FontAsset font;
@@ -46,6 +47,7 @@ namespace TeamBonk.Scripts.Modal
             }
 
             rows.Clear();
+            questEntries.Clear();
             title = windows.Find("W_Quests/Header/Header/T_Title").GetComponent<TextMeshProUGUI>();
             var localize = title.GetComponent<LocalizeStringEvent>();
             if (localize != null)
@@ -91,6 +93,35 @@ namespace TeamBonk.Scripts.Modal
             foreach (var line in ranking)
             {
                 Row(line, line.Stats.Damage / total, line.Stats.Damage / most, Title(ranking, line));
+            }
+
+            ShowQuests();
+        }
+
+        /// <summary>Team quests of this run, as the game shows its own there. Each comes in only once.</summary>
+        private static void ShowQuests()
+        {
+            foreach (var quest in QuestBook.FinishedThisRun.Skip(questEntries.Count))
+            {
+                var ui = list.root.gameObject.RuntimeGetComponentsInChildren<QuestsCompletedUi>(true).FirstOrDefault();
+                if (ui == null)
+                {
+                    return;
+                }
+
+                var entry = UnityEngine.Object.Instantiate(ui.prefab, list, false).GetComponent<QuestsCompletedEntry>();
+                questEntries.Add(entry.gameObject);
+                entry.gameObject.SetActive(true);
+                entry.icon.texture = QuestBook.IconOf(quest);
+                entry.t_name.text = "Team quest";
+                entry.t_description.text = quest.Text;
+                entry.t_unlock.text = QuestBook.PaysSilver ? $"<sprite name=silver> {quest.Silver}" : "";
+                entry.uiAnimation.CrossFadeAndScaleIn(0.3f, default); // invisible until then
+            }
+
+            for (var i = 0; i < questEntries.Count; i++)
+            {
+                questEntries[i].transform.SetSiblingIndex(rows.Count + i);
             }
         }
 

@@ -23,6 +23,13 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
         public string BestSource { get; set; } = "";
         public double BestDamage { get; set; }
 
+        /// <summary>Shrines that finished with two or more players in them.</summary>
+        public int SharedShrines { get; set; }
+        /// <summary>Chests this player opened after a teammate had pointed at them.</summary>
+        public int PointedChests { get; set; }
+        /// <summary>The run is over for this player, and these numbers are the last.</summary>
+        public bool IsFinal { get; set; }
+
         /// <summary>For what comes from another computer: it is shown, compared and written to a file.</summary>
         public void Clean()
         {
@@ -37,6 +44,8 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
             Crits = System.Math.Max(0, Crits);
             Revives = System.Math.Max(0, Revives);
             Downs = System.Math.Max(0, Downs);
+            SharedShrines = System.Math.Max(0, SharedShrines);
+            PointedChests = System.Math.Max(0, PointedChests);
             var source = (BestSource ?? "").Replace("<", "").Replace(">", "");
             BestSource = source.Length > 40 ? source.Substring(0, 40) : source;
         }

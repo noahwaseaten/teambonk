@@ -408,7 +408,7 @@ namespace TeamBonk.Scripts.Bot
                 TickBannerTour(); // before the check below: alone, this menu is what pauses the game
             }
 
-            if (synchronizationService.HasNetplaySessionStarted() && !MyTime.paused && (TickPingTour(me) || TickLookScene(me) || TickReviveScene(me)))
+            if (synchronizationService.HasNetplaySessionStarted() && !MyTime.paused && (TickPingTour(me) || TickQuestScene(me) || TickLookScene(me) || TickReviveScene(me)))
             {
                 return;
             }
