@@ -35,7 +35,7 @@ foreach ($file in "TeamBonk.dll", "TeamBonk.Common.dll", "LiteNetLib.dll", "Memo
 Copy-Item "$repo\LICENSE", "$repo\THIRD-PARTY-NOTICES.md", "$repo\README.md", "$repo\CHANGELOG.md", "$repo\images\icon.png" "$out\mod"
 @{
     name = "TeamBonk"; version_number = "$version"; website_url = "https://github.com/noahwaseaten/teambonk"
-    description = "Co-op mod for Megabonk, up to 6 players. Play together with an invite code, everyone builds their own character."
+    description = "Play Megabonk with up to five friends: one shared run, your own builds, team votes and revives. Join with a code."
     dependencies = @("BepInEx-BepInExPack_IL2CPP-6.0.788")
 } | ConvertTo-Json | ForEach-Object { [IO.File]::WriteAllText("$out\mod\manifest.json", $_) }
 

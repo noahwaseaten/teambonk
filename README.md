@@ -2,11 +2,11 @@
 
 <h1><img src="images/wordmark.png" alt="TeamBonk" width="560"/></h1>
 
-Co-op mod for Megabonk, up to 6 players.
+**Play Megabonk with up to five friends. One run, and everyone brings their own build.**
 
+**[<kbd>⬇ Download</kbd>][Download]**
 **[<kbd>Install</kbd>][Installation]**
 **[<kbd>Features</kbd>][Features]**
-**[<kbd>Play with friends</kbd>][Playing]**
 **[<kbd>FAQ</kbd>][FAQ]**
 
 [![Badge Version]][Releases]
@@ -15,38 +15,52 @@ Co-op mod for Megabonk, up to 6 players.
 
 </div>
 
-You and your friends play the same run, on the same map and against the same enemies. XP and gold are shared, so you level up
-together, but everyone builds their own character. To play over the internet you send them an invite code and they paste it. You
-only need a server if your connection blocks direct links.
-
-TeamBonk started as [OmniBonk](https://github.com/CEOYap/OmniBonk), which is based on
-[Megabonk Together](https://github.com/Fcornaire/megabonk-together).
+You drop into the same map, share the XP and gold, and level up at the same moment. Then everyone picks something different and it
+gets out of hand together. When a friend goes down you stand on their grave until they climb back out, and when all of you go down
+there are ten seconds to save the run.
 
 <img src="docs/images/boss.jpg" alt="Two players fighting Anubis and a ghost boss in the desert"/>
 
+- **Nobody dies while picking an upgrade.** Level-ups, chests and shrines freeze the game for the whole team while everyone picks. If someone
+  falls asleep, the game picks for them.
+- **The big calls are a team vote.** Somebody wants to wake the boss or use a greed shrine? A small notice pops up, you press
+  <kbd>F1</kbd> or <kbd>F2</kbd>, and you keep fighting.
+- **Your friends don't need your unlocks.** What one of you has unlocked can show up for everyone during the run.
+- **Dead players still have something to do.** You dig yourself out, teammates speed it up, and every enemy killed on the grave
+  helps.
+- **The game knows you're a team.** Two players charge shrines, pylons and boss lamps twice as fast, and enemies and bosses get
+  more health for every extra player.
+- **You see your friends' builds in action:** their skins, weapons, auras and projectiles. Too much on screen? Fade theirs with one
+  option.
+- **Joining takes one code.** The host copies it, you paste it. No Steam lobby and no port forwarding.
+
+The menus are made from Megabonk's own windows, so it looks like it came with the game.
+
 > The pictures here come from test sessions, some of them on older versions. The menus have changed a bit since.
-
-## Requirements
-
-- Megabonk on Steam, on Windows
-- [BepInEx 6 for IL2CPP](https://builds.bepinex.dev/projects/bepinex_be) (x64)
-- The same TeamBonk version for everyone in the lobby
 
 ## Installation
 
-Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved` somewhere safe.
+You need Megabonk on Steam and Windows, and everyone needs the same TeamBonk version. Back up your save first: copy the folder
+`%USERPROFILE%\AppData\LocalLow\Ved` somewhere safe.
 
-With r2modman or the Thunderstore Mod Manager, download `TeamBonk-x.y.z.zip` from the [releases][Releases] and import it as a local
-mod. It needs `BepInExPack_IL2CPP` 6.0.788.
+### The easy way
 
-Without a mod manager:
+1. Download **[TeamBonk-with-BepInEx.zip][Download]**. Everything you need is in it.
+2. In Steam, right-click Megabonk, then **Manage** > **Browse local files**.
+3. Extract the whole zip into that folder, so that `winhttp.dll` is next to `Megabonk.exe`.
+4. Start the game. The first start takes a few minutes and needs internet. After that there's a **Multiplayer** button under Play.
 
-1. Extract BepInEx into the Megabonk folder, so that `winhttp.dll` is next to `Megabonk.exe`.
-2. Start the game once and close it again. The first start takes a few minutes.
-3. Extract `TeamBonk-x.y.z.zip` into the same folder. You should now have `BepInEx\plugins\TeamBonk\TeamBonk.dll`.
+To update, do the same again and overwrite the old files.
 
-Remove OmniBonk or MegabonkTogether first, they can't run next to TeamBonk. Same for MelonLoader: rename its `version.dll` to
-`version.dll.off`, and back again when you want your MelonLoader mods.
+### With a mod manager, or if you already have BepInEx
+
+Get `TeamBonk-x.y.z.zip` from the [releases][Releases]. Import it as a local mod in r2modman or the Thunderstore Mod Manager (it
+needs `BepInExPack_IL2CPP` 6.0.788), or extract it into your Megabonk folder.
+
+### Other mods
+
+Other co-op mods can't run next to TeamBonk, so remove them first. BepInEx and MelonLoader don't go together either: rename
+MelonLoader's `version.dll` to `version.dll.off`, and back when you want those mods again.
 
 To uninstall, delete `BepInEx\plugins\TeamBonk`. Your settings are in `BepInEx\config\TeamBonk.cfg`.
 
@@ -72,10 +86,11 @@ code. The [guide](docs/GUIDE.md) explains votes, reviving, breaks, reconnecting 
 
 <img src="docs/images/level-up.jpg" alt="The level-up window with three offers" align="right" width="440"/>
 
-- Level-ups, chests and shrines stop the game for the whole team, and each of you picks from your own offers
-- On the first stage everyone gets the same offers. After that you have your own luck. Chests are always random
-- Whatever one of you has unlocked can show up for all of you during the run. Nobody's save is changed by that
-- Shops only concern whoever is in them: the game goes on, and nothing can hurt you in there
+- Everyone picks from their own offers. On the first stage they're the same for all of you, so nobody starts out ahead. After
+  that you have your own luck
+- Chests are always random, and cost the same for everyone
+- Shops don't stop the others. The game goes on, and nothing can hurt you in there
+- If you were down when a reward came, it's saved for you
 
 <br clear="right"/>
 
@@ -84,7 +99,8 @@ code. The [guide](docs/GUIDE.md) explains votes, reviving, breaks, reconnecting 
 <img src="docs/images/vote.jpg" alt="A vote: summon the boss, F1 yes, F2 no" align="right" width="360"/>
 
 Leaving the stage, summoning the boss, cursed and greed shrines and the crypts change the run for everyone, so the team votes.
-A small notice slides in under the minimap, you press <kbd>F1</kbd> or <kbd>F2</kbd>, and the fight goes on meanwhile.
+The notice sits under the minimap and shows who asked, how far away it is and who said what. If two of you ask for something, the
+second one waits in line.
 
 <br clear="right"/>
 
@@ -115,11 +131,11 @@ Damage, boss damage, kills, crits, biggest hit and revives for every player, so 
 
 ### And the rest
 
-- You see your teammates' models, skins, weapons, auras and projectiles. If that's too much, there's an option that fades their attacks
 - When all of you have the pause menu open, the game stops. The menu also shows what everyone is building
 - If someone's connection drops, the game keeps their place for two minutes and reconnects by itself
 - Endless goes through whole maps in the game's order, and every stage is harder than the last
-- Enemies and bosses have more health with more players
+- After a run you're all back in the same lobby
+- You can also play on your home network or by IP address, or run [your own server](docs/SERVER.md)
 
 ### Keys
 
@@ -170,8 +186,8 @@ This runs the tests and puts the mod and the server in `artifacts\release`. If y
 ## Credits
 
 [OmniBonk](https://github.com/CEOYap/OmniBonk) by CEOYap and [Megabonk Together](https://github.com/Fcornaire/megabonk-together) by
-Fcornaire are what TeamBonk is built on, and a lot of their code is still in here. It also uses [LiteNetLib](https://github.com/RevenantX/LiteNetLib)
-and [MemoryPack](https://github.com/Cysharp/MemoryPack), and runs on [BepInEx](https://github.com/BepInEx/BepInEx).
+Fcornaire are what TeamBonk started from, and a lot of their code is still in here. It also uses
+[LiteNetLib](https://github.com/RevenantX/LiteNetLib) and [MemoryPack](https://github.com/Cysharp/MemoryPack), and runs on [BepInEx](https://github.com/BepInEx/BepInEx).
 
 Megabonk is made by vedinad. This is a fan project and has nothing to do with them.
 
@@ -185,10 +201,10 @@ Made by [@noahwaseaten](https://github.com/noahwaseaten).
 <!------- { Summary } ------>
 [Installation]: #installation
 [Features]: #features
-[Playing]: #playing-with-friends
 [FAQ]: #faq
 
 <!------- { Links } -------->
+[Download]: https://github.com/noahwaseaten/teambonk/releases/latest/download/TeamBonk-with-BepInEx.zip
 [Releases]: https://github.com/noahwaseaten/teambonk/releases
 [License]: LICENSE
 
