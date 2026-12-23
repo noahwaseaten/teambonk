@@ -1,3 +1,4 @@
+#if DEBUG
 using System.Linq;
 using TeamBonk.Helpers;
 using TeamBonk.Scripts.Modal;
@@ -42,3 +43,4 @@ namespace TeamBonk.Scripts.Bot
         }
     }
 }
+#endif

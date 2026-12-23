@@ -48,7 +48,12 @@ namespace TeamBonk.Patches
         {
             if (__instance.encounterType != EEncounter.RandomStats || __result == null || __result.Length < 2
                 || !synchronizationService.HasNetplaySessionStarted() || playerManagerService.IsAlone
-                || Random.value >= (Scripts.Bot.BotController.ReviveUpgradeTour ? 1f : Chance) || ReviveSpeed.IsFull)
+#if DEBUG
+                || (Random.value >= Chance && !Scripts.Bot.BotController.ReviveUpgradeTour)
+#else
+                || Random.value >= Chance
+#endif
+                || ReviveSpeed.IsFull)
             {
                 return;
             }
