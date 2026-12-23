@@ -14,34 +14,43 @@ namespace TeamBonk.Common.Net
     {
         private const string Alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // no I, L, O, U
 
-        public static string Encode(IPEndPoint address, bool reply)
+        /// <summary>Letters of an invite that are new for every lobby, or whoever once had a code could come back for good.</summary>
+        public const int KeyLength = 4;
+
+        public static string NewKey() => new(Enumerable.Range(0, KeyLength).Select(_ => Alphabet[RandomNumberGenerator.GetInt32(32)]).ToArray());
+
+        /// <summary>An invite carries the lobby's key, a reply has none.</summary>
+        public static string Encode(IPEndPoint address, bool reply, string key = "")
         {
             var bytes = new byte[8];
             address.Address.GetAddressBytes().CopyTo(bytes, 2);
             bytes[6] = (byte)(address.Port >> 8);
             bytes[7] = (byte)address.Port;
-            var value = (ulong)IPAddress.NetworkToHostOrder(BitConverter.ToInt64(bytes)) << 12 | Checksum(bytes, reply);
+            var value = (ulong)IPAddress.NetworkToHostOrder(BitConverter.ToInt64(bytes)) << 12 | Checksum(bytes, reply, key);
             var code = "";
             for (var i = 0; i < 12; i++, value >>= 5)
             {
                 code = Alphabet[(int)(value & 31)] + (i is 4 or 8 ? "-" : "") + code;
             }
 
-            return (reply ? "RE-" : "TB-") + code;
+            return (reply ? "RE-" : "TB-") + code + (key.Length > 0 ? "-" + key : "");
         }
 
-        public static bool TryDecode(string? text, out IPEndPoint address, out bool reply)
+        public static bool TryDecode(string? text, out IPEndPoint address, out bool reply, out string key)
         {
             address = new IPEndPoint(IPAddress.None, 0);
             var code = new string((text ?? "").ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
             reply = code.StartsWith("RE", StringComparison.Ordinal);
-            if (code.Length != 14 || (!reply && !code.StartsWith("TB", StringComparison.Ordinal)))
+            key = "";
+            if (code.Length != (reply ? 14 : 14 + KeyLength) || (!reply && !code.StartsWith("TB", StringComparison.Ordinal)))
             {
                 return false;
             }
 
             ulong value = 0;
-            foreach (var letter in code[2..].Replace('O', '0').Replace('I', '1').Replace('L', '1'))
+            code = code[2..].Replace('O', '0').Replace('I', '1').Replace('L', '1');
+            key = code[12..];
+            foreach (var letter in code[..12])
             {
                 var digit = Alphabet.IndexOf(letter);
                 if (digit < 0)
@@ -54,12 +63,12 @@ namespace TeamBonk.Common.Net
 
             var bytes = BitConverter.GetBytes(IPAddress.HostToNetworkOrder((long)(value >> 12)));
             address = new IPEndPoint(new IPAddress(bytes[2..6]), bytes[6] << 8 | bytes[7]);
-            return address.Port != 0 && (value & 0xFFF) == Checksum(bytes, reply);
+            return address.Port != 0 && (value & 0xFFF) == Checksum(bytes, reply, key);
         }
 
         /// <summary>12 bits: a mistyped code is noticed at once instead of after minutes of waiting.</summary>
-        private static uint Checksum(byte[] bytes, bool reply) =>
-            bytes.Aggregate(reply ? 7u : 3u, (sum, b) => (sum * 31 + b) % 4093);
+        private static uint Checksum(byte[] bytes, bool reply, string key) =>
+            bytes.Concat(key.Select(letter => (byte)letter)).Aggregate(reply ? 7u : 3u, (sum, b) => (sum * 31 + b) % 4093);
     }
 
     /// <summary>

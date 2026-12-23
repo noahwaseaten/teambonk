@@ -52,8 +52,11 @@ namespace TeamBonk.Common.Net
         private const string LanAsk = "TBLAN?";
         private const string LanHere = "TBLAN!";
 
-        /// <summary>One way to reach a peer: its own connection, or a slot behind the relay server.</summary>
-        private readonly record struct Link(NetPeer Peer, uint Slot, bool Relayed);
+        /// <summary>
+        /// One way to reach a peer: its own connection, a slot behind the relay server, or a friend. For a friend the slot is a number
+        /// the guest makes up for each attempt, so that nothing left over from an earlier one is mistaken for the present.
+        /// </summary>
+        private readonly record struct Link(NetPeer? Peer, uint Slot, bool Relayed, ulong Friend = 0);
 
         private sealed class Remote
         {
@@ -163,7 +166,7 @@ namespace TeamBonk.Common.Net
         public Func<IPEndPoint, bool, bool>? Router { get; set; }
 
         /// <summary>Host: the invite for friends. Guest: the reply the host needs. Empty until our public address is known.</summary>
-        public string PublicCode => UsesPublicCode && stun?.Address is { } address ? InviteCode.Encode(address, reply: !IsHost) : "";
+        public string PublicCode => UsesPublicCode && stun?.Address is { } address ? InviteCode.Encode(address, reply: !IsHost, IsHost ? joinKey : "") : "";
 
         /// <summary>This connection probably cannot be reached directly, whatever codes are exchanged.</summary>
         public bool IsHardToReach => UsesPublicCode && stun?.Varies == true;
@@ -176,6 +179,29 @@ namespace TeamBonk.Common.Net
             && (ReplyService.Length == 0 || Now > connectDeadline - InviteWaitMs + ReplyByHandAfterMs);
 
         private bool UsesPublicCode => net != null && StunServers.Length > 0 && (IsHost ? serverHost.Length == 0 : IsJoiningByInvite);
+
+        /// <summary>
+        /// Host: what an invite of this lobby proves. Guest: the one we were given. An address hardly ever changes, so knowing it from
+        /// an earlier evening must not be enough.
+        /// </summary>
+        private string joinKey = "";
+
+        /// <summary>Host: removed by hand, so not wanted back in this lobby.</summary>
+        private readonly HashSet<string> removed = new();
+
+        private static string WhoIs(Link link) => link.Friend != 0 ? $"friend {link.Friend}" : link.Relayed ? "" : link.Peer!.Address.ToString();
+
+        /// <summary>Room codes, friends and the own network speak for themselves. Without invite codes an address is all there is.</summary>
+        private bool MayKnock(Link link, string key) =>
+            StunServers.Length == 0 || link.Relayed || link.Friend != 0 || key == joinKey || (RoomCode.Length > 0 && key == RoomCode) || IsNearby(link.Peer!.Address);
+
+        /// <summary>The own computer, a home network, or a VPN that friends share.</summary>
+        public static bool IsNearby(IPAddress address)
+        {
+            var b = address.MapToIPv4().GetAddressBytes();
+            return b[0] is 127 or 10 or 25 or 26 || (b[0] == 192 && b[1] == 168) || (b[0] == 172 && b[1] is >= 16 and < 32) || (b[0] == 169 && b[1] == 254)
+                || (b[0] == 100 && b[1] is >= 64 and < 128);
+        }
 
         /// <summary>Long enough to send a code through a chat and back.</summary>
         private const int InviteWaitMs = 300_000;
@@ -200,7 +226,7 @@ namespace TeamBonk.Common.Net
                 return false;
             }
 
-            if (!InviteCode.TryDecode(code, out var address, out var reply) || reply)
+            if (!InviteCode.TryDecode(code, out var address, out var reply, out var key) || reply)
             {
                 Fail(reply ? "That is a reply code. The host enters it in the lobby." : "That invite code is not right. Copy it again.");
                 return false;
@@ -215,7 +241,8 @@ namespace TeamBonk.Common.Net
             IsJoiningByInvite = true;
             directHost = address.Address.ToString();
             directPort = address.Port;
-            usedInvite = InviteCode.Encode(address, reply: false);
+            usedInvite = InviteCode.Encode(address, reply: false, key);
+            joinKey = key;
             connectDeadline = Now + InviteWaitMs;
             return true;
         }
@@ -223,7 +250,7 @@ namespace TeamBonk.Common.Net
         /// <summary>Host: a friend's reply code. From now on our router lets them in.</summary>
         public bool AcceptReply(string code)
         {
-            if (!IsHost || !InviteCode.TryDecode(code, out var address, out var reply) || !reply)
+            if (!IsHost || !InviteCode.TryDecode(code, out var address, out var reply, out _) || !reply)
             {
                 return false;
             }
@@ -323,7 +350,7 @@ namespace TeamBonk.Common.Net
         public string NameOf(uint id) => remotes.TryGetValue(id, out var r) ? r.Name : "";
         public int RttMs(uint id) => remotes.TryGetValue(id, out var r) && r.Link != null ? r.RttMs : -1;
         public int UnackedCount(uint id) => remotes.TryGetValue(id, out var r) ? r.Channel.Pending : 0;
-        public string LinkKind(uint id) => !remotes.TryGetValue(id, out var r) || r.Link is not { } l ? "none" : l.Relayed ? "relay" : "direct";
+        public string LinkKind(uint id) => !remotes.TryGetValue(id, out var r) || r.Link is not { } l ? "none" : l.Relayed ? "relay" : l.Friend != 0 ? "friend" : "direct";
 
         public IReadOnlyList<LanGame> LanGames
         {
@@ -385,6 +412,7 @@ namespace TeamBonk.Common.Net
             IsHost = true;
             LocalId = HostId;
             LocalName = CleanName(name);
+            joinKey = InviteCode.NewKey();
             welcome = welcomePayload;
             SetServer(server, serverPort);
             SetState(SessionState.Connected);
@@ -393,6 +421,74 @@ namespace TeamBonk.Common.Net
         }
 
         public void SetWelcome(byte[] payload) => welcome = payload;
+
+        // ---------------------------------------------------------------- friends
+
+        /// <summary>Null: there is no such service, and only addresses and codes work.</summary>
+        public IFriendNetwork? Friends { get; set; }
+
+        /// <summary>Guest: the host, and the attempt that is under way.</summary>
+        private Link friendLink;
+        private long nextFriendCheckAt;
+
+        /// <summary>Guest: join a friend's lobby without any code.</summary>
+        public bool JoinFriend(string name, ulong friend)
+        {
+            if (Friends == null || !BeginJoin(name))
+            {
+                return false;
+            }
+
+            friendLink = new Link(null, 0, false, friend);
+            return true;
+        }
+
+        private void PollFriends()
+        {
+            if (Friends == null)
+            {
+                return;
+            }
+
+            while (net != null && Friends.TryReceive(out var from, out var message))
+            {
+                if (message.Length < 5)
+                {
+                    continue;
+                }
+
+                var link = new Link(null, BitConverter.ToUInt32(message, 0), false, from);
+                if (!IsHost && link != friendLink)
+                {
+                    continue; // an answer to an earlier attempt
+                }
+
+                try
+                {
+                    OnFrame(link, new ArraySegment<byte>(message, 4, message.Length - 4));
+                }
+                catch (Exception ex) when (ex is ArgumentException or IndexOutOfRangeException or InvalidOperationException)
+                {
+                    log($"discarded a malformed message from a friend: {ex.Message}");
+                }
+            }
+
+            if (net == null || Now < nextFriendCheckAt)
+            {
+                return;
+            }
+
+            nextFriendCheckAt = Now + 500;
+            if (IsHost)
+            {
+                Friends.LetFriendsIn();
+            }
+
+            foreach (var link in idByLink.Keys.Where(l => l.Friend != 0 && Friends.IsBroken(l.Friend)).ToList())
+            {
+                LinkLost(link, "friend out of reach");
+            }
+        }
 
         public bool Join(string name, string host, int port)
         {
@@ -419,7 +515,7 @@ namespace TeamBonk.Common.Net
                 return false;
             }
 
-            RoomCode = code.Trim().ToUpperInvariant();
+            RoomCode = joinKey = code.Trim().ToUpperInvariant();
             SetServer(server, serverPort);
             return true;
         }
@@ -462,7 +558,7 @@ namespace TeamBonk.Common.Net
                 }
 
                 // Closing a connection throws away what is still queued on it, and to relayed peers the frame is all there is.
-                if (remotes.Values.Any(remote => remote.Link is { Relayed: true }))
+                if (remotes.Values.Any(remote => remote.Link is { Relayed: true } or { Friend: not 0 }))
                 {
                     net.TriggerUpdate();
                     Thread.Sleep(50);
@@ -503,6 +599,10 @@ namespace TeamBonk.Common.Net
             usedInvite = "";
             nextReplyAt = 0;
             IsJoiningByInvite = false;
+            friendLink = default;
+            joinKey = "";
+            removed.Clear();
+            nextFriendCheckAt = 0;
             SetState(SessionState.Idle);
         }
 
@@ -519,7 +619,10 @@ namespace TeamBonk.Common.Net
             if (remote.Link is { } link)
             {
                 SendControl(link, FrameKind.Refuse, w => w.Put(reason));
+                removed.Add(WhoIs(link));
             }
+
+            joinKey = InviteCode.NewKey(); // they know the old one
 
             Drop(remote, reason);
         }
@@ -554,8 +657,17 @@ namespace TeamBonk.Common.Net
             }
         }
 
-        private static void SendFrame(Link link, byte[] frame, DeliveryMethod method)
+        private void SendFrame(Link link, byte[] frame, DeliveryMethod method)
         {
+            if (link.Friend != 0)
+            {
+                var message = new byte[frame.Length + 4];
+                BitConverter.TryWriteBytes(message, link.Slot);
+                frame.CopyTo(message, 4);
+                Friends?.Send(link.Friend, message, method != DeliveryMethod.Unreliable || message.Length > MaxUnreliableToFriend);
+                return;
+            }
+
             var writer = new NetDataWriter(false, frame.Length + 5);
             if (link.Relayed)
             {
@@ -566,15 +678,18 @@ namespace TeamBonk.Common.Net
             writer.Put(frame);
 
             // Unreliable cannot fragment; a big snapshot goes reliable rather than being thrown away.
-            if (method == DeliveryMethod.Unreliable && writer.Length + 5 > link.Peer.GetMaxSinglePacketSize(method))
+            if (method == DeliveryMethod.Unreliable && writer.Length + 5 > link.Peer!.GetMaxSinglePacketSize(method))
             {
                 method = DeliveryMethod.ReliableUnordered;
             }
 
-            link.Peer.Send(writer, method);
+            link.Peer!.Send(writer, method);
         }
 
-        private static void SendControl(Link link, FrameKind kind, Action<NetDataWriter> body, DeliveryMethod method = DeliveryMethod.ReliableOrdered)
+        /// <summary>What fits one packet; a bigger message is lost as a whole when any part of it is.</summary>
+        private const int MaxUnreliableToFriend = 1_150;
+
+        private void SendControl(Link link, FrameKind kind, Action<NetDataWriter> body, DeliveryMethod method = DeliveryMethod.ReliableOrdered)
         {
             var writer = new NetDataWriter();
             writer.Put((byte)kind);
@@ -598,6 +713,12 @@ namespace TeamBonk.Common.Net
             current.NatPunchModule.PollEvents();
 
             // A handler may have stopped the session.
+            if (net == null)
+            {
+                return;
+            }
+
+            PollFriends();
             if (net == null)
             {
                 return;
@@ -628,10 +749,7 @@ namespace TeamBonk.Common.Net
                 if (Now - since > timings.HelloTimeoutMs)
                 {
                     awaitingHello.Remove(link);
-                    if (!link.Relayed)
-                    {
-                        link.Peer.Disconnect();
-                    }
+                    CloseLink(link);
                 }
             }
 
@@ -655,14 +773,25 @@ namespace TeamBonk.Common.Net
                 Fail(State == SessionState.Reconnecting
                     ? "Lost connection to the host."
                     : Error.Length > 0 ? Error : IsJoiningByInvite
-                        ? "No direct connection to your friend. Try it the other way round: host the game yourself."
+                        ? "No direct connection to your friend. Is the code from their open lobby? If it is, host the game yourself."
+                    : friendLink.Friend != 0 ? "No answer from your friend. Is their lobby still open?"
                     : directHost.Length > 0
                         ? $"No answer from {directHost}:{directPort}."
                         : ServerStatus.Length > 0 && server == null ? ServerStatus : "Could not reach the host.");
                 return;
             }
 
-            if (directHost.Length > 0)
+            if (friendLink.Friend != 0)
+            {
+                // An attempt gets some time: the first message of all also has to find the way.
+                if (Now >= nextTryAt)
+                {
+                    nextTryAt = Now + (Friends!.IsBroken(friendLink.Friend) ? timings.RetryMs : timings.HelloTimeoutMs / 2);
+                    friendLink = friendLink with { Slot = (uint)RandomNumberGenerator.GetInt32(1, int.MaxValue) };
+                    SendHello(friendLink);
+                }
+            }
+            else if (directHost.Length > 0)
             {
                 if (directPeer == null && lookup == null && Now >= nextTryAt)
                 {
@@ -1098,6 +1227,7 @@ namespace TeamBonk.Common.Net
                 w.Put(LocalName);
                 w.Put(resumeToken);
                 w.Put(lastReceived);
+                w.Put(joinKey);
             });
         }
 
@@ -1127,6 +1257,24 @@ namespace TeamBonk.Common.Net
                 return;
             }
 
+            if (removed.Contains(WhoIs(link)))
+            {
+                Refuse(link, "The host removed you from this lobby.");
+                return;
+            }
+
+            if (!MayKnock(link, reader.GetString(16)))
+            {
+                Refuse(link, "That invite is from an earlier lobby. Ask the host for the new code.");
+                return;
+            }
+
+            // Their game crashed or was restarted, and this is not a second person: their old place is of no use to anyone.
+            if (link.Friend != 0 && idByLink.Keys.FirstOrDefault(l => l.Friend == link.Friend) is { Friend: not 0 } earlier && remotes.TryGetValue(idByLink[earlier], out var ghost))
+            {
+                Drop(ghost, "started over");
+            }
+
             if (Locked)
             {
                 Refuse(link, "That run has already started.");
@@ -1149,7 +1297,7 @@ namespace TeamBonk.Common.Net
             remotes[remote.Id] = remote;
             idByLink[link] = remote.Id;
             SendWelcome(remote, link, resumed: false);
-            log($"{remote.Name} joined as {remote.Id} ({(link.Relayed ? "relay" : "direct")})");
+            log($"{remote.Name} joined as {remote.Id} ({LinkKind(remote.Id)})");
             PeerJoined?.Invoke(remote.Id, remote.Name);
         }
 
@@ -1171,11 +1319,11 @@ namespace TeamBonk.Common.Net
                 remote.Link = link;
             }
 
-            log($"{remote.Name} is back ({(link.Relayed ? "relay" : "direct")})");
+            log($"{remote.Name} is back ({LinkKind(remote.Id)})");
             PeerSuspended?.Invoke(remote.Id, false);
         }
 
-        private static void Replay(Remote remote, Link link)
+        private void Replay(Remote remote, Link link)
         {
             foreach (var frame in remote.Channel.Unacknowledged())
             {
@@ -1241,7 +1389,7 @@ namespace TeamBonk.Common.Net
             }
 
             Error = "";
-            log($"{(resumed ? "back in" : "joined")} {hostName}'s game as {id} ({(link.Relayed ? "relay" : "direct")})");
+            log($"{(resumed ? "back in" : "joined")} {hostName}'s game as {id} ({LinkKind(HostId)})");
 
             if (!resumed)
             {
@@ -1287,6 +1435,7 @@ namespace TeamBonk.Common.Net
             connectDeadline = Now + timings.ReconnectGraceMs;
             nextTryAt = 0;
             nextServerTryAt = 0;
+            friendLink = friendLink with { Slot = 0 };
 
             // A fresh server connection yields a fresh slot and NAT token.
             if (directHost.Length == 0 && server != null)
@@ -1316,7 +1465,7 @@ namespace TeamBonk.Common.Net
         {
             if (!link.Relayed)
             {
-                link.Peer.Disconnect();
+                link.Peer?.Disconnect();
             }
         }
 

@@ -651,7 +651,7 @@ namespace TeamBonk.Scripts.Modal
             {
                 removeArmed = 0;
                 Notice("");
-                transport.Session.Kick(id, "The host removed you from the lobby.");
+                transport.Session.Kick(id, "The host removed you from this lobby.");
             }
 
             Refresh();

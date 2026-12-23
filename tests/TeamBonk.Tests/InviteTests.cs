@@ -16,18 +16,19 @@ public class InviteTests
             var bytes = new byte[4];
             random.NextBytes(bytes);
             var address = new IPEndPoint(new IPAddress(bytes), random.Next(1, 65536));
-            var code = InviteCode.Encode(address, reply: i % 2 == 0);
-            Assert.True(InviteCode.TryDecode($" {code.ToLowerInvariant().Replace("-", " ")} ", out var read, out var reply));
-            Assert.Equal((address, i % 2 == 0), (read, reply));
+            var sent = i % 2 == 0 ? "" : InviteCode.NewKey();
+            var code = InviteCode.Encode(address, reply: i % 2 == 0, sent);
+            Assert.True(InviteCode.TryDecode($" {code.ToLowerInvariant().Replace("-", " ")} ", out var read, out var reply, out var key));
+            Assert.Equal((address, i % 2 == 0, sent), (read, reply, key));
 
             var at = code.Length - 1 - random.Next(4);
             var wrong = code[..at] + (code[at] == '7' ? '8' : '7') + code[(at + 1)..];
-            Assert.False(InviteCode.TryDecode(wrong, out _, out _));
+            Assert.False(InviteCode.TryDecode(wrong, out _, out _, out _));
         }
 
-        Assert.False(InviteCode.TryDecode("192.168.0.10:27015", out _, out _));
-        Assert.False(InviteCode.TryDecode("K7QX2", out _, out _));
-        Assert.False(InviteCode.TryDecode(null, out _, out _));
+        Assert.False(InviteCode.TryDecode("192.168.0.10:27015", out _, out _, out _));
+        Assert.False(InviteCode.TryDecode("K7QX2", out _, out _, out _));
+        Assert.False(InviteCode.TryDecode(null, out _, out _, out _));
     }
 
     /// <summary>Lets in only who was written to first, like the router in most homes.</summary>
@@ -146,6 +147,42 @@ public class InviteTests
         public void Dispose() => http.Abort();
     }
 
+    [Theory]
+    [InlineData("127.0.0.1", true)]
+    [InlineData("192.168.1.5", true)]
+    [InlineData("172.20.0.3", true)]
+    [InlineData("26.10.20.30", true)]
+    [InlineData("172.32.0.3", false)]
+    [InlineData("84.115.1.2", false)]
+    public void Only_a_near_address_needs_no_code(string address, bool nearby) =>
+        Assert.Equal(nearby, SessionTransport.IsNearby(IPAddress.Parse(address)));
+
+    [Fact]
+    public void Every_lobby_has_a_new_code_and_a_removed_player_stays_out()
+    {
+        using var stun = new FakeStun();
+        using var host = new Peer();
+        host.Net.StunServers = $"127.0.0.1:{stun.Port}";
+        var codes = new HashSet<string>();
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.True(host.Net.Host("Host", new byte[] { 1 }, port: 0));
+            Wait.For("the invite", () => host.Net.PublicCode.Length > 0, 5_000, host);
+            codes.Add(host.Net.PublicCode[^4..]);
+        }
+
+        Assert.Equal(3, codes.Count);
+        using var guest = new Peer();
+        guest.Net.Join("Guest", "127.0.0.1", host.Net.Port);
+        Wait.For("the guest to get in", () => guest.Net.State == SessionState.Connected, 5_000, host, guest);
+        host.Net.Kick(2, "out");
+        Assert.DoesNotContain(host.Net.PublicCode[^4..], codes);
+        Wait.For("the guest to hear it", () => guest.Net.State == SessionState.Failed, 3_000, host, guest);
+        guest.Net.Join("Guest", "127.0.0.1", host.Net.Port);
+        Wait.For("the guest to be refused", () => guest.Net.State == SessionState.Failed, 5_000, host, guest);
+        Assert.Contains("removed you", guest.Net.Error);
+    }
+
     [Fact]
     public void Wrong_codes_and_hidden_addresses_are_refused_with_a_reason()
     {
@@ -157,7 +194,7 @@ public class InviteTests
         Assert.Contains("not right", guest.Net.Error);
 
         guest.Net.RelayOnly = true;
-        Assert.False(guest.Net.JoinInvite("Guest", InviteCode.Encode(address, reply: false)));
+        Assert.False(guest.Net.JoinInvite("Guest", InviteCode.Encode(address, reply: false, InviteCode.NewKey())));
         Assert.Contains("RelayOnly", guest.Net.Error);
     }
 
