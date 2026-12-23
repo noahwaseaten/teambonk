@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Camera;
@@ -31,20 +32,17 @@ namespace TeamBonk.Helpers
         private const float SnapMetres = 2f;
         private const float ThingRadius = 1.5f;
         private const float SamePlaceMetres = 4f;
-        private const float EdgeMargin = 90f;
-        private const float LabelHeight = 70f;
 
-        /// <summary>Under the timer and the health bar of a boss, for a screen of 1080 lines.</summary>
-        private const float TopMargin = 290f;
-
-        /// <summary>On the left are the teammates' panels, at the top right the minimap with the vote notice under it.</summary>
-        private const float LeftMargin = 460f;
-        private const float MinimapWidth = 500f;
-        private const float MinimapMargin = 720f;
+        // A mark: the faces of everyone who points there in their circles, under it what it is and how far.
+        private const float CircleSize = 60f;
+        private const float NameAt = -46f;
+        private const float MetresAt = -70f;
+        private const float PointerAt = -92f;
+        private const float MarkHeight = 130f;
 
         private static readonly Color EnemyColour = new(1f, 0.35f, 0.3f);
 
-        private static readonly Dictionary<uint, (GameObject Spot, uint EnemyId, string Who)> shown = [];
+        private static readonly Dictionary<uint, (GameObject Spot, uint EnemyId, uint[] Who)> shown = [];
 
         /// <summary>By the name of the object in the game's files, where that name would not say enough.</summary>
         private static readonly Dictionary<string, string> names = new()
@@ -58,7 +56,7 @@ namespace TeamBonk.Helpers
         };
 
         /// <summary>On screen now, oldest first. A newer one makes room.</summary>
-        private static readonly List<TextMeshProUGUI> labels = [];
+        private static readonly List<(WorldMark Mark, float Width)> marks = [];
 
         private static float nextAt;
         private static bool wasFree;
@@ -221,10 +219,10 @@ namespace TeamBonk.Helpers
             }
 
             var position = Quantizer.Dequantize(ping.Position);
-            var who = Players.GetPlayer(ping.OwnerId)?.Name ?? "";
+            uint[] who = [ping.OwnerId];
             foreach (var (owner, old) in shown)
             {
-                // One per player, and one per target: two labels in the same place cannot be read.
+                // One per player, and one per target: two marks in the same place cannot be read.
                 if (old.Spot != null && (owner == ping.OwnerId || (old.EnemyId == ping.EnemyId
                     && (ping.EnemyId != 0 || Vector3.Distance(old.Spot.transform.position, position) < SamePlaceMetres))))
                 {
@@ -233,7 +231,7 @@ namespace TeamBonk.Helpers
                     // Pointing at what a teammate just pointed at says "me too".
                     if (owner != ping.OwnerId)
                     {
-                        who = old.Who.Contains(who) ? old.Who : $"{old.Who} + {who}";
+                        who = [.. old.Who.Where(o => o != ping.OwnerId), ping.OwnerId];
                     }
                 }
             }
@@ -285,33 +283,36 @@ namespace TeamBonk.Helpers
             return names.TryGetValue(name, out var better) ? better : Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", " ");
         }
 
-        private static IEnumerator Run(GameObject spot, string who, string what, BaseInteractable thing, Enemy enemy, uint enemyId, Color owner)
+        private static IEnumerator Run(GameObject spot, uint[] who, string what, BaseInteractable thing, Enemy enemy, uint enemyId, Color owner)
         {
             var colour = enemyId != 0 ? EnemyColour : thing != null ? MenuKit.Yellow : owner;
             var isEnemy = enemy != null;
             var isThing = thing != null;
             var couldBeUsed = isThing && IsUsable(thing);
 
-            var label = new GameObject("TeamBonkPingLabel").AddComponent<TextMeshProUGUI>();
-            label.transform.SetParent(UiManager.Instance.encounterWindows.transform.parent, false);
-            label.transform.SetAsFirstSibling(); // under windows
-            label.rectTransform.sizeDelta = new Vector2(500f, LabelHeight);
-            label.rectTransform.pivot = new Vector2(0.5f, 1f - ((LabelHeight + 20f) / LabelHeight)); // stands on the point of the diamond
-            label.richText = false; // players choose their names
-            label.raycastTarget = false;
-            label.fontSize = 26f;
-            label.alignment = TextAlignmentOptions.Bottom;
-            labels.RemoveAll(l => l == null);
-            labels.Add(label);
-            label.color = colour;
-            label.outlineColor = Color.black;
-            label.outlineWidth = 0.25f;
+            ShrineParts.Find();
+            var mark = new WorldMark("TeamBonkPing", CircleSize, who.Select(FaceOf).ToArray());
+            for (var i = 0; i < who.Length; i++)
+            {
+                if (mark.Rings[i] != null)
+                {
+                    mark.Rings[i].color = PlayerColours.Of(who[i]);
+                    mark.Rings[i].fillAmount = 1f;
+                }
+            }
 
-            // A diamond that stands on the spot, under the words.
-            var pointer = MenuKit.Box(label.transform, "Pointer", 240f, LabelHeight + 6f, 20f, 20f, colour);
-            pointer.pivot = new Vector2(0.5f, 0.5f);
+            var name = mark.Line(NameAt, 24f, colour, what);
+            var distance = mark.Line(what.Length == 0 ? NameAt : MetresAt, 20f, Color.white);
+            var group = mark.Root.gameObject.AddComponent<CanvasGroup>();
+            var width = Mathf.Max(who.Length * CircleSize, name.preferredWidth);
+            marks.RemoveAll(m => m.Mark.Root == null);
+            marks.Add((mark, width));
+
+            // Without an outline there is nothing else that says where exactly.
+            var pointer = MenuKit.Box(mark.Root, "Pointer", 0f, 0f, 14f, 14f, owner);
+            pointer.anchorMin = pointer.anchorMax = pointer.pivot = new Vector2(0.5f, 0.5f);
+            pointer.anchoredPosition = new Vector2(0f, what.Length == 0 ? MetresAt : PointerAt);
             pointer.localRotation = Quaternion.Euler(0f, 0f, 45f);
-            var pointerImage = pointer.GetComponent<UnityEngine.UI.RawImage>();
 
             var minimap = GameManager.Instance.player.minimapCamera == null ? null : GameManager.Instance.player.minimapCamera.GetComponent<MinimapCamera>();
             if (minimap != null)
@@ -324,13 +325,14 @@ namespace TeamBonk.Helpers
 
             // Over its head; on a thing also over the sign the game hangs there.
             var height = isEnemy ? enemy.GetHeight() + 0.5f : isThing && outline.IsShown ? HeightOver(outline.Top - spot.transform.position.y) : 1f;
-            Plugin.Log.LogDebug($"[ping] {who}: {(what.Length == 0 ? "a spot" : what)}, {(outline.IsShown ? "outlined" : "no outline")}");
+            pointer.gameObject.SetActive(!outline.IsShown);
+            Plugin.Log.LogDebug($"[ping] {string.Join(" + ", who)}: {(what.Length == 0 ? "a spot" : what)}, {(outline.IsShown ? "outlined" : "no outline")}");
 
             var metres = -1;
             for (var t = 0f; t < ShowSeconds; t += Time.unscaledDeltaTime)
             {
                 // The stage ended, or the same player pointed at something else.
-                if (spot == null || label == null || GameManager.Instance == null || GameManager.Instance.player == null)
+                if (spot == null || mark.Root == null || GameManager.Instance == null || GameManager.Instance.player == null)
                 {
                     break;
                 }
@@ -349,26 +351,22 @@ namespace TeamBonk.Helpers
 
                 outline.Show(4f + (4f * Mathf.PingPong(t * 2f, 1f)));
 
-                var now = Mathf.RoundToInt(Vector3.Distance(GameManager.Instance.player.transform.position, spot.transform.position));
+                var now = Mathf.RoundToInt(Vector3.Distance(Here(), spot.transform.position));
                 if (now != metres)
                 {
                     metres = now;
-                    label.text = what.Length == 0 ? $"{who}  {metres} m" : $"{what}\n{who}  {metres} m";
+                    distance.text = $"{metres} m";
                 }
 
-                Place(label, spot.transform.position + (Vector3.up * height));
-                label.transform.localScale = Vector3.one * (1f + (0.6f * Mathf.Clamp01(1f - (t / 0.2f))));
-                label.alpha = Mathf.Clamp01(ShowSeconds - t);
-                pointerImage.color = new Color(colour.r, colour.g, colour.b, label.alpha);
+                Place(mark, width, spot.transform.position + (Vector3.up * height), owner);
+                mark.Root.localScale = Vector3.one * (1f + (0.6f * Mathf.Clamp01(1f - (t / 0.2f))));
+                group.alpha = Mathf.Clamp01(ShowSeconds - t);
                 yield return null;
             }
 
             outline.Remove();
-            labels.Remove(label);
-            if (label != null)
-            {
-                UnityEngine.Object.Destroy(label.gameObject);
-            }
+            marks.RemoveAll(m => m.Mark == mark);
+            mark.Remove();
 
             if (spot != null)
             {
@@ -386,47 +384,39 @@ namespace TeamBonk.Helpers
             thing.GetComponent<InteractablePortal>() != null ? thing.GetComponentInParent<InteractableBossSpawner>() ?? thing : thing;
 
         /// <summary>The game hangs a sign over tall things only.</summary>
-        private static float HeightOver(float thing) => thing + (thing > 1.5f ? 2f : 1.2f);
+        private static float HeightOver(float thing) => thing + (thing > 1.5f ? 2.6f : 1.2f);
 
-        /// <summary>The spot, or the edge of the free part of the screen that is nearest to it. Side: -1 or 1 while it is out of view there.</summary>
-        internal static Vector2 OnScreen(Vector3 world, out float top, out int side)
+        /// <summary>Who is down looks through somebody else's eyes, maybe far away from the own grave.</summary>
+        private static Vector3 Here()
         {
-            var at = GameManager.Instance.playerCamera.camera.WorldToScreenPoint(world);
-            if (at.z < 0f)
-            {
-                // Behind the camera everything is mirrored; to the left or right is enough to turn around by.
-                at.x = at.x < Screen.width / 2f ? Screen.width : 0f;
-                at.y = Screen.height / 2f;
-            }
-
-            var unit = Screen.height / 1080f;
-            var x = Mathf.Clamp(at.x, LeftMargin * unit, Screen.width - (EdgeMargin * 1.5f * unit));
-            top = Screen.height - ((x > Screen.width - (MinimapWidth * unit) ? MinimapMargin : TopMargin) * unit);
-            side = at.x < 0f || (at.z < 0f && at.x <= 0f) ? -1 : at.x > Screen.width || at.z < 0f ? 1 : 0;
-            return new Vector2(x, Mathf.Clamp(at.y, EdgeMargin * unit, top));
+            var player = GameManager.Instance.player;
+            return player.IsDead() ? GameManager.Instance.playerCamera.camera.transform.position : player.transform.position;
         }
 
-        private static void Place(TextMeshProUGUI label, Vector3 world)
-        {
-            var spot = OnScreen(world, out var top, out _);
-            var (x, y) = (spot.x, spot.y);
+        private static Texture FaceOf(uint player) => Players.GetPlayer(player) is { } who ? Skins.Icon((ECharacter)who.Character) : null;
 
-            // Never over another label: above it, or under it where there is no room above.
+        private static void Place(WorldMark mark, float width, Vector3 world, Color colour)
+        {
+            var spot = WorldMark.OnScreen(world, out var top, out var side);
+            var unit = Screen.height / 1080f;
+            var height = MarkHeight * unit;
+            var (x, y) = (spot.x, spot.y - (PointerAt * unit)); // it stands on the spot
+            y = Mathf.Min(y, top);
+            mark.Point(side, colour);
+
+            // Never over another one: above it, or under it where there is no room above.
             var step = 1f;
             var attempts = 0;
-            for (var i = 0; i < labels.Count && labels[i] != label; i++)
+            for (var i = 0; i < marks.Count && marks[i].Mark != mark; i++)
             {
-                var other = labels[i];
-                if (other == null)
+                var (other, otherWidth) = marks[i];
+                if (other.Root == null)
                 {
                     continue;
                 }
 
-                var scale = label.transform.lossyScale.y / label.transform.localScale.y;
-                var height = (LabelHeight + 24f) * scale;
-                var width = ((label.preferredWidth + other.preferredWidth) / 2f * scale) + 12f;
-                var there = other.transform.position;
-                if (Mathf.Abs(there.x - x) >= width || Mathf.Abs(there.y - y) >= height)
+                var there = other.Root.position;
+                if (Mathf.Abs(there.x - x) >= ((width + otherWidth) / 2f * unit) + 12f || Mathf.Abs(there.y - y) >= height)
                 {
                     continue;
                 }
@@ -444,7 +434,7 @@ namespace TeamBonk.Helpers
                 }
             }
 
-            label.transform.position = new Vector3(x, y, 0f);
+            mark.Root.position = new Vector3(x, y, 0f);
         }
     }
 }

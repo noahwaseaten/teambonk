@@ -398,7 +398,8 @@ namespace TeamBonk.Scripts.Bot
 
             if (synchronizationService.HasNetplaySessionStarted())
             {
-                TickPauseMenuTest(); // before the check below: alone, this menu is what pauses the game
+                TickPauseMenuTest();
+                TickBannerTour(); // before the check below: alone, this menu is what pauses the game
             }
 
             if (synchronizationService.HasNetplaySessionStarted() && !MyTime.paused && (TickPingTour(me) || TickLookScene(me) || TickReviveScene(me)))
@@ -460,9 +461,14 @@ namespace TeamBonk.Scripts.Bot
             var now = Time.unscaledTime;
             if (pause.IsPaused())
             {
+                if (pauseMenuOpenedAt >= 0f && now - pauseMenuOpenedAt > 5f && pause.current == pause.main)
+                {
+                    pause.GoToOptions();
+                }
+
                 if (pauseMenuOpenedAt >= 0f && now - pauseMenuOpenedAt > 10f)
                 {
-                    pause.Resume();
+                    Patches.PauseUiPatches.Close(pause);
                     pauseMenuOpenedAt = -1f;
                     pauseMenusClosedByBot++;
                 }
@@ -471,7 +477,7 @@ namespace TeamBonk.Scripts.Bot
             }
 
             pauseMenuOpenedAt = -1f;
-            if (now < nextPauseMenuTime || !pause.CanPause())
+            if (now < nextPauseMenuTime || !pause.CanPause() || Assets.Scripts.Utility.MyTime.time < 3f)
             {
                 return;
             }

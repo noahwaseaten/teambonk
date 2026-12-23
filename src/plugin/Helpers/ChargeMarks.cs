@@ -38,7 +38,7 @@ namespace TeamBonk.Helpers
         {
             var size = circle.rectTransform.rect.height;
             var plain = circle.color;
-            var label = PylonMarks.Text(circle.transform, size * 0.45f, Vector2.one * size);
+            var label = WorldMark.Text(circle.transform, 0f, size * 0.45f);
             label.text = text;
             label.color = MenuKit.Green;
             circle.color = MenuKit.Green;
@@ -74,15 +74,7 @@ namespace TeamBonk.Helpers
         private const float Height = 7f;
         private const float OwnCircleMetres = 14f;
 
-        private sealed class Mark
-        {
-            internal RectTransform Root;
-            internal Image Fill;
-            internal TextMeshProUGUI Metres;
-            internal TextMeshProUGUI Arrow;
-        }
-
-        private static readonly List<Mark> marks = [];
+        private static readonly List<(WorldMark Mark, TextMeshProUGUI Metres)> marks = [];
 
         /// <summary>Every frame of a run.</summary>
         internal static void Tick()
@@ -102,88 +94,41 @@ namespace TeamBonk.Helpers
                 var metres = Vector3.Distance(GameManager.Instance.player.transform.position, pylon.transform.position);
                 if (metres > OwnCircleMetres)
                 {
-                    Show(MarkAt(used++, pylon), pylon, metres);
+                    var (mark, label) = MarkAt(used++, pylon);
+                    var colour = pylon.charging ? MenuKit.Green : Color.white;
+                    mark.SetShown(true);
+                    mark.Show(pylon.transform.position + (Vector3.up * Height), colour, pylon.chargeProgress);
+                    WorldMark.Set(label, $"{metres:F0} m");
+                    label.color = colour;
                 }
             }
 
             for (var i = used; i < marks.Count; i++)
             {
-                if (marks[i].Root != null)
-                {
-                    marks[i].Root.gameObject.SetActive(false);
-                }
+                marks[i].Mark.SetShown(false);
             }
         }
 
-        private static Mark MarkAt(int index, BossPylon pylon)
+        private static (WorldMark Mark, TextMeshProUGUI Metres) MarkAt(int index, BossPylon pylon)
         {
-            if (index < marks.Count && marks[index].Root != null)
+            if (index < marks.Count && marks[index].Mark.Root != null)
             {
                 return marks[index];
             }
 
             ShrineParts.UseCircle(pylon.circleProgress == null ? null : pylon.circleProgress.sprite);
-            var root = new GameObject("TeamBonkPylonMark").AddComponent<RectTransform>();
-            root.SetParent(UiManager.Instance.encounterWindows.transform, false);
-            root.SetAsFirstSibling(); // under windows
-            root.anchorMin = root.anchorMax = root.pivot = new Vector2(0.5f, 0.5f);
-            var mark = new Mark
-            {
-                Root = root,
-                Fill = ShrineParts.AddCircle(root, CircleSize),
-                Metres = Text(root, 20f, new Vector2(120f, 30f)),
-                Arrow = Text(root, 44f, new Vector2(60f, 60f)),
-            };
+            var mark = new WorldMark("TeamBonkPylonMark", CircleSize, (Texture)null);
+            var made = (mark, mark.Line(0f, 20f, Color.white));
             if (index < marks.Count)
             {
-                marks[index] = mark; // the old one went down with its stage
+                marks[index] = made; // the old one went down with its stage
             }
             else
             {
-                marks.Add(mark);
+                marks.Add(made);
             }
 
-            return mark;
-        }
-
-        private static void Show(Mark mark, BossPylon pylon, float metres)
-        {
-            mark.Root.gameObject.SetActive(true);
-            var at = Ping.OnScreen(pylon.transform.position + (Vector3.up * Height), out _, out var side);
-            mark.Root.position = new Vector3(at.x, at.y, 0f);
-            var colour = pylon.charging ? MenuKit.Green : Color.white;
-            if (mark.Fill != null)
-            {
-                mark.Fill.fillAmount = pylon.chargeProgress;
-                mark.Fill.color = colour;
-            }
-
-            var text = $"{metres:F0} m";
-            if (mark.Metres.text != text)
-            {
-                mark.Metres.text = text;
-            }
-
-            mark.Metres.color = colour;
-            mark.Arrow.text = side < 0 ? "<" : side > 0 ? ">" : "";
-            mark.Arrow.rectTransform.anchoredPosition = new Vector2(side * 52f, 0f);
-        }
-
-        internal static TextMeshProUGUI Text(Transform parent, float size, Vector2 area)
-        {
-            var label = new GameObject("TeamBonkText").AddComponent<TextMeshProUGUI>();
-            label.raycastTarget = false;
-            label.enableWordWrapping = false;
-            label.fontSize = size;
-            label.outlineColor = Color.black;
-            label.outlineWidth = 0.25f;
-            label.alignment = TextAlignmentOptions.Center;
-            var rect = label.rectTransform;
-            rect.SetParent(parent, false);
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = Vector2.zero;
-            rect.sizeDelta = area;
-            return label;
+            return made;
         }
     }
 }

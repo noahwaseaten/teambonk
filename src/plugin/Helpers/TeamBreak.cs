@@ -15,11 +15,10 @@ namespace TeamBonk.Helpers
     /// </summary>
     internal static class TeamBreak
     {
-        private static readonly Vector2 textPosition = new(0f, -430f);
+        private const string Id = "break";
 
         private static readonly Dictionary<uint, Busy> busy = [];
         private static Busy mine;
-        private static string shownText;
 
         /// <summary>For the log: how many are choosing, 0 for the menu, -1 for no break.</summary>
         private static int reason = -1;
@@ -69,6 +68,10 @@ namespace TeamBonk.Helpers
                 mine = now;
                 Send(new PlayerBusy { OwnerId = me.ConnectionId, With = now });
             }
+            else if (now == Busy.No && !IsOn && Time.frameCount % 6 != 0)
+            {
+                return; // in the fight, a look at the others a few times per second is enough
+            }
 
             var transport = Plugin.Services.GetRequiredService<INetTransport>();
             var isHost = Plugin.Services.GetRequiredService<ISynchronizationService>().IsServerMode() == true;
@@ -103,13 +106,20 @@ namespace TeamBonk.Helpers
                 }
             }
 
-            var others = string.Join(", ", choosing.Where(id => id != me.ConnectionId).Select(id => players.GetPlayer(id)?.Name));
+            var others = choosing.Where(id => id != me.ConnectionId).ToArray();
             Say(others.Length > 0 && Plugin.Instance.CameraSwitcher.IsFollowingTarget ? null // DownedPanel
-                : others.Length > 0 && now != Busy.Choosing ? $"The game waits: {others} is choosing what they missed\n<size=60%>You can look around and open the map"
+                : others.Length > 0 && now != Busy.Choosing ? Banner.Choosing(others)
                 : now != Busy.Menu || Plugin.Services.GetRequiredService<IEncounterService>().IsWaiting ? null
-                : IsOn ? "Team break: the game is paused"
-                : $"The game goes on! It pauses when everyone opens this menu ({inMenu}/{team.Count})"
-                    + (isHost ? "\nYou are the host: if you exit, the run ends for everyone" : ""));
+                : ui.pause.current != ui.pause.main ? null // it would lie across the settings and the map
+                : new Banner.Message
+                {
+                    Title = IsOn ? "Paused for everyone" : "Your team is still fighting!",
+                    Colour = IsOn ? Scripts.Modal.MenuKit.Green : Scripts.Modal.MenuKit.Orange,
+                    Detail = IsOn ? "Goes on when somebody resumes" : "Pauses once everyone is in the menu",
+                    Players = [.. team],
+                    Dimmed = team.Where(id => Of(id) != Busy.Menu).ToArray(),
+                    At = Banner.Place.Bottom,
+                });
         }
 
         private static void Send(PlayerBusy message)
@@ -126,23 +136,16 @@ namespace TeamBonk.Helpers
             }
         }
 
-        private static void Say(string text)
+        private static void Say(Banner.Message message)
         {
-            if (text == shownText)
+            if (message != null)
             {
-                return;
-            }
-
-            if (text != null)
-            {
-                ScreenTextHelper.Show(text, textPosition, fade: false);
+                Banner.Show(Id, message);
             }
             else
             {
-                ScreenTextHelper.ClearIf(shownText);
+                Banner.Clear(Id);
             }
-
-            shownText = text;
         }
 
         internal static void Reset()

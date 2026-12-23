@@ -1,570 +1,260 @@
+using System.Linq;
 using Assets.Scripts._Data.Tomes;
 using TeamBonk.Common.Messages;
 using TeamBonk.Common.Models;
 using TeamBonk.Helpers;
+using TeamBonk.Scripts.Interactables;
 using TeamBonk.Scripts.Modal;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
-using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace TeamBonk.Scripts.NetPlayer
 {
+    /// <summary>
+    /// A teammate at the left edge: their portrait, weapons and tomes, and the health bar everybody knows from the own corner. While they
+    /// are down that same bar shows how far they are back. Drawn in one size and made smaller as a whole for bigger teams.
+    /// </summary>
     public class NetPlayerCard : MonoBehaviour
     {
-        private GameObject cardContainer;
-        private RawImage Icon { get; set; }
-        private GameObject iconBorder;
-        private Image borderImage;
-        private ECharacter Character { get; set; }
-        public Player Player { get; private set; }
-        private PlayerInventory Inventory { get; set; }
-        public Color PlayerColor { get; private set; }
+        /// <summary>The height that a card was made for, for <see cref="Resize"/>.</summary>
+        private const float FullHeight = 250f;
+        private const float NameHeight = 34f;
+        private const float FaceSize = 96f;
+        private const float FaceEdge = 5f;
+        private const float IconSize = 46f;
+        private const float BarWidth = 200f;
+        private const float BarTop = NameHeight + FaceSize + 6f;
+        private const float BarHeight = 24f;
+        private const float Width = 380f;
+        private const float Height = BarTop + BarHeight + 8f;
 
-        private DisplayBar healthBar;
-        private DisplayBar shieldBar;
-        private CustomInventoryHud customInventoryHud;
-        private TextMeshProUGUI playerNameText;
-        private TextMeshProUGUI latencyText;
-
-        private float previousHp = 0f;
-        private float previousShield = 0f;
-        private float currentCardHeight = 0f;
-
-        private const float HEALTH_BAR_WIDTH_RATIO = 3.5f;
-        private const float INVENTORY_ICON_SIZE_RATIO = 0.5f; // two rows beside the portrait
-        private const float ICON_SIZE_RATIO = 0.40f;
-        private const float HEALTH_BAR_HEIGHT_RATIO = 0.15f;
-        private const float NAME_TEXT_HEIGHT_RATIO = 0.15f;
-        private const float LATENCY_TEXT_HEIGHT_RATIO = 0.15f;
-        private const float SPACING = 0.02f;
-        private const float BORDER_THICKNESS = 3f;
-        private const float BAR_LATENCY_GAP_RATIO = 0.04f;
         private const int BadLatency = 150;
+        private const float LowHealth = 0.3f;
 
-        // The seam: latency comes from whichever transport is carrying the session.
-        private INetTransport udpClientService;
+        private static readonly Color HealthRed = new(1f, 0f, 0f);
+        private static readonly Color Alarm = new(1f, 0.35f, 0.3f);
+        private static readonly Color ShieldBlue = new(0.25f, 0.85f, 1f);
+        private static readonly Color Asleep = new(0.3f, 0.3f, 0.3f);
 
-        protected void Awake()
-        {
-            udpClientService = Plugin.Services.GetService<INetTransport>();
-        }
+        private RectTransform root;
+        private RawImage face;
+        private MaskableGraphic frame;
+        private DisplayBar health;
+        private DisplayBar shield;
+        private CustomInventoryHud items;
+        private TextMeshProUGUI nameText;
+        private TextMeshProUGUI stateText;
 
-        public void Initialize(Player player, RawImage iconTemplate, Transform parent, float cardHeight)
+        private PlayerInventory inventory;
+        private INetTransport transport;
+        private bool isHidden;
+        private int lastHealth = -1;
+        private float lastShield;
+        private bool? hadShield;
+        private bool? wasAsleep;
+
+        public Player Player { get; private set; }
+
+        internal void Initialize(Player player, Transform parent)
         {
             Player = player;
-            Character = (ECharacter)player.Character;
-            PlayerColor = PlayerColours.Of(player.ConnectionId);
-            currentCardHeight = cardHeight;
+            transport = Plugin.Services.GetService<INetTransport>();
+            var colour = PlayerColours.Of(player.ConnectionId);
 
-            float iconSize = GetIconSize(cardHeight);
-            float healthBarWidth = GetHealthBarWidth(cardHeight);
-            float healthBarHeight = GetHealthBarHeight(cardHeight);
-            float spacing = GetSpacing(cardHeight);
-            float nameTextHeight = GetNameTextHeight(cardHeight);
-            float latencyTextHeight = GetLatencyTextHeight(cardHeight);
-            float inventoryIconSize = GetInventoryIconSize(cardHeight);
+            root = MenuKit.Box(parent, $"PlayerCard_{player.ConnectionId}", 0f, 0f, Width, Height, Color.clear);
+            nameText = Label(0f, colour, 26f);
+            nameText.text = player.Name;
+            stateText = Label(nameText.GetPreferredValues(player.Name).x + 12f, Color.white, 21f);
 
-            cardContainer = new GameObject($"PlayerCard_{Player.ConnectionId}_{Character}");
-            cardContainer.transform.SetParent(parent, false);
-            var containerRect = cardContainer.AddComponent<RectTransform>();
-
-            iconBorder = new GameObject("IconBorder");
-            iconBorder.transform.SetParent(cardContainer.transform, false);
-            var borderRect = iconBorder.AddComponent<RectTransform>();
-            borderRect.anchorMin = new Vector2(0, 1f);
-            borderRect.anchorMax = new Vector2(0, 1f);
-            borderRect.pivot = new Vector2(0, 1f);
-            borderRect.anchoredPosition = new Vector2(0, -nameTextHeight - spacing);
-            borderRect.sizeDelta = new Vector2(iconSize, iconSize);
-
-            borderImage = iconBorder.AddComponent<Image>();
-            borderImage.color = PlayerColor;
-
-            Icon = Object.Instantiate(iconTemplate, iconBorder.transform);
-            Icon.name = $"Icon_{Player.ConnectionId}_{Character}";
-            Icon.texture = Skins.Icon((ECharacter)Player.Character);
-            var iconRect = Icon.GetComponent<RectTransform>();
-            if (iconRect != null)
+            var back = MenuKit.Box(root, "Portrait", 0f, NameHeight, FaceSize, FaceSize, new Color32(0x1C, 0x1C, 0x1C, 0xFF));
+            face = MenuKit.Box(back, "Face", FaceEdge, FaceEdge, FaceSize - (2f * FaceEdge), FaceSize - (2f * FaceEdge), Color.white).GetComponent<RawImage>();
+            face.texture = Skins.Icon((ECharacter)player.Character);
+            frame = VotePanel.AddPortraitFrame(back);
+            if (frame == null)
             {
-                iconRect.anchorMin = new Vector2(0.5f, 0.5f);
-                iconRect.anchorMax = new Vector2(0.5f, 0.5f);
-                iconRect.pivot = new Vector2(0.5f, 0.5f);
-                iconRect.anchoredPosition = Vector2.zero;
-                iconRect.sizeDelta = new Vector2(iconSize - BORDER_THICKNESS * 2, iconSize - BORDER_THICKNESS * 2);
+                frame = back.GetComponent<RawImage>();
             }
 
-            var nameTextObj = new GameObject("PlayerNameText");
-            nameTextObj.transform.SetParent(cardContainer.transform, false);
-            var nameTextRect = nameTextObj.AddComponent<RectTransform>();
-            nameTextRect.anchorMin = new Vector2(0, 1f);
-            nameTextRect.anchorMax = new Vector2(0, 1f);
-            nameTextRect.pivot = new Vector2(0, 1f);
-            nameTextRect.anchoredPosition = Vector2.zero;
-            nameTextRect.sizeDelta = new Vector2(iconSize, nameTextHeight);
+            health = new DisplayBar(root, 0f, BarTop, BarWidth, BarHeight, hasText: true);
+            shield = new DisplayBar(root, 0f, BarTop + BarHeight, BarWidth, 8f, hasText: false);
+            AddItems();
+        }
 
-            playerNameText = nameTextObj.AddComponent<TextMeshProUGUI>();
-            playerNameText.text = player.Name;
-            playerNameText.alignment = TextAlignmentOptions.Left;
-            playerNameText.fontSize = nameTextHeight * 0.8f;
-            playerNameText.enableAutoSizing = false;
-            playerNameText.color = PlayerColor;
-            playerNameText.richText = false; // players choose their names
-            playerNameText.fontStyle = FontStyles.Bold;
-            playerNameText.overflowMode = TextOverflowModes.Overflow;
-            playerNameText.enableWordWrapping = false;
+        private TextMeshProUGUI Label(float x, Color colour, float size)
+        {
+            var label = WorldMark.Text(root, 0f, size);
+            label.color = colour;
+            label.alignment = TextAlignmentOptions.BottomLeft;
+            var rect = label.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(x, 0f);
+            rect.sizeDelta = new Vector2(Width, NameHeight - 4f);
+            return label;
+        }
 
-            var healthBarObj = new GameObject("HealthBar");
-            healthBarObj.transform.SetParent(cardContainer.transform, false);
-            healthBar = healthBarObj.AddComponent<DisplayBar>();
-            healthBar.Initialize(
-                cardContainer.transform,
-                new Vector2(0, -iconSize - spacing - nameTextHeight - spacing),
-                iconSize,
-                healthBarHeight,
-                new Color(1f, 0f, 0f, 1f)
-            );
-
-            var shieldBarObj = new GameObject("XpBar");
-            shieldBarObj.transform.SetParent(cardContainer.transform, false);
-            shieldBar = shieldBarObj.AddComponent<DisplayBar>();
-            shieldBar.Initialize(
-                cardContainer.transform,
-                new Vector2(iconSize + spacing, -iconSize - spacing - nameTextHeight - spacing),
-                iconSize,
-                healthBarHeight,
-                new Color(0f, 1f, 1f, 1f)
-            );
-
-            var latencyTextObj = new GameObject("LatencyText");
-            latencyTextObj.transform.SetParent(cardContainer.transform, false);
-
-            var latencyRect = latencyTextObj.AddComponent<RectTransform>();
-
-            latencyText = latencyTextObj.AddComponent<TextMeshProUGUI>();
-            latencyText.text = "0ms";
-            latencyText.fontSize = latencyTextHeight * 0.8f;
-            latencyText.alignment = TextAlignmentOptions.Left;
-            latencyText.enableAutoSizing = false;
-            latencyText.color = Color.green;
-            latencyText.overflowMode = TextOverflowModes.Overflow;
-            latencyText.enableWordWrapping = false;
-
-            latencyRect.sizeDelta = new Vector2(
-                currentCardHeight * 0.25f,
-                latencyTextHeight
-            );
-
-            var weaponParentObj = new GameObject("WeaponParent");
-            weaponParentObj.transform.SetParent(cardContainer.transform, false);
-            var weaponParentRect = weaponParentObj.AddComponent<RectTransform>();
-            weaponParentRect.anchorMin = new Vector2(0, 1f);
-            weaponParentRect.anchorMax = new Vector2(0, 1f);
-            weaponParentRect.pivot = new Vector2(0, 1f);
-            weaponParentRect.anchoredPosition = new Vector2(iconSize + spacing, -nameTextHeight - spacing);
-            weaponParentRect.sizeDelta = new Vector2(healthBarWidth, inventoryIconSize);
-
-            var tomeParentObj = new GameObject("TomeParent");
-            tomeParentObj.transform.SetParent(cardContainer.transform, false);
-            var tomeParentRect = tomeParentObj.AddComponent<RectTransform>();
-            tomeParentRect.anchorMin = new Vector2(0, 1f);
-            tomeParentRect.anchorMax = new Vector2(0, 1f);
-            tomeParentRect.pivot = new Vector2(0, 1f);
-            tomeParentRect.anchoredPosition = new Vector2(iconSize + spacing, -nameTextHeight - spacing - inventoryIconSize);
-            tomeParentRect.sizeDelta = new Vector2(healthBarWidth, inventoryIconSize);
-
-            var originalInventoryHud = Il2CppFindHelper.FindAllGameObjects()
-                .FirstOrDefault(go => go.GetComponent<InventoryHud>() != null)?.GetComponent<InventoryHud>();
-            var itemPrefab = originalInventoryHud != null && originalInventoryHud.itemContainerPrefab != null ? originalInventoryHud.itemContainerPrefab
+        private void AddItems()
+        {
+            var original = Il2CppFindHelper.FindAllGameObjects().FirstOrDefault(go => go.GetComponent<InventoryHud>() != null)?.GetComponent<InventoryHud>();
+            var prefab = original != null && original.itemContainerPrefab != null ? original.itemContainerPrefab
                 : UiManager.Instance?.pause?.inventory?.itemContainerPrefab; // early in a stage the other is not there yet
-
-            if (itemPrefab != null)
-            {
-                var inventoryHudObj = new GameObject("CustomInventoryHud");
-                inventoryHudObj.transform.SetParent(cardContainer.transform, false);
-                customInventoryHud = inventoryHudObj.AddComponent<CustomInventoryHud>();
-                customInventoryHud.SetOwner(player.ConnectionId);
-                customInventoryHud.Initialize(
-                    weaponParentObj.transform,
-                    tomeParentObj.transform,
-                    itemPrefab,
-                    inventoryIconSize
-                );
-
-                foreach (var item in player.Inventory.WeaponInfos)
-                {
-                    customInventoryHud.AddWeapon(DataManager.Instance.GetWeapon((EWeapon)item.EWeapon));
-                }
-
-                foreach (var item in player.Inventory.TomeInfos)
-                {
-                    customInventoryHud.AddTome(DataManager.Instance.GetTome((ETome)item.ETome));
-                }
-            }
-            else
+            if (prefab == null)
             {
                 Plugin.Log.LogWarning("Could not find original InventoryHud or itemContainerPrefab");
+                return;
             }
 
-            float totalHeight = iconSize + spacing + nameTextHeight + spacing + healthBarHeight;
-            containerRect.sizeDelta = new Vector2(iconSize + spacing + healthBarWidth, totalHeight);
+            items = root.gameObject.AddComponent<CustomInventoryHud>();
+            items.SetOwner(Player.ConnectionId);
+            items.Initialize(Row("Weapons", 0f), Row("Tomes", FaceSize / 2f), prefab, IconSize);
+            foreach (var weapon in Player.Inventory.WeaponInfos)
+            {
+                items.AddWeapon(DataManager.Instance.GetWeapon((EWeapon)weapon.EWeapon));
+            }
 
-            UpdateLatencyPosition();
+            foreach (var tome in Player.Inventory.TomeInfos)
+            {
+                items.AddTome(DataManager.Instance.GetTome((ETome)tome.ETome));
+            }
+
+            Transform Row(string name, float y) => MenuKit.Box(root, name, FaceSize + 8f, NameHeight + y, Width - FaceSize - 8f, IconSize, Color.clear);
         }
 
-        public void SetPlayeInventory(PlayerInventory inventory)
+        internal void SetInventory(PlayerInventory of)
         {
-            Inventory = inventory;
-            UpdateDisplayBars(true);
+            inventory = of;
+            ShowHealth(atOnce: true);
         }
 
-        public void Resize(float cardHeight)
-        {
-            if (cardContainer == null) return;
+        internal void Resize(float height) => root.localScale = Vector3.one * (height / FullHeight);
 
-            currentCardHeight = cardHeight;
+        internal void UpdateWeaponLevel(EWeapon weapon, int level) => items?.UpdateWeaponLevel(weapon, level);
 
-            float iconSize = GetIconSize(cardHeight);
-            float healthBarWidth = GetHealthBarWidth(cardHeight);
-            float healthBarHeight = GetHealthBarHeight(cardHeight);
-            float spacing = GetSpacing(cardHeight);
-            float nameTextHeight = GetNameTextHeight(cardHeight);
-            float latencyTextHeight = GetLatencyTextHeight(cardHeight);
-            float inventoryIconSize = GetInventoryIconSize(cardHeight);
-
-            if (iconBorder != null)
-            {
-                var borderRect = iconBorder.GetComponent<RectTransform>();
-                borderRect.anchoredPosition = new Vector2(0, -nameTextHeight - spacing);
-                borderRect.sizeDelta = new Vector2(iconSize, iconSize);
-            }
-
-            var iconRect = Icon.GetComponent<RectTransform>();
-            iconRect.sizeDelta = new Vector2(iconSize - BORDER_THICKNESS * 2, iconSize - BORDER_THICKNESS * 2);
-
-            if (playerNameText != null)
-            {
-                var nameRect = playerNameText.GetComponent<RectTransform>();
-                nameRect.anchoredPosition = Vector2.zero;
-                nameRect.sizeDelta = new Vector2(iconSize, nameTextHeight);
-                playerNameText.fontSize = nameTextHeight * 0.8f;
-            }
-
-            if (latencyText != null)
-            {
-                var latencyRect = latencyText.GetComponent<RectTransform>();
-                latencyRect.anchoredPosition = new Vector2(
-                    iconSize + spacing,
-                    -iconSize - spacing
-                );
-
-                latencyRect.sizeDelta = new Vector2(currentCardHeight * 0.25f, latencyTextHeight);
-
-                latencyText.fontSize = latencyTextHeight * 0.8f;
-            }
-
-            if (healthBar != null)
-            {
-                var healthBarRect = healthBar.GetRectTransform();
-                if (healthBarRect != null)
-                {
-                    healthBarRect.anchoredPosition = new Vector2(0, -iconSize - spacing - nameTextHeight - spacing);
-                }
-                healthBar.Resize(iconSize, healthBarHeight);
-            }
-
-            if (shieldBar != null)
-            {
-                var shieldBarRect = shieldBar.GetRectTransform();
-                if (shieldBarRect != null)
-                {
-                    shieldBarRect.anchoredPosition = new Vector2(iconSize + spacing, -iconSize - spacing - nameTextHeight - spacing);
-                }
-                shieldBar.Resize(iconSize, healthBarHeight);
-            }
-
-            if (customInventoryHud != null)
-            {
-                customInventoryHud.Resize(inventoryIconSize);
-
-                var weaponParent = cardContainer.transform.Find("WeaponParent");
-                if (weaponParent != null)
-                {
-                    var weaponRect = weaponParent.GetComponent<RectTransform>();
-                    weaponRect.anchoredPosition = new Vector2(iconSize + spacing, -nameTextHeight - spacing);
-                    weaponRect.sizeDelta = new Vector2(healthBarWidth, inventoryIconSize);
-                }
-
-                var tomeParent = cardContainer.transform.Find("TomeParent");
-                if (tomeParent != null)
-                {
-                    var tomeRect = tomeParent.GetComponent<RectTransform>();
-                    tomeRect.anchoredPosition = new Vector2(iconSize + spacing, -nameTextHeight - spacing - inventoryIconSize);
-                    tomeRect.sizeDelta = new Vector2(healthBarWidth, inventoryIconSize);
-                }
-            }
-
-            float totalHeight = iconSize + spacing + nameTextHeight + spacing + healthBarHeight;
-            var containerRect = cardContainer.GetComponent<RectTransform>();
-            containerRect.sizeDelta = new Vector2(iconSize + spacing + healthBarWidth, totalHeight);
-
-            UpdateLatencyPosition();
-        }
-
-        public void UpdateDisplayBars(bool isImmediate)
-        {
-            if (Inventory == null || healthBar == null) return;
-
-            int currentHP = Inventory.playerHealth.hp;
-            int maxHP = Inventory.playerHealth.maxHp;
-
-            float currentShield = Inventory.playerHealth.shield;
-            float maxShield = Inventory.playerHealth.maxShield;
-            shieldBar.GetRectTransform().gameObject.SetActive(maxShield > 0f); // most builds have none
-
-            if (isImmediate)
-            {
-                previousHp = currentHP;
-                previousShield = currentShield;
-                healthBar.UpdateBarImmediate(currentHP, maxHP);
-                shieldBar.UpdateBarImmediate(currentShield, maxShield);
-            }
-            else
-            {
-                healthBar.UpdateBar(currentHP, maxHP);
-                shieldBar.UpdateBar(currentShield, maxShield);
-            }
-        }
-
-        public void UpdateWeaponLevel(EWeapon eWeapon, int newLevel)
-        {
-            if (customInventoryHud != null)
-            {
-                customInventoryHud.UpdateWeaponLevel(eWeapon, newLevel);
-            }
-        }
-
-        public void UpdateTomeLevel(ETome eTome, int newLevel)
-        {
-            if (customInventoryHud != null)
-            {
-                customInventoryHud.UpdateTomeLevel(eTome, newLevel);
-            }
-        }
+        internal void UpdateTomeLevel(ETome tome, int level) => items?.UpdateTomeLevel(tome, level);
 
         private void Update()
         {
-            if (customInventoryHud != null)
-            {
-                customInventoryHud.ShowTaken();
-            }
-
-            UpdateDisplayBars(false);
-            UpdateLatency();
-
-            ShowState();
-
-            if (Inventory == null) return;
-
-            if (previousHp < Inventory.playerHealth.hp)
-            {
-                healthBar.PulseColor(Color.green, 0.3f);
-                healthBar.Shake(1f, 0.1f);
-            }
-
-            if (previousHp > Inventory.playerHealth.hp)
-            {
-                healthBar.PulseColor(Color.black, 0.5f);
-                healthBar.Shake(5f, 0.5f);
-            }
-
-            if (previousShield < Inventory.playerHealth.shield)
-            {
-                shieldBar.Shake(1f, 0.2f);
-            }
-
-            previousHp = Inventory.playerHealth.hp;
-            previousShield = Inventory.playerHealth.shield;
-        }
-
-        private const float LowHealth = 0.3f;
-
-        private string shownName = "";
-
-        /// <summary>Why this teammate is not fighting, or that they need help, behind their name.</summary>
-        private void ShowState()
-        {
-            var id = Player.ConnectionId;
-            var health = Inventory?.playerHealth;
-            var isLinkLost = udpClientService?.IsSuspended(id) == true;
-            var isDown = health != null && health.hp <= 0;
-            var (state, color) = isLinkLost ? ("RECONNECTING", MenuKit.Orange)
-                : isDown ? (Interactables.InteractableReviver.Of(id) is { } grave && grave != null ? $"DOWN {grave.Percent}%" : "DOWN", new Color(1f, 0.35f, 0.3f))
-                : TeamBreak.Of(id) == Busy.Menu ? ("IN MENU", Color.white)
-                : TeamBreak.Of(id) == Busy.Shop ? ("SHOPPING", Color.white)
-                : TeamBreak.Of(id) == Busy.Choosing ? ("CHOOSING", Color.white)
-                : TeamBreak.Of(id) == Busy.Away ? ("AWAY", MenuKit.Orange)
-                : health != null && health.hp < health.maxHp * LowHealth ? ("LOW HEALTH", new Color(1f, 0.35f, 0.3f))
-                : ("", PlayerColor);
-
-            if (borderImage != null)
-            {
-                borderImage.color = isDown ? Color.Lerp(PlayerColor, Color.red, Mathf.PingPong(Time.unscaledTime * 2f, 1f)) : PlayerColor;
-            }
-
-            var text = state.Length == 0 ? Player.Name : $"{Player.Name} - {state}";
-            if (playerNameText == null || text == shownName)
+            if (isHidden || root == null)
             {
                 return;
             }
 
-            shownName = playerNameText.text = text;
-            playerNameText.color = color;
-            if (Icon != null)
+            items?.ShowTaken();
+            ShowHealth(atOnce: false);
+            ShowState();
+            health.Animate();
+            if (hadShield == true)
             {
-                Icon.color = isDown || isLinkLost ? new Color(0.3f, 0.3f, 0.3f, 1f) : Color.white;
+                shield.Animate();
             }
         }
 
-        private void UpdateLatency()
+        private void ShowHealth(bool atOnce)
         {
-            if (latencyText == null || udpClientService == null) return;
-
-            int latency = udpClientService.GetLatency(Player.ConnectionId);
-
-            // Only worth the space when it explains why this teammate jerks about.
-            var isBad = latency >= BadLatency;
-            latencyText.gameObject.SetActive(isBad);
-            if (isBad)
+            if (inventory == null)
             {
-                latencyText.text = $"{latency}ms";
-                latencyText.color = latency < 2 * BadLatency ? Color.yellow : Color.red;
+                return;
+            }
+
+            var (hp, max) = (inventory.playerHealth.hp, inventory.playerHealth.maxHp);
+            if (hp <= 0)
+            {
+                var grave = InteractableReviver.Of(Player.ConnectionId);
+                var isHelped = grave != null && grave.Helpers > 0;
+                health.Set(grave == null ? 0f : grave.Shown, grave == null ? 0 : grave.Percent, -1, isHelped ? MenuKit.Green : Color.white, atOnce);
+            }
+            else
+            {
+                health.Set((float)hp / Mathf.Max(1, max), hp, max, HealthRed, atOnce);
+                if (lastHealth > 0 && hp != lastHealth)
+                {
+                    var isHurt = hp < lastHealth;
+                    health.Flash(isHurt ? Color.black : Color.green, isHurt ? 0.5f : 0.3f, isHurt ? 4f : 0f);
+                }
+            }
+
+            lastHealth = hp;
+
+            var (now, most) = (inventory.playerHealth.shield, inventory.playerHealth.maxShield);
+            var hasShield = most > 0f && hp > 0;
+            if (hasShield != hadShield)
+            {
+                hadShield = hasShield; // most builds have none
+                shield.SetShown(hasShield);
+            }
+
+            if (hasShield)
+            {
+                shield.Set(now / most, 0, 0, ShieldBlue, atOnce);
+                if (now < lastShield)
+                {
+                    shield.Flash(Color.white, 0.3f, 2f);
+                }
+            }
+
+            lastShield = now;
+        }
+
+        /// <summary>Why this teammate is not fighting, behind their name. That they need help shows in the frame, which beats in red.</summary>
+        private void ShowState()
+        {
+            var id = Player.ConnectionId;
+            var hp = inventory == null ? 1 : inventory.playerHealth.hp;
+            var isLinkLost = transport?.IsSuspended(id) == true;
+            var isDown = hp <= 0;
+            var isLow = !isDown && inventory != null && hp < inventory.playerHealth.maxHp * LowHealth;
+            var latency = transport?.GetLatency(id) ?? 0;
+            var (state, colour) = isLinkLost ? ("Reconnecting...", MenuKit.Orange)
+                : isDown ? ("Down", Alarm)
+                : TeamBreak.Of(id) switch
+                {
+                    Busy.Menu => ("In the menu", Color.white),
+                    Busy.Shop => ("Shopping", Color.white),
+                    Busy.Choosing => ("Choosing", Color.white),
+                    Busy.Away => ("Away", MenuKit.Orange),
+                    // Only worth the space when it explains why this teammate jerks about.
+                    _ => latency >= BadLatency ? ("Lagging", latency < 2 * BadLatency ? MenuKit.Orange : Alarm) : ("", Color.white),
+                };
+            if (stateText.text != state)
+            {
+                stateText.text = state;
+            }
+
+            stateText.color = colour;
+            var own = PlayerColours.Of(id);
+            frame.color = isDown || isLow ? Color.Lerp(own, Color.red, Mathf.PingPong(Time.unscaledTime * 2f, 1f)) : own;
+            var isAsleep = isDown || isLinkLost;
+            if (isAsleep != wasAsleep)
+            {
+                wasAsleep = isAsleep;
+                face.color = isAsleep ? Asleep : Color.white;
             }
         }
 
-        public RectTransform GetRectTransform()
+        internal RectTransform GetRectTransform() => root;
+
+        internal float GetActualHeight() => root == null ? 0f : Height * root.localScale.y;
+
+        internal void SetHidden(bool hidden)
         {
-            return cardContainer.GetComponent<RectTransform>();
+            isHidden = hidden;
+            if (root != null)
+            {
+                root.gameObject.SetActive(!hidden);
+            }
         }
 
-        public float GetActualHeight()
+        internal void Destroy()
         {
-            if (cardContainer == null) return 0f;
-            var rect = cardContainer.GetComponent<RectTransform>();
-            return rect != null ? rect.sizeDelta.y : 0f;
-        }
-
-        public void Destroy()
-        {
-            if (healthBar != null)
+            if (root != null)
             {
-                healthBar.Destroy();
-            }
-
-            if (shieldBar != null)
-            {
-                shieldBar.Destroy();
-            }
-
-            if (customInventoryHud != null)
-            {
-                customInventoryHud.Destroy();
-            }
-
-            if (iconBorder != null)
-            {
-                Object.Destroy(iconBorder);
-            }
-
-            if (cardContainer != null)
-            {
-                Object.Destroy(cardContainer);
+                Object.Destroy(root.gameObject);
             }
 
             // All cards sit on one object. Left on it, those of every earlier stage kept running.
             Object.Destroy(this);
-        }
-
-        public void hide()
-        {
-            if (cardContainer != null)
-            {
-                cardContainer.SetActive(false);
-            }
-        }
-
-        public void show()
-        {
-            if (cardContainer != null)
-            {
-                cardContainer.SetActive(true);
-            }
-        }
-
-        private void UpdateLatencyPosition()
-        {
-            if (shieldBar == null || latencyText == null)
-                return;
-
-            RectTransform shieldRect = shieldBar.GetRectTransform();
-            RectTransform latencyRect = latencyText.GetComponent<RectTransform>();
-
-            if (shieldRect == null || latencyRect == null)
-                return;
-
-            latencyRect.anchorMin = shieldRect.anchorMin;
-            latencyRect.anchorMax = shieldRect.anchorMax;
-            latencyRect.pivot = shieldRect.pivot;
-
-            float gap = GetBarLatencyGap(currentCardHeight);
-
-            latencyRect.anchoredPosition =
-                shieldRect.anchoredPosition +
-                new Vector2(shieldRect.sizeDelta.x + gap, 0f);
-        }
-
-        private float GetIconSize(float cardHeight)
-        {
-            return cardHeight * ICON_SIZE_RATIO;
-        }
-
-        private float GetInventoryIconSize(float cardHeight)
-        {
-            float iconSize = GetIconSize(cardHeight);
-            return iconSize * INVENTORY_ICON_SIZE_RATIO;
-        }
-
-        private float GetHealthBarHeight(float cardHeight)
-        {
-            return cardHeight * HEALTH_BAR_HEIGHT_RATIO;
-        }
-
-        private float GetHealthBarWidth(float cardHeight)
-        {
-            float iconSize = GetIconSize(cardHeight);
-            return iconSize * HEALTH_BAR_WIDTH_RATIO;
-        }
-
-        private float GetNameTextHeight(float cardHeight)
-        {
-            return cardHeight * NAME_TEXT_HEIGHT_RATIO;
-        }
-
-        private float GetSpacing(float cardHeight)
-        {
-            return cardHeight * SPACING;
-        }
-
-        private float GetLatencyTextHeight(float cardHeight)
-        {
-            return cardHeight * LATENCY_TEXT_HEIGHT_RATIO;
-        }
-
-        private float GetBarLatencyGap(float cardHeight)
-        {
-            return cardHeight * BAR_LATENCY_GAP_RATIO;
         }
     }
 }

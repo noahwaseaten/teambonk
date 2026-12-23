@@ -40,7 +40,7 @@ namespace TeamBonk.Patches
                 toggledAt = UnityEngine.Time.unscaledTime; // the two may come a frame apart
                 if (wasOpen)
                 {
-                    pause.Resume();
+                    Close(pause);
                 }
                 else
                 {
@@ -61,13 +61,24 @@ namespace TeamBonk.Patches
             LookAround.Tick(IsStandingStill && !wasOpen && !hasWindow && !EncounterWindowPatches.IsAway); // the caught cursor would look like a return
         }
 
+        /// <summary>From any of its pages: the menu opens again on the one it was closed on.</summary>
+        internal static void Close(PauseUi pause)
+        {
+            if (pause.current != pause.main)
+            {
+                pause.GoToMain();
+            }
+
+            pause.Resume();
+        }
+
         /// <summary>The fight goes on, so the map must not be in the way.</summary>
         internal static void WaitingOver()
         {
             var pause = UiManager.Instance.pause;
             if (isForWaiting && pause != null && pause.IsPaused())
             {
-                pause.Resume();
+                Close(pause);
             }
 
             isForWaiting = false;

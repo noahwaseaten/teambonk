@@ -31,8 +31,12 @@ namespace TeamBonk.Helpers
                 return;
             }
 
-            ScreenTextHelper.ShowNews($"<color=#FF5A4D>{enemy.enemyData.GetName()} has appeared!</color>" + (IsFromCoffin(enemy) ? "\n<size=70%>Beat them for a crypt key</size>" : ""),
-                EncounterInputGrace.TextPosition, Seconds);
+            Banner.ShowNews(new Banner.Message
+            {
+                Title = $"{enemy.enemyData.GetName()} has appeared!",
+                Colour = Scripts.Modal.MenuKit.Red,
+                Detail = IsFromCoffin(enemy) ? "Beat them for a crypt key" : "",
+            }, Seconds);
         }
     }
 }

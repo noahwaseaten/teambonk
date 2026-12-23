@@ -60,7 +60,7 @@ namespace TeamBonk.Patches
         {
             var rooms = endlessRunService.Active ? endlessRunService.Transitions : -1;
             if (rooms == announced || (rooms >= 0
-                && (!synchronizationService.HasNetplaySessionStarted() || !__instance.IsPlaying() || ScreenTextHelper.Shown != null)))
+                && (!synchronizationService.HasNetplaySessionStarted() || !__instance.IsPlaying() || Banner.Shown != null)))
             {
                 return;
             }
@@ -71,7 +71,12 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            ScreenTextHelper.ShowNews($"{EndlessRooms.Describe(endlessRunService.CurrentRoom, rooms)}\n<size=70%>{EndlessRooms.Goal(endlessRunService.CurrentRoom)}</size>", EncounterInputGrace.TextPosition, Seconds);
+            Banner.ShowNews(new Banner.Message
+            {
+                Title = EndlessRooms.Describe(endlessRunService.CurrentRoom, rooms),
+                Colour = Scripts.Modal.MenuKit.Yellow,
+                Detail = EndlessRooms.Goal(endlessRunService.CurrentRoom),
+            }, Seconds);
         }
     }
 

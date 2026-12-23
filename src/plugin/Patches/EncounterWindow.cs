@@ -117,7 +117,7 @@ namespace TeamBonk.Patches
                 || Mathf.Abs(MyInputManager.GetAxis(MyInputManager.MoveHorizontal)) > 0.5f))
             {
                 IsAway = false;
-                ScreenTextHelper.Clear(); // the countdown
+                Banner.Clear(); // the countdown
             }
 
             mouseWas = mouse;
@@ -163,7 +163,7 @@ namespace TeamBonk.Patches
             encounter is EEncounter.ChestNormal or EEncounter.ChestFree or EEncounter.ChestEvil or EEncounter.ChestFreeCrypt or EEncounter.ChestGhost;
 
         /// <summary>Why everyone is about to stop; shown over the window it opens here, clear of its buttons.</summary>
-        private static string announcement;
+        private static Banner.Message announcement;
 
         /// <param name="what">"opened a chest"</param>
         internal static void Announce(uint player, string what)
@@ -171,7 +171,7 @@ namespace TeamBonk.Patches
             var name = playerManagerService.GetPlayer(player)?.Name;
             // Without a window (instant chests) nothing stops, and nothing would take the text away again.
             var hasWindow = what != "opened a chest" || !lobbySettingsService.SkipsChestAnimation();
-            announcement = hasWindow && !string.IsNullOrEmpty(name) ? $"{name} {what}" : null;
+            announcement = hasWindow && !string.IsNullOrEmpty(name) ? new Banner.Message { Title = $"{name} {what}", Colour = MenuKit.Yellow, Players = [player] } : null;
         }
 
         private static EEncounter open;
@@ -188,7 +188,7 @@ namespace TeamBonk.Patches
             }
 
             isOnTheWay = true;
-            ScreenTextHelper.Clear(); // "Waiting for ..."
+            Banner.Clear(); // who is choosing
             if (windows.encounterInProgress && !isShop && !encounterService.IsWaiting) // else it is chosen already
             {
                 carried.Add(open);
@@ -381,7 +381,7 @@ namespace TeamBonk.Patches
                 // A level-up can come first in the queue; it needs no explanation.
                 if (announcement != null && open != EEncounter.Levelup)
                 {
-                    ScreenTextHelper.Show(announcement, EncounterInputGrace.TextPosition, fade: false);
+                    Banner.Show("why", announcement);
                     announcement = null;
                 }
 
@@ -503,23 +503,24 @@ namespace TeamBonk.Patches
             }
         }
 
-        private static string levelUpText;
+        private const string LevelUp = "level up";
 
         /// <summary>Without it a level-up that waits for the breather looks like one that came late. Any other text goes first.</summary>
         private static void AnnounceLevelUp()
         {
-            var text = IsBreathing() && !MyTime.paused && !GameManager.Instance.player.IsDead()
-                ? $"{(hasJustArrived ? "Rewards: you" : "Level up! You")} choose in {Mathf.CeilToInt(breatheUntil - Time.time)}"
-                : null;
-            var shown = ScreenTextHelper.Shown;
-            if (text != null && shown != text && (shown == null || shown == levelUpText))
+            if (!IsBreathing() || MyTime.paused || GameManager.Instance.player.IsDead())
             {
-                ScreenTextHelper.Show(levelUpText = text, MessagePosition, fade: false);
+                Banner.Clear(LevelUp);
             }
-            else if (text == null && levelUpText != null)
+            else if (Banner.Shown is null or LevelUp)
             {
-                ScreenTextHelper.ClearIf(levelUpText);
-                levelUpText = null;
+                Banner.Show(LevelUp, new Banner.Message
+                {
+                    Title = hasJustArrived ? "Rewards!" : "Level up!",
+                    Colour = MenuKit.Yellow,
+                    Detail = $"You choose in {Mathf.CeilToInt(breatheUntil - Time.time)}",
+                    At = Banner.Place.Low,
+                });
             }
         }
 
@@ -621,7 +622,13 @@ namespace TeamBonk.Patches
                 }
 
                 heardSecond = second;
-                ScreenTextHelper.Show($"Choosing for you in {second}", EncounterInputGrace.TextPosition, fade: false);
+                Banner.Show("hurry", new Banner.Message
+                {
+                    Title = "Pick one!",
+                    Colour = second <= 5 ? MenuKit.Red : MenuKit.Orange,
+                    Detail = $"The first one is picked for you in {second}",
+                    TimeLeft = left / WarnSeconds,
+                });
                 if (now >= nextAutoPickTime)
                 {
                     nextAutoPickTime = now + 0.5f;
@@ -647,10 +654,7 @@ namespace TeamBonk.Patches
             }
         }
 
-        /// <summary>While down, "Watching ..." has the lower place.</summary>
-        private static Vector2 MessagePosition => new(0, PlayerHealthPatches.IsLocalPlayerDown ? -260 : -350);
-
-        private static string shownWaitingFor = "";
+        private static uint[] shownWaitingFor = [];
 
         private static void ShowWaiting()
         {
@@ -666,8 +670,7 @@ namespace TeamBonk.Patches
                 return; // their cards say so (DownedPanel)
             }
 
-            var who = shownWaitingFor.Length > 0 ? shownWaitingFor : "the others";
-            ScreenTextHelper.Show($"Waiting for {who} to choose...\n<size=60%>You can look around and open the map", MessagePosition);
+            Banner.Show("waiting", Banner.Choosing(shownWaitingFor, onlyWhilePaused: true));
         }
 
         /// <summary>Reports the end of a reward to the shared-experience barrier.</summary>
@@ -681,7 +684,7 @@ namespace TeamBonk.Patches
                 return true;
             }
 
-            ScreenTextHelper.Clear();
+            Banner.Clear();
             Protection.WindowClosed(AfterPersonalWindowSeconds);
             windowClosedAt = Time.unscaledTime;
             TakeInstantChests(__instance); // before the game looks whether there is another window to open

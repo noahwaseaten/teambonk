@@ -46,6 +46,7 @@ namespace TeamBonk.Scripts.Modal
         private readonly List<(Rule Rule, CustomButton Button, TextMeshProUGUI State)> toggles = [];
         private List<Rule> rules;
         private LobbyStage stage;
+        private int toldMembers;
         private TextMeshProUGUI lobbyStatus;
         private CustomButton characterButton, readyButton, mapButton;
         private uint removeArmed;
@@ -162,6 +163,13 @@ namespace TeamBonk.Scripts.Modal
             var places = Math.Min(members.Count + (isHost ? 1 : 0), cards.Count);
             var width = root.GetComponent<RectTransform>().rect.width - CardWidth - 60f;
             var step = Math.Min(WidestStep, places > 1 ? width / (places - 1) : 0f);
+            if (members.Count != toldMembers)
+            {
+                toldMembers = members.Count;
+                stats.SendRank(); // somebody new has not heard it yet
+            }
+
+            var hasReply = HasReply; // reads the clipboard
             var people = new List<LobbyStage.Person>();
             for (var i = 0; i < cards.Count; i++)
             {
@@ -190,7 +198,7 @@ namespace TeamBonk.Scripts.Modal
                 }
                 else
                 {
-                    MenuKit.SetLabel(card.Invite, HasReply ? "Paste Reply" : "Invite");
+                    MenuKit.SetLabel(card.Invite, hasReply ? "Paste Reply" : "Invite");
                     people.Add(new(LobbyStage.Nobody, ECharacter.Fox, "", card.Target));
                 }
             }

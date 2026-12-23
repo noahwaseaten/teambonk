@@ -77,7 +77,12 @@ namespace TeamBonk.Patches
             if (introduced != __instance.GetInstanceID())
             {
                 introduced = __instance.GetInstanceID(); // once a fight; after that the circles say enough
-                ScreenTextHelper.ShowNews("The pylons heal the boss! Charge them all", EncounterInputGrace.TextPosition, 4f);
+                Banner.ShowNews(new Banner.Message
+                {
+                    Title = "The pylons heal the boss!",
+                    Colour = Scripts.Modal.MenuKit.Red,
+                    Detail = "Stand at each of them until it is charged",
+                }, 4f);
             }
         }
 

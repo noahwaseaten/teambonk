@@ -18,13 +18,13 @@ namespace TeamBonk.Patches
         private static TextMeshProUGUI value;
 
         [HarmonyPostfix]
-        [HarmonyPatch(nameof(Settings.Rebuild))]
+        [HarmonyPatch(nameof(Settings.Start))] // not Rebuild: its code is shared with two other classes (SharedCodeCheck)
         [HarmonyPatch(nameof(Settings.OnEnable))]
         public static void Shown_Postfix(Settings __instance)
         {
             try
             {
-                if (__instance.gameContent.childCount == 0)
+                if (__instance.gameContent == null || __instance.gameContent.childCount == 0)
                 {
                     return; // the game makes its own rows first
                 }
@@ -61,24 +61,10 @@ namespace TeamBonk.Patches
             row.transform.SetParent(content, false);
             UnityEngine.Object.Destroy(holder);
 
-            // Behind the game's first group, so that nobody has to scroll for it.
-            var at = SecondHeader(content);
-            header.transform.SetSiblingIndex(at);
-            row.transform.SetSiblingIndex(at + 1);
+            // First, so that nobody has to scroll for it.
+            header.transform.SetSiblingIndex(0);
+            row.transform.SetSiblingIndex(1);
             settings.gameContentNav?.Refresh();
-        }
-
-        private static int SecondHeader(Transform content)
-        {
-            for (var i = 1; i < content.childCount; i++)
-            {
-                if (content.GetChild(i).name.Contains("HEADER"))
-                {
-                    return i;
-                }
-            }
-
-            return 0;
         }
 
         private static GameObject MakeRow(Settings settings, Transform holder)

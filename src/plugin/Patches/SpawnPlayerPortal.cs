@@ -4,7 +4,7 @@ using TeamBonk.Helpers;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections;
-using TMPro;
+using System.Linq;
 using UnityEngine;
 using Utility;
 
@@ -15,9 +15,7 @@ namespace TeamBonk.Patches
     {
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
         private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
-        private static TextMeshProUGUI synchronizeText;
-        private static float dotAnimTimer = 0f;
-        private static int dotCount = 0;
+        private const string Loading = "loading";
         public static Coroutine WaitForLobbyCoroutine;
 
         [HarmonyPrefix]
@@ -43,38 +41,18 @@ namespace TeamBonk.Patches
         {
             Plugin.Log.LogInfo("Waiting for lobby to be ready");
 
-            if (synchronizeText == null)
+            Banner.Show(Loading, new Banner.Message
             {
-                synchronizeText = new GameObject("synchronizeText").AddComponent<TMPro.TextMeshProUGUI>();
-            }
-
-            synchronizeText.enabled = true;
-            synchronizeText.transform.SetParent(UiManager.Instance.transform);
-            synchronizeText.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
-            synchronizeText.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            synchronizeText.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            synchronizeText.rectTransform.anchoredPosition = new Vector2(0, 250);
-            synchronizeText.rectTransform.sizeDelta = new Vector2(1200, 100);
-            synchronizeText.alignment = TMPro.TextAlignmentOptions.Center;
-            synchronizeText.text = "Waiting for other players";
-            synchronizeText.fontSize = 48;
-
-            dotAnimTimer = 0f;
-            dotCount = 0;
+                Title = "Almost there!",
+                Colour = Scripts.Modal.MenuKit.Yellow,
+                Detail = "Waiting for your team to load",
+                Players = playerManagerService.GetAllPlayersExceptLocal().Select(p => p.ConnectionId).ToArray(),
+            });
 
             synchronizationService.TransitionToState(GameEvent.Ready);
 
             while (!synchronizationService.IsLobbyReady())
             {
-                dotAnimTimer += Time.unscaledDeltaTime;
-                if (dotAnimTimer >= 1f)
-                {
-                    dotAnimTimer = 0f;
-                    dotCount = (dotCount + 1) % 4;
-                    string dots = new string('.', dotCount);
-                    synchronizeText.text = $"Waiting for other players {dots}";
-                }
-
                 yield return new WaitForSeconds(0.17f);
             }
 
@@ -84,7 +62,7 @@ namespace TeamBonk.Patches
             var seed = playerManagerService.GetSeed();
             MyRandom.random = new Il2CppSystem.Random(seed);
 
-            synchronizeText.enabled = false;
+            Banner.Clear(Loading);
             WaitForLobbyCoroutine = null;
 
             MyTime.Unpause();

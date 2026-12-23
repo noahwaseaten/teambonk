@@ -121,6 +121,21 @@ public class FriendTests
     }
 
     [Fact]
+    public void Removed_while_out_of_reach_is_removed_too()
+    {
+        using var host = Host();
+        using var a = Join(200, "A", host);
+        steam[200].Cut = true;
+        Wait.For("the host to notice", () => host.Net.IsSuspended(2), 3_000, host, a);
+        host.Net.Kick(2, "out");
+        steam[200].Cut = false;
+        a.Net.Stop();
+        a.Net.JoinFriend("A", 100);
+        Wait.For("A to be refused", () => a.Net.State == SessionState.Failed, 6_000, host, a);
+        Assert.Contains("removed you", a.Net.Error);
+    }
+
+    [Fact]
     public void A_dropped_friend_comes_back_without_losing_or_repeating_anything()
     {
         using var host = Host();

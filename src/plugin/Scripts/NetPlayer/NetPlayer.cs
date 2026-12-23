@@ -616,7 +616,7 @@ namespace TeamBonk.Scripts.NetPlayer
                     var player = playerManagerService.GetPlayer(connectionId);
                     if (player != null)
                     {
-                        graveMarker ??= new GraveMarker(nameplate.transform.parent, Skins.Icon((ECharacter)player.Character), player.Name, PlayerColours.Of(connectionId));
+                        graveMarker ??= new GraveMarker(Skins.Icon((ECharacter)player.Character), player.Name, PlayerColours.Of(connectionId));
                         graveMarker.Show(netPlayerPos + new Vector3(0, NAMEPLATE_Y_OFFSET_GRAVE, 0), localPlayerPos, Interactables.InteractableReviver.Of(connectionId));
                     }
 

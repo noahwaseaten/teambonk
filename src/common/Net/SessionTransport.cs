@@ -63,7 +63,7 @@ namespace TeamBonk.Common.Net
             public uint Id;
             public string Name = "";
             public ulong Token;
-            public ulong DeviceId;
+            public readonly HashSet<string> KnownAs = new();
             public Link? Link;
             public readonly ReliableChannel Channel = new();
             public readonly object Gate = new();
@@ -193,6 +193,7 @@ namespace TeamBonk.Common.Net
         /// <summary>Guest: the same for every route and every start of the game, so that a removed player stays out by any of them.</summary>
         public ulong DeviceId { get; set; }
 
+        /// <summary>What a player says about their device is only added to what they cannot choose: their Steam account or address.</summary>
         private static IEnumerable<string> WhoIs(Link link, ulong device)
         {
             if (device != 0)
@@ -638,9 +639,9 @@ namespace TeamBonk.Common.Net
             if (remote.Link is { } link)
             {
                 SendControl(link, FrameKind.Refuse, w => w.Put(reason));
-                removed.UnionWith(WhoIs(link, remote.DeviceId));
             }
 
+            removed.UnionWith(remote.KnownAs); // also when the connection is down right now
             joinKey = InviteCode.NewKey(); // they know the old one
 
             Drop(remote, reason);
@@ -1313,10 +1314,10 @@ namespace TeamBonk.Common.Net
             {
                 Id = nextId++,
                 Name = UniqueName(name),
-                DeviceId = device,
                 Token = BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)) | 1,
                 Link = link,
             };
+            remote.KnownAs.UnionWith(WhoIs(link, device));
             remotes[remote.Id] = remote;
             idByLink[link] = remote.Id;
             SendWelcome(remote, link, resumed: false);
@@ -1335,6 +1336,7 @@ namespace TeamBonk.Common.Net
                     CloseLink(old);
                 }
 
+                remote.KnownAs.UnionWith(WhoIs(link, 0));
                 remote.Channel.OnAck(lastReceived);
                 idByLink[link] = remote.Id;
                 SendWelcome(remote, link, resumed: true);

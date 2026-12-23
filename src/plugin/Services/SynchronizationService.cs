@@ -4610,7 +4610,7 @@ namespace TeamBonk.Services
             }
         }
 
-        /// <summary>As a line of text: the game's note lies over the health bar, just when it matters most.</summary>
+        /// <summary>As a banner: the game's note lies over the health bar, just when it matters most.</summary>
         private void TellAbout(uint playerId, bool isDown)
         {
             // Asking a dead player for help would be a taunt.
@@ -4620,9 +4620,13 @@ namespace TeamBonk.Services
                 return;
             }
 
-            ScreenTextHelper.ShowNews(
-                isDown ? $"<color=#FF5A4D>{player.Name} is down!</color> Stand in the ring at their grave" : $"<color=#7CFF6B>{player.Name} is back!</color>",
-                EncounterInputGrace.TextPosition, isDown ? 4f : 2.5f);
+            Banner.ShowNews(new Banner.Message
+            {
+                Title = $"{player.Name} is {(isDown ? "down" : "back")}!",
+                Colour = isDown ? Scripts.Modal.MenuKit.Red : Scripts.Modal.MenuKit.Green,
+                Detail = isDown ? "Stand in the ring at their grave" : "",
+                Players = [playerId],
+            }, isDown ? 4f : 2.5f);
             var sounds = Plugin.Instance.GetAchievementPopup()?.sfx?.sounds;
             if (sounds != null && sounds.Length > 0)
             {

@@ -164,7 +164,6 @@ namespace TeamBonk
             ClassInjector.RegisterTypeInIl2Cpp<TumbleWeedInterpolator>();
             ClassInjector.RegisterTypeInIl2Cpp<NetPlayersDisplayer>();
             ClassInjector.RegisterTypeInIl2Cpp<NetPlayerCard>();
-            ClassInjector.RegisterTypeInIl2Cpp<DisplayBar>();
             ClassInjector.RegisterTypeInIl2Cpp<CustomInventoryHud>();
             ClassInjector.RegisterTypeInIl2Cpp<CameraSwitcher>();
             ClassInjector.RegisterTypeInIl2Cpp<PlayTogetherButton>();
@@ -221,6 +220,9 @@ namespace TeamBonk
                 var harmony = new HarmonyLib.Harmony(MyPluginInfo.PLUGIN_GUID);
                 harmony.PatchAll();
                 Patches.NativeGate.Install(harmony);
+#if DEBUG
+                Helpers.SharedCodeCheck.Run();
+#endif
             }
             catch (Exception ex)
             {

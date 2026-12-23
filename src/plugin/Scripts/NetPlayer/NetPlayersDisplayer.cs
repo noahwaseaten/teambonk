@@ -42,13 +42,9 @@ namespace TeamBonk.Scripts.NetPlayer
             }
 
             isHidden = hide;
-            if (hide)
+            foreach (var card in playerCards)
             {
-                Hide();
-            }
-            else
-            {
-                Show();
+                card.SetHidden(hide);
             }
         }
 
@@ -72,22 +68,6 @@ namespace TeamBonk.Scripts.NetPlayer
             RescaleAndRepositionAllCards();
         }
 
-        private void Hide()
-        {
-            foreach (var playerCard in playerCards)
-            {
-                playerCard.hide();
-            }
-        }
-
-        private void Show()
-        {
-            foreach (var playerCard in playerCards)
-            {
-                playerCard.show();
-            }
-        }
-
         public void AddPlayer(Player player)
         {
             if (playerCards.Count >= MAX_PLAYERS)
@@ -104,18 +84,16 @@ namespace TeamBonk.Scripts.NetPlayer
                 return;
             }
 
-            var sourceIcon = Plugin.Instance.CharactersIcon[character];
-
             float cardHeight = CalculateCardHeight(playerCards.Count + 1);
 
             var playerCard = this.gameObject.AddComponent<NetPlayerCard>();
 
-            playerCard.Initialize(player, sourceIcon, UiManager.Instance.encounterWindows.transform, cardHeight);
+            playerCard.Initialize(player, UiManager.Instance.encounterWindows.transform);
 
             var inventory = playerManagerService.GetPlayerInventory(player.ConnectionId);
             if (inventory != null)
             {
-                playerCard.SetPlayeInventory(inventory);
+                playerCard.SetInventory(inventory);
             }
 
             var rectTransform = playerCard.GetRectTransform();
@@ -132,7 +110,7 @@ namespace TeamBonk.Scripts.NetPlayer
             playerCards.Add(playerCard);
             if (isHidden)
             {
-                playerCard.hide();
+                playerCard.SetHidden(true);
             }
 
             RescaleAndRepositionAllCards();

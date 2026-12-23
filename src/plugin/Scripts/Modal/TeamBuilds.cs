@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Scripts._Data;
@@ -19,9 +20,13 @@ namespace TeamBonk.Scripts.Modal
     internal static class TeamBuilds
     {
         private const float Width = 330f;
-        private const float RowHeight = 156f;
-        private const float GearSize = 36f;
-        private const float ItemSize = 30f;
+        private const float Margin = 15f;
+        private const float FaceSize = 46f;
+        private const float GearTop = 68f;
+        private const float GearSize = 34f;
+        private const float ItemSize = 29f;
+        private const float ItemRow = 33f;
+        private const float MostHeight = 930f;
         private const int GearPerRow = 8;
         private const int ItemsPerRow = 10;
         private const int MostItems = 2 * ItemsPerRow;
@@ -53,10 +58,10 @@ namespace TeamBonk.Scripts.Modal
             var endless = Plugin.Services.GetRequiredService<IEndlessRunService>();
             if (endless.Active)
             {
-                var stage = MenuKit.Box(panel.transform, "Endless", 0f, y, Width, 56f, new Color(0f, 0f, 0f, 0.55f));
-                y += 64f;
+                var stage = VotePanel.AddFrame(panel.transform, "Endless", 0f, y, Width, 72f);
+                y += 78f;
                 var text = MenuKit.Label(font, stage, $"{EndlessRooms.Describe(endless.CurrentRoom, endless.Transitions)}\n{EndlessRooms.Goal(endless.CurrentRoom)}",
-                    12f, 4f, Width - 24f, 48f, 16f, Color.white, TextAlignmentOptions.Left);
+                    Margin, 12f, Width - (2f * Margin), 48f, 16f, Color.white, TextAlignmentOptions.Left);
                 text.enableWordWrapping = false;
             }
 
@@ -69,15 +74,6 @@ namespace TeamBonk.Scripts.Modal
                 }
 
                 var colour = PlayerColours.Of(player.ConnectionId);
-                var row = MenuKit.Box(panel.transform, "Player", 0f, y, Width, RowHeight, new Color(0f, 0f, 0f, 0.55f));
-                y += RowHeight + 8f;
-                MenuKit.Box(row, "Colour", 0f, 0f, 4f, RowHeight, colour);
-                Icon(row, Skins.Icon((ECharacter)player.Character), 12f, 6f, 30f, "", font);
-                var name = MenuKit.Label(font, row, player.Name, 50f, 6f, Width - 60f, 30f, 22f, colour, TextAlignmentOptions.Left);
-                name.richText = false; // players choose their names
-                name.enableWordWrapping = false;
-                name.overflowMode = TextOverflowModes.Ellipsis;
-
                 var gear = new List<(Texture, string)>();
                 foreach (var weapon in inventory.weaponInventory.weapons.Keys)
                 {
@@ -87,11 +83,6 @@ namespace TeamBonk.Scripts.Modal
                 foreach (var tome in inventory.tomeInventory.tomeLevels.Keys)
                 {
                     gear.Add((DataManager.Instance.GetTome(tome)?.GetIcon(), $"{inventory.tomeInventory.tomeLevels[tome]}"));
-                }
-
-                for (var i = 0; i < gear.Count && i < GearPerRow; i++)
-                {
-                    Icon(row, gear[i].Item1, 12f + (i * (GearSize + 3f)), 42f, GearSize, gear[i].Item2, font);
                 }
 
                 var items = new List<(Texture, int, EItemRarity)>();
@@ -106,6 +97,30 @@ namespace TeamBonk.Scripts.Modal
 
                 // The rarest first, of those the most collected: that is what the build is about.
                 var shown = items.OrderByDescending(i => i.Item3).ThenByDescending(i => i.Item2).Take(items.Count > MostItems ? MostItems - 1 : MostItems).ToList();
+                var itemRows = (Math.Min(items.Count, MostItems) + ItemsPerRow - 1) / ItemsPerRow;
+                var height = GearTop + GearSize + (itemRows * ItemRow) + Margin;
+                var row = VotePanel.AddFrame(panel.transform, "Player", 0f, y, Width, height);
+                y += height + 6f;
+
+                var face = MenuKit.Box(row, "Face", Margin, 13f, FaceSize, FaceSize, Color.white);
+                face.GetComponent<RawImage>().texture = Skins.Icon((ECharacter)player.Character);
+                var border = VotePanel.AddPortraitFrame(face);
+                if (border != null)
+                {
+                    border.color = colour;
+                }
+
+                var nameLeft = Margin + FaceSize + 10f;
+                var name = MenuKit.Label(font, row, player.Name, nameLeft, 13f, Width - nameLeft - Margin, FaceSize, 24f, colour, TextAlignmentOptions.Left);
+                name.richText = false; // players choose their names
+                name.enableWordWrapping = false;
+                name.overflowMode = TextOverflowModes.Ellipsis;
+
+                for (var i = 0; i < gear.Count && i < GearPerRow; i++)
+                {
+                    Icon(row, gear[i].Item1, Margin + (i * (GearSize + 3f)), GearTop, GearSize, gear[i].Item2, font);
+                }
+
                 for (var i = 0; i < shown.Count; i++)
                 {
                     var (x, top) = Slot(i);
@@ -120,7 +135,9 @@ namespace TeamBonk.Scripts.Modal
                 }
             }
 
-            static (float X, float Y) Slot(int i) => (12f + (i % ItemsPerRow * (ItemSize + 1f)), 86f + (i / ItemsPerRow * (ItemSize + 4f)));
+            panel.transform.localScale = Vector3.one * Mathf.Min(1f, MostHeight / Mathf.Max(1f, y)); // a full team with full bags
+
+            static (float X, float Y) Slot(int i) => (Margin + (i % ItemsPerRow * (ItemSize + 1f)), GearTop + GearSize + 6f + (i / ItemsPerRow * ItemRow));
         }
 
         private static void Icon(Transform row, Texture picture, float x, float y, float size, string number, TMP_FontAsset font)

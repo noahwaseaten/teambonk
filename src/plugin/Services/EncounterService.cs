@@ -23,8 +23,8 @@ namespace TeamBonk.Services
 
         void OnWaiting(RoundWaiting waiting);
 
-        /// <summary>Their names; empty while unknown.</summary>
-        string WaitingFor { get; }
+        /// <summary>Empty while unknown.</summary>
+        uint[] WaitingFor { get; }
 
         /// <summary>For how long the others have been done and waiting for this player. Negative while they are not.</summary>
         float AwaitedSeconds { get; }
@@ -93,10 +93,10 @@ namespace TeamBonk.Services
             round.Clear();
             waitingSince = -1f;
             awaitedSince = -1f;
-            WaitingFor = "";
+            WaitingFor = [];
         }
 
-        public string WaitingFor { get; private set; } = "";
+        public uint[] WaitingFor { get; private set; } = [];
 
         public void AnnounceWaiting()
         {
@@ -115,7 +115,7 @@ namespace TeamBonk.Services
             {
                 var isAwaited = (waiting.WaitingFor ?? []).Any(playerManagerService.IsLocalConnectionId);
                 awaitedSince = !isAwaited ? -1f : awaitedSince < 0f ? Time.unscaledTime : awaitedSince;
-                WaitingFor = string.Join(", ", (waiting.WaitingFor ?? []).Select(id => playerManagerService.GetPlayer(id)?.Name).Where(n => !string.IsNullOrEmpty(n)));
+                WaitingFor = waiting.WaitingFor ?? [];
             }
         }
 

@@ -43,10 +43,16 @@ namespace TeamBonk.Helpers
         /// <summary>The item itself says nothing about it, so it is said once a run.</summary>
         internal static void NoteMedkit()
         {
-            if (!saidMedkit && ScreenTextHelper.Shown == null && !Plugin.Services.GetRequiredService<IPlayerManagerService>().IsAlone)
+            if (!saidMedkit && Banner.Shown == null && !Plugin.Services.GetRequiredService<IPlayerManagerService>().IsAlone)
             {
                 saidMedkit = true;
-                ScreenTextHelper.ShowNews($"Medkit: +{PerMedkit * 100f:F0}% Revive Speed", EncounterInputGrace.TextPosition, 3f);
+                Banner.ShowNews(new Banner.Message
+                {
+                    Title = $"+{PerMedkit * 100f:F0}% Revive Speed",
+                    Colour = Scripts.Modal.MenuKit.Green,
+                    Detail = "Your medkit also helps your team up faster",
+                    Picture = DataManager.Instance.GetItem(EItem.Medkit)?.GetIcon(),
+                }, 3f);
             }
         }
 

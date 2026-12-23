@@ -136,7 +136,7 @@ namespace TeamBonk.Scripts.Modal
             Label(row, line.IsMe ? $"{line.Name} (you)" : line.Name, left, 8f, 240f, 28f, 24f, colour);
             Label(row, honour, width - 184f, 11f, 170f, 26f, 19f, MenuKit.Orange, TextAlignmentOptions.TopRight);
 
-            MenuKit.Box(row, "Bar", left, 38f, barWidth, 24f, new Color(1f, 1f, 1f, 0.08f));
+            MenuKit.Box(row, "Bar", left, 38f, barWidth, 24f, Color.black);
             MenuKit.Box(row, "Damage", left, 38f, (float)(barWidth * length), 24f, colour * new Color(0.55f, 0.55f, 0.55f)); // darker: white numbers stand on it
             Label(row, $"{stats.Damage:N0} damage", left + 8f, 38f, 260f, 24f, 18f, Color.white, TextAlignmentOptions.Left);
             Label(row, $"{share:P0}", left, 38f, barWidth - 8f, 24f, 18f, Color.white, TextAlignmentOptions.Right);
@@ -149,7 +149,7 @@ namespace TeamBonk.Scripts.Modal
             {
                 for (var i = 0; i < cells.Length; i++)
                 {
-                    Label(parent, $"<color=#FFFFFF99>{cells[i].Name}</color> {cells[i].Value}", left + (i * 125f), top, 122f, 22f, 17f, Color.white);
+                    Label(parent, $"{cells[i].Name} <color=#F0FF00>{cells[i].Value}</color>", left + (i * 125f), top, 122f, 22f, 17f, Color.white);
                 }
             }
         }

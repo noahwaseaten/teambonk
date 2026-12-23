@@ -100,7 +100,13 @@ namespace TeamBonk.Helpers
             var wait = allowedAt - Time.unscaledTime;
             if (wait > 0f)
             {
-                Say($"Your team said no. Ask again in {Mathf.CeilToInt(wait)}");
+                Banner.Show(SaidNo, new Banner.Message
+                {
+                    Title = "Your team said no",
+                    Colour = Scripts.Modal.MenuKit.Red,
+                    Detail = $"Ask again in {Mathf.CeilToInt(wait)}",
+                    At = Banner.Place.Low,
+                }, 2f);
                 return true;
             }
 
@@ -495,13 +501,6 @@ namespace TeamBonk.Helpers
             return detect == null || detect.currentInteractable == null || !detect.currentInteractable.CanInteract();
         }
 
-        internal static void Say(string text) => CoroutineRunner.Instance.Run(SayFor2Seconds(text));
-
-        private static IEnumerator SayFor2Seconds(string text)
-        {
-            ScreenTextHelper.Show(text, new Vector2(0f, -200f), fade: false);
-            yield return new WaitForSecondsRealtime(2f);
-            ScreenTextHelper.ClearIf(text);
-        }
+        private const string SaidNo = "said no";
     }
 }

@@ -140,7 +140,8 @@ namespace TeamBonk.Configuration
                 "Network",
                 "RelayOnly",
                 false,
-                "Never show other players your IP address: room codes always go through the server and Steam through its relays. Adds latency."
+                "When you join: do not show the host your IP address. Room codes then always go through the server, Steam goes through its " +
+                "relays, and invite codes are refused. Adds latency. It does not hide the address of a host who gives out an invite code."
             );
             LogAllocationRate = config.Bind(
                 "Diagnostics",

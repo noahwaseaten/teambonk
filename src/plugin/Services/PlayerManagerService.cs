@@ -40,10 +40,8 @@ namespace TeamBonk.Services
         /// <summary>Idempotent, main thread only.</summary>
         public NetPlayer EnsureNetPlayerSpawned(uint connectionId);
 
-        public void AddProjectileToSpawn(uint connectionId);
         public void AddGetNetplayerPosition(uint connectionId);
         public void AddGetNetplayerPositionRequest(uint connectionId);
-        public bool TryGetProjectileToSpawn(out uint connectionId);
         public bool TryGetGetNetplayerPosition(out uint connectionId);
         public uint? PeakNetplayerPosition();
         public uint? PeakNetplayerPositionRequest();
@@ -107,7 +105,6 @@ namespace TeamBonk.Services
 
         private bool warnedLocalPlayerUnset = false;
         private int seed = 0;
-        private ConcurrentQueue<uint> projectileToSpawnQueue = new();
         private ConcurrentQueue<uint> getNetplayerPositionQueue = new();
         // FIX P1-11: frame-stamped so an unpopped request can be dropped.
         /// <summary>A stack: one teammate's action can set off another's, and that inner one counts until it is over.</summary>
@@ -337,7 +334,6 @@ namespace TeamBonk.Services
                 GameObject.Destroy(toDelete.gameObject);
             }
 
-            CleanQueue(projectileToSpawnQueue, connectionId);
             CleanQueue(getNetplayerPositionQueue, connectionId);
             CleanPositionRequests(connectionId);
         }
@@ -529,16 +525,6 @@ namespace TeamBonk.Services
         public IEnumerable<NetPlayer> GetAllSpawnedNetPlayers()
         {
             return [.. spawnedPlayers.Values];
-        }
-
-        public void AddProjectileToSpawn(uint connectionId)
-        {
-            projectileToSpawnQueue.Enqueue(connectionId);
-        }
-
-        public bool TryGetProjectileToSpawn(out uint connectionId)
-        {
-            return projectileToSpawnQueue.TryDequeue(out connectionId);
         }
 
         public NetPlayer GetNetPlayerByNetplayId(uint connectionId)
@@ -858,7 +844,6 @@ namespace TeamBonk.Services
             });
             spawnedPlayers.ToList().ForEach(p => p.Value.gameObject.SetActive(false));
             spawnedPlayers.Clear();
-            projectileToSpawnQueue.Clear();
             getNetplayerPositionQueue.Clear();
             getNetplayerPositionRequests.Clear();
             UpdateGetterGate();
@@ -952,7 +937,6 @@ namespace TeamBonk.Services
             }
 
             spawnedPlayers.Clear();
-            projectileToSpawnQueue.Clear();
             getNetplayerPositionQueue.Clear();
             getNetplayerPositionRequests.Clear();
             UpdateGetterGate();

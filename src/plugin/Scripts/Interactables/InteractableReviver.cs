@@ -488,7 +488,13 @@ namespace TeamBonk.Scripts.Interactables
 
             if (LastStandLeft > 0f && grave.playerManagerService.IsLocalConnectionId(owner))
             {
-                ScreenTextHelper.ShowNews("You got up! Save your team", EncounterInputGrace.TextPosition, 3f);
+                Banner.ShowNews(new Banner.Message
+                {
+                    Title = "You got up!",
+                    Colour = Modal.MenuKit.Green,
+                    Detail = "Now save your team",
+                    Players = [owner],
+                }, 3f);
             }
 
             if (grave.synchronizationService.IsServerMode() != true)

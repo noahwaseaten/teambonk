@@ -46,37 +46,6 @@ namespace TeamBonk.Patches.Projectiles
                && (receivedProjectiles.Contains(projectile.GetInstanceID())
                    || DynamicData.For(projectile).Get<uint?>("netplayId").HasValue);
 
-        [HarmonyPrefix]
-        [HarmonyPatch(nameof(ProjectileBase.TryInit))]
-        public static void TryInit_Prefix(ProjectileBase __instance)
-        {
-            if (!synchronizationService.HasNetplaySessionStarted())
-            {
-                return;
-            }
-
-            var weapon = __instance.weaponBase;
-            var netPlayer = playerManagerService.GetNetPlayerByWeapon(weapon);
-
-            if (netPlayer != null)
-            {
-                var id = netPlayer.ConnectionId;
-
-                __instance.transform.position = new UnityEngine.Vector3(
-                    netPlayer.Model.transform.position.x,
-                    netPlayer.Model.transform.position.y + Plugin.PLAYER_FEET_OFFSET_Y,
-                    netPlayer.Model.transform.position.z
-                );
-
-                playerManagerService.AddProjectileToSpawn(id);
-            }
-            else
-            {
-                Plugin.Log.LogWarning("Weapon not found ?");
-            }
-        }
-
-
         /// <summary>Prefix-false on clients (host simulates hits). Host sets the tracker owner for credit.</summary>
         [HarmonyPrefix]
         [HarmonyPatch(nameof(ProjectileBase.HitEnemy))]

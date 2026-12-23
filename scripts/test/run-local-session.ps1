@@ -51,6 +51,7 @@ param(
     [switch] $RelayOnly,
     # Seconds between screenshots of every copy; 0 for none.
     [int] $CaptureEvery = 20,
+    [int] $Width = 960,
     [switch] $ChestWindows,
     [switch] $DuoShrines,
     [switch] $ShareShrines,
@@ -211,14 +212,16 @@ try {
     }
 
     # 4. Launch, host first so its room code is written before the bot looks for it.
-    $windowArgs = "-screen-fullscreen 0 -screen-width 960 -screen-height 540"
+    $windowArgs = "-screen-fullscreen 0 -screen-width $Width -screen-height $([int]($Width * 9 / 16))"
     foreach ($copy in Get-Copies) {
         $exe = Join-Path $copy.Path "Megabonk.exe"
         Write-Host "Launching the $($copy.Name) copy: $exe"
+        $log = Join-Path $copy.Path "BepInEx\LogOutput.log"
+        Remove-Item $log -ErrorAction SilentlyContinue
         $processes += Start-Process $exe -ArgumentList $windowArgs -WorkingDirectory $copy.Path -PassThru
         $processes[-1].PriorityClass = "BelowNormal"
-        Start-Sleep 20
-        if (Select-String -Path (Join-Path $copy.Path "BepInEx\LogOutput.log") -Pattern "Error loading \[TeamBonk" -Quiet) {
+        for ($i = 0; $i -lt 50 -and -not ((Test-Path $log) -and (Select-String -Path $log -Pattern "\[lobby\] Opened|Error loading \[TeamBonk" -Quiet)); $i++) { Start-Sleep -Milliseconds 500 }
+        if (Select-String -Path $log -Pattern "Error loading \[TeamBonk" -Quiet) {
             throw "TeamBonk did not load in the $($copy.Name) copy; see its LogOutput.log."
         }
     }

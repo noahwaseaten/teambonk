@@ -173,7 +173,7 @@ namespace TeamBonk.Helpers
         {
             var others = players.GetAllPlayersExceptLocal().ToList();
             return others.FirstOrDefault(p => TeamBreak.Of(p.ConnectionId) == Busy.Choosing)
-                ?? others.FirstOrDefault(p => !string.IsNullOrEmpty(p.Name) && encounters.WaitingFor.StartsWith(p.Name, System.StringComparison.Ordinal));
+                ?? others.FirstOrDefault(p => encounters.WaitingFor.Contains(p.ConnectionId));
         }
 
         /// <summary>Whether help is on its way.</summary>

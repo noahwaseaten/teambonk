@@ -23,9 +23,7 @@ namespace TeamBonk.Helpers
         /// <summary>Whoever is down switches between teammates with the mouse, and can be in the middle of that.</summary>
         private const float ClickSeconds = 0.25f;
 
-        private const string LetGo = "Let go of jump, or just click";
-
-        internal static readonly Vector2 TextPosition = new(0f, 430f);
+        private const string LetGo = "let go";
 
         private static float armedAt = -999f;
         private static float lastPressAt = -999f;
@@ -100,7 +98,12 @@ namespace TeamBonk.Helpers
             if (elapsed >= minimum + QuietSeconds && !saidLetGo)
             {
                 saidLetGo = true;
-                ScreenTextHelper.Show(LetGo, TextPosition, fade: false);
+                Banner.Show(LetGo, new Banner.Message
+                {
+                    Title = "Ready to choose?",
+                    Key = Scripts.Modal.MenuKit.ButtonName(MyInputManager.Jump, "Jump"),
+                    Detail = "Let go of it, or just click",
+                });
             }
 
             Apply();
@@ -145,7 +148,7 @@ namespace TeamBonk.Helpers
             if (saidLetGo)
             {
                 saidLetGo = false;
-                ScreenTextHelper.ClearIf(LetGo);
+                Banner.Clear(LetGo);
             }
         }
 

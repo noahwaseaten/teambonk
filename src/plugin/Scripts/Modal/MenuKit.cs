@@ -17,6 +17,7 @@ namespace TeamBonk.Scripts.Modal
         internal static readonly Color Yellow = new Color32(0xF0, 0xFF, 0x00, 0xFF); // the titles in the game's own cards
         internal static readonly Color Soft = new(1f, 1f, 1f, 0.6f);
         internal static readonly Color Green = new(0.35f, 0.95f, 0.4f);
+        internal static readonly Color Red = new(1f, 0.35f, 0.3f);
         internal static readonly Color Orange = new(1f, 0.7f, 0.3f);
         internal static readonly Color Blue = new(0.24f, 0.64f, 0.98f);
 
@@ -218,7 +219,7 @@ namespace TeamBonk.Scripts.Modal
             return icon;
         }
 
-        private static void Place(RectTransform rect, Transform parent, float x, float y, float width, float height)
+        internal static void Place(RectTransform rect, Transform parent, float x, float y, float width, float height)
         {
             rect.SetParent(parent, false);
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);

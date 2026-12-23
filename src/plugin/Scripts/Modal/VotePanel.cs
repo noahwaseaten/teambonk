@@ -43,9 +43,9 @@ namespace TeamBonk.Scripts.Modal
 
         /// <summary>A face that has not answered yet.</summary>
         private static readonly Color Undecided = new(0.35f, 0.35f, 0.35f);
-        private static readonly Color Red = new(0.95f, 0.3f, 0.25f);
 
         private static GameObject template;
+        private static GameObject emptyFrame;
 
         private readonly float openedAt = Time.unscaledTime;
         private GameObject panel;
@@ -53,7 +53,6 @@ namespace TeamBonk.Scripts.Modal
         private GameObject place;
         private MinimapCamera minimap;
         private int shownMetres = -1;
-        private string shownText;
         private int shownNext = -1;
         private float stripOpen;
 
@@ -70,6 +69,10 @@ namespace TeamBonk.Scripts.Modal
                 var root = window.parent.gameObject;
                 root.SetActive(false);
 
+                emptyFrame = kit.Panel(parent, "TeamBonkFrame", 0f, 0f, Width, Height).parent.gameObject;
+                emptyFrame.transform.SetParent(null, false);
+                UnityEngine.Object.DontDestroyOnLoad(emptyFrame);
+
                 kit.Portrait(window, Margin, 12f, 46f);
                 Label(window, "Name", 68f, 12f, Width - 68f - Margin, 20f, MenuKit.Yellow);
                 Label(window, "Question", 68f, 34f, Width - 68f - Margin, 22f, Color.white);
@@ -81,11 +84,11 @@ namespace TeamBonk.Scripts.Modal
                     MenuKit.Box(face, "Answer", 0f, FaceSize, FaceSize, 3f, Color.clear);
                 }
 
-                MenuKit.Box(window, "TimeBack", Margin, 94f, BarWidth, BarHeight, new Color(0f, 0f, 0f, 0.5f));
+                MenuKit.Box(window, "TimeBack", Margin, 94f, BarWidth, BarHeight, Color.black);
                 MenuKit.Box(window, "Time", Margin, 94f, BarWidth, BarHeight, MenuKit.Blue);
-                MenuKit.Box(window, "Hold", Margin, 94f, 0f, BarHeight, Red);
+                MenuKit.Box(window, "Hold", Margin, 94f, 0f, BarHeight, MenuKit.Red);
 
-                var strip = MenuKit.Box(window, "Strip", 12f, Height, StripWidth, StripHeight, new Color(0f, 0f, 0f, 0.8f));
+                var strip = kit.Card(window, "Strip", 12f, Height, StripWidth, StripHeight);
                 MenuKit.Box(strip, "Face", 4f, 4f, 20f, 20f, Color.white);
                 Label(strip, "Next", 31f, 2f, StripWidth - 31f - 44f, 17f, Color.white);
                 Label(strip, "More", StripWidth - 40f, 2f, 34f, 17f, MenuKit.Yellow);
@@ -113,6 +116,28 @@ namespace TeamBonk.Scripts.Modal
             {
                 Plugin.Log.LogWarning($"[vote] no notice, votes will be shown as text: {ex}");
             }
+        }
+
+        /// <summary>The game's own frame, for screens during a run. Placed like a box; what goes into it belongs in what comes back.</summary>
+        internal static RectTransform AddFrame(Transform parent, string name, float x, float y, float width, float height)
+        {
+            if (emptyFrame == null)
+            {
+                return MenuKit.Box(parent, name, x, y, width, height, new Color32(0x25, 0x24, 0x28, 0xFF));
+            }
+
+            var frame = UnityEngine.Object.Instantiate(emptyFrame).GetComponent<RectTransform>();
+            frame.name = name;
+            frame.GetComponent<Image>().raycastTarget = false;
+            MenuKit.Place(frame, parent, x, y, width, height);
+            return frame.Find("Body").GetComponent<RectTransform>();
+        }
+
+        /// <summary>The border of the game's portraits, which outside of the main menu exists only here. Null if that failed.</summary>
+        internal static Image AddPortraitFrame(Transform portrait)
+        {
+            var original = template == null ? null : template.transform.Find("Body/Portrait/Border");
+            return original == null ? null : UnityEngine.Object.Instantiate(original.gameObject, portrait, false).GetComponent<Image>();
         }
 
         internal VotePanel(VoteState vote)
@@ -232,7 +257,7 @@ namespace TeamBonk.Scripts.Modal
             var (yes, no) = KeyNames();
             var row = MenuKit.Box(body, "Keys", Margin, KeyRow, 1f, KeySize, Color.clear);
             var x = AddKey(row, 0f, yes, "Yes", MenuKit.Green);
-            AddKey(row, x + 12f, no, "No", Red);
+            AddKey(row, x + 12f, no, "No", MenuKit.Red);
         }
 
         /// <summary>A key cap and what it does. Returns where it ends.</summary>
@@ -255,9 +280,15 @@ namespace TeamBonk.Scripts.Modal
             if (panel == null)
             {
                 var (yes, no) = KeyNames();
-                ShowText(visible ? $"{NameOf(vote.AskedBy)}: {TeamVote.Question(vote.Topic)}\n"
-                    + (canAnswer ? $"{yes}: yes     {no}: no" : $"{vote.Yes.Length} yes, {vote.No.Length} no")
-                    + (vote.Waiting > 0 ? $"\nNext: {TeamVote.Short(vote.NextTopic)}" : "") : "");
+                if (visible)
+                {
+                    ShowText($"{NameOf(vote.AskedBy)}: {TeamVote.Question(vote.Topic)}", canAnswer ? $"{yes}: yes, {no}: no" : $"{vote.Yes.Length} yes, {vote.No.Length} no");
+                }
+                else
+                {
+                    Banner.Clear(Asking);
+                }
+
                 return;
             }
 
@@ -308,7 +339,7 @@ namespace TeamBonk.Scripts.Modal
             var text = passed ? "The team agrees!" : "The team said no";
             if (panel == null)
             {
-                ShowText(text);
+                ShowText(text, "");
             }
             else
             {
@@ -318,9 +349,9 @@ namespace TeamBonk.Scripts.Modal
                 body.Find("Keys").gameObject.SetActive(false);
                 Bar("Hold", 0f);
                 Bar("Time", 1f);
-                body.Find("Time").GetComponent<RawImage>().color = passed ? MenuKit.Green : Red;
+                body.Find("Time").GetComponent<RawImage>().color = passed ? MenuKit.Green : MenuKit.Red;
                 Text("Prompt").text = text;
-                Text("Prompt").color = passed ? MenuKit.Green : Red;
+                Text("Prompt").color = passed ? MenuKit.Green : MenuKit.Red;
             }
 
             yield return new WaitForSecondsRealtime(ResultSeconds);
@@ -353,18 +384,14 @@ namespace TeamBonk.Scripts.Modal
                 var no = vote.No.Contains(vote.Voters[i]);
                 var face = body.Find("Voter" + i);
                 face.GetComponent<RawImage>().color = yes || no ? Color.white : Undecided;
-                face.Find("Answer").GetComponent<RawImage>().color = yes ? MenuKit.Green : no ? Red : Color.clear;
+                face.Find("Answer").GetComponent<RawImage>().color = yes ? MenuKit.Green : no ? MenuKit.Red : Color.clear;
             }
         }
 
-        private void ShowText(string text)
-        {
-            if (text != shownText)
-            {
-                shownText = text;
-                ScreenTextHelper.Show(text, new Vector2(0f, -200f), fade: false);
-            }
-        }
+        private const string Asking = "vote";
+
+        private static void ShowText(string title, string detail) =>
+            Banner.Show(Asking, new Banner.Message { Title = title, Detail = detail, At = Banner.Place.Low });
 
         private void GiveUp(Exception ex)
         {
@@ -381,11 +408,7 @@ namespace TeamBonk.Scripts.Modal
                 panel = null;
             }
 
-            if (shownText != null)
-            {
-                ScreenTextHelper.ClearIf(shownText);
-                shownText = null;
-            }
+            Banner.Clear(Asking);
         }
 
         private static string NameOf(uint player) =>
