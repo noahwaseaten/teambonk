@@ -40,6 +40,7 @@ namespace TeamBonk.Scripts.Modal
         private INetplaySessionService session;
         private NetTransportService transport;
         private ISynchronizationService synchronization;
+        private IPlayerStatsSyncService stats;
 
         private MainMenu mainMenu;
         private MenuKit kit;
@@ -105,6 +106,7 @@ namespace TeamBonk.Scripts.Modal
             session = Plugin.Services.GetService<INetplaySessionService>();
             transport = Plugin.Services.GetService<NetTransportService>();
             synchronization = Plugin.Services.GetService<ISynchronizationService>();
+            stats = Plugin.Services.GetService<IPlayerStatsSyncService>();
         }
 
         public void Start()
@@ -193,6 +195,7 @@ namespace TeamBonk.Scripts.Modal
             chosenCharacter = CharacterMenu.selectedCharacter;
             mainMenu.GoToCharacterSelection();
             root.SetActive(false);
+            ShowRanksToChooseFrom();
         }
 
         internal void ChooseMap()
@@ -240,6 +243,7 @@ namespace TeamBonk.Scripts.Modal
 
             root.SetActive(true);
             mainMenu.menuCamera.GoToCharacters();
+            ShowAlerts();
 
             if (from == Away.Preparing)
             {
@@ -257,7 +261,7 @@ namespace TeamBonk.Scripts.Modal
 
             if (lobby.IsInLobby)
             {
-                synchronization.OnSelectedCharacter();
+                TellCharacter();
             }
 
             SetView(CurrentView());
@@ -378,8 +382,9 @@ namespace TeamBonk.Scripts.Modal
         {
             public GameObject Root;
             public GameObject Filled;
-            public RawImage Portrait, Colour;
-            public TextMeshProUGUI Name, Character, Status, Ping, Empty;
+            public RawImage Portrait, RankFrame, RankIcon;
+            public TextMeshProUGUI Name, Character, Rank, Status, Ping, Empty;
+            public int ShownRank = -1;
             public CustomButton Remove;
             public uint Id;
         }
@@ -409,39 +414,43 @@ namespace TeamBonk.Scripts.Modal
             kit.Label(right, "This run", 30f, 300f, 250f, 32f, 24f, MenuKit.Yellow);
             rulesLabel = kit.Label(right, "", 30f, 334f, 440f, 100f, 20f, Color.white);
 
-            var menuAlerts = UnityEngine.Object.FindObjectOfType<MenuAlerts>(true);
+            menuAlerts = UnityEngine.Object.FindObjectOfType<MenuAlerts>(true);
 
             // One grid, 440 wide: two, three, one. What the team waits for stands right above the button it is about.
             characterButton = Add(kit.Button(right, "CharacterButton", "Character", 137.5f, 445f, ChooseCharacter, fontSize: 28f, width: 215f));
             optionsButton = Add(kit.Button(right, "NetplayOptionsButton", "Options", 362.5f, 445f, () => SetOptions(true), fontSize: 28f, width: 215f));
-            AddAlert(Add(kit.Button(right, "UnlocksButton", "Unlocks", 100f, 525f, () => Visit(mainMenu.GoToUnlocks), fontSize: 20f, width: 140f)), menuAlerts == null ? null : menuAlerts.alertUnlocks);
-            AddAlert(Add(kit.Button(right, "QuestsButton", "Quests", 250f, 525f, () => Visit(mainMenu.GoToQuests), fontSize: 20f, width: 140f)), menuAlerts == null ? null : menuAlerts.alertQuests);
-            AddAlert(Add(kit.Button(right, "ShopButton", "Shop", 400f, 525f, () => Visit(mainMenu.GoToShop), fontSize: 20f, width: 140f)), menuAlerts == null ? null : menuAlerts.alertShop);
+            var unlocks = Add(kit.Button(right, "UnlocksButton", "Unlocks", 100f, 525f, () => Visit(mainMenu.GoToUnlocks), fontSize: 20f, width: 140f));
+            var quests = Add(kit.Button(right, "QuestsButton", "Quests", 250f, 525f, () => Visit(mainMenu.GoToQuests), fontSize: 20f, width: 140f));
+            var shop = Add(kit.Button(right, "ShopButton", "Shop", 400f, 525f, () => Visit(mainMenu.GoToShop), fontSize: 20f, width: 140f));
+            if (menuAlerts != null)
+            {
+                unlocksAlert = AddAlert(unlocks, menuAlerts.alertUnlocks);
+                questsAlert = AddAlert(quests, menuAlerts.alertQuests);
+                shopAlert = AddAlert(shop, menuAlerts.alertShop);
+            }
+
             lobbyStatus = kit.Label(right, "", 25f, 600f, 450f, 72f, 24f, MenuKit.Green, TextAlignmentOptions.Center);
             readyButton = Add(kit.Button(right, "LobbyReadyButton", "Ready", 250f, 688f, ToggleReady, primary: true, fontSize: 40f, width: 440f));
             mapButton = Add(kit.Button(right, "ChooseMapButton", "Choose Map", 250f, 688f, ChooseMap, primary: true, fontSize: 40f, width: 440f));
         }
 
-        /// <summary>The main menu's "!" and its copy here. The game decides when there is something to see, also after a visit.</summary>
-        private readonly List<(GameObject Original, GameObject Copy)> alerts = [];
+        private MenuAlerts menuAlerts;
+        private GameObject unlocksAlert, questsAlert, shopAlert;
 
+        /// <summary>A copy of the main menu's "!".</summary>
         [HideFromIl2Cpp]
-        private void AddAlert(CustomButton button, GameObject original)
+        private static GameObject AddAlert(CustomButton button, GameObject original)
         {
-            if (original == null)
-            {
-                return;
-            }
-
-            var copy = UnityEngine.Object.Instantiate(original, button.transform, false);
+            // Beside the button, not in it: a button cuts off whatever stands out over its edge.
+            var copy = UnityEngine.Object.Instantiate(original, button.transform.parent, false);
             copy.name = "Alert";
             copy.SetActive(false);
             copy.GetComponent<RawImage>().raycastTarget = false; // it lies over the button
             var place = copy.GetComponent<RectTransform>();
-            place.anchorMin = place.anchorMax = Vector2.one;
+            place.anchorMin = place.anchorMax = new Vector2(0f, 1f);
             place.pivot = new Vector2(0.5f, 0.5f);
-            place.anchoredPosition = new Vector2(-8f, -8f);
-            place.sizeDelta = new Vector2(40f, 40f);
+            place.anchoredPosition = button.GetComponent<RectTransform>().anchoredPosition + new Vector2((button.Width / 2f) - 6f, -4f);
+            place.sizeDelta = new Vector2(48f, 48f);
             place.localRotation = Quaternion.identity; // it was copied in the middle of its wobble
             var wobble = copy.GetComponent<AlertIcon>();
             if (wobble != null)
@@ -449,17 +458,16 @@ namespace TeamBonk.Scripts.Modal
                 wobble.defaultZRot = original.GetComponent<AlertIcon>().defaultZRot;
             }
 
-            alerts.Add((original, copy));
+            return copy;
         }
 
         private void ShowAlerts()
         {
-            foreach (var (original, copy) in alerts)
+            if (unlocksAlert != null)
             {
-                if (original != null && copy != null && copy.activeSelf != original.activeSelf)
-                {
-                    copy.SetActive(original.activeSelf);
-                }
+                unlocksAlert.SetActive(MenuNews.Unlocks(menuAlerts.alertUnlocks, mainMenu.tabUnlocks));
+                questsAlert.SetActive(MenuNews.Quests(menuAlerts.alertQuests));
+                shopAlert.SetActive(MenuNews.Shop(menuAlerts.alertShop));
             }
         }
 
@@ -472,12 +480,14 @@ namespace TeamBonk.Scripts.Modal
             row.Empty = kit.Label(box, "", 20f, 0f, 535f, 111f, 24f, new Color(1f, 1f, 1f, 0.35f), TextAlignmentOptions.Center);
             row.Filled = MenuKit.Group(box, "Filled");
             var filled = row.Filled.transform;
-            row.Colour = MenuKit.Box(filled, "Colour", 0f, 0f, 5f, 111f, Color.white).GetComponent<RawImage>();
             row.Portrait = kit.Portrait(filled, 8f, 8f, 95f);
             row.Name = kit.Label(filled, "", 120f, 16f, 270f, 40f, 30f, Color.white);
             row.Name.enableWordWrapping = false;
             row.Name.overflowMode = TextOverflowModes.Ellipsis;
             row.Character = kit.Label(filled, "", 120f, 60f, 270f, 34f, 24f, MenuKit.Soft);
+            row.RankFrame = MenuKit.Box(filled, "RankFrame", 0f, 57f, 28f, 32f, Color.white).GetComponent<RawImage>();
+            row.RankIcon = MenuKit.Box(row.RankFrame.transform, "RankIcon", 4f, 6f, 20f, 20f, Color.white).GetComponent<RawImage>();
+            row.Rank = kit.Label(filled, "", 0f, 60f, 110f, 34f, 24f, Color.white);
             row.Status = kit.Label(filled, "", 350f, 18f, 210f, 34f, 24f, Color.white, TextAlignmentOptions.TopRight);
             row.Ping = kit.Label(filled, "", 390f, 62f, 130f, 30f, 20f, MenuKit.Soft, TextAlignmentOptions.TopRight);
             row.Remove = Add(kit.Cross(filled, 530f, 62f, () => RemovePlayer(row.Id)));
@@ -486,7 +496,6 @@ namespace TeamBonk.Scripts.Modal
 
         private void RefreshLobby()
         {
-            ShowAlerts();
             var isHost = lobby.IsLocalPlayerHost;
             var members = lobby.GetMembers();
             var host = members.FirstOrDefault(m => m.IsHost);
@@ -550,7 +559,7 @@ namespace TeamBonk.Scripts.Modal
         {
             row.Id = member.ConnectionId;
             Text(row.Name, member.IsLocal ? $"{member.Name} (you)" : member.Name);
-            row.Name.color = row.Colour.color = Helpers.PlayerColours.Of(member.ConnectionId);
+            row.Name.color = Helpers.PlayerColours.Of(member.ConnectionId);
 
             var data = DataManager.Instance.GetCharacterData((ECharacter)member.Character);
             if (data != null)
@@ -558,6 +567,8 @@ namespace TeamBonk.Scripts.Modal
                 row.Portrait.texture = Helpers.Skins.Icon((ECharacter)member.Character);
                 Text(row.Character, data.GetName());
             }
+
+            ShowRank(row, member.IsLocal ? PlayerStatsSyncService.OwnRank() : (int)(stats.GetRemoteStat(member.ConnectionId, PlayerStatsSyncService.RankKey) ?? 0f));
 
             var suspended = transport.IsSuspended(member.ConnectionId);
             var (status, color) = suspended ? ("RECONNECTING", MenuKit.Orange)
@@ -570,6 +581,56 @@ namespace TeamBonk.Scripts.Modal
             var ping = member.IsLocal ? -1 : transport.GetLatency(member.ConnectionId);
             Text(row.Ping, ping < 0 ? "" : $"{ping} ms");
             Show(row.Remove, isHost && !member.IsLocal);
+        }
+
+        /// <summary>Right after the character's name, with the game's own badge. 0: not known (an older version of the mod).</summary>
+        [HideFromIl2Cpp]
+        private static void ShowRank(Row row, int rank)
+        {
+            Active(row.RankFrame.gameObject, rank > 0);
+            Text(row.Rank, rank > 0 ? $"Rank {rank}" : "");
+            if (rank <= 0)
+            {
+                return;
+            }
+
+            var x = 120f + row.Character.preferredWidth + 16f;
+            row.RankFrame.rectTransform.anchoredPosition = new Vector2(x, -57f);
+            row.Rank.rectTransform.anchoredPosition = new Vector2(x + 36f, -60f);
+            if (row.ShownRank != rank)
+            {
+                row.ShownRank = rank;
+                Assets.Scripts.Menu.Shop.Rank.Ranks.GetRankTextures(rank, out var frame, out var icon, out var iconColour, out var frameColour);
+                row.RankFrame.texture = frame;
+                row.RankFrame.color = frameColour;
+                row.RankIcon.texture = icon;
+                row.RankIcon.color = iconColour;
+            }
+        }
+
+        private void TellCharacter()
+        {
+            synchronization.OnSelectedCharacter();
+            stats.SendRank();
+        }
+
+        /// <summary>The number in the corner of every character this player has. The game has a label for it, but leaves it switched off.</summary>
+        private void ShowRanksToChooseFrom()
+        {
+            foreach (var button in mainMenu.tabCharacters.GetComponentInChildren<CharacterMenu>(true).characterButtons)
+            {
+                var label = button.transform.Find("T_Rank");
+                if (label == null || button.characterData == null)
+                {
+                    continue;
+                }
+
+                label.gameObject.SetActive(button.canUseCharacter);
+                var text = label.GetComponent<TextMeshProUGUI>();
+                text.text = button.characterData.GetDisplayRank().ToString();
+                text.fontSize = 24f;
+                text.rectTransform.anchoredPosition = new Vector2(-45f, 46f);
+            }
         }
 
         private void ToggleReady()
@@ -1008,7 +1069,7 @@ namespace TeamBonk.Scripts.Modal
                 showingOptions &= wasInLobby;
                 if (prepared)
                 {
-                    synchronization.OnSelectedCharacter();
+                    TellCharacter();
                 }
             }
 

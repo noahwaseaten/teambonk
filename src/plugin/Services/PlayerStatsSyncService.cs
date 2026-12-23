@@ -12,6 +12,9 @@ namespace TeamBonk.Services
     public interface IPlayerStatsSyncService
     {
         void SendIfChanged();
+
+        /// <summary>In the lobby: the rank of the character this player chose.</summary>
+        void SendRank();
         int GetTeamChestPrice(int own);
 
         void ApplyRemote(PlayerStatsChanged message);
@@ -58,6 +61,7 @@ namespace TeamBonk.Services
             BaseDamageKey,
             ChestPriceKey,
             ReviveSpeedKey,
+            RankKey,
         ];
 
         /// <summary>OB-38: <c>MyPlayer.baseDamage</c>, a raw field not an EStat, under a key no EStat uses.</summary>
@@ -68,6 +72,9 @@ namespace TeamBonk.Services
 
         /// <summary><see cref="Helpers.ReviveSpeed"/>.</summary>
         internal const int ReviveSpeedKey = 1002;
+
+        /// <summary>The rank of the player's character, from their own save.</summary>
+        internal const int RankKey = 1003;
 
         /// <summary>Set while this player's own figures are read, before the team shares them.</summary>
         internal static bool ReadingOwn { get; private set; }
@@ -139,6 +146,36 @@ namespace TeamBonk.Services
             }
         }
 
+        internal static int OwnRank()
+        {
+            var data = DataManager.Instance == null ? null : DataManager.Instance.GetCharacterData(CharacterMenu.selectedCharacter);
+            return data == null ? 0 : data.GetDisplayRank();
+        }
+
+        public void SendRank()
+        {
+            var local = playerManagerService.GetLocalPlayer();
+            if (local == null)
+            {
+                return;
+            }
+
+            IGameNetworkMessage message = new PlayerStatsChanged
+            {
+                OwnerId = local.ConnectionId,
+                Stats = new Dictionary<int, float> { [RankKey] = OwnRank() }
+            };
+
+            if (Plugin.Instance?.NetworkHandler?.IsHost ?? false)
+            {
+                transport.SendToAllClients(message, NetDelivery.ReliableOrdered);
+            }
+            else
+            {
+                transport.SendToHost(message, NetDelivery.ReliableOrdered);
+            }
+        }
+
         private Dictionary<int, float> ReadChanged()
         {
             Dictionary<int, float> changed = null;
@@ -167,6 +204,15 @@ namespace TeamBonk.Services
                 else if (stat == ReviveSpeedKey)
                 {
                     value = Helpers.ReviveSpeed.Own;
+                }
+                else if (stat == RankKey)
+                {
+                    if (lastSent.ContainsKey(stat))
+                    {
+                        continue; // it stays the same through a run
+                    }
+
+                    value = OwnRank();
                 }
                 else
                 {

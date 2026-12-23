@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.15.4
+
+It compiles, but has not been played yet. It connects to 1.14.2 and later.
+
+- **The lobby shows the rank of everyone's character**, with the game's own badge, and the coloured bars beside the players are gone.
+- **Choosing a character from the lobby shows your rank with each one**, in the corner of its picture.
+- The "!" on Unlocks, Quests and Shop is whole; the button cut half of it off. It asks the page behind the button what is new there, so it
+  no longer shows with nothing to claim.
+- While you are down, the number of rewards to pick later is plain text, without a square.
+
 ## 1.15.3
 
 It compiles, but has not been played yet. It connects to 1.14.2 and later.

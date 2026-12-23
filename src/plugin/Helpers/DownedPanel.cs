@@ -134,7 +134,7 @@ namespace TeamBonk.Helpers
             }
 
             rewardCount = count;
-            rewards.Set(count == 0 ? null : count.ToString(), MenuKit.Yellow, null, count == 0 ? "" : "to pick later", Color.white);
+            rewards.Set(null, Color.white, null, count == 0 ? "" : $"{count} to pick later", MenuKit.Yellow);
             Card.PlaceInRow(teammate, rewards);
 
             var other = players.GetPlayer(target);
