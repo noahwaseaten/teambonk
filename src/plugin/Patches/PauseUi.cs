@@ -55,6 +55,10 @@ namespace TeamBonk.Patches
 
             isForWaiting |= IsStandingStill && pause.IsPaused() && !wasOpen;
             wasOpen = pause.IsPaused();
+
+            // While waiting, the game's own window is still "in progress" but hidden; a shop is really there.
+            var hasWindow = UiManager.Instance.encounterWindows.encounterInProgress && (encounterService.IsPersonal || !encounterService.IsWaiting);
+            LookAround.Tick(IsStandingStill && !wasOpen && !hasWindow && !EncounterWindowPatches.IsAway); // the caught cursor would look like a return
         }
 
         /// <summary>The fight goes on, so the map must not be in the way.</summary>

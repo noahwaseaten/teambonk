@@ -667,7 +667,7 @@ namespace TeamBonk.Patches
             }
 
             var who = shownWaitingFor.Length > 0 ? shownWaitingFor : "the others";
-            ScreenTextHelper.Show($"Waiting for {who} to choose...\n<size=60%>You can open the map", MessagePosition);
+            ScreenTextHelper.Show($"Waiting for {who} to choose...\n<size=60%>You can look around and open the map", MessagePosition);
         }
 
         /// <summary>Reports the end of a reward to the shared-experience barrier.</summary>

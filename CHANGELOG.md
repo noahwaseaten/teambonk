@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.15.3
+
+It compiles, but has not been played yet. It connects to 1.14.2 and later.
+
+- **You can look around while the game waits for somebody else's choice**, with your own mouse or stick settings, also while watching a
+  teammate. The map still opens as before.
+
 ## 1.15.2
 
 It compiles, but has not been played yet. It connects to 1.14.2 and later.
