@@ -21,17 +21,17 @@ there are ten seconds to save the run.
 
 <img src="docs/images/boss.jpg" alt="Two players fighting Anubis and a ghost boss in the desert"/>
 
-- **Nobody dies while picking an upgrade.** Level-ups, chests and shrines freeze the game for the whole team while everyone picks. If someone
-  falls asleep, the game picks for them.
-- **The big calls are a team vote.** Somebody wants to wake the boss or use a greed shrine? A small notice pops up, you press
-  <kbd>F1</kbd> or <kbd>F2</kbd>, and you keep fighting.
+- **Nobody dies while picking an upgrade.** Level-ups, chests and shrines freeze the game for the whole team
+  while everyone picks. If someone falls asleep, the game picks for them.
+- **The big calls are a team vote.** When somebody wants to wake the boss or use a greed shrine, a small notice pops up. You
+  press <kbd>F1</kbd> or <kbd>F2</kbd> and keep fighting.
 - **Your friends don't need your unlocks.** What one of you has unlocked can show up for everyone during the run.
 - **Dead players still have something to do.** You dig yourself out, teammates speed it up, and every enemy killed on the grave
   helps.
 - **The game knows you're a team.** Two players charge shrines, pylons and boss lamps twice as fast, and enemies and bosses get
   more health for every extra player.
-- **You see your friends' builds in action:** their skins, weapons, auras and projectiles. Too much on screen? Fade theirs with one
-  option.
+- **You see your friends' builds in action:** their skins, weapons, auras and projectiles. If it gets too
+  much, one option fades their attacks.
 - **Joining takes one code.** The host copies it, you paste it. No Steam lobby and no port forwarding.
 
 The menus are made from Megabonk's own windows, so it looks like it came with the game.
