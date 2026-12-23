@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.0
+
+Everyone has to update: this version doesn't connect to older ones. Tested in short sessions with two copies on one PC, not in a full run. "Finish a
+stage without anybody going down" and the quests for a won run haven't been finished in a normal run yet.
+
+- **Team quests:** the Quests screen has a new tab "Team" with 12 quests for two or more players, such as charging shrines side by side, opening chests a
+  teammate pointed at, or winning without a weapon in common. None of them asks you to die. A finished quest shows the game's own pop-up during the run
+  and is on the end screen.
+- Team quests pay 1 to 8 silver, like the game's. You can only claim it while **Save progress** is on. Without it your save isn't touched, and the quest
+  waits for you.
+- Your quest progress is in a file of its own next to the mod's settings.
+
 ## 1.17.0
 
 Everyone has to update: this version doesn't connect to older ones. Tested in short sessions with two copies on one PC, not in a full run.

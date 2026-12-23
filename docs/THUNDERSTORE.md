@@ -15,6 +15,7 @@ their own build.
 - Enemies and bosses get more health for every extra player.
 - You see your friends' skins, weapons, auras and projectiles. If that's too much, you can fade their attacks.
 - Middle mouse shows your team the enemy, chest or shrine you're looking at.
+- 12 team quests in their own tab of the Quests screen, for two or more players.
 - Endless goes through whole maps, and every stage is harder than the last.
 
 ![A vote: summon the boss, F1 yes, F2 no](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/vote.jpg)

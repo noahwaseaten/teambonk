@@ -32,8 +32,12 @@ there are ten seconds to save the run.
   charge shrines, pylons and boss lamps twice as fast.
 - **You see your friends' builds in action:** their skins, weapons, auras and projectiles. If it gets too
   much, one option fades their attacks.
+- **There are quests for the team.** Charge shrines side by side, open the chests your friends point at, win without a weapon in common:
+  the Quests screen has a **Team** tab with 12 of them.
 - **Join through Steam or with a code.** Invite your Steam friends from the lobby, or send them a code to paste. You don't have to open
   any ports.
+
+<img src="docs/images/team-quests.jpg" alt="The Team tab in the Quests screen, with twelve quests and their silver"/>
 
 The menus are made from Megabonk's own windows, so it looks like it came with the game.
 
@@ -52,7 +56,7 @@ You need Megabonk on Steam and Windows, and everyone needs the same TeamBonk ver
 4. Start the game. The first start takes a few minutes and needs internet. After that there's a **Multiplayer** button under Play.
 
 When a new version is out, the Multiplayer screen shows it with an **Update** button. Press it and restart the game. Versions before
-1.16.0 don't have the button: do the steps above again and overwrite the old files.
+2.0 don't have the button: do the steps above again and overwrite the old files.
 
 ### With a mod manager, or if you already have BepInEx
 
@@ -164,7 +168,7 @@ No, only come back to a run they were in.
 
 **How well is it tested?**
 Mostly with two players. Four to six players, a real controller, Linux and the Steam Deck are untested, and the newest version has
-often not seen a full run yet. Joining through Steam is new in 1.16.0 and hasn't been tried between two accounts.
+often not seen a full run yet. Joining through Steam is new in 2.0 and hasn't been tried between two accounts.
 
 **What gets sent where?**
 With a code, the game traffic goes straight between you and your friends and isn't encrypted. Through Steam it uses Steam's network. To make invite codes work, the mod asks a public

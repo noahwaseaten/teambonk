@@ -98,6 +98,14 @@ everyone else has left for good you can finish the run alone, and pausing then r
 The host can turn on **Item trading** in the lobby's options. Every teammate in your pause menu then has a **Give** button: pick one of
 your items and they get it. Each of you can do that once per stage, as long as you're both alive.
 
+## Team quests
+
+The **Team** tab in the Quests screen has 12 quests that count when at least two of you play. Everyone has their own progress, and what the
+team does together counts for all of you. "In one run" quests keep your best run, the others add up.
+
+Each pays 1 to 8 silver. To claim it, turn on **Save progress** in the lobby's options. If it's off, a finished quest stays finished and you
+can claim it later. Your progress is in `BepInEx\config\TeamBonk.quests.json`.
+
 ## Past runs
 
 **Past Runs** on the Multiplayer screen shows your last 10 runs and everyone's numbers. They are in `BepInEx\config\TeamBonk.runs.json` on
