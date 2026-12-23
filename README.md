@@ -4,13 +4,13 @@
 
 **Play Megabonk with up to five friends. One run, and everyone brings their own build.**
 
-**[<kbd>⬇ Download</kbd>][Download]**
+[![Download TeamBonk for Windows][Badge Download]][Download]
+
 **[<kbd>Install</kbd>][Installation]**
 **[<kbd>Features</kbd>][Features]**
 **[<kbd>FAQ</kbd>][FAQ]**
 
 [![Badge Version]][Releases]
-[![Badge Downloads]][Releases]
 [![Badge License]][License]
 
 </div>
@@ -210,5 +210,5 @@ Made by [@noahwaseaten](https://github.com/noahwaseaten).
 
 <!------- { Badges } ------->
 [Badge Version]: https://img.shields.io/github/v/release/noahwaseaten/teambonk?color=78D64B&label=Version
-[Badge Downloads]: https://img.shields.io/github/downloads/noahwaseaten/teambonk/total?color=2E3036&label=Downloads
+[Badge Download]: https://img.shields.io/badge/Download-TeamBonk_for_Windows-FF8A1F?style=for-the-badge&labelColor=2E3036
 [Badge License]: https://img.shields.io/github/license/noahwaseaten/teambonk?color=FFC436&label=License
