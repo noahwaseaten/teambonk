@@ -207,12 +207,12 @@ namespace TeamBonk.Scripts.Modal
         /// <summary>As this player's game calls it; effects such as burning have no name of their own.</summary>
         private static string NameOf(string source)
         {
-            if (Enum.TryParse(source, true, out EWeapon weapon) && DataManager.Instance.GetWeapon(weapon) is { } weaponData)
+            if (Enum.TryParse(source, true, out EWeapon weapon) && Enum.IsDefined(weapon) && DataManager.Instance.GetWeapon(weapon) is { } weaponData)
             {
                 return weaponData.GetName();
             }
 
-            return Enum.TryParse(source, true, out EItem item) && DataManager.Instance.GetItem(item) is { } itemData ? itemData.GetName() : source;
+            return Enum.TryParse(source, true, out EItem item) && Enum.IsDefined(item) && DataManager.Instance.GetItem(item) is { } itemData ? itemData.GetName() : source;
         }
     }
 }

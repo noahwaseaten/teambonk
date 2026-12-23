@@ -56,7 +56,6 @@ namespace TeamBonk.Helpers
 
             var me = Players.GetLocalPlayer().ConnectionId;
             given[me] = GameManager.Instance.GetInstanceID();
-            mine.RemoveItem(item, true);
             var gift = new ItemGiven { OwnerId = me, ToId = to, EItem = (int)item };
             var transport = Plugin.Services.GetRequiredService<INetTransport>();
             if (transport.IsHost() == true)
@@ -68,29 +67,39 @@ namespace TeamBonk.Helpers
                 transport.SendToHost(gift, NetDelivery.ReliableOrdered);
             }
 
+            mine.RemoveItem(item, true); // after the gift: the host looks whether we have it
             Plugin.Log.LogInfo($"[gift] Gave {item} away, {mine.GetAmount(item)} left.");
         }
 
-        internal static void Receive(ItemGiven gift)
+        /// <summary>False for a gift that nobody may have. The host passes on only the others.</summary>
+        internal static bool Receive(ItemGiven gift)
         {
-            if (gift.ToId != Players.GetLocalPlayer()?.ConnectionId || !IsOn || GameManager.Instance?.player == null)
+            if (GameManager.Instance?.player == null)
             {
-                return;
+                return false;
             }
 
             var item = (EItem)gift.EItem;
             var data = DataManager.Instance.itemData.ContainsKey(item) ? DataManager.Instance.GetItem(item) : null;
-            if (data == null || !data.inItemPool || HasGivenHere(gift.OwnerId))
+            var isHost = Plugin.Services.GetRequiredService<INetTransport>().IsHost() == true;
+            if (!IsOn || data == null || !data.inItemPool || gift.OwnerId == gift.ToId || Players.GetPlayer(gift.ToId) == null || HasGivenHere(gift.OwnerId)
+                || (isHost && !(Players.FindPlayerInventory(gift.OwnerId)?.itemInventory.GetAmount(item) > 0)))
             {
                 Plugin.Log.LogWarning($"[gift] Refused item {gift.EItem} of player {gift.OwnerId}.");
-                return;
+                return false;
             }
 
             given[gift.OwnerId] = GameManager.Instance.GetInstanceID();
+            if (gift.ToId != Players.GetLocalPlayer().ConnectionId)
+            {
+                return true;
+            }
+
             var mine = GameManager.Instance.player.inventory.itemInventory;
             mine.AddItem(item);
             Plugin.Log.LogInfo($"[gift] Got {item}, {mine.GetAmount(item)} now.");
             Banner.ShowNews(new Banner.Message { Title = data.GetName(), Colour = MenuKit.Green, Detail = $"From {Players.GetPlayer(gift.OwnerId)?.Name}", Picture = data.GetIcon() }, 3f);
+            return true;
         }
     }
 }

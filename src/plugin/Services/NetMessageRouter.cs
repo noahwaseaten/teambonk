@@ -425,8 +425,11 @@ namespace TeamBonk.Services
                     Transport.SendToAllClientsExcept(playerPinged.OwnerId, playerPinged);
                     break;
                 case ItemGiven itemGiven:
-                    ItemGifts.Receive(itemGiven);
-                    Transport.SendToAllClientsExcept(itemGiven.OwnerId, itemGiven);
+                    if (ItemGifts.Receive(itemGiven))
+                    {
+                        Transport.SendToAllClientsExcept(itemGiven.OwnerId, itemGiven);
+                    }
+
                     break;
                 case PlayerBusy playerBusy:
                     TeamBreak.OnBusy(playerBusy);

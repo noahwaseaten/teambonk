@@ -131,6 +131,7 @@ namespace TeamBonk.Helpers
                 return;
             }
 
+            stats.Clean();
             lines[stats.PlayerId] = new Line(player.Name, player.Character, players.IsLocalConnectionId(stats.PlayerId), stats);
             Scripts.Modal.TeamSummary.Refresh();
         }

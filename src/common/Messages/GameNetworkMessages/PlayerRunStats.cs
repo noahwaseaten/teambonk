@@ -22,5 +22,23 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
         /// <summary>The weapon, item or effect that did the most damage, by the game's internal name.</summary>
         public string BestSource { get; set; } = "";
         public double BestDamage { get; set; }
+
+        /// <summary>For what comes from another computer: it is shown, compared and written to a file.</summary>
+        public void Clean()
+        {
+            static double Number(double value) => double.IsFinite(value) && value > 0d ? value : 0d;
+            Damage = Number(Damage);
+            BossDamage = Number(BossDamage);
+            BiggestHit = Number(BiggestHit);
+            BestDamage = Number(BestDamage);
+            Kills = System.Math.Max(0, Kills);
+            Elites = System.Math.Max(0, Elites);
+            Bosses = System.Math.Max(0, Bosses);
+            Crits = System.Math.Max(0, Crits);
+            Revives = System.Math.Max(0, Revives);
+            Downs = System.Math.Max(0, Downs);
+            var source = (BestSource ?? "").Replace("<", "").Replace(">", "");
+            BestSource = source.Length > 40 ? source.Substring(0, 40) : source;
+        }
     }
 }
