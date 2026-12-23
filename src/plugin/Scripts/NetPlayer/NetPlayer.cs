@@ -129,6 +129,10 @@ namespace TeamBonk.Scripts.NetPlayer
 
             // P1-11: the pop must be in finally, or position reads stay redirected.
             playerManagerService.AddGetNetplayerPositionRequest(connectionId);
+            // One event for all inventories: this player's stat panel, pickup range and spawner would take a teammate's numbers from it.
+            // What a teammate's own things need of it arrives over the network (OnRemoteStatsChanged).
+            var listeners = PlayerStatsNew.A_StatUpdate;
+            PlayerStatsNew.A_StatUpdate = null;
             try
             {
                 inventory.PhysicsTick();
@@ -139,6 +143,9 @@ namespace TeamBonk.Scripts.NetPlayer
             }
             finally
             {
+                var added = PlayerStatsNew.A_StatUpdate; // by something that was just created
+                PlayerStatsNew.A_StatUpdate = added == null ? listeners
+                    : Il2CppSystem.Delegate.Combine(listeners, added).Cast<Il2CppSystem.Action<Assets.Scripts.Menu.Shop.EStat>>();
                 playerManagerService.UnqueueNetplayerPositionRequest();
             }
         }
