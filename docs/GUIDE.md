@@ -1,19 +1,10 @@
 # Guide
 
-Everything about playing with TeamBonk that didn't fit in the [README](../README.md).
-
-- [Connecting](#connecting)
-- [The lobby](#the-lobby)
-- [What stops the game](#what-stops-the-game)
-- [Votes](#votes)
-- [Going down and getting up](#going-down-and-getting-up)
-- [Pointing at things](#pointing-at-things)
-- [Breaks, being away, losing the connection](#breaks-being-away-losing-the-connection)
-- [Settings](#settings)
+The longer version of the [README](../README.md), for when you want to know how something works in a run.
 
 ## Connecting
 
-**Invite codes** connect your computers directly. A public STUN server (Google or Cloudflare) tells each game its own internet
+Invite codes connect your computers directly. A public STUN server (Google or Cloudflare) tells each game its own internet
 address, and [ntfy.sh](https://ntfy.sh) tells the host's game the address of the friend who uses the code. The run itself never goes
 through either of them. If ntfy is down, your friend gets a reply code to send back to you: copy it from the chat and a
 **Paste Reply** button appears in the lobby.
@@ -22,7 +13,7 @@ The code contains your internet address, and that often stays the same for a lon
 
 In the same house, use the list on the Multiplayer screen and not the code. Many routers can't send a connection back to themselves.
 
-If a direct link doesn't work with either of you as the host, you need a **room code**, and for that one of you has to run the
+If a direct link doesn't work with either of you as the host, you need a room code, and for that one of you has to run the
 [server](SERVER.md).
 
 ## The lobby
@@ -78,7 +69,7 @@ You come back with full health. Enemies around you freeze for 3 seconds and noth
 
 While you're down you watch your teammates, and left and right click switch between them.
 
-**Last stand:** when everybody is down you have 10 seconds in which digging is much faster. If one of you gets out, the run goes on.
+When everybody is down you get a last stand: 10 seconds in which digging is much faster. If one of you gets out, the run goes on.
 The second one is 9 seconds, and after that there are none left. Revive Speed doesn't count here.
 
 ## Pointing at things

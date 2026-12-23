@@ -4,7 +4,7 @@
 
 # TeamBonk
 
-Co-op for **Megabonk**, for up to six players.
+Co-op mod for Megabonk, up to 6 players.
 
 **[<kbd>Install</kbd>][Installation]**
 **[<kbd>Features</kbd>][Features]**
@@ -17,9 +17,9 @@ Co-op for **Megabonk**, for up to six players.
 
 </div>
 
-One shared run: same map, same enemies, same bosses, chests and shrines. XP and gold are shared too, so you level up together,
-but everyone builds their own character. You send your friends an invite code and they paste it. You don't need a server and you
-don't have to touch your router.
+You and your friends play the same run, on the same map and against the same enemies. XP and gold are shared, so you level up
+together, but everyone builds their own character. To play over the internet you send them an invite code and they paste it. You
+only need a server if your connection blocks direct links.
 
 TeamBonk started as [OmniBonk](https://github.com/CEOYap/OmniBonk), which is based on
 [Megabonk Together](https://github.com/Fcornaire/megabonk-together).
@@ -36,16 +36,16 @@ TeamBonk started as [OmniBonk](https://github.com/CEOYap/OmniBonk), which is bas
 
 ## Installation
 
-Back up your save first. It's in `%USERPROFILE%\AppData\LocalLow\Ved`, just copy that folder somewhere.
+Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved` somewhere safe.
 
-**With r2modman or the Thunderstore Mod Manager:** download `TeamBonk-x.y.z.zip` from the [releases][Releases] and import it as a
-local mod. It needs `BepInExPack_IL2CPP` 6.0.788.
+With r2modman or the Thunderstore Mod Manager, download `TeamBonk-x.y.z.zip` from the [releases][Releases] and import it as a local
+mod. It needs `BepInExPack_IL2CPP` 6.0.788.
 
-**By hand:**
+Without a mod manager:
 
-1. Unpack BepInEx into the Megabonk folder, so that `winhttp.dll` is next to `Megabonk.exe`.
+1. Extract BepInEx into the Megabonk folder, so that `winhttp.dll` is next to `Megabonk.exe`.
 2. Start the game once and close it again. The first start takes a few minutes.
-3. Unpack `TeamBonk-x.y.z.zip` into the same folder. You should now have `BepInEx\plugins\TeamBonk\TeamBonk.dll`.
+3. Extract `TeamBonk-x.y.z.zip` into the same folder. You should now have `BepInEx\plugins\TeamBonk\TeamBonk.dll`.
 
 Remove OmniBonk or MegabonkTogether first, they can't run next to TeamBonk. Same for MelonLoader: rename its `version.dll` to
 `version.dll.off`, and back again when you want your MelonLoader mods.
@@ -86,7 +86,7 @@ code. The [guide](docs/GUIDE.md) explains votes, reviving, breaks, reconnecting 
 <img src="docs/images/vote.jpg" alt="A vote: summon the boss, F1 yes, F2 no" align="right" width="360"/>
 
 Leaving the stage, summoning the boss, cursed and greed shrines and the crypts change the run for everyone, so the team votes.
-A small notice slides in, you press <kbd>F1</kbd> or <kbd>F2</kbd>, and the fight goes on meanwhile.
+A small notice slides in under the minimap, you press <kbd>F1</kbd> or <kbd>F2</kbd>, and the fight goes on meanwhile.
 
 <br clear="right"/>
 
@@ -95,8 +95,8 @@ A small notice slides in, you press <kbd>F1</kbd> or <kbd>F2</kbd>, and the figh
 When you go down, you tap jump to dig yourself out of your grave. A teammate standing in the ring around it is a lot faster, and
 every enemy killed in there helps. Medkits and some charge shrines make you quicker at it.
 
-If everybody is down you get a **last stand**: 10 seconds for one of you to dig out. There are two in a run, and the second one is
-9 seconds.
+If everybody is down you get a last stand, 10 seconds for one of you to dig out. You get two in a run, and the second is a second
+shorter.
 
 ### Pointing at things
 
@@ -118,7 +118,7 @@ Damage, boss damage, kills, crits, biggest hit and revives for every player, so 
 ### And the rest
 
 - You see your teammates' models, skins, weapons, auras and projectiles. If that's too much, there's an option that fades their attacks
-- Open the pause menu, all of you, and the game really stops. It also shows what everyone is building
+- When all of you have the pause menu open, the game stops. The menu also shows what everyone is building
 - If someone's connection drops, the game keeps their place for two minutes and reconnects by itself
 - Endless goes through whole maps in the game's order, and every stage is harder than the last
 - Enemies and bosses have more health with more players
@@ -139,14 +139,14 @@ yes, hold for no, and with nothing in reach it points.
 
 **Does it change my save?**
 By default nothing you earn in co-op is saved, and your save stays as it was. If you want to keep quests and silver, turn on
-**Save progress** under Options in the lobby. Leaderboard uploads are off during co-op.
+**Save progress** under Options in the lobby. Co-op runs never go to the leaderboards.
 
 **Can someone join a run that has already started?**
 No, only come back to a run they were in.
 
 **How well is it tested?**
 Mostly with two players. Four to six players, a real controller, Linux and the Steam Deck are untested, and the newest version has
-often not seen a full run yet. If something breaks, I want to know.
+often not seen a full run yet.
 
 **What gets sent where?**
 The game traffic goes straight between you and your friends and isn't encrypted. To make invite codes work, the mod asks a public
@@ -166,13 +166,13 @@ makes from your own copy of the game, so none of those are in this repo.
 .\scripts\package.ps1 -MegabonkPath "C:\Program Files (x86)\Steam\steamapps\common\Megabonk"
 ```
 
-This runs the tests and puts the mod and the server in `artifacts\release`. [ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how
-everything fits together, and [CONTRIBUTING.md](CONTRIBUTING.md) what to know before you open a pull request.
+This runs the tests and puts the mod and the server in `artifacts\release`. If you want to change something, read
+[ARCHITECTURE.md](docs/ARCHITECTURE.md) and [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## Credits
 
 [OmniBonk](https://github.com/CEOYap/OmniBonk) by CEOYap and [Megabonk Together](https://github.com/Fcornaire/megabonk-together) by
-Fcornaire did the groundwork, and TeamBonk wouldn't exist without them. It uses [LiteNetLib](https://github.com/RevenantX/LiteNetLib)
+Fcornaire are what TeamBonk is built on, and a lot of their code is still in here. It also uses [LiteNetLib](https://github.com/RevenantX/LiteNetLib)
 and [MemoryPack](https://github.com/Cysharp/MemoryPack), and runs on [BepInEx](https://github.com/BepInEx/BepInEx).
 
 Megabonk is made by vedinad. This is a fan project and has nothing to do with them.
@@ -182,7 +182,7 @@ Megabonk is made by vedinad. This is a fan project and has nothing to do with th
 [GPL-2.0](LICENSE), like the projects it's based on. Notices for the libraries are in
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-Made by [@noahwaseaten](https://github.com/noahwaseaten). What changed in each version is in the [changelog](CHANGELOG.md).
+Made by [@noahwaseaten](https://github.com/noahwaseaten).
 
 <!------- { Summary } ------>
 [Installation]: #installation
