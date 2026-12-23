@@ -27,6 +27,7 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<bool> NoEnemyCap { get; private set; }
         public static ConfigEntry<bool> ShareUnlocks { get; private set; }
         public static ConfigEntry<bool> SameStart { get; private set; }
+        public static ConfigEntry<bool> ItemTrading { get; private set; }
         public static ConfigEntry<bool> SkipChestAnimation { get; private set; }
         public static ConfigEntry<bool> ShrineDuoBoost { get; private set; }
         public static ConfigEntry<bool> EndlessRun { get; private set; }
@@ -409,6 +410,12 @@ namespace TeamBonk.Configuration
                 true,
                 "On the first stage everyone is offered the same level-ups and shrine rewards, and picks their own from them. " +
                 "Chests are always random for each player. From the second stage on everyone has their own luck. Only the host's setting counts."
+            );
+            ItemTrading = config.Bind(
+                "Gameplay",
+                "ItemTrading",
+                false,
+                "Everyone can give a teammate one of their items on every stage, in the pause menu. Only the host's setting counts."
             );
             ShareUnlocks = config.Bind(
                 "Gameplay",

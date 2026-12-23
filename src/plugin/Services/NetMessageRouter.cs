@@ -228,6 +228,9 @@ namespace TeamBonk.Services
                 case PlayerPinged playerPinged:
                     Ping.Show(playerPinged);
                     break;
+                case ItemGiven itemGiven:
+                    ItemGifts.Receive(itemGiven);
+                    break;
                 case PlayerBusy playerBusy:
                     TeamBreak.OnBusy(playerBusy);
                     break;
@@ -420,6 +423,10 @@ namespace TeamBonk.Services
                 case PlayerPinged playerPinged:
                     Ping.Show(playerPinged);
                     Transport.SendToAllClientsExcept(playerPinged.OwnerId, playerPinged);
+                    break;
+                case ItemGiven itemGiven:
+                    ItemGifts.Receive(itemGiven);
+                    Transport.SendToAllClientsExcept(itemGiven.OwnerId, itemGiven);
                     break;
                 case PlayerBusy playerBusy:
                     TeamBreak.OnBusy(playerBusy);

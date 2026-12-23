@@ -78,8 +78,9 @@ namespace TeamBonk.Scripts.Modal
             nobodyCard = kit.Card(right, "Nobody", 0f, 50f, 480f, 96f).gameObject;
             kit.Label(nobodyCard.transform, "Nobody is hosting right now.\nWhen a friend does, join them here.", 15f, 0f, 450f, 96f, 23f, MenuKit.Soft, TextAlignmentOptions.Center);
 
-            serverButton = Add(kit.Button(MenuKit.Pinned(screen, "Corner", 0f, 0f, 40f, 110f, 260f, 70f, Color.clear), "ServerButton", "Server", 130f, 0f,
-                () => OpenEntry(Entry.Server, ServerSetting()), fontSize: 26f, width: 260f));
+            var corner = MenuKit.Pinned(screen, "Corner", 0f, 0f, 40f, 190f, 260f, 150f, Color.clear);
+            runsButton = Add(kit.Button(corner, "RunsButton", "Past Runs", 130f, 0f, OpenRuns, fontSize: 26f, width: 260f));
+            serverButton = Add(kit.Button(corner, "ServerButton", "Server", 130f, 80f, () => OpenEntry(Entry.Server, ServerSetting()), fontSize: 26f, width: 260f));
 
             var update = MenuKit.Pinned(screen, "Update", 0f, 1f, 40f, -40f, 470f, 90f, Color.clear);
             updateCard = update.gameObject;
@@ -113,6 +114,7 @@ namespace TeamBonk.Scripts.Modal
 
             Text(nameLabel, ModConfig.PlayerName.Value);
             MenuKit.SetLabel(serverButton, ServerSetting().Length == 0 ? "Server: Off" : "Server: On");
+            Show(runsButton, PastRuns.All.Count > 0);
             Active(nobodyCard, openLobbies.Count == 0);
             Active(updateCard, UpdateCheck.State != UpdateCheck.Step.None);
             var (update, press) = UpdateCheck.Note();

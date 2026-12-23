@@ -174,6 +174,7 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Lobby" "NoEnemyCap" $(if ($NoEnemyCap) { "true" } else { "false" })
     Set-CfgValue $cfg "Lobby" "InstantChests" $(if ($ChestWindows) { "false" } else { "true" })
     Set-CfgValue $cfg "Lobby" "ShrineDuoBoost" $(if ($DuoShrines) { "true" } else { "false" })
+    Set-CfgValue $cfg "Gameplay" "ItemTrading" $(if ($env:TB_GIVE) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestShareShrines" $(if ($ShareShrines) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestShowLobbyOptions" $(if ($ShowLobbyOptions) { "true" } else { "false" })
     Set-CfgValue $cfg "Gameplay" "SharedExperience" $(if ($OwnXp) { "false" } else { "true" })

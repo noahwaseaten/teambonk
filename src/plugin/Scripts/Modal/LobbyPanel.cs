@@ -21,7 +21,7 @@ namespace TeamBonk.Scripts.Modal
     /// </summary>
     internal partial class LobbyPanel : MonoBehaviour
     {
-        private enum View { Home, Entry, Working, Lobby, Invite, Options }
+        private enum View { Home, Entry, Working, Lobby, Invite, Options, Runs }
 
         /// <summary>What the text entry is for.</summary>
         private enum Entry { Join, Name, Server }
@@ -155,6 +155,7 @@ namespace TeamBonk.Scripts.Modal
             BuildLobby();
             BuildInvite();
             BuildOptions();
+            BuildRuns();
             VotePanel.Prepare(kit, root.transform);
 
             HideMainMenu();
@@ -369,7 +370,7 @@ namespace TeamBonk.Scripts.Modal
         private View CurrentView() =>
             session.IsBusy ? View.Working
             : lobby.IsInLobby ? inLobbyView
-            : view == View.Entry ? View.Entry
+            : view is View.Entry or View.Runs ? view
             : View.Home;
 
         public void Update()
@@ -436,7 +437,7 @@ namespace TeamBonk.Scripts.Modal
             switch (view)
             {
                 case View.Home: Leave(); break;
-                case View.Entry: SetView(View.Home); break;
+                case View.Entry or View.Runs: SetView(View.Home); break;
                 case View.Options or View.Invite: Open(View.Lobby); break;
                 case View.Working: session.Cancel(); break;
                 case View.Lobby: LeaveLobby(); break;
@@ -692,8 +693,11 @@ namespace TeamBonk.Scripts.Modal
                 case 4: SetOptions(false); break;
                 case 6: Open(View.Invite); break;
                 case 5: ChooseCharacter(); break;
+                case 7: OpenRuns(); break;
             }
         }
+
+        internal void TestRun(int index) => ShowRun(index);
 
         internal void TestLeave()
         {

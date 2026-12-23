@@ -29,6 +29,9 @@ namespace TeamBonk.Helpers
 
         internal static void EndRun() => team = [];
 
+        /// <summary>Of a team that is long gone, by place.</summary>
+        internal static Color At(int place) => palette[place % palette.Length];
+
         internal static Color Of(uint player) =>
             palette[(Array.IndexOf(team.Length > 0 ? team : Now(), player) is var place and >= 0 ? (uint)place : player) % palette.Length];
 

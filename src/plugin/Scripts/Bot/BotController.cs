@@ -445,6 +445,30 @@ namespace TeamBonk.Scripts.Bot
         private int burgerLogs;
         private float nextBurgerLogTime;
 
+        /// <summary>TB_GIVE=1: whoever sits in the pause menu gives an item away, one press at a time.</summary>
+        private static readonly bool giveTour = System.Environment.GetEnvironmentVariable("TB_GIVE") == "1";
+        private int giveStep;
+
+        private void TickGiveTour(PauseUi pause, float seconds)
+        {
+            if (pauseMenusOpened > 1 || seconds < 3f + (giveStep * 2f))
+            {
+                return;
+            }
+
+            giveStep++;
+            var inventory = GameManager.Instance.player.inventory.itemInventory;
+            var them = playerManagerService.GetAllPlayersExceptLocal().First().ConnectionId;
+            switch (giveStep)
+            {
+                case 1: pause.main.RuntimeGetComponentsInChildren<Button.CustomButton>(true).First(b => b.name == "GiveItem").OnClick(); break;
+                case 2: Scripts.Modal.GivePage.TestPress("Item0"); break;
+                case 3: Scripts.Modal.GivePage.TestPress("GiveButton"); break;
+            }
+
+            Plugin.Log.LogInfo($"[bot] give {giveStep}: {inventory.items.Count} kinds of items, page {pause.current?.name}, may give again: {ItemGifts.CanGiveTo(them)}");
+        }
+
         private float nextPauseMenuTime;
         private float pauseMenuOpenedAt = -1f;
         private int pauseMenusOpened;
@@ -467,7 +491,11 @@ namespace TeamBonk.Scripts.Bot
             var now = Time.unscaledTime;
             if (pause.IsPaused())
             {
-                if (pauseMenuOpenedAt >= 0f && now - pauseMenuOpenedAt > 5f && pause.current == pause.main)
+                if (giveTour)
+                {
+                    TickGiveTour(pause, now - pauseMenuOpenedAt);
+                }
+                else if (pauseMenuOpenedAt >= 0f && now - pauseMenuOpenedAt > 5f && pause.current == pause.main)
                 {
                     foreach (var shown in UiManager.Instance.pause.inventory.itemContainers) // what hovering over an item says
                     {

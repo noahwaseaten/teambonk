@@ -261,6 +261,61 @@ namespace TeamBonk.Scripts.Modal
             return button;
         }
 
+        /// <summary>A button of any size without a label, to put things on. The one in blue is the one that is open.</summary>
+        internal CustomButton Tile(Transform parent, string name, float x, float y, float width, float height, Action onClick, bool isBlue)
+        {
+            var tile = Tile(menu.mapSelectionUi.btnConfirm.gameObject, parent, name, x, y, width, height, onClick);
+            SetBlue(tile, isBlue);
+            return tile;
+        }
+
+        internal static CustomButton Tile(GameObject original, Transform parent, string name, float x, float y, float width, float height, Action onClick)
+        {
+            var button = Copy(original, name, onClick, out var holder);
+            var wrapper = button.GetComponent<ButtonTextWrapper>();
+            wrapper.t_text.gameObject.SetActive(false);
+            UnityEngine.Object.DestroyImmediate(wrapper); // it fits the button to its label
+            button.SetInteractable(true); // the original may be switched off
+            Place(button.GetComponent<RectTransform>(), parent, x, y, width, height);
+            UnityEngine.Object.Destroy(holder);
+            return button;
+        }
+
+        /// <summary>The same with another label, for screens during a run. x is its centre.</summary>
+        internal static CustomButton CopyOf(GameObject original, Transform parent, string name, string label, float x, float y, float width, Action onClick, float fontSize = 0f)
+        {
+            var button = Copy(original, name, onClick, out var holder);
+            var text = button.GetComponent<ButtonTextWrapper>().t_text;
+            text.text = "";
+            text.fontSize = fontSize > 0f ? fontSize : text.fontSize;
+            button.Width = width;
+            button.SetInteractable(true); // the original may be switched off
+            var rect = button.GetComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            SetLabel(button, label);
+            rect.anchoredPosition = new Vector2(x, -y);
+            UnityEngine.Object.Destroy(holder);
+            return button;
+        }
+
+        /// <summary>Under an inactive parent, so that nothing in it wakes up before it is finished.</summary>
+        private static CustomButton Copy(GameObject original, string name, Action onClick, out GameObject holder)
+        {
+            holder = new GameObject("TeamBonkHolder");
+            holder.SetActive(false);
+            var copy = UnityEngine.Object.Instantiate(original, holder.transform, false);
+            copy.name = name;
+            copy.SetActive(true);
+            foreach (var localize in copy.RuntimeGetComponentsInChildren<LocalizeStringEvent>(true))
+            {
+                UnityEngine.Object.DestroyImmediate(localize);
+            }
+
+            return MakeCustom(copy, onClick);
+        }
+
         /// <summary>Blue for the main button of a screen and for everything that is on, grey for the rest. Darker under the pointer.</summary>
         internal void SetBlue(CustomButton button, bool isBlue)
         {

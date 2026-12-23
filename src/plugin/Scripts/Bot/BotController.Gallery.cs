@@ -58,6 +58,16 @@ namespace TeamBonk.Scripts.Bot
             yield return Wait(2f);
             Shot("home-empty");
             while (File.Exists(note)) yield return null;
+            PastRuns.TestFill();
+            LobbyPanel.Current.TestOpen(7);
+            yield return Wait(1f);
+            Shot("runs");
+            while (File.Exists(note)) yield return null;
+            LobbyPanel.Current.TestRun(2);
+            yield return Wait(1f);
+            Shot("runs-six");
+            while (File.Exists(note)) yield return null;
+            LobbyPanel.Current.TestOpen(1);
             LobbyPanel.TestShowLobbies();
             yield return Wait(1f);
             Shot("home");

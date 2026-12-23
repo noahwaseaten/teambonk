@@ -27,6 +27,7 @@ namespace TeamBonk.Scripts.Modal
         private const float ItemSize = 29f;
         private const float ItemRow = 33f;
         private const float MostHeight = 930f;
+        private const float GiveWidth = 78f;
         private const int GearPerRow = 8;
         private const int ItemsPerRow = 10;
         private const int MostItems = 2 * ItemsPerRow;
@@ -36,9 +37,15 @@ namespace TeamBonk.Scripts.Modal
         /// <summary>As things stand when the menu opens.</summary>
         internal static void Show(PauseUi pause)
         {
+            GivePage.Close();
             if (panel != null)
             {
-                UnityEngine.Object.Destroy(panel);
+                if (pause.mainWindow.savedBtn != null && pause.mainWindow.savedBtn.transform.IsChildOf(panel.transform))
+                {
+                    pause.mainWindow.savedBtn = pause.mainWindow.startBtn; // it would select a button that is gone
+                }
+
+                UnityEngine.Object.DestroyImmediate(panel);
             }
 
             var font = pause.RuntimeGetComponentsInChildren<TextMeshProUGUI>(true).FirstOrDefault()?.font;
@@ -111,10 +118,20 @@ namespace TeamBonk.Scripts.Modal
                 }
 
                 var nameLeft = Margin + FaceSize + 10f;
-                var name = MenuKit.Label(font, row, player.Name, nameLeft, 13f, Width - nameLeft - Margin, FaceSize, 24f, colour, TextAlignmentOptions.Left);
+                var giveWidth = ItemGifts.IsOn ? GiveWidth + 6f : 0f;
+                var name = MenuKit.Label(font, row, player.Name, nameLeft, 13f, Width - nameLeft - Margin - giveWidth, FaceSize, 24f, colour, TextAlignmentOptions.Left);
                 name.richText = false; // players choose their names
                 name.enableWordWrapping = false;
                 name.overflowMode = TextOverflowModes.Ellipsis;
+
+                if (ItemGifts.IsOn && GivePage.Original(pause) is { } original)
+                {
+                    var to = player.ConnectionId;
+                    var give = MenuKit.Tile(original, row, "GiveItem", Width - Margin - GiveWidth, 16f, GiveWidth, 40f, () => GivePage.Open(pause, font, to));
+                    var canGive = ItemGifts.CanGiveTo(to) && ItemGifts.Giveable().Count > 0;
+                    MenuKit.Label(font, give.transform, "Give", 0f, 0f, GiveWidth, 35f, 20f, canGive ? Color.white : new Color(1f, 1f, 1f, 0.25f), TextAlignmentOptions.Center);
+                    give.SetInteractable(canGive);
+                }
 
                 for (var i = 0; i < gear.Count && i < GearPerRow; i++)
                 {
@@ -136,6 +153,7 @@ namespace TeamBonk.Scripts.Modal
             }
 
             panel.transform.localScale = Vector3.one * Mathf.Min(1f, MostHeight / Mathf.Max(1f, y)); // a full team with full bags
+            pause.mainWindow.FindAllButtonsInWindow();
 
             static (float X, float Y) Slot(int i) => (Margin + (i % ItemsPerRow * (ItemSize + 1f)), GearTop + GearSize + 6f + (i / ItemsPerRow * ItemRow));
         }

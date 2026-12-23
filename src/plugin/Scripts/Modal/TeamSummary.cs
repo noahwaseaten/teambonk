@@ -1,3 +1,4 @@
+using TeamBonk.Common.Messages.GameNetworkMessages;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System;
@@ -84,6 +85,7 @@ namespace TeamBonk.Scripts.Modal
             title.text = "Team & Quests"; // the game adds finished quests below, one by one
 
             var ranking = TeamStats.Ranking;
+            PastRuns.Save(ranking);
             var total = Math.Max(1d, ranking.Sum(l => l.Stats.Damage));
             var most = Math.Max(1d, ranking.Max(l => l.Stats.Damage));
             foreach (var line in ranking)
@@ -93,7 +95,7 @@ namespace TeamBonk.Scripts.Modal
         }
 
         /// <summary>One thing to be proud of per player at most, and only where somebody really stands out.</summary>
-        private static string Title(IReadOnlyList<TeamStats.Line> all, TeamStats.Line line)
+        internal static string Title(IReadOnlyList<TeamStats.Line> all, TeamStats.Line line)
         {
             bool Best(Func<TeamStats.Line, double> of) => all.Count > 1 && of(line) > 0d && all.All(o => o == line || of(o) < of(line));
 
@@ -141,18 +143,20 @@ namespace TeamBonk.Scripts.Modal
             Label(row, $"{stats.Damage:N0} damage", left + 8f, 38f, 260f, 24f, 18f, Color.white, TextAlignmentOptions.Left);
             Label(row, $"{share:P0}", left, 38f, barWidth - 8f, 24f, 18f, Color.white, TextAlignmentOptions.Right);
 
-            Stats(row, 66f, ("Kills", $"{stats.Kills:N0}"), ("Elites", $"{stats.Elites:N0}"), ("Bosses", $"{stats.Bosses:N0}"));
-            Stats(row, 86f, ("Boss dmg", Short(stats.BossDamage)), ("Top hit", Short(stats.BiggestHit)), ("Crits", Short(stats.Crits)));
-            Stats(row, 106f, ("Revives", $"{stats.Revives}"), ("Downs", $"{stats.Downs}"), ("Best", stats.BestDamage > 0d ? NameOf(stats.BestSource) : "-"));
-
-            void Stats(Transform parent, float top, params (string Name, string Value)[] cells)
+            var cells = Cells(stats);
+            for (var i = 0; i < cells.Length; i++)
             {
-                for (var i = 0; i < cells.Length; i++)
-                {
-                    Label(parent, $"{cells[i].Name} <color=#F0FF00>{cells[i].Value}</color>", left + (i * 125f), top, 122f, 22f, 17f, Color.white);
-                }
+                Label(row, $"{cells[i].Name} <color=#F0FF00>{cells[i].Value}</color>", left + (i % 3 * 125f), 66f + (i / 3 * 20f), 122f, 22f, 17f, Color.white);
             }
         }
+
+        /// <summary>Everything beside the damage, also for the list of past runs.</summary>
+        internal static (string Name, string Value)[] Cells(PlayerRunStats stats) =>
+        [
+            ("Kills", $"{stats.Kills:N0}"), ("Elites", $"{stats.Elites:N0}"), ("Bosses", $"{stats.Bosses:N0}"),
+            ("Boss dmg", Short(stats.BossDamage)), ("Top hit", Short(stats.BiggestHit)), ("Crits", Short(stats.Crits)),
+            ("Revives", $"{stats.Revives}"), ("Downs", $"{stats.Downs}"), ("Best", stats.BestDamage > 0d ? NameOf(stats.BestSource) : "-"),
+        ];
 
         /// <summary>Late in a run numbers get long: 1,234 but 56.7k and 8.9M.</summary>
         private static string Short(double value) => value switch

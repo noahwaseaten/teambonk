@@ -23,6 +23,8 @@ namespace TeamBonk.Patches
 
             try
             {
+                var screen = UnityEngine.Object.FindObjectOfType<DeathScreen>();
+                Helpers.PastRuns.Begin(screen != null && screen.tierVictory);
                 Helpers.TeamStats.Send();
                 Scripts.Modal.TeamSummary.Show(__instance);
             }

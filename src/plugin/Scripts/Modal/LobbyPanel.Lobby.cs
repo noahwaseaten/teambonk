@@ -428,10 +428,10 @@ namespace TeamBonk.Scripts.Modal
             codeLabel.color = showsCode ? Color.white : MenuKit.Soft;
             MenuKit.SetLabel(showCodeButton, showsCode ? "Hide" : "Show");
             Text(codeHint, notice.Length > 0 ? notice
-                : code.Length > 0 ? "It works for this lobby only. The next one gets a new code."
+                : code.Length > 0 ? ""
                 : ServerSetting().Length > 0 ? transport.Session.ServerStatus
                 : direct && transport.Session.IsHardToReach ? "Your internet connection may block codes. Invite through Steam, or let a friend host."
-                : direct ? "It works for this lobby only. Your internet address can be read from it, so give it to friends only."
+                : direct ? "Your internet address can be read from it, so give it to friends only."
                 : "For friends on your network. They also see this lobby by themselves.");
             codeHint.color = notice.Length > 0 ? MenuKit.Green : MenuKit.Soft;
         }
@@ -460,6 +460,8 @@ namespace TeamBonk.Scripts.Modal
                     ModConfig.NoProjectileCap, () => host.NoProjectileCap),
                 new("No enemy limit", "More than 600 enemies at once. Harder, and can cost a lot of frame rate.", Item(EItem.CursedDoll),
                     ModConfig.NoEnemyCap, () => host.NoEnemyCap),
+                new("Item trading", "Give a teammate one of your items on every stage, in the pause menu.", Item(EItem.Backpack),
+                    ModConfig.ItemTrading, () => host.ItemTrading),
                 new("Save progress", "Keep the quests and silver that you earn in team runs.", Tome(ETome.Silver), ModConfig.AllowSavesDuringNetplay),
                 new("Fade teammates", "Your teammates' attacks become see-through, so that yours stand out.", Item(EItem.Ghost), ModConfig.FadeTeammateAttacks),
             ];

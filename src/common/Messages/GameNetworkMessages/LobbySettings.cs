@@ -34,6 +34,9 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
 
         /// <summary>On the first stage everyone is offered the same.</summary>
         public bool SameStart { get; set; }
+
+        /// <summary>One item per player and stage may change hands.</summary>
+        public bool ItemTrading { get; set; }
     }
 
     /// <summary>Weapon, tome and item ids that can turn up in a run.</summary>
