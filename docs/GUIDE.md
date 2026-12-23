@@ -4,12 +4,16 @@ The longer version of the [README](../README.md), for when you want to know how 
 
 ## Connecting
 
+The easiest way is Steam: press **Invite** in the lobby and then **Choose Friends**, or let your friends press **Join** next to your name
+on their Multiplayer screen. The connection then runs over Steam's own network.
+
 Invite codes connect your computers directly. A public STUN server (Google or Cloudflare) tells each game its own internet
 address, and [ntfy.sh](https://ntfy.sh) tells the host's game the address of the friend who uses the code. The run itself never goes
 through either of them. If ntfy is down, your friend gets a reply code to send back to you: copy it from the chat and a
 **Paste Reply** button appears in the lobby.
 
-The code contains your internet address, and that often stays the same for a long time. Only give it to people you trust.
+The code contains your internet address, so only give it to people you trust. Every lobby gets a new code and the old one stops working.
+It stays hidden until you press **Show**, in case you're streaming.
 
 In the same house, use the list on the Multiplayer screen and not the code. Many routers can't send a connection back to themselves.
 
@@ -19,7 +23,8 @@ If a direct link doesn't work with either of you as the host, you need a room co
 ## The lobby
 
 You see who is there, what they play and their rank with that character. Everyone picks a **Character** and presses **Ready**. Then
-the host picks the map, and **Confirm** starts the run. Unlocks, Quests and Shop open from here too, and what you buy counts for the
+the host picks the map, and **Confirm** starts the run. The host can remove somebody with the red X on their card, and they can't
+come back to that lobby. Unlocks, Quests and Shop open from here too, and what you buy counts for the
 next run.
 
 After a run you're all back in the same lobby. Leaving through the pause menu leaves the session, and if the host leaves, the run
@@ -57,7 +62,8 @@ On a controller the button still means the chest or pot next to you, so take a s
 
 ## Going down and getting up
 
-Your grave has a ring around it that works like a charge shrine: the circle fills, and when it's full you're back.
+Your grave has a ring around it that works like a charge shrine: the circle fills, and when it's full you're back. The ring is 10 metres
+from the middle to the edge at the start of a run and 14 after a quarter of an hour.
 
 - **You dig:** tap jump. Alone it takes about 18 seconds. Holding it works too, but slower.
 - **Your team helps:** a teammate standing in the ring needs about 6 seconds, and more of them are faster. They can keep fighting.
@@ -89,8 +95,8 @@ everyone else has left for good you can finish the run alone, and pausing then r
 
 ## Settings
 
-The lobby has an **Options** page. The rules of the run are up to the host, "Fade teammates' attacks" and "Save progress" are
-everyone's own. The rest is in `BepInEx\config\TeamBonk.cfg`, which is made the first time you start the game.
+The lobby has an **Options** window. The rules of the run are up to the host, "Fade teammates' attacks" and "Save progress" are
+everyone's own. Fading is also at the top of the game's own settings and can be switched during a run. The rest is in `BepInEx\config\TeamBonk.cfg`, which is made the first time you start the game.
 
 | Setting | Default | What it does |
 | --- | --- | --- |

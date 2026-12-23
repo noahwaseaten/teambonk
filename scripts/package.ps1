@@ -32,10 +32,12 @@ foreach ($word in "BotMode", "TestWeapons", "test-saves", "127.0.0.1") {
 
 $mod = New-Item -ItemType Directory -Force "$out\mod\BepInEx\plugins\TeamBonk"
 foreach ($file in "TeamBonk.dll", "TeamBonk.Common.dll", "LiteNetLib.dll", "MemoryPack.Core.dll") { Copy-Item "$out\build\$file" $mod }
-Copy-Item "$repo\LICENSE", "$repo\THIRD-PARTY-NOTICES.md", "$repo\README.md", "$repo\CHANGELOG.md", "$repo\images\icon.png" "$out\mod"
+Copy-Item "$repo\LICENSE", "$repo\THIRD-PARTY-NOTICES.md", "$repo\CHANGELOG.md", "$repo\images\icon.png" "$out\mod"
+# The page on Thunderstore, which shows no pictures from inside the package and no links relative to it.
+Copy-Item "$repo\docs\THUNDERSTORE.md" "$out\mod\README.md"
 @{
     name = "TeamBonk"; version_number = "$version"; website_url = "https://github.com/noahwaseaten/teambonk"
-    description = "Play Megabonk with up to five friends: one shared run, your own builds, team votes and revives. Join with a code."
+    description = "Play Megabonk with up to five friends: one shared run, your own builds, team votes and revives. Join through Steam or with a code."
     dependencies = @("BepInEx-BepInExPack_IL2CPP-6.0.788")
 } | ConvertTo-Json | ForEach-Object { [IO.File]::WriteAllText("$out\mod\manifest.json", $_) }
 

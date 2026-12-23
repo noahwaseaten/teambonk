@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.16.0
+
+Everyone has to update: this version doesn't connect to older ones. Joining through Steam was only tested with a stand-in for Steam, never
+between two accounts. Everything else ran in short sessions with two copies on one PC, not in a full run.
+
+### Joining
+
+- **Friends can join through Steam.** Invite them from the lobby, or they press Join next to your name on the Multiplayer screen. Codes still
+  work, both at the same time.
+- **Every lobby has a new code,** and it stays hidden until you press Show. An old code no longer lets anybody in.
+- Somebody you remove from the lobby can't come back to it, however they try.
+- **Updates install from the Multiplayer screen.** When a new version is out, press Update and restart the game. With a mod manager the button
+  opens the page, because the manager wants to do it itself.
+
+### Screens
+
+- **The Multiplayer screen, the lobby and its windows are new.** Your team stands on the stage with a card under each player, and the options are cards with
+  a picture and one switch each.
+- **Everything the game tells you as a team is in one kind of banner,** with faces, keys and a bar when time is running out. "Team break" is now "Paused
+  for everyone", or "Your team is still fighting!" as long as somebody isn't in the menu.
+- The last stand has a proper time bar with the seconds in it, and it flashes for the last three.
+- An Endless stage says its number and what to do there on the game's own title card. The long line about it is gone.
+- Teammates' cards, pings, graves and the team in the pause menu match the game's frames.
+- **"Fade teammates' attacks" is also in the game's settings,** and you can switch it in the middle of a run.
+
+### Reviving
+
+- **The ring at a grave is a little bigger** and grows from 10 to 14 metres in the first 15 minutes, because everyone keeps getting faster. It was 9.
+  A line on the ground shows where it ends, also from the inside. Reviving takes as long as before.
+- Revive Speed is in the stats list, the shrine log and the description of the Medkit. An offer never gives more than what still counts.
+
+### Fixes
+
+- **Your stats no longer flash to 0 or to a teammate's numbers.** Their stat changes also reached your own panel, pickup range and enemy spawner.
+- One hook of the mod could catch other parts of the game and crash it. It's gone, and a check now looks for others like it.
+- The notice about the team's break no longer lies across the settings and the map in the pause menu.
+- Guests see the rank of everyone who was in the lobby before them.
+- Less work per frame for teammates, projectiles, debuffs and pings, and about 400 lines of code nobody used are gone.
+
 ## 1.15.6
 
 Not played yet, and the speed changes are not measured. Connects to 1.14.2 and later.

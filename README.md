@@ -32,7 +32,8 @@ there are ten seconds to save the run.
   more health for every extra player.
 - **You see your friends' builds in action:** their skins, weapons, auras and projectiles. If it gets too
   much, one option fades their attacks.
-- **Joining takes one code.** The host copies it, you paste it. No Steam lobby and no port forwarding.
+- **Join through Steam or with a code.** Invite your Steam friends from the lobby, or send them a code to paste. You don't have to open
+  any ports.
 
 The menus are made from Megabonk's own windows, so it looks like it came with the game.
 
@@ -50,7 +51,8 @@ You need Megabonk on Steam and Windows, and everyone needs the same TeamBonk ver
 3. Extract the whole zip into that folder, so that `winhttp.dll` is next to `Megabonk.exe`.
 4. Start the game. The first start takes a few minutes and needs internet. After that there's a **Multiplayer** button under Play.
 
-To update, do the same again and overwrite the old files.
+When a new version is out, the Multiplayer screen shows it with an **Update** button. Press it and restart the game. Versions before
+1.16.0 don't have the button: do the steps above again and overwrite the old files.
 
 ### With a mod manager, or if you already have BepInEx
 
@@ -70,15 +72,15 @@ Choose **Multiplayer** in the main menu, right under Play.
 
 | You want to play | Host | Everyone else |
 | --- | --- | --- |
-| Over the internet | **Host Game**, then **Copy**, and send the code | **Join Game**, **Paste**, **Join** |
-| On the same network | **Host Game** | Click the game under "Games on your network" |
-| By IP address | **Host Game**, with UDP port 27015 forwarded | **Join Game**, type `ip:27015`, **Join** |
-| With a room code | Set up [your own server](docs/SERVER.md), then **Host Game** | **Join Game**, **Paste**, **Join** |
+| Through Steam | **Host Game**, **Invite**, **Choose Friends** | Accept the invite, or press **Join** next to the host's name |
+| With a code | **Host Game**, **Invite**, **Copy**, and send the code | **Join With Code**, **Paste**, **Join** |
+| On the same network | **Host Game** | Press **Join** next to "On your network" |
+| By IP address | **Host Game**, with UDP port 27015 forwarded | **Join With Code**, type `ip:27015`, **Join** |
+| With a room code | Set up [your own server](docs/SERVER.md), then **Host Game** | **Join With Code**, **Paste**, **Join** |
 
-The invite code contains your IP address, so only send it to people you trust.
+The code contains your IP address, so only send it to people you trust. Every lobby gets a new one.
 
-Some connections, mostly mobile internet, don't allow direct links. Let somebody else host, and if that fails too you need a room
-code. The [guide](docs/GUIDE.md) explains votes, reviving, breaks, reconnecting and all the settings.
+Some connections, mostly mobile internet, don't allow direct links with a code. Use Steam then, or let somebody else host. The [guide](docs/GUIDE.md) explains votes, reviving, breaks, reconnecting and all the settings.
 
 ## Features
 
@@ -160,12 +162,12 @@ No, only come back to a run they were in.
 
 **How well is it tested?**
 Mostly with two players. Four to six players, a real controller, Linux and the Steam Deck are untested, and the newest version has
-often not seen a full run yet.
+often not seen a full run yet. Joining through Steam is new in 1.16.0 and hasn't been tried between two accounts.
 
 **What gets sent where?**
-The game traffic goes straight between you and your friends and isn't encrypted. To make invite codes work, the mod asks a public
+With a code, the game traffic goes straight between you and your friends and isn't encrypted. Through Steam it uses Steam's network. To make invite codes work, the mod asks a public
 STUN server (Google or Cloudflare) for your address, and uses [ntfy.sh](https://ntfy.sh) to tell the host that a friend is joining.
-Both can be turned off in the config file.
+Both can be turned off in the config file. Once per start it asks GitHub whether there's a new version, and that can be turned off too.
 
 **Something broke.**
 Open an [issue](https://github.com/noahwaseaten/teambonk/issues) with `BepInEx\LogOutput.log` from both players. The log can
