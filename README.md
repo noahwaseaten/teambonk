@@ -1,8 +1,6 @@
 <div align="center">
 
-<img src="images/icon.png" alt="TeamBonk" width="128"/>
-
-# TeamBonk
+<h1><img src="images/wordmark.png" alt="TeamBonk" width="560"/></h1>
 
 Co-op mod for Megabonk, up to 6 players.
 
