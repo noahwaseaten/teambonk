@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.1
+
+Connects to 2.0.0. The fixes only do something on the host's side. Tested with automated tests, not in the game.
+
+- Nobody can guess the code of a lobby by trying again and again. After ten wrong codes an address has to wait for the next lobby.
+- If you play with your own room code server, removing a player now gives the room a new code, so they can't come back with the old one. Update the
+  server too.
+
 ## 2.0.0
 
 Everyone has to update: this version doesn't connect to older ones. Tested in short sessions with two copies on one PC, not in a full run. "Finish a

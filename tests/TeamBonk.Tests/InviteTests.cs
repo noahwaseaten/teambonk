@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
+using LiteNetLib;
+using LiteNetLib.Utils;
 using TeamBonk.Common.Net;
 using Xunit;
 
@@ -181,6 +183,66 @@ public class InviteTests
         guest.Net.Join("Guest", "127.0.0.1", host.Net.Port);
         Wait.For("the guest to be refused", () => guest.Net.State == SessionState.Failed, 5_000, host, guest);
         Assert.Contains("removed you", guest.Net.Error);
+    }
+
+    [Fact]
+    public void Nobody_can_try_every_code()
+    {
+        using var stun = new FakeStun();
+        using var host = new Peer(new SessionTimings { HelloTimeoutMs = 1_000 });
+        host.Net.StunServers = $"127.0.0.1:{stun.Port}";
+        host.Net.TrustNearby = false;
+        Assert.True(host.Net.Host("Host", new byte[] { 1 }, port: 0));
+        Wait.For("the invite", () => host.Net.PublicCode.Length > 0, 5_000, host);
+        Assert.True(InviteCode.TryDecode(host.Net.PublicCode, out _, out _, out var right));
+
+        // One connection gets one answer, however often it asks, and is closed.
+        var answers = 0;
+        var closed = false;
+        var listener = new EventBasedNetListener();
+        listener.NetworkReceiveEvent += (_, _, _, _) => answers++;
+        listener.PeerDisconnectedEvent += (_, _) => closed = true;
+        var stranger = new NetManager(listener);
+        stranger.Start();
+        var hello = new NetDataWriter();
+        hello.Put((byte)FrameKind.Hello);
+        hello.Put(TeamBonk.Common.Protocol.Version);
+        hello.Put("Stranger");
+        hello.Put(0ul);
+        hello.Put(0u);
+        hello.Put("????");
+        hello.Put(7ul);
+        var knock = new NetDataWriter();
+        knock.Put("TBNK1");
+        var peer = stranger.Connect("127.0.0.1", host.Net.Port, knock);
+        for (var until = Environment.TickCount64 + 4_000; !closed && Environment.TickCount64 < until; Thread.Sleep(5))
+        {
+            stranger.PollEvents();
+            host.Net.Poll();
+            peer.Send(hello, DeliveryMethod.ReliableOrdered);
+        }
+
+        stranger.Stop();
+        Assert.True(closed);
+        Assert.Equal(1, answers);
+
+        void Try(string key, SessionState expected)
+        {
+            using var guest = new Peer();
+            var address = new IPEndPoint(IPAddress.Loopback, host.Net.Port);
+            Assert.True(guest.Net.JoinInvite("Guest", InviteCode.Encode(address, reply: false, key)));
+            Wait.For($"{expected}", () => guest.Net.State == expected, 5_000, host, guest);
+        }
+
+        var wrong = right == "AAAA" ? "BBBB" : "AAAA";
+        for (var i = 0; i < 8; i++)
+        {
+            Try(wrong, SessionState.Failed);
+        }
+
+        Try(right, SessionState.Connected); // nine wrong ones so far
+        Try(wrong, SessionState.Failed);
+        Try(right, SessionState.Failed);
     }
 
     [Fact]

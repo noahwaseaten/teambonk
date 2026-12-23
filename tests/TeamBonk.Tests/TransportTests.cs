@@ -285,6 +285,39 @@ public class TransportTests
         Assert.True(server.RelayedBytes > 0);
     }
 
+    /// <summary>A removed player can change what their game says about itself, but not learn the new code.</summary>
+    [Fact]
+    public void Removing_somebody_changes_the_room_code_and_the_others_can_still_come_back()
+    {
+        using var server = Server(nat: false);
+        using var host = Host("Host", "127.0.0.1", server.Port);
+        Wait.For("a room code", () => host.Net.RoomCode.Length == 6, 4_000, server, host);
+        var old = host.Net.RoomCode;
+
+        using var bad = new BadNetwork(server.Port);
+        using var stays = new Peer();
+        stays.Net.JoinRoom("Stays", old, "127.0.0.1", bad.Port);
+        Wait.For("the first guest", () => stays.Net.State == SessionState.Connected, 8_000, server, host, stays);
+        using var pest = new Peer();
+        pest.Net.DeviceId = 1;
+        pest.Net.JoinRoom("Pest", old, "127.0.0.1", server.Port);
+        Wait.For("the second guest", () => pest.Net.State == SessionState.Connected, 8_000, server, host, stays, pest);
+
+        host.Net.Kick(3, "out");
+        Wait.For("another code", () => host.Net.RoomCode != old, 4_000, server, host, stays, pest);
+        Assert.Equal(1, server.RoomCount);
+        pest.Net.DeviceId = 2;
+        pest.Net.JoinRoom("Somebody else", old, "127.0.0.1", server.Port);
+        Wait.For("the refusal", () => pest.Net.State == SessionState.Failed, 8_000, server, host, stays, pest);
+        Assert.Contains("earlier lobby", pest.Net.Error);
+
+        bad.Cut = true;
+        Wait.For("the drop", () => stays.Net.State == SessionState.Reconnecting, 8_000, server, host, stays);
+        bad.Cut = false;
+        Wait.For("the return", () => stays.Net.State == SessionState.Connected, 8_000, server, host, stays);
+        using var friend = JoinRoom(server, host, host.Net.RoomCode, stays);
+    }
+
     /// <summary>After a server hiccup everyone reconnects at once, and the guest's first hello can reach a host line that is dead.</summary>
     [Fact]
     public void A_guest_who_is_back_before_the_host_still_gets_in()

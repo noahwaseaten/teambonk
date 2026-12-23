@@ -18,6 +18,8 @@ namespace TeamBonk.Common.Net
         HostLeft = 4,
         /// <summary>Both ways: slot, payload. A client's slot is always 0, the host.</summary>
         Data = 5,
+        /// <summary>From the host, who removed somebody: the room needs another code. Answered with Ready.</summary>
+        NewCode = 6,
     }
 
     /// <summary>
@@ -32,11 +34,14 @@ namespace TeamBonk.Common.Net
         private const int MaxRooms = 2000;
         private const int MaxClientsPerRoom = 8;
         private const int MaxConnectionsPerAddress = 32;
+        private const int MaxOldCodes = 8;
         private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
         private sealed class Room
         {
             public string Code = "";
+            /// <summary>Still lead here, for players who lost their connection. The host lets nobody new in with one.</summary>
+            public readonly Queue<string> OldCodes = new();
             public string Secret = "";
             public NetPeer? Host;
             public long HostLostAt;
@@ -65,7 +70,7 @@ namespace TeamBonk.Common.Net
         /// <summary>Test hook: behave like a NAT that can never be punched.</summary>
         public bool DisableNatIntroduction { get; set; }
 
-        public int RoomCount => rooms.Count;
+        public int RoomCount => rooms.Values.Distinct().Count();
         public long RelayedBytes { get; private set; }
         public int Port => net.LocalPort;
         public NetManager Net => net;
@@ -98,7 +103,7 @@ namespace TeamBonk.Common.Net
             net.NatPunchModule.PollEvents();
 
             var now = Environment.TickCount64;
-            foreach (var room in rooms.Values.Where(r => r.Host == null && now - r.HostLostAt > HostGraceMs).ToList())
+            foreach (var room in rooms.Values.Where(r => r.Host == null && now - r.HostLostAt > HostGraceMs).Distinct().ToList())
             {
                 Close(room, "host did not return");
             }
@@ -240,6 +245,12 @@ namespace TeamBonk.Common.Net
 
         private void OnReceive(NetPeer from, NetPacketReader reader, byte channel, DeliveryMethod method)
         {
+            if (from.Tag is Member { Slot: 0 } host && reader.AvailableBytes == 1 && (RelayOp)reader.PeekByte() == RelayOp.NewCode)
+            {
+                ChangeCode(host.Room, from);
+                return;
+            }
+
             if (from.Tag is not Member member || reader.AvailableBytes < 5 || (RelayOp)reader.GetByte() != RelayOp.Data)
             {
                 return;
@@ -266,6 +277,24 @@ namespace TeamBonk.Common.Net
 
             target.Send(writer, method);
             RelayedBytes += writer.Length;
+        }
+
+        private void ChangeCode(Room room, NetPeer host)
+        {
+            if (!ReferenceEquals(room.Host, host))
+            {
+                return;
+            }
+
+            room.OldCodes.Enqueue(room.Code);
+            if (room.OldCodes.Count > MaxOldCodes)
+            {
+                rooms.Remove(room.OldCodes.Dequeue());
+            }
+
+            room.Code = NewCode();
+            rooms[room.Code] = room;
+            Send(host, RelayOp.Ready, w => { w.Put(room.Code); w.Put(room.Secret); });
         }
 
         private void OnDisconnected(NetPeer peer)
@@ -306,6 +335,11 @@ namespace TeamBonk.Common.Net
         private void Close(Room room, string why)
         {
             rooms.Remove(room.Code);
+            foreach (var old in room.OldCodes)
+            {
+                rooms.Remove(old);
+            }
+
             foreach (var client in room.Clients.Values.ToList())
             {
                 client.Disconnect();

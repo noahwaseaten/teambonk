@@ -211,9 +211,21 @@ namespace TeamBonk.Common.Net
             }
         }
 
-        /// <summary>Room codes, friends and the own network speak for themselves. Without invite codes an address is all there is.</summary>
+        /// <summary>Four letters are only safe while nobody can try them all. Enough for a friend who pastes an old code a few times.</summary>
+        private const int MaxWrongKeys = 10;
+        private readonly Dictionary<string, int> wrongKeys = new();
+        private static string Knocker(Link link) => link.Relayed ? $"slot {link.Slot}" : link.Peer!.Address.ToString();
+
+        /// <summary>Host: a removed player knows this room code, so it lets nobody in until the server has given out another.</summary>
+        private string burntCode = "";
+
+        /// <summary>Test hook: treat the own computer like a stranger.</summary>
+        public bool TrustNearby { get; set; } = true;
+
+        /// <summary>Friends and the own network speak for themselves. Without invite codes an address is all there is.</summary>
         private bool MayKnock(Link link, string key) =>
-            StunServers.Length == 0 || link.Relayed || link.Friend != 0 || key == joinKey || (RoomCode.Length > 0 && key == RoomCode) || IsNearby(link.Peer!.Address);
+            link.Friend != 0 || (!link.Relayed && (StunServers.Length == 0 || (TrustNearby && IsNearby(link.Peer!.Address)))) ||
+            (wrongKeys.GetValueOrDefault(Knocker(link)) < MaxWrongKeys && (key == joinKey || (RoomCode.Length > 0 && key == RoomCode && key != burntCode)));
 
         /// <summary>The own computer, a home network, or a VPN that friends share.</summary>
         public static bool IsNearby(IPAddress address)
@@ -620,6 +632,8 @@ namespace TeamBonk.Common.Net
             friendLink = default;
             joinKey = "";
             removed.Clear();
+            burntCode = "";
+            wrongKeys.Clear();
             nextFriendCheckAt = 0;
             SetState(SessionState.Idle);
         }
@@ -640,9 +654,19 @@ namespace TeamBonk.Common.Net
             }
 
             removed.UnionWith(remote.KnownAs); // also when the connection is down right now
-            joinKey = InviteCode.NewKey(); // they know the old one
+            joinKey = InviteCode.NewKey(); // they know the old ones
+            burntCode = RoomCode;
+            AskForNewCode();
 
             Drop(remote, reason);
+        }
+
+        private void AskForNewCode()
+        {
+            if (relayReady && burntCode.Length > 0 && RoomCode == burntCode)
+            {
+                server?.Send(new[] { (byte)RelayOp.NewCode }, DeliveryMethod.ReliableOrdered);
+            }
         }
 
         // ---------------------------------------------------------------- sending
@@ -1107,6 +1131,7 @@ namespace TeamBonk.Common.Net
                     ServerStatus = "";
                     relayReady = true;
                     log($"room code {RoomCode}");
+                    AskForNewCode(); // in case the server was away when somebody was removed
                     StateChanged?.Invoke();
                     break;
 
@@ -1167,6 +1192,11 @@ namespace TeamBonk.Common.Net
             var reader = new NetDataReader(body.Array, body.Offset, body.Offset + body.Count);
             if (IsHost && kind == FrameKind.Hello)
             {
+                if (!link.Relayed && link.Peer?.Tag != null)
+                {
+                    return; // refused already, one try per connection
+                }
+
                 awaitingHello.Remove(link);
                 OnHello(link, reader);
             }
@@ -1286,6 +1316,8 @@ namespace TeamBonk.Common.Net
 
             if (!MayKnock(link, key))
             {
+                var stranger = Knocker(link);
+                wrongKeys[stranger] = wrongKeys.GetValueOrDefault(stranger) + 1;
                 Refuse(link, "That invite is from an earlier lobby. Ask the host for the new code.");
                 return;
             }
@@ -1427,6 +1459,10 @@ namespace TeamBonk.Common.Net
             log($"refused a player: {reason}");
             SendControl(link, FrameKind.Refuse, w => w.Put(reason));
             awaitingHello[link] = Now; // the usual timeout closes it once the reason has been delivered
+            if (!link.Relayed && link.Peer != null)
+            {
+                link.Peer.Tag = "refused";
+            }
         }
 
         // ---------------------------------------------------------------- losing people
