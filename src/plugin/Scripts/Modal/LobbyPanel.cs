@@ -242,7 +242,8 @@ namespace TeamBonk.Scripts.Modal
             mainMenu.GoToCharacterSelection();
             LeaveStage();
             Hidden(root, false);
-            yield return "character screen";
+
+            // No step after this one: it would switch the panel on again under the main menu, which then keeps the focus, and every button is dead.
         }
 
         // ---------------------------------------------------------------- main menu behind us
@@ -775,6 +776,28 @@ namespace TeamBonk.Scripts.Modal
         }
 
         internal string TestView => view.ToString();
+
+        /// <summary>Everything that could be on the screen, and how visible it is.</summary>
+        internal string TestLook()
+        {
+            static string Of(GameObject part) => part == null ? "none" : !part.activeInHierarchy ? "off" : $"{(part.GetComponent<CanvasGroup>()?.alpha ?? 1f):0.#}";
+            var shown = string.Join(",", screens.Where(s => s.Value != null && s.Value.activeInHierarchy).Select(s => s.Key));
+            return $"panel {Of(root)} [{shown}], menu {Of(mainMenu.tabMenu)}, characters {Of(mainMenu.tabCharacters)}, maps {Of(mainMenu.tabMaps)}, window {WindowManager.activeWindow?.name}, away {away}";
+        }
+
+        /// <summary>As the mouse does it: through the game's own button, which refuses when a group above it is switched off.</summary>
+        internal void TestPress(string name)
+        {
+            foreach (var button in buttons.Where(b => b != null && b.gameObject.activeInHierarchy))
+            {
+                var inner = button.GetButton();
+                Plugin.Log.LogInfo($"[press] {button.name}: {(inner == null ? "no button" : inner.IsInteractable() ? "can be pressed" : "DEAD")}, itself {inner?.interactable}, {button.state}");
+                if (button.name == name && inner != null && inner.IsInteractable())
+                {
+                    inner.onClick.Invoke();
+                }
+            }
+        }
 
         internal void TestOpen(int step)
         {

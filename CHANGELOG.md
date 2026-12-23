@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.2
+
+Connects to 2.0.0 and later. Everyone with 2.1.0 or 2.1.1 has to update. Tested with one copy that presses the buttons like a mouse does.
+
+- The buttons on the Multiplayer screen work again. In 2.1.0 and 2.1.1 none of them could be pressed, so nobody could host or join.
+- A large window no longer flashes up right before the Multiplayer screen.
+
 ## 2.1.1
 
 Connects to 2.0.0 and later. If you host, please update. Tested in short sessions with two copies on one PC and with automated tests.

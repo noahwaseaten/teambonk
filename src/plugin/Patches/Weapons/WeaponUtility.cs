@@ -53,7 +53,7 @@ namespace TeamBonk.Patches.Weapons
 
             var corrected = __result - (int)PlayerStats.GetStat(EStat.Projectiles) + (int)ownerStat.Value;
 
-            __result = corrected < 1 ? 1 : corrected;
+            __result = System.Math.Clamp(corrected, 1, Configuration.Tunables.MAX_VOLLEY);
         }
 
         [HarmonyPostfix]
@@ -114,7 +114,7 @@ namespace TeamBonk.Patches.Weapons
 
             var corrected = __result - (int)PlayerStats.GetStat(EStat.ProjectileBounces) + (int)ownerStat.Value;
 
-            __result = corrected < 0 ? 0 : corrected;
+            __result = System.Math.Clamp(corrected, 0, Configuration.Tunables.MAX_VOLLEY);
         }
 
         /// <summary>Null for the local player. Also the session guard.</summary>

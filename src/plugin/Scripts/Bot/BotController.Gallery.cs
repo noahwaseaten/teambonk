@@ -26,10 +26,56 @@ namespace TeamBonk.Scripts.Bot
             if (!galleryStarted && WindowManager.activeWindow != null && WindowManager.activeWindow.name == "Menu" && Plugin.Instance.PlayTogetherButton != null)
             {
                 galleryStarted = true;
-                CoroutineRunner.Instance.Run(ShowGallery());
+                CoroutineRunner.Instance.Run(gallery == "press" ? PressButtons() : ShowGallery());
             }
 
             return true;
+        }
+
+        /// <summary>TB_GALLERY=press: opens Multiplayer, says what shows in each frame, and whether a mouse could press the buttons. No pictures.</summary>
+        private IEnumerator PressButtons()
+        {
+            yield return new WaitForSecondsRealtime(3f);
+            var menu = Plugin.Instance.GetMainMenu();
+            for (var round = 0; round < 2; round++)
+            {
+                Plugin.Instance.PlayTogetherButton.OnClick();
+                var before = "";
+                for (var frame = 0; frame < 90; frame++)
+                {
+                    var now = LobbyPanel.Current == null ? "no panel" : LobbyPanel.Current.TestLook();
+                    if (now != before)
+                    {
+                        Plugin.Log.LogInfo($"[press] frame {frame}: {now}");
+                        before = now;
+                    }
+
+                    yield return null;
+                }
+
+                // As a player would: change the name, host, look at the characters, come back, leave.
+                foreach (var name in new[] { "NameButton", "EntryConfirmButton", "", "HostButton", "CharacterButton", "", "OptionsButton", "" })
+                {
+                    if (name == "")
+                    {
+                        if (LobbyPanel.Current.IsAway) menu.GoToMenu();
+                        else if (LobbyPanel.Current.TestView == "Entry") LobbyPanel.Current.TestOpen(1);
+                        yield return new WaitForSecondsRealtime(0.5f);
+                        continue;
+                    }
+
+                    LobbyPanel.Current.TestPress(name);
+                    yield return new WaitForSecondsRealtime(name == "HostButton" ? 3f : 1f);
+                    Plugin.Log.LogInfo($"[press] === pressed {name}: {LobbyPanel.Current.TestView}, {LobbyPanel.Current.TestLook()}");
+                }
+
+                LobbyPanel.Current.TestPress("");
+                menu.GoToMenu();
+                yield return new WaitForSecondsRealtime(1f);
+            }
+
+            Plugin.Log.LogInfo("[gallery] done");
+            Application.Quit();
         }
 
         private IEnumerator ShowGallery()
