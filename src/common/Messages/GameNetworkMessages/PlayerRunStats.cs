@@ -33,19 +33,20 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
         /// <summary>For what comes from another computer: it is shown, compared and written to a file.</summary>
         public void Clean()
         {
+            static int Count(int value) => System.Math.Clamp(value, 0, 100_000_000); // six of them still fit in an int
             static double Number(double value) => double.IsFinite(value) && value > 0d ? value : 0d;
             Damage = Number(Damage);
             BossDamage = Number(BossDamage);
             BiggestHit = Number(BiggestHit);
             BestDamage = Number(BestDamage);
-            Kills = System.Math.Max(0, Kills);
-            Elites = System.Math.Max(0, Elites);
-            Bosses = System.Math.Max(0, Bosses);
-            Crits = System.Math.Max(0, Crits);
-            Revives = System.Math.Max(0, Revives);
-            Downs = System.Math.Max(0, Downs);
-            SharedShrines = System.Math.Max(0, SharedShrines);
-            PointedChests = System.Math.Max(0, PointedChests);
+            Kills = Count(Kills);
+            Elites = Count(Elites);
+            Bosses = Count(Bosses);
+            Crits = Count(Crits);
+            Revives = Count(Revives);
+            Downs = Count(Downs);
+            SharedShrines = Count(SharedShrines);
+            PointedChests = Count(PointedChests);
             var source = (BestSource ?? "").Replace("<", "").Replace(">", "");
             BestSource = source.Length > 40 ? source.Substring(0, 40) : source;
         }

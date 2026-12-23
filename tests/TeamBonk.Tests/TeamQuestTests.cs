@@ -87,6 +87,20 @@ namespace TeamBonk.Tests
         }
 
         [Fact]
+        public void AbsurdNumbersFromATeammateBreakNothing()
+        {
+            var run = Run(chests: int.MaxValue, kills: int.MaxValue);
+            foreach (var player in run.Team)
+            {
+                player.PointedChests = player.Downs = int.MaxValue;
+                player.Clean();
+            }
+
+            Assert.True(run.Team.Sum(p => p.Downs) > 0);
+            Assert.Contains("pointed-chests", new QuestLog().Update(run, out _).Select(q => q.Id));
+        }
+
+        [Fact]
         public void SilverIsPaidOnceAlsoAfterARestart()
         {
             var log = new QuestLog();
