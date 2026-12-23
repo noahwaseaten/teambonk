@@ -359,6 +359,26 @@ namespace TeamBonk.Scripts.NetPlayer
             }
         }
 
+        internal void RefreshLook()
+        {
+            foreach (var attack in constantAttacks.Values)
+            {
+                if (attack == null)
+                {
+                    continue;
+                }
+
+                if (Configuration.ModConfig.FadeTeammateAttacks.Value)
+                {
+                    TeammateLook.Apply(attack.gameObject, connectionId);
+                }
+                else
+                {
+                    TeammateLook.Clear(attack.gameObject);
+                }
+            }
+        }
+
         /// <summary>OB-1: replays stats into constant attacks, as A_StatUpdate does locally (ChunkersAttack.OnStatUpdate, VA 0x180352590).</summary>
         public void OnRemoteStatsChanged(System.Collections.Generic.List<int> changedStats)
         {

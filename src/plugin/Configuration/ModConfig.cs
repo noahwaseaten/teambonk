@@ -84,7 +84,7 @@ namespace TeamBonk.Configuration
                 "Player",
                 "CheckForUpdates",
                 true,
-                "Ask GitHub once per start whether there is a newer TeamBonk, and say so on the multiplayer screen. Nothing is downloaded."
+                "Ask GitHub once per start whether there is a newer TeamBonk, and say so in the menu. It is only installed when you press the button."
             );
             TeammateAttackOpacity = config.Bind(
                 "Player",
@@ -140,7 +140,7 @@ namespace TeamBonk.Configuration
                 "Network",
                 "RelayOnly",
                 false,
-                "Always go through the server when joining with a room code, so the host never learns your IP address. Adds latency."
+                "Never show other players your IP address: room codes always go through the server and Steam through its relays. Adds latency."
             );
             LogAllocationRate = config.Bind(
                 "Diagnostics",

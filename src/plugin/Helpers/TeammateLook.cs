@@ -88,6 +88,15 @@ namespace TeamBonk.Helpers
             }
         }
 
+        /// <summary>In the middle of a run: what lasts, like an aura, changes now, and everything else with the next attack.</summary>
+        internal static void Switched()
+        {
+            foreach (var teammate in Players.GetAllSpawnedNetPlayers())
+            {
+                teammate.RefreshLook();
+            }
+        }
+
         private static void Collect<T>(HashSet<int> into, Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppArrayBase<T> parts) where T : Component
         {
             foreach (var part in parts ?? Enumerable.Empty<T>())

@@ -98,16 +98,26 @@ public class FriendTests
         using var host = Host();
         using var a = Join(200, "A", host);
         using var b = new Peer();
+        b.Net.DeviceId = 7;
         b.Net.Join("B", "127.0.0.1", host.Net.Port);
         Wait.For("B to connect", () => b.Net.State == SessionState.Connected, 6_000, host, a, b);
         Assert.Equal(new[] { "friend", "direct" }, new[] { host.Net.LinkKind(2), host.Net.LinkKind(3) });
+
+        host.Net.Kick(3, "out");
+        Wait.For("B to hear it", () => b.Net.State == SessionState.Failed, 2_000, host, a, b);
+        b.Net.Friends = new FakeFriends(steam, 300);
+        b.Net.JoinFriend("B", 100);
+        Wait.For("B to be refused on the other way too", () => b.Net.State == SessionState.Failed, 4_000, host, a, b);
+        Assert.Contains("removed you", b.Net.Error);
 
         host.Net.Kick(2, "out");
         Wait.For("A to hear it", () => a.Net.State == SessionState.Failed, 2_000, host, a, b);
         a.Net.JoinFriend("A", 100);
         Wait.For("A to be refused", () => a.Net.State == SessionState.Failed, 4_000, host, a, b);
         Assert.Contains("removed you", a.Net.Error);
-        Assert.Equal(SessionState.Connected, b.Net.State);
+
+        using var c = Join(400, "C", host);
+        Assert.Equal(SessionState.Connected, c.Net.State);
     }
 
     [Fact]

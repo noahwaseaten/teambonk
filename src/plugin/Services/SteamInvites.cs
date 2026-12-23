@@ -51,6 +51,12 @@ namespace TeamBonk.Services
 
             var friend = waiting;
             waiting = 0;
+            if (!SteamFriends.Instance.IsFriend(friend))
+            {
+                Plugin.Log.LogWarning("[steam] ignored an invite: it is not from a friend.");
+                return;
+            }
+
             LobbyPanel.JoinFriend(friend);
         }
     }

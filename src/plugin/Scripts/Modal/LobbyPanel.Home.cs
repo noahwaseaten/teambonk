@@ -37,7 +37,7 @@ namespace TeamBonk.Scripts.Modal
         private readonly LobbyLine[] lines = new LobbyLine[5];
         private List<OpenLobby> openLobbies = [];
         private readonly Dictionary<ulong, Texture2D> pictures = [];
-        private CustomButton hostButton, serverButton;
+        private CustomButton hostButton, serverButton, updateButton;
         private GameObject updateCard, nobodyCard, homeStatusBox;
         private TextMeshProUGUI nameLabel, homeStatus, updateLabel;
 
@@ -84,8 +84,8 @@ namespace TeamBonk.Scripts.Modal
             var update = MenuKit.Pinned(screen, "Update", 0f, 1f, 40f, -40f, 470f, 90f, Color.clear);
             updateCard = update.gameObject;
             var note = kit.Card(update, "Card", 0f, 0f, 470f, 90f);
-            updateLabel = kit.Label(note, "", 20f, 0f, 300f, 90f, 26f, MenuKit.Yellow, TextAlignmentOptions.Left);
-            Add(kit.Button(note, "UpdateButton", "Get It", 392f, 15f, UpdateCheck.OpenPage, fontSize: 24f, width: 124f));
+            updateLabel = kit.Label(note, "", 20f, 0f, 275f, 90f, 26f, MenuKit.Yellow, TextAlignmentOptions.Left);
+            updateButton = Add(kit.Button(note, "UpdateButton", "Update", 380f, 15f, UpdateCheck.Press, fontSize: 24f, width: 150f));
         }
 
         [HideFromIl2Cpp]
@@ -107,17 +107,17 @@ namespace TeamBonk.Scripts.Modal
                     .Select(g => new OpenLobby(g.HostName, "On your network", g.Players, g.MaxPlayers, g.Joinable, g.SameVersion, 0, () => session.Join($"{g.Address}:{g.Port}"))))
                 .OrderByDescending(l => l.Joinable && l.SameVersion)
                 .ToList();
-            var newer = UpdateCheck.Newer;
 #if DEBUG
             openLobbies.AddRange(TestLobbies);
-            newer = TestScreens ? "1.17" : newer;
 #endif
 
             Text(nameLabel, ModConfig.PlayerName.Value);
             MenuKit.SetLabel(serverButton, ServerSetting().Length == 0 ? "Server: Off" : "Server: On");
             Active(nobodyCard, openLobbies.Count == 0);
-            Active(updateCard, newer.Length > 0);
-            Text(updateLabel, $"TeamBonk {newer} is out");
+            Active(updateCard, UpdateCheck.State != UpdateCheck.Step.None);
+            var (update, press) = UpdateCheck.Note();
+            Text(updateLabel, update);
+            MenuKit.SetLabel(updateButton, press);
 
             if (session.StatusMessage != shownSessionMessage)
             {
@@ -137,7 +137,7 @@ namespace TeamBonk.Scripts.Modal
                     var one = openLobbies[i];
                     lines[i].Picture.texture = one.Friend != 0 ? Picture(one.Friend) : Pictures.Icon;
                     Text(lines[i].Name, one.Name);
-                    Text(lines[i].Where, !one.SameVersion ? "Other TeamBonk version"
+                    Text(lines[i].Where, !one.SameVersion ? "Different version"
                         : one.Players >= one.MaxPlayers ? "Lobby is full"
                         : !one.Joinable ? "Already in a run"
                         : $"{one.Players} of {one.MaxPlayers} players");

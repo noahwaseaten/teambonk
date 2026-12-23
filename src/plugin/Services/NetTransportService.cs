@@ -60,14 +60,20 @@ namespace TeamBonk.Services
         public bool JoinFriend(ulong friend)
         {
             UseSteam();
+            Session.DeviceId = DeviceId();
             return Session.JoinFriend(ModConfig.PlayerName.Value, friend);
         }
+
+        /// <summary>Only good for recognizing a player whom a host removed: a hash, from which the device cannot be told.</summary>
+        private static ulong DeviceId() =>
+            BitConverter.ToUInt64(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("TeamBonk " + UnityEngine.SystemInfo.deviceUniqueIdentifier)));
 
         /// <summary>Guests can come both ways into the same lobby: through Steam, or directly with a code.</summary>
         private void UseSteam()
         {
             SteamFriends.Instance.Prepare();
             Session.Friends = SteamFriends.Instance.IsAvailable ? SteamFriends.Instance : null;
+            Session.RelayOnly = ModConfig.RelayOnly.Value;
         }
 
         /// <summary>Host, now and then: what friends on Steam see of this lobby.</summary>
@@ -83,6 +89,7 @@ namespace TeamBonk.Services
         public bool Join(string target)
         {
             var name = ModConfig.PlayerName.Value;
+            Session.DeviceId = DeviceId();
             Session.RelayOnly = ModConfig.RelayOnly.Value;
             Session.StunServers = ModConfig.InviteServers.Value;
             Session.ReplyService = ModConfig.ReplyService.Value;

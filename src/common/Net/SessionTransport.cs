@@ -63,6 +63,7 @@ namespace TeamBonk.Common.Net
             public uint Id;
             public string Name = "";
             public ulong Token;
+            public ulong DeviceId;
             public Link? Link;
             public readonly ReliableChannel Channel = new();
             public readonly object Gate = new();
@@ -189,7 +190,25 @@ namespace TeamBonk.Common.Net
         /// <summary>Host: removed by hand, so not wanted back in this lobby.</summary>
         private readonly HashSet<string> removed = new();
 
-        private static string WhoIs(Link link) => link.Friend != 0 ? $"friend {link.Friend}" : link.Relayed ? "" : link.Peer!.Address.ToString();
+        /// <summary>Guest: the same for every route and every start of the game, so that a removed player stays out by any of them.</summary>
+        public ulong DeviceId { get; set; }
+
+        private static IEnumerable<string> WhoIs(Link link, ulong device)
+        {
+            if (device != 0)
+            {
+                yield return $"device {device}";
+            }
+
+            if (link.Friend != 0)
+            {
+                yield return $"friend {link.Friend}";
+            }
+            else if (!link.Relayed)
+            {
+                yield return link.Peer!.Address.ToString();
+            }
+        }
 
         /// <summary>Room codes, friends and the own network speak for themselves. Without invite codes an address is all there is.</summary>
         private bool MayKnock(Link link, string key) =>
@@ -619,7 +638,7 @@ namespace TeamBonk.Common.Net
             if (remote.Link is { } link)
             {
                 SendControl(link, FrameKind.Refuse, w => w.Put(reason));
-                removed.Add(WhoIs(link));
+                removed.UnionWith(WhoIs(link, remote.DeviceId));
             }
 
             joinKey = InviteCode.NewKey(); // they know the old one
@@ -1228,6 +1247,7 @@ namespace TeamBonk.Common.Net
                 w.Put(resumeToken);
                 w.Put(lastReceived);
                 w.Put(joinKey);
+                w.Put(DeviceId);
             });
         }
 
@@ -1257,13 +1277,15 @@ namespace TeamBonk.Common.Net
                 return;
             }
 
-            if (removed.Contains(WhoIs(link)))
+            var key = reader.GetString(16);
+            var device = reader.GetULong();
+            if (WhoIs(link, device).Any(removed.Contains))
             {
                 Refuse(link, "The host removed you from this lobby.");
                 return;
             }
 
-            if (!MayKnock(link, reader.GetString(16)))
+            if (!MayKnock(link, key))
             {
                 Refuse(link, "That invite is from an earlier lobby. Ask the host for the new code.");
                 return;
@@ -1291,6 +1313,7 @@ namespace TeamBonk.Common.Net
             {
                 Id = nextId++,
                 Name = UniqueName(name),
+                DeviceId = device,
                 Token = BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)) | 1,
                 Link = link,
             };

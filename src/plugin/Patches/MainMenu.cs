@@ -1,6 +1,7 @@
 using HarmonyLib;
 using TeamBonk.Common;
 using TeamBonk.Configuration;
+using TeamBonk.Helpers;
 using TeamBonk.Scripts.Button;
 using TeamBonk.Scripts.Modal;
 using TeamBonk.Services;
@@ -50,6 +51,24 @@ namespace TeamBonk.Patches
             Plugin.Instance.PlayTogetherButton = customButton;
             Plugin.Instance.SetMainMenu(__instance);
             SteamInvites.Follow();
+            CoroutineRunner.Instance.Run(MarkUpdate(go.transform));
+        }
+
+        /// <summary>The game's own "!" on our button, as soon as the answer is there that a newer version is out.</summary>
+        private static System.Collections.IEnumerator MarkUpdate(UnityEngine.Transform button)
+        {
+            while (button != null && UpdateCheck.State == UpdateCheck.Step.None)
+            {
+                yield return new UnityEngine.WaitForSeconds(1f);
+            }
+
+            var alerts = UnityEngine.Object.FindObjectOfType<MenuAlerts>(true);
+            if (button != null && alerts != null)
+            {
+                var mark = UnityEngine.Object.Instantiate(alerts.alertUnlocks, button, false);
+                mark.name = "Alert";
+                mark.SetActive(true);
+            }
         }
 
         [HarmonyPrefix]

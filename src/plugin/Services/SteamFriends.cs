@@ -5,6 +5,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using TeamBonk.Common;
 using TeamBonk.Common.Net;
+using TeamBonk.Configuration;
 using TeamBonk.Scripts.Modal;
 
 namespace TeamBonk.Services
@@ -20,6 +21,7 @@ namespace TeamBonk.Services
         /// <summary>Only ours: other mods may use the same way of sending.</summary>
         private const int Channel = 0x7B0;
         private const int Everyone = 0x04; // k_EFriendFlagImmediate: accepted friends
+        private const int DirectRoutes = 104; // k_ESteamNetworkingConfig_P2P_Transport_ICE_Enable
         private const string LobbyKey = "teambonk", ConnectKey = "connect", ConnectWord = "+teambonk_join";
 
         internal static SteamFriends Instance { get; } = new();
@@ -53,6 +55,7 @@ namespace TeamBonk.Services
             if (IsAvailable)
             {
                 InitRelayNetworkAccess(Utils());
+                SetGlobalConfigValueInt32(Utils(), DirectRoutes, ModConfig.RelayOnly.Value ? 0 : -1); // never, or as set in Steam
                 friends = Enumerable.Range(0, Math.Max(0, GetFriendCount(Friends(), Everyone))).Select(i => GetFriendByIndex(Friends(), i, Everyone)).ToArray();
             }
         }
@@ -96,6 +99,9 @@ namespace TeamBonk.Services
         }
 
         internal string NameOf(ulong friend) => IsAvailable ? SessionTransport.CleanName(Read(GetFriendPersonaName(Friends(), friend))) : "";
+
+        /// <summary>An invite is text that anything can start the game with, so it only counts from an accepted friend.</summary>
+        internal bool IsFriend(ulong who) => IsAvailable && GetFriendRelationship(Friends(), who) == 3; // k_EFriendRelationshipFriend
 
         internal bool CanInvite =>
 #if DEBUG
@@ -198,6 +204,9 @@ namespace TeamBonk.Services
         [DllImport(Library, EntryPoint = "SteamAPI_ISteamUtils_IsOverlayEnabled")] [return: MarshalAs(UnmanagedType.I1)] private static extern bool IsOverlayEnabled(IntPtr self);
         [DllImport(Library, EntryPoint = "SteamAPI_ISteamNetworkingUtils_InitRelayNetworkAccess")] private static extern void InitRelayNetworkAccess(IntPtr self);
 
+        [DllImport(Library, EntryPoint = "SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValueInt32")] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SetGlobalConfigValueInt32(IntPtr self, int setting, int value);
+
+        [DllImport(Library, EntryPoint = "SteamAPI_ISteamFriends_GetFriendRelationship")] private static extern int GetFriendRelationship(IntPtr self, ulong who);
         [DllImport(Library, EntryPoint = "SteamAPI_ISteamFriends_GetFriendCount")] private static extern int GetFriendCount(IntPtr self, int flags);
         [DllImport(Library, EntryPoint = "SteamAPI_ISteamFriends_GetFriendByIndex")] private static extern ulong GetFriendByIndex(IntPtr self, int index, int flags);
         [DllImport(Library, EntryPoint = "SteamAPI_ISteamFriends_GetFriendPersonaName")] private static extern IntPtr GetFriendPersonaName(IntPtr self, ulong friend);

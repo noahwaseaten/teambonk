@@ -44,6 +44,16 @@ namespace TeamBonk.Scripts.Bot
             yield return Wait(3f);
             Shot("menu");
             while (File.Exists(note)) yield return null;
+            Plugin.Instance.GetMainMenu().GoToSettings();
+            yield return Wait(1f);
+            Shot("settings");
+            var all = UnityEngine.Object.FindObjectOfType<Settings>(true).settingsWindow.allButtons;
+            var dead = 0;
+            for (var i = 0; i < all.Count; i++) dead += all[i] == null ? 1 : 0;
+            Plugin.Log.LogInfo($"[settings] dead buttons: {dead} of {all.Count}");
+            while (File.Exists(note)) yield return null;
+            Plugin.Instance.GetMainMenu().GoToMenu();
+            yield return Wait(1f);
             Plugin.Instance.PlayTogetherButton.OnClick();
             yield return Wait(2f);
             Shot("home-empty");
@@ -52,6 +62,15 @@ namespace TeamBonk.Scripts.Bot
             yield return Wait(1f);
             Shot("home");
             while (File.Exists(note)) yield return null;
+            if (UpdateCheck.State == UpdateCheck.Step.Available)
+            {
+                UpdateCheck.Press();
+                for (var i = 0; i < 40 && UpdateCheck.State == UpdateCheck.Step.Installing; i++) yield return Wait(0.5f);
+                yield return Wait(1f);
+                Shot("home-updated");
+                while (File.Exists(note)) yield return null;
+            }
+
             LobbyPanel.Current.TestOpen(0);
             yield return Wait(1f);
             Shot("join");
