@@ -225,7 +225,7 @@ namespace TeamBonk.Common.Net
         /// <summary>Friends and the own network speak for themselves. Without invite codes an address is all there is.</summary>
         private bool MayKnock(Link link, string key) =>
             link.Friend != 0 || (!link.Relayed && (StunServers.Length == 0 || (TrustNearby && IsNearby(link.Peer!.Address)))) ||
-            (wrongKeys.GetValueOrDefault(Knocker(link)) < MaxWrongKeys && (key == joinKey || (RoomCode.Length > 0 && key == RoomCode && key != burntCode)));
+            (wrongKeys.GetValueOrDefault(Knocker(link)) < MaxWrongKeys && ((key == joinKey && !link.Relayed) || (RoomCode.Length > 0 && key == RoomCode && key != burntCode)));
 
         /// <summary>The own computer, a home network, or a VPN that friends share.</summary>
         public static bool IsNearby(IPAddress address)

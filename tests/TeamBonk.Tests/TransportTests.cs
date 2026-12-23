@@ -311,6 +311,22 @@ public class TransportTests
         Wait.For("the refusal", () => pest.Net.State == SessionState.Failed, 8_000, server, host, stays, pest);
         Assert.Contains("earlier lobby", pest.Net.Error);
 
+        // What the server tells somebody with the old code doesn't give the new one away.
+        var told = "";
+        var listener = new EventBasedNetListener();
+        listener.NetworkReceiveEvent += (_, reader, _, _) => told += System.Text.Encoding.ASCII.GetString(reader.GetRemainingBytes());
+        var spy = new NetManager(listener);
+        spy.Start();
+        var ask = new NetDataWriter();
+        ask.Put(RelayServer.ConnectMagic);
+        ask.Put(old);
+        ask.Put("");
+        ask.Put(false);
+        spy.Connect("127.0.0.1", server.Port, ask);
+        Wait.For("the server's answer", () => { spy.PollEvents(); return told.Length > 0; }, 4_000, server, host, stays);
+        spy.Stop();
+        Assert.DoesNotContain(host.Net.RoomCode, told);
+
         bad.Cut = true;
         Wait.For("the drop", () => stays.Net.State == SessionState.Reconnecting, 8_000, server, host, stays);
         bad.Cut = false;

@@ -39,6 +39,8 @@ namespace TeamBonk.Common.Net
 
         private sealed class Room
         {
+            /// <summary>For NAT tokens, which every client sees: they must not tell the code.</summary>
+            public readonly string Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
             public string Code = "";
             /// <summary>Still lead here, for players who lost their connection. The host lets nobody new in with one.</summary>
             public readonly Queue<string> OldCodes = new();
@@ -58,6 +60,8 @@ namespace TeamBonk.Common.Net
         private readonly record struct NatHalf(IPEndPoint Local, IPEndPoint Remote, long At);
 
         private readonly Dictionary<string, Room> rooms = new();
+        private readonly Dictionary<string, Room> oldCodes = new();
+        private readonly HashSet<string> roomIds = new();
         private readonly Dictionary<string, NatHalf> natWaiting = new();
         private readonly EventBasedNetListener listener = new();
         private readonly EventBasedNatPunchListener nat = new();
@@ -70,7 +74,7 @@ namespace TeamBonk.Common.Net
         /// <summary>Test hook: behave like a NAT that can never be punched.</summary>
         public bool DisableNatIntroduction { get; set; }
 
-        public int RoomCount => rooms.Values.Distinct().Count();
+        public int RoomCount => rooms.Count;
         public long RelayedBytes { get; private set; }
         public int Port => net.LocalPort;
         public NetManager Net => net;
@@ -103,7 +107,7 @@ namespace TeamBonk.Common.Net
             net.NatPunchModule.PollEvents();
 
             var now = Environment.TickCount64;
-            foreach (var room in rooms.Values.Where(r => r.Host == null && now - r.HostLostAt > HostGraceMs).Distinct().ToList())
+            foreach (var room in rooms.Values.Where(r => r.Host == null && now - r.HostLostAt > HostGraceMs).ToList())
             {
                 Close(room, "host did not return");
             }
@@ -136,7 +140,7 @@ namespace TeamBonk.Common.Net
                 var code = data.GetString(16).ToUpperInvariant();
                 var secret = data.GetString(64);
                 var isHost = data.GetBool();
-                rooms.TryGetValue(code, out var room);
+                var room = rooms.GetValueOrDefault(code) ?? oldCodes.GetValueOrDefault(code);
 
                 if (isHost)
                 {
@@ -173,6 +177,7 @@ namespace TeamBonk.Common.Net
 
                 room = new Room { Code = NewCode(), Secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)) };
                 rooms[room.Code] = room;
+                roomIds.Add(room.Id);
             }
 
             var peer = request.Accept();
@@ -206,7 +211,7 @@ namespace TeamBonk.Common.Net
             }
 
             var slot = room.NextSlot++;
-            var token = $"{room.Code}:{slot}:{Convert.ToHexString(RandomNumberGenerator.GetBytes(8))}";
+            var token = $"{room.Id}:{slot}:{Convert.ToHexString(RandomNumberGenerator.GetBytes(8))}";
             var peer = request.Accept();
             peer.Tag = new Member { Room = room, Slot = slot };
             room.Clients[slot] = peer;
@@ -223,7 +228,7 @@ namespace TeamBonk.Common.Net
             }
 
             // Only tokens this server issued to a live room.
-            if (!rooms.ContainsKey(token.Split(':')[0]))
+            if (!roomIds.Contains(token.Split(':')[0]))
             {
                 return;
             }
@@ -286,10 +291,12 @@ namespace TeamBonk.Common.Net
                 return;
             }
 
+            rooms.Remove(room.Code);
+            oldCodes[room.Code] = room;
             room.OldCodes.Enqueue(room.Code);
             if (room.OldCodes.Count > MaxOldCodes)
             {
-                rooms.Remove(room.OldCodes.Dequeue());
+                oldCodes.Remove(room.OldCodes.Dequeue());
             }
 
             room.Code = NewCode();
@@ -335,9 +342,10 @@ namespace TeamBonk.Common.Net
         private void Close(Room room, string why)
         {
             rooms.Remove(room.Code);
+            roomIds.Remove(room.Id);
             foreach (var old in room.OldCodes)
             {
-                rooms.Remove(old);
+                oldCodes.Remove(old);
             }
 
             foreach (var client in room.Clients.Values.ToList())
@@ -353,7 +361,7 @@ namespace TeamBonk.Common.Net
             while (true)
             {
                 var code = string.Concat(Enumerable.Range(0, 6).Select(_ => CodeAlphabet[RandomNumberGenerator.GetInt32(CodeAlphabet.Length)]));
-                if (!rooms.ContainsKey(code))
+                if (!rooms.ContainsKey(code) && !oldCodes.ContainsKey(code))
                 {
                     return code;
                 }
