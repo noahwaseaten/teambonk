@@ -1,167 +1,200 @@
+<div align="center">
+
+<img src="images/icon.png" alt="TeamBonk" width="128"/>
+
 # TeamBonk
 
-Co-op for [Megabonk](https://store.steampowered.com/app/3405340/Megabonk/), for up to six players. One shared run: the same map,
-enemies, bosses, chests and shrines. Everyone builds their own character.
+Co-op for **Megabonk**, for up to six players.
 
-- **Play how you like.** Send one invite code to play over the internet: no server, no router settings. Or LAN, an IP address, or your own
-  server. No Steamworks involved.
-- **Your own build.** XP and gold are shared, so you level up together, and each of you picks your own rewards. Your own XP and gold bonuses still count for you.
-- **A fair start.** On the first stage everyone is offered the same level-ups and shrine rewards, and picks their own from them. After that everyone has their own luck. Chests are always a surprise of your own.
-- **Pooled unlocks.** What any of you has unlocked can turn up for all of you during the run. Nobody's save is changed.
-- **What everyone gets, everyone gets together.** A level-up, chest or shrine freezes the game for the whole team, and each of you chooses from
-  your own offers. If someone takes too long, the game picks for them. A shop is only for whoever visits it, so it freezes nobody.
-- **You see everything.** Teammates' models, weapons, auras, beams, projectiles and effects show on every screen.
-- **Revive each other.** Stand in the ring at a teammate's grave to pull them out, and kill in it for more. Nobody near? They dig themselves out.
-- **Big decisions are a team vote.** Leaving the stage, summoning the boss, cursed and greed shrines: a small notice, F1 or F2, and the fight goes on. Your build is never voted on.
-- **Point at things.** The middle mouse button outlines an enemy, chest or shrine for the whole team, also while you are down.
-- **Everyone has a colour.** Panel, name, minimap, pings, votes, lobby and end screen: you always know who is who.
-- **Team break.** When everyone opens the pause menu, the game really stops. The menu also shows what your teammates are building.
-- **Tell your attacks from theirs.** An optional setting makes teammates' attacks see-through on your screen. Nothing is hidden.
-- **Safe while you shop.** Nothing can hurt you while a window that only you have is open.
-- **See who did what.** The end screen compares everyone's damage, boss damage, kills, crits, biggest hit, revives and more.
+**[<kbd>Install</kbd>][Installation]**
+**[<kbd>Features</kbd>][Features]**
+**[<kbd>Play with friends</kbd>][Playing]**
+**[<kbd>FAQ</kbd>][FAQ]**
 
-## Install
+[![Badge Version]][Releases]
+[![Badge Downloads]][Releases]
+[![Badge License]][License]
 
-Back up your save first: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved`.
+</div>
 
-**With a mod manager** (r2modman, Thunderstore Mod Manager): import `TeamBonk-1.15.5.zip` as a local mod. It needs
-`BepInExPack_IL2CPP` 6.0.788.
+One shared run: same map, same enemies, same bosses, chests and shrines. XP and gold are shared too, so you level up together,
+but everyone builds their own character. You send your friends an invite code and they paste it. You don't need a server and you
+don't have to touch your router.
 
-**By hand**
+TeamBonk started as [OmniBonk](https://github.com/CEOYap/OmniBonk), which is based on
+[Megabonk Together](https://github.com/Fcornaire/megabonk-together).
 
-1. Unpack [BepInEx 6 for IL2CPP, x64](https://builds.bepinex.dev/projects/bepinex_be) into the Megabonk folder, so that
-   `winhttp.dll` sits next to `Megabonk.exe`.
-2. Start the game once and close it. The first start takes a few minutes.
-3. Unpack `TeamBonk-1.15.5.zip` into the same folder. `BepInEx\plugins\TeamBonk\TeamBonk.dll` should now exist.
+<img src="docs/images/boss.jpg" alt="Two players fighting Anubis and a ghost boss in the desert"/>
 
-Everyone needs the same version of TeamBonk. Remove MegabonkTogether and OmniBonk first; they cannot run next to it.
-**MelonLoader** and BepInEx should not run in the same game folder either: if you have MelonLoader, rename its `version.dll`
-(next to `Megabonk.exe`) to `version.dll.off`. Renaming it back brings your MelonLoader mods back.
+> The pictures here come from test sessions, some of them on older versions. The menus have changed a bit since.
 
-**Uninstall:** delete `BepInEx\plugins\TeamBonk`, and `BepInEx\config\TeamBonk.cfg` if you do not want to keep your settings.
+## Requirements
 
-## Play
+- Megabonk on Steam, on Windows
+- [BepInEx 6 for IL2CPP](https://builds.bepinex.dev/projects/bepinex_be) (x64)
+- The same TeamBonk version for everyone in the lobby
+
+## Installation
+
+Back up your save first. It's in `%USERPROFILE%\AppData\LocalLow\Ved`, just copy that folder somewhere.
+
+**With r2modman or the Thunderstore Mod Manager:** download `TeamBonk-x.y.z.zip` from the [releases][Releases] and import it as a
+local mod. It needs `BepInExPack_IL2CPP` 6.0.788.
+
+**By hand:**
+
+1. Unpack BepInEx into the Megabonk folder, so that `winhttp.dll` is next to `Megabonk.exe`.
+2. Start the game once and close it again. The first start takes a few minutes.
+3. Unpack `TeamBonk-x.y.z.zip` into the same folder. You should now have `BepInEx\plugins\TeamBonk\TeamBonk.dll`.
+
+Remove OmniBonk or MegabonkTogether first, they can't run next to TeamBonk. Same for MelonLoader: rename its `version.dll` to
+`version.dll.off`, and back again when you want your MelonLoader mods.
+
+To uninstall, delete `BepInEx\plugins\TeamBonk`. Your settings are in `BepInEx\config\TeamBonk.cfg`.
+
+## Playing with friends
 
 Choose **Multiplayer** in the main menu, right under Play.
 
-| You want to | Host | Everyone else |
-|---|---|---|
-| Play on one network | **Host Game** | The game appears under "Games on your network": choose it |
-| Play over the internet | **Host Game**, then **Copy**, and send the code to your friends | **Join Game**, **Paste**, **Join** |
-| Play by IP address | **Host Game**. Forward UDP port 27015 on your router | **Join Game**, type `your-ip:27015`, **Join** |
-| Play with a room code | Set a server under "Online server" ([run your own](docs/SERVER.md)), **Host Game**, **Copy** | **Join Game**, **Paste**, **Join** |
+| You want to play | Host | Everyone else |
+| --- | --- | --- |
+| Over the internet | **Host Game**, then **Copy**, and send the code | **Join Game**, **Paste**, **Join** |
+| On the same network | **Host Game** | Click the game under "Games on your network" |
+| By IP address | **Host Game**, with UDP port 27015 forwarded | **Join Game**, type `ip:27015`, **Join** |
+| With a room code | Set up [your own server](docs/SERVER.md), then **Host Game** | **Join Game**, **Paste**, **Join** |
 
-**Invite codes** connect your computers directly. Two kinds of public service help with that, and neither carries the game: STUN servers
-(Google, Cloudflare) tell each game its own internet address, and [ntfy.sh](https://ntfy.sh) tells the host's game the address of a friend
-who uses the code. If ntfy is out of reach, the friend's game shows a reply code to send back by hand. The code contains your internet
-address, so only give it to people you trust. It often stays the same until your provider gives you a new address.
+The invite code contains your IP address, so only send it to people you trust.
 
-Some connections (mobile networks, some providers) do not allow direct links. Try it with somebody else as the host; if that fails too, you
-need a room code, for which you or a friend has to run the [server](docs/SERVER.md). In the same house, use the list on the Multiplayer
-screen instead of the code: many routers cannot send a connection back to themselves.
+Some connections, mostly mobile internet, don't allow direct links. Let somebody else host, and if that fails too you need a room
+code. The [guide](docs/GUIDE.md) explains votes, reviving, breaks, reconnecting and all the settings.
 
-In the lobby you see who is there and what they play. Everyone picks a **Character** and presses **Ready**; then the host picks
-the map, and its **Confirm** starts the run. After a defeat or a victory you all return to the same lobby for the next run.
-Leaving a run through the pause menu leaves the session.
+## Features
 
-**When you go down** you watch your teammates (left and right switch between them) and dig yourself out of your grave. The ring
-around it works like a charge shrine: the circle fills, and when it is full you are back. The ring is the only border: what is inside
-counts, jumping included.
+### Your own build
 
-- **You dig:** tap jump. Alone that takes about 18 seconds. Holding it works too, but slower.
-- **Your team pulls:** a teammate in the ring needs about 6 seconds, more of them are faster still. There is no button to hold: they can keep fighting.
-- **Revive Speed:** a charge shrine offers it now and then (10% to 50% by rarity), and every Medkit adds 10%. You pull teammates out faster and dig
-  yourself out faster, up to twice as fast. It does not count in a last stand.
-- **Souls help:** every enemy killed in the ring sends its soul into the grave, for 2%. A boss killed in it fills it at once.
-- When you return, it is with full health; enemies around you freeze for 3 seconds and nothing can hurt you for 5.
+<img src="docs/images/level-up.jpg" alt="The level-up window with three offers" align="right" width="440"/>
 
-**Last stand:** when everybody is down, the run is not over yet. You have 10 seconds in which digging is much faster; if one of you gets out,
-it goes on. The second one of the run is 1 second shorter, and after that there are none left.
+- Level-ups, chests and shrines stop the game for the whole team, and each of you picks from your own offers
+- On the first stage everyone gets the same offers. After that you have your own luck. Chests are always random
+- Whatever one of you has unlocked can show up for all of you during the run. Nobody's save is changed by that
+- Shops only concern whoever is in them: the game goes on, and nothing can hurt you in there
 
-Rewards you missed are waiting for you.
+<br clear="right"/>
 
-**What stops the game, and for whom**
+### Votes
 
-| What | Who decides | Does the game stop? |
-|---|---|---|
-| Level-up, chest, reward shrine | Everyone picks for their own build | Yes, for all, until everyone has picked (30 seconds at most) |
-| Leaving the stage, summoning the boss, cursed shrine, greed shrine | The team votes | No. A notice under the minimap asks, for 10 seconds at most |
-| Shop, microwave | Only you | No, but nothing can hurt you in there |
+<img src="docs/images/vote.jpg" alt="A vote: summon the boss, F1 yes, F2 no" align="right" width="360"/>
 
-**Taking a break:** the pause menu of one player does not stop the others. When everyone has it open, the game stands still until the first
-one closes it; the menu says how many are there. It also lists each teammate's weapons, tomes and items.
+Leaving the stage, summoning the boss, cursed and greed shrines and the crypts change the run for everyone, so the team votes.
+A small notice slides in, you press <kbd>F1</kbd> or <kbd>F2</kbd>, and the fight goes on meanwhile.
 
-**Jumping when a window opens:** a window that takes you by surprise takes no choice for the first second, and not before you let go of jump and the
-mouse, so bunny hopping no longer picks something at random. `ChoiceGuardSeconds` in the config file changes the time.
+<br clear="right"/>
 
-**Away from the keyboard:** whoever lets the time for a choice run out counts as away until they touch a key or the mouse. Until then the team
-waits only 6 seconds for them instead of 30, and the game keeps taking the first option.
+### Reviving
 
-**Your teammates' panels** say what is going on: DOWN with the progress of the grave, LOW HEALTH, SHOPPING, IN MENU, AWAY or RECONNECTING. The
-connection time shows only when it is bad.
+When you go down, you tap jump to dig yourself out of your grave. A teammate standing in the ring around it is a lot faster, and
+every enemy killed in there helps. Medkits and some charge shrines make you quicker at it.
 
-**Late in a run** levels come faster and faster. Between two stops for a level-up there is always some time to play: about 5 seconds at
-first, up to 20 later on. What comes in meanwhile is chosen in one go. Chests and shrines never wait.
+If everybody is down you get a **last stand**: 10 seconds for one of you to dig out. There are two in a run, and the second one is
+9 seconds.
 
-**Voting:** F1 is yes, F2 is no. On a controller, tap the interact button for yes and hold it for no. Using the same altar, portal or shrine yourself is a yes too. It ends as soon as
-the result is clear. More than half must agree; with two players, one no is enough. Not answering blocks nobody: when the time is up, it
-happens unless there are as many against as for it. Every shrine is a vote of its own. After a no, the same player can
-ask for that thing again 15 seconds later. What is asked while a vote is open waits in line: a strip under the notice shows what comes next. The notice shows how far away the thing is, an arrow on the minimap
-leads there, and the faces of the team show who said what. On a
-controller the button still means the chest or the pot next to you, so take a step away to vote.
+### Pointing at things
 
-**Pointing:** press the middle mouse button (on a controller: the interact button with nothing in reach). Everyone sees your name, what it is
-and how far away, and an arrow on the minimap, for 6 seconds. Pointing at what a teammate just pointed at adds your name to it. What you point at gets an outline: red for enemies, which are followed as they
-move, yellow for chests, shrines and altars. Bosses, elites and chests near the middle of your screen come before ordinary enemies.
+<img src="docs/images/pings.jpg" alt="Everything you can point at, with its outline" align="right" width="440"/>
 
-Rewards you had not chosen yet come along to the next stage.
+Click the middle mouse button on an enemy, chest, shrine or portal and your whole team sees it outlined, with the distance and an
+arrow on the minimap. It also works while you're down.
 
-**If your connection drops**, the game keeps your place for two minutes and reconnects by itself; nothing can hurt you meanwhile. If
-everyone else has left for good, you can finish the run alone: pausing then really pauses, and choices have no time limit. If the **host**
-leaves, the run ends for everyone.
+<br clear="right"/>
 
-## Settings
+### End screen
 
-The lobby has an **Options** page. The rules of the run are the host's; "Fade teammates' attacks" is everyone's own. The keys for
-votes and pointing, and the rest, are in `BepInEx\config\TeamBonk.cfg`.
+<img src="docs/images/end-screen.jpg" alt="The end screen with the team table" align="right" width="440"/>
 
-| Setting | Default | What it does |
-|---|---|---|
-| `Gameplay/SharedExperience` | on | Shared XP and gold, choosing at the same time. Off: everyone earns their own, and nothing pauses |
-| `Gameplay/ChoiceSeconds` | 30 | How long a choice may take (10 to 120) |
-| `Gameplay/SameStart` | on | On the first stage everyone is offered the same ("Same start" in the lobby) |
-| `Gameplay/ShareUnlocks` | on | Pool everyone's unlocks for the run |
-| `Lobby/InstantChests` | off | On: chests give everyone their item without a window or a freeze |
-| `Gameplay/AllowSavesDuringNetplay` | off | "Save progress": quests, silver and statistics earned together are saved. Off: your save stays as it was |
-| `Network/ServerAddress` | empty | Server for room codes |
-| `Network/InviteServers` | Google, Cloudflare | STUN servers for invite codes. Empty: no invite codes |
-| `Network/ReplyService` | `https://ntfy.sh` | Lets the host's game know who uses the invite. Empty: reply codes by hand |
-| `Network/RelayOnly` | off | As a guest, never show the host your IP address |
+Damage, boss damage, kills, crits, biggest hit and revives for every player, so you can argue about who carried.
 
-Leaderboard uploads are switched off during co-op.
+<br clear="right"/>
 
-## Known limits
+### And the rest
 
-- Tested on Windows with three copies of the game on one PC. Not tested with four to six players, between two homes over the
-  internet (invite codes were tested with simulated routers), with a real controller, or on Linux and Steam Deck.
-- Entering a room code needs a keyboard, or **Paste**.
-- Traffic is not encrypted, and the host is trusted: play with people you know.
-- A player cannot join a run that has already started, except to come back to their own place.
+- You see your teammates' models, skins, weapons, auras and projectiles. If that's too much, there's an option that fades their attacks
+- Open the pause menu, all of you, and the game really stops. It also shows what everyone is building
+- If someone's connection drops, the game keeps their place for two minutes and reconnects by itself
+- Endless goes through whole maps in the game's order, and every stage is harder than the last
+- Enemies and bosses have more health with more players
 
-If something breaks, `BepInEx\LogOutput.log` from both players shows what happened.
+### Keys
 
-## Build it yourself
+| Key | What it does |
+| --- | --- |
+| <kbd>F1</kbd> <kbd>F2</kbd> | Vote yes or no |
+| <kbd>Middle mouse</kbd> | Point at something |
+| <kbd>Jump</kbd> | Dig, while you're down |
+| <kbd>Tab</kbd> | Open the map, also while you wait for someone's choice |
 
-You need the .NET 8 SDK or newer and a Megabonk folder with BepInEx in it, started once.
+You can change the vote and pointing keys in `BepInEx\config\TeamBonk.cfg`. On a controller the interact button does both: tap for
+yes, hold for no, and with nothing in reach it points.
 
-```
-powershell -File scripts/package.ps1 -MegabonkPath "C:\Program Files (x86)\Steam\steamapps\common\Megabonk"
+## FAQ
+
+**Does it change my save?**
+By default nothing you earn in co-op is saved, and your save stays as it was. If you want to keep quests and silver, turn on
+**Save progress** under Options in the lobby. Leaderboard uploads are off during co-op.
+
+**Can someone join a run that has already started?**
+No, only come back to a run they were in.
+
+**How well is it tested?**
+Mostly with two players. Four to six players, a real controller, Linux and the Steam Deck are untested, and the newest version has
+often not seen a full run yet. If something breaks, I want to know.
+
+**What gets sent where?**
+The game traffic goes straight between you and your friends and isn't encrypted. To make invite codes work, the mod asks a public
+STUN server (Google or Cloudflare) for your address, and uses [ntfy.sh](https://ntfy.sh) to tell the host that a friend is joining.
+Both can be turned off in the config file.
+
+**Something broke.**
+Open an [issue](https://github.com/noahwaseaten/teambonk/issues) with `BepInEx\LogOutput.log` from both players. The log can
+contain IP addresses and invite codes, so take those out first.
+
+## Building
+
+You need the .NET 8 SDK and a Megabonk folder with BepInEx in it that you've started once. The mod compiles against files BepInEx
+makes from your own copy of the game, so none of those are in this repo.
+
+```powershell
+.\scripts\package.ps1 -MegabonkPath "C:\Program Files (x86)\Steam\steamapps\common\Megabonk"
 ```
 
-This runs the tests and puts the mod and the server into `artifacts/release`. How it all works:
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). What has been tested: [docs/CHECKLIST.md](docs/CHECKLIST.md).
+This runs the tests and puts the mod and the server in `artifacts\release`. [ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how
+everything fits together, and [CONTRIBUTING.md](CONTRIBUTING.md) what to know before you open a pull request.
 
-## Licence and credits
+## Credits
 
-GPL-2.0, see [LICENSE](LICENSE). TeamBonk is built on **OmniBonk** by CEOYap, which is based on **Megabonk Together** by
-Fcornaire. Without their work this would not exist. Details: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[OmniBonk](https://github.com/CEOYap/OmniBonk) by CEOYap and [Megabonk Together](https://github.com/Fcornaire/megabonk-together) by
+Fcornaire did the groundwork, and TeamBonk wouldn't exist without them. It uses [LiteNetLib](https://github.com/RevenantX/LiteNetLib)
+and [MemoryPack](https://github.com/Cysharp/MemoryPack), and runs on [BepInEx](https://github.com/BepInEx/BepInEx).
+
+Megabonk is made by vedinad. This is a fan project and has nothing to do with them.
+
+## License
+
+[GPL-2.0](LICENSE), like the projects it's based on. Notices for the libraries are in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Made by [@noahwaseaten](https://github.com/noahwaseaten). What changed in each version is in the [changelog](CHANGELOG.md).
+
+<!------- { Summary } ------>
+[Installation]: #installation
+[Features]: #features
+[Playing]: #playing-with-friends
+[FAQ]: #faq
+
+<!------- { Links } -------->
+[Releases]: https://github.com/noahwaseaten/teambonk/releases
+[License]: LICENSE
+
+<!------- { Badges } ------->
+[Badge Version]: https://img.shields.io/github/v/release/noahwaseaten/teambonk?color=78D64B&label=Version
+[Badge Downloads]: https://img.shields.io/github/downloads/noahwaseaten/teambonk/total?color=2E3036&label=Downloads
+[Badge License]: https://img.shields.io/github/license/noahwaseaten/teambonk?color=FFC436&label=License

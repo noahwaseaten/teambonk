@@ -1,0 +1,115 @@
+# Guide
+
+Everything about playing with TeamBonk that didn't fit in the [README](../README.md).
+
+- [Connecting](#connecting)
+- [The lobby](#the-lobby)
+- [What stops the game](#what-stops-the-game)
+- [Votes](#votes)
+- [Going down and getting up](#going-down-and-getting-up)
+- [Pointing at things](#pointing-at-things)
+- [Breaks, being away, losing the connection](#breaks-being-away-losing-the-connection)
+- [Settings](#settings)
+
+## Connecting
+
+**Invite codes** connect your computers directly. A public STUN server (Google or Cloudflare) tells each game its own internet
+address, and [ntfy.sh](https://ntfy.sh) tells the host's game the address of the friend who uses the code. The run itself never goes
+through either of them. If ntfy is down, your friend gets a reply code to send back to you: copy it from the chat and a
+**Paste Reply** button appears in the lobby.
+
+The code contains your internet address, and that often stays the same for a long time. Only give it to people you trust.
+
+In the same house, use the list on the Multiplayer screen and not the code. Many routers can't send a connection back to themselves.
+
+If a direct link doesn't work with either of you as the host, you need a **room code**, and for that one of you has to run the
+[server](SERVER.md).
+
+## The lobby
+
+You see who is there, what they play and their rank with that character. Everyone picks a **Character** and presses **Ready**. Then
+the host picks the map, and **Confirm** starts the run. Unlocks, Quests and Shop open from here too, and what you buy counts for the
+next run.
+
+After a run you're all back in the same lobby. Leaving through the pause menu leaves the session, and if the host leaves, the run
+ends for everyone.
+
+## What stops the game
+
+| What | Who decides | Does the game stop? |
+| --- | --- | --- |
+| Level-up, chest, reward shrine | Everyone, for their own build | Yes, until everyone has picked (30 seconds at most) |
+| Next stage, boss, cursed shrine, greed shrine, crypts | The team votes | No |
+| Shop, microwave | Only you | No, but nothing can hurt you in there |
+
+If the time runs out, the game takes the first option for you. While you wait for the others you can look around and open the map.
+
+A window that catches you by surprise takes no choice for the first second, and not before you let go of jump, so bunny hopping
+doesn't pick something at random. `ChoiceGuardSeconds` in the config file changes that time.
+
+Late in a run levels come very fast. There are always some seconds of fighting between two level-up stops, 5 at first and up to 20
+later, and whatever comes in meanwhile is chosen in one go.
+
+If you were down or busy when a reward came, it's saved for you, also across stages. When you pick it, the game stops for everyone.
+
+## Votes
+
+<kbd>F1</kbd> is yes, <kbd>F2</kbd> is no. On a controller, tap the interact button for yes and hold it for no. Using the same
+shrine, altar or portal yourself counts as a yes.
+
+- More than half have to agree. With two players, one no is enough to stop it.
+- Not answering blocks nobody. After 10 seconds it happens, unless there are as many against it as for it.
+- After a no, the same player can ask for that thing again 15 seconds later.
+- If someone asks for something while a vote is open, it waits in line, and a strip under the notice shows what's next.
+
+On a controller the button still means the chest or pot next to you, so take a step away from it to vote.
+
+## Going down and getting up
+
+Your grave has a ring around it that works like a charge shrine: the circle fills, and when it's full you're back.
+
+- **You dig:** tap jump. Alone it takes about 18 seconds. Holding it works too, but slower.
+- **Your team helps:** a teammate standing in the ring needs about 6 seconds, and more of them are faster. They can keep fighting.
+- **Kills count:** every enemy killed in the ring adds 2%, and a boss fills it at once.
+- **Revive Speed:** some charge shrines offer it (10% to 50%, depending on rarity), and every Medkit adds 10%. It makes you faster
+  at pulling others out and at digging yourself out, up to twice as fast.
+
+You come back with full health. Enemies around you freeze for 3 seconds and nothing can hurt you for 5.
+
+While you're down you watch your teammates, and left and right click switch between them.
+
+**Last stand:** when everybody is down you have 10 seconds in which digging is much faster. If one of you gets out, the run goes on.
+The second one is 9 seconds, and after that there are none left. Revive Speed doesn't count here.
+
+## Pointing at things
+
+Press the middle mouse button, or the interact button on a controller with nothing in reach. For 6 seconds everyone sees your name,
+what it is, how far away it is and an arrow on the minimap. Enemies are outlined in red and followed as they move, everything else
+is yellow. If you point at what a teammate just pointed at, your name is added to it.
+
+## Breaks, being away, losing the connection
+
+One player's pause menu doesn't stop the others. When everyone has it open, the game stands still until the first one closes it.
+
+If you let the time for a choice run out you count as away until you touch something, and the team only waits 6 seconds for you.
+
+If your connection drops, the game keeps your place for two minutes and reconnects by itself. Nothing can hurt you meanwhile. If
+everyone else has left for good you can finish the run alone, and pausing then really pauses.
+
+## Settings
+
+The lobby has an **Options** page. The rules of the run are up to the host, "Fade teammates' attacks" and "Save progress" are
+everyone's own. The rest is in `BepInEx\config\TeamBonk.cfg`, which is made the first time you start the game.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `Gameplay/SharedExperience` | on | Shared XP and gold, and choosing at the same time. Off: everyone earns their own and nothing pauses |
+| `Gameplay/ChoiceSeconds` | 30 | How long a choice may take (10 to 120) |
+| `Gameplay/SameStart` | on | On the first stage everyone is offered the same |
+| `Gameplay/ShareUnlocks` | on | Pool everyone's unlocks for the run |
+| `Lobby/InstantChests` | off | Chests give everyone their item without a window or a freeze |
+| `Gameplay/AllowSavesDuringNetplay` | off | "Save progress": keep the quests, silver and statistics you earn in co-op |
+| `Network/ServerAddress` | empty | Server for room codes |
+| `Network/InviteServers` | Google, Cloudflare | STUN servers for invite codes. Empty: no invite codes |
+| `Network/ReplyService` | `https://ntfy.sh` | Tells the host's game who is joining. Empty: reply codes by hand |
+| `Network/RelayOnly` | off | As a guest, never show the host your IP address (needs a server) |
