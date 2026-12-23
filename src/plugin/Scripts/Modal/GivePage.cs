@@ -18,6 +18,8 @@ namespace TeamBonk.Scripts.Modal
     {
         private const float Width = 900f;
         private const float Margin = 40f;
+        private const float HeaderHeight = 70f;
+        private const float Top = 32f;
         private const float Tile = 76f;
         private const float Step = 82f;
         private const int PerRow = 10;
@@ -35,24 +37,20 @@ namespace TeamBonk.Scripts.Modal
             var items = ItemGifts.Giveable();
             var rows = (items.Count + PerRow - 1) / PerRow;
             var gridHeight = rows * Step;
-            var height = 90f + gridHeight + 225f;
+            var height = HeaderHeight + Top + gridHeight + 230f;
 
             page = MenuKit.Group(pause.main.transform.parent, "TeamBonkGive");
             page.transform.SetSiblingIndex(pause.main.transform.GetSiblingIndex() + 1); // below the corners around the selected button
-            var frame = VotePanel.AddFrame(page.transform, "Frame", 0f, 0f, Width, height);
-            var outer = frame.parent.GetComponent<RectTransform>();
-            outer.anchorMin = outer.anchorMax = outer.pivot = new Vector2(0.5f, 0.5f);
-            outer.anchoredPosition = Vector2.zero;
-            outer.localScale = Vector3.one * Mathf.Min(1f, 960f / height); // somebody with one of everything
-
             var name = Plugin.Services.GetRequiredService<IPlayerManagerService>().GetPlayer(to).Name;
-            var title = MenuKit.Label(font, frame, $"Give {name} an item", Margin, 22f, Width - (2f * Margin), 50f, 34f, MenuKit.Yellow, TextAlignmentOptions.Center);
-            title.richText = false; // players choose their names
-            title.enableWordWrapping = false;
-            title.overflowMode = TextOverflowModes.Ellipsis;
+            var frame = VotePanel.AddWindow(page.transform, $"Give {name} an item", Width, height, Back);
+            if (frame == null)
+            {
+                Close();
+                return;
+            }
 
             var tiles = new List<CustomButton>();
-            var about = MenuKit.Label(font, frame, "Everyone can give one item per stage.", Margin, 100f + gridHeight, Width - (2f * Margin), 76f, 24f, Color.white, TextAlignmentOptions.Center);
+            var about = MenuKit.Label(font, frame, "Everyone can give one item per stage.", Margin, Top + gridHeight + 14f, Width - (2f * Margin), 84f, 24f, Color.white, TextAlignmentOptions.Center);
             ItemData chosen = null;
             CustomButton give = null;
             var mine = GameManager.Instance.player.inventory.itemInventory;
@@ -62,7 +60,9 @@ namespace TeamBonk.Scripts.Modal
                 var amount = mine.GetAmount(item.eItem);
                 var rarity = MyColorUtility.GetRarityColorBackground(item.rarity);
                 CustomButton tile = null;
-                tile = MenuKit.Tile(original, frame, $"Item{i}", Margin + (i % PerRow * Step), 90f + (i / PerRow * Step), Tile, Tile, () =>
+                var inRow = Mathf.Min(PerRow, items.Count - (i / PerRow * PerRow));
+                var left = (Width - (inRow * Step) + Step - Tile) / 2f;
+                tile = MenuKit.Tile(original, frame, $"Item{i}", left + (i % PerRow * Step), Top + (i / PerRow * Step), Tile, Tile, () =>
                 {
                     chosen = item;
                     about.text = $"<color=#F0FF00>{item.GetName()}</color>\n{item.GetDescription()}";
@@ -78,13 +78,14 @@ namespace TeamBonk.Scripts.Modal
                 MenuKit.Box(tile.transform, "Picture", 8f, 8f, Tile - 16f, Tile - 16f, Color.white).GetComponent<RawImage>().texture = item.GetIcon();
                 if (amount > 1)
                 {
-                    var number = MenuKit.Label(font, tile.transform, $"x{amount}", 0f, Tile - 26f, Tile - 6f, 24f, 20f, Color.white, TextAlignmentOptions.BottomRight);
+                    var number = MenuKit.Label(font, tile.transform, $"x{amount}", 0f, Tile - 34f, Tile - 7f, 24f, 20f, Color.white, TextAlignmentOptions.BottomRight);
                     number.outlineColor = Color.black;
                     number.outlineWidth = 0.25f;
                 }
             }
 
-            give = MenuKit.CopyOf(original, frame, "GiveButton", "Give", (Width / 2f) + 100f, height - 112f, 180f, () =>
+            var buttonsAt = Top + gridHeight + 116f;
+            give = MenuKit.CopyOf(original, frame, "GiveButton", "Give", (Width / 2f) + 125f, buttonsAt, 230f, () =>
             {
                 if (chosen != null)
                 {
@@ -92,9 +93,10 @@ namespace TeamBonk.Scripts.Modal
                 }
 
                 Back();
-            });
+            }, 28f);
+            VotePanel.SetBlue(give);
             give.SetInteractable(false);
-            MenuKit.CopyOf(original, frame, "BackButton", "Back", (Width / 2f) - 100f, height - 112f, 180f, Back);
+            MenuKit.CopyOf(original, frame, "BackButton", "Back", (Width / 2f) - 125f, buttonsAt, 230f, Back, 28f);
 
             // After the buttons exist: Window lists them at once.
             page.AddComponent<Window>();

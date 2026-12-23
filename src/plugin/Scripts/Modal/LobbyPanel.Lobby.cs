@@ -394,9 +394,12 @@ namespace TeamBonk.Scripts.Modal
         }
 
         /// <summary>A window of its own, so that the code is never on the screen that a stream shows.</summary>
+        private RectTransform inviteWindow;
+
         private void BuildInvite()
         {
             var body = kit.Window(Dimmed(View.Invite), "Invite Friends", 0f, 20f, 680f, 530f, () => Open(View.Lobby), out _);
+            inviteWindow = body.parent.GetComponent<RectTransform>();
             kit.Label(body, "On Steam", 40f, 22f, 600f, 34f, 26f, MenuKit.Yellow);
             steamButton = Add(kit.Button(body, "SteamInviteButton", "Choose Friends", 340f, 64f, SteamFriends.Instance.Invite, primary: true, fontSize: 32f, width: 600f));
             steamHint = kit.Label(body, "Start the game through Steam to invite friends there.", 40f, 74f, 600f, 40f, 22f, MenuKit.Soft, TextAlignmentOptions.Center);
@@ -433,6 +436,7 @@ namespace TeamBonk.Scripts.Modal
                 : direct && transport.Session.IsHardToReach ? "Your internet connection may block codes. Invite through Steam, or let a friend host."
                 : direct ? "Your internet address can be read from it, so give it to friends only."
                 : "For friends on your network. They also see this lobby by themselves.");
+            inviteWindow.sizeDelta = new Vector2(680f, code.Length > 0 ? 490f : 530f); // a code of the server needs no explanation
             codeHint.color = notice.Length > 0 ? MenuKit.Green : MenuKit.Soft;
         }
 
@@ -502,7 +506,7 @@ namespace TeamBonk.Scripts.Modal
         {
             var card = kit.Card(body, rule.Title, x, y, 405f, 158f);
             Icon(card, rule, 16f, 8f, 58f);
-            ShrinkToFit(kit.Label(card, rule.Title, 88f, 8f, 195f, 58f, 27f, Color.white, TextAlignmentOptions.Left), 20f);
+            ShrinkToFit(kit.Label(card, rule.Title, 88f, 8f, 188f, 58f, 25f, Color.white, TextAlignmentOptions.Left), 20f);
             kit.Label(card, rule.Help, 18f, 84f, 370f, 66f, 21f, MenuKit.Soft);
             var state = kit.Label(card, "", 290f, 8f, 98f, 58f, 26f, Color.white, TextAlignmentOptions.Center);
             var button = Add(kit.Button(card, $"{rule.Title}Toggle", "ON", 338f, 6f, () =>

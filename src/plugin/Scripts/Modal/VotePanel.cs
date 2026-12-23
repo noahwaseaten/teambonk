@@ -6,6 +6,7 @@ using Assets.Scripts.Camera;
 using TeamBonk.Common.Messages;
 using TeamBonk.Configuration;
 using TeamBonk.Helpers;
+using TeamBonk.Scripts.Button;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Rewired;
@@ -46,6 +47,8 @@ namespace TeamBonk.Scripts.Modal
 
         private static GameObject template;
         private static GameObject emptyFrame;
+        private static GameObject emptyWindow;
+        private static Color blue;
         private static GameObject emptyCard;
 
         private readonly float openedAt = Time.unscaledTime;
@@ -73,6 +76,11 @@ namespace TeamBonk.Scripts.Modal
                 emptyFrame = kit.Panel(parent, "TeamBonkFrame", 0f, 0f, Width, Height).parent.gameObject;
                 emptyFrame.transform.SetParent(null, false);
                 UnityEngine.Object.DontDestroyOnLoad(emptyFrame);
+                emptyWindow = kit.Window(parent, "TeamBonkWindow", 0f, 0f, Width, Height, null, out _).parent.gameObject;
+                emptyWindow.SetActive(false);
+                emptyWindow.transform.SetParent(null, false);
+                UnityEngine.Object.DontDestroyOnLoad(emptyWindow);
+                blue = kit.MainColour;
                 emptyCard = kit.Card(parent, "TeamBonkCard", 0f, 0f, Width, Height).gameObject;
                 emptyCard.transform.SetParent(null, false);
                 UnityEngine.Object.DontDestroyOnLoad(emptyCard);
@@ -136,6 +144,30 @@ namespace TeamBonk.Scripts.Modal
             MenuKit.Place(frame, parent, x, y, width, height);
             return frame.Find("Body").GetComponent<RectTransform>();
         }
+
+        /// <summary>The window with the green title bar, in the middle of the screen. Null if the main menu had none.</summary>
+        internal static RectTransform AddWindow(Transform parent, string title, float width, float height, System.Action onClose)
+        {
+            if (emptyWindow == null)
+            {
+                return null;
+            }
+
+            var window = UnityEngine.Object.Instantiate(emptyWindow, parent, false);
+            var rect = window.GetComponent<RectTransform>();
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(width, height);
+            rect.localScale = Vector3.one * Mathf.Min(1f, 960f / height); // somebody with one of everything
+            var label = window.transform.Find("Header/Header/T_Title").GetComponent<TextMeshProUGUI>();
+            label.richText = false; // players choose their names
+            label.text = title;
+            window.transform.Find("Header/Header/B_Back").GetComponent<CustomButton>().SetOnClickAction(onClose);
+            window.SetActive(true);
+            return window.transform.Find("Body").GetComponent<RectTransform>();
+        }
+
+        /// <summary>The colour of a screen's main button.</summary>
+        internal static void SetBlue(CustomButton button) => button.SetColours(blue, new Color(blue.r * 0.8f, blue.g * 0.8f, blue.b * 0.8f, blue.a));
 
         /// <summary>The thin bordered card of the lobby, for a word or two during a run.</summary>
         internal static RectTransform AddCard(Transform parent, string name, float x, float y, float width, float height)

@@ -30,6 +30,8 @@ namespace TeamBonk.Scripts.Modal
 
         private readonly Image questBorder = menu.quickQuests.GetComponentInChildren<QuickQuestsWindow>(true)?.prefab.transform.Find("Image")?.GetComponent<Image>();
 
+        internal Color MainColour => blue;
+
         internal static GameObject Group(Transform parent, string name)
         {
             var go = new GameObject(name);
