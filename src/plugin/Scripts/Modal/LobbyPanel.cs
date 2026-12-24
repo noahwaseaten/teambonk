@@ -235,6 +235,11 @@ namespace TeamBonk.Scripts.Modal
             yield return "votes";
             SteamFriends.Instance.Prepare();
             yield return "Steam";
+            if (!lobby.IsInLobby) // back from a run, the session stays as it was made
+            {
+                transport.Session.AccountsOnly = ModConfig.SteamOnly.Value;
+            }
+
             transport.Session.SearchLan();
             yield return "network";
 
@@ -263,11 +268,12 @@ namespace TeamBonk.Scripts.Modal
             return group;
         }
 
+        /// <summary>Also what is switched off at this moment: it comes back on with the menu, and would then show behind the lobby.</summary>
         private void HideMainMenu()
         {
             foreach (var part in new[] { mainMenu.tabMenu, mainMenu.leaderboards, mainMenu.quickQuests })
             {
-                if (part != null && part.activeSelf)
+                if (part != null)
                 {
                     hiddenMenuGroups.Add(Hidden(part, true));
                 }

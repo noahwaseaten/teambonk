@@ -13,9 +13,9 @@ namespace TeamBonk.Patches
     [HarmonyPatch(typeof(Settings))]
     internal static class SettingsScreenPatches
     {
-        private const string FadeRow = "TeamBonkFade", VoteRow = "TeamBonkVote", HeaderName = "TeamBonkHeader";
+        private const string FadeRow = "TeamBonkFade", VoteRow = "TeamBonkVote", SteamRow = "TeamBonkSteam", HeaderName = "TeamBonkHeader";
 
-        private static TextMeshProUGUI fade, vote;
+        private static TextMeshProUGUI fade, vote, steam;
 
         [HarmonyPostfix]
         [HarmonyPatch(nameof(Settings.Start))] // not Rebuild: its code is shared with two other classes (SharedCodeCheck)
@@ -46,6 +46,7 @@ namespace TeamBonk.Patches
         {
             fade.text = ModConfig.FadeTeammateAttacks.Value ? "On" : "Off";
             vote.text = ModConfig.VoteWithMouse.Value ? "Mouse" : $"{ModConfig.VoteYesKey.Value} / {ModConfig.VoteNoKey.Value}";
+            steam.text = ModConfig.SteamOnly.Value ? "On" : "Off";
         }
 
         private static void AddRows(Settings settings)
@@ -62,15 +63,19 @@ namespace TeamBonk.Patches
             header.GetComponentInChildren<TextMeshProUGUI>(true).text = "TeamBonk";
             var fadeRow = MakeRow(settings, holder.transform, FadeRow, "Fade teammates' attacks", ModConfig.FadeTeammateAttacks, TeammateLook.Switched, out fade);
             var voteRow = MakeRow(settings, holder.transform, VoteRow, "Vote with", ModConfig.VoteWithMouse, null, out vote);
+            // A session that is already open goes on as it was made.
+            var steamRow = MakeRow(settings, holder.transform, SteamRow, "Steam only", ModConfig.SteamOnly, () => ModConfig.SteamOnlyChosen.Value = true, out steam);
             header.transform.SetParent(content, false);
             fadeRow.transform.SetParent(content, false);
             voteRow.transform.SetParent(content, false);
+            steamRow.transform.SetParent(content, false);
             UnityEngine.Object.Destroy(holder);
 
             // First, so that nobody has to scroll for it.
             header.transform.SetSiblingIndex(0);
             fadeRow.transform.SetSiblingIndex(1);
             voteRow.transform.SetSiblingIndex(2);
+            steamRow.transform.SetSiblingIndex(3);
             settings.gameContentNav?.Refresh();
         }
 
@@ -100,8 +105,8 @@ namespace TeamBonk.Patches
             ours.SetOnClickAction(() =>
             {
                 setting.Value = !setting.Value;
-                ModConfig.Save();
                 onSwitched?.Invoke();
+                ModConfig.Save();
                 ShowValues();
             });
 

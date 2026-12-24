@@ -26,7 +26,20 @@ namespace TeamBonk.Services
                 // Friends still find the lobby on the multiplayer screen.
                 Plugin.Log.LogWarning($"[steam] accepting invites while the game runs is unavailable: {ex.GetType().Name}: {ex.Message}");
             }
+
+            try
+            {
+                ClassInjector.RegisterTypeInIl2Cpp<SteamKnockListener>();
+                knocks = new SteamKnockListener();
+                Steamworks.CallbackDispatcher.Register(knocks);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning($"[steam] only friends can join, a Steam code does not work for others: {ex.GetType().Name}: {ex.Message}");
+            }
         }
+
+        private static SteamKnockListener knocks;
 
         internal static void Accepted(string invite)
         {
@@ -80,6 +93,37 @@ namespace TeamBonk.Services
             try
             {
                 SteamInvites.Accepted(System.Runtime.InteropServices.Marshal.PtrToStringUTF8(pvParam + 8));
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogError($"[steam] {ex}");
+            }
+        }
+
+        public override void SetUnregistered()
+        {
+        }
+    }
+
+    /// <summary>Somebody who is not a friend wants to reach us.</summary>
+    internal sealed class SteamKnockListener : Steamworks.Callback
+    {
+        public SteamKnockListener(IntPtr pointer) : base(pointer)
+        {
+        }
+
+        public SteamKnockListener() : base(ClassInjector.DerivedConstructorPointer<SteamKnockListener>()) => ClassInjector.DerivedConstructorBody(this);
+
+        public override bool IsGameServer => false;
+
+        public override Il2CppSystem.Type GetCallbackType() => Il2CppType.Of<Steamworks.SteamNetworkingMessagesSessionRequest_t>();
+
+        /// <summary>SteamNetworkingMessagesSessionRequest_t: nothing but who it is.</summary>
+        public override void OnRunCallback(IntPtr pvParam)
+        {
+            try
+            {
+                SteamFriends.Instance.Knocked(pvParam);
             }
             catch (Exception ex)
             {

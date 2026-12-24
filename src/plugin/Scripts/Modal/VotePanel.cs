@@ -167,6 +167,22 @@ namespace TeamBonk.Scripts.Modal
             return window.transform.Find("Body").GetComponent<RectTransform>();
         }
 
+        /// <summary>The red X of the game's windows on its own. Null if the menus were never seen.</summary>
+        internal static CustomButton AddCross(Transform parent, string name, float x, float y, System.Action onClick)
+        {
+            if (emptyWindow == null)
+            {
+                return null;
+            }
+
+            var cross = UnityEngine.Object.Instantiate(emptyWindow.transform.Find("Header/Header/B_Back").gameObject, parent, false);
+            cross.name = name;
+            MenuKit.Place(cross.GetComponent<RectTransform>(), parent, x, y, 30f, 30f);
+            var button = cross.GetComponent<CustomButton>();
+            button.SetOnClickAction(onClick);
+            return button;
+        }
+
         /// <summary>The colour of a screen's main button.</summary>
         internal static void SetBlue(CustomButton button) => button.SetColours(blue, new Color(blue.r * 0.8f, blue.g * 0.8f, blue.b * 0.8f, blue.a));
 

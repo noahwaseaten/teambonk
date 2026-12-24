@@ -1,11 +1,33 @@
 # Changelog
 
-## 2.2.7
+## 2.3.0
 
-Bug fixes and less stutter. Connects to 2.0.0 and later. Tested in short sessions with two copies on one PC, not in a full run.
+Playing through Steam only, and the fixes that were meant for 2.2.7. Tested in short sessions with two copies on one PC, not in a full run.
+Joining through Steam hasn't been tried between two accounts yet, so please report how it goes.
+
+If somebody in your group plays without Steam, everybody else turns **Steam only** off in the game's Settings, under TeamBonk.
+
+Steam:
+
+- Steam only turns itself on the first time you start the game with Steam. The connection goes through Steam's relays, so nobody in the lobby can see your IP address.
+- Codes contain your Steam account and a key for the lobby, and no address. Anyone on Steam can join with one, also if you aren't friends.
+- Your name in the lobby is your Steam name, and the host takes everyone's name from Steam. Without Steam you still type one in.
+- Players on Steam have their Steam picture on their card. The others have the TeamBonk icon.
+- Steam's friends list shows who is playing together, and everyone you played with is in the list of recent players.
+- People you blocked on Steam can't join with a code.
+
+Security:
+
+- The host can remove somebody during a run, with the red X on their card in the pause menu. It asks for a second press.
+- Removing somebody changes the code, for Steam codes too. Whoever tries 10 wrong keys gets no more answers.
+- Fancy letters in names become normal ones, and invisible or stacked characters are taken out.
+- Broken numbers from another player's game can't make an enemy immortal, throw off the physics or turn the team's XP negative.
+- Text from another player's game can't change the size or colour of what's on your screen.
+- The mod's own lines in the log no longer have IP addresses or codes in them.
 
 Fixed:
 
+- The main menu no longer shows behind the Multiplayer screen or the lobby, which happened now and then.
 - A teammate's axes spread out like your own. All of them except the last one used to fly the same way.
 - Sandstorms last as long for guests as for the host. For guests they were over right away.
 - When somebody goes down, you see the message and the grave even if their character is missing on your screen.

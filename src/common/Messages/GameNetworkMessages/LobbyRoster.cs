@@ -10,6 +10,16 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
         public List<LobbyRosterEntry> Entries { get; set; } = new();
     }
 
+    /// <summary>
+    /// Who came through Steam, and as whom: for their pictures. Beside the roster, not in it: an older version skips a message it does
+    /// not know, but cannot read one that has grown.
+    /// </summary>
+    [MemoryPackable]
+    public partial class PlayerAccounts : IGameNetworkMessage
+    {
+        public Dictionary<uint, ulong> Accounts { get; set; } = new();
+    }
+
     [MemoryPackable]
     public partial class LobbyRosterEntry
     {

@@ -26,6 +26,13 @@ The host overwrites the sender id in every message a client sends (`IFromPlayer`
 
 ## Connecting
 
+With `SteamOnly` (on from the first start with Steam) a session has no socket that others can reach. `SteamFriends` carries the same frames over Steam's messages,
+with direct routes switched off, so all of it goes through Steam's relays. A Steam friend may join as they are. Anybody else needs the
+lobby's key, which is in the TS code next to the host's account number, and after 10 wrong keys an account gets no more answers. The host
+takes the name and the account from Steam and not from what the guest says.
+
+Without it:
+
 1. A player on the same network is found by a LAN broadcast. An IP address works directly.
 2. Without a server the host shows an invite code: their public address, as seen by a STUN server through the game's own socket.
    The guest dials it and leaves their own address at a place on ntfy that only the code leads to. The host sends packets there,

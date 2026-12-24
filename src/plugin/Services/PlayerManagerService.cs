@@ -236,7 +236,7 @@ namespace TeamBonk.Services
             {
                 ConnectionId = connectionId,
                 IsHost = isHost,
-                Name = isSelf ? Configuration.ModConfig.PlayerName.Value : name
+                Name = isSelf ? SteamFriends.Instance.OwnName : name
             };
 
             if (!players.TryAdd(connectionId, player))
@@ -602,7 +602,7 @@ namespace TeamBonk.Services
                 Shield = (uint)Math.Max(0, player.inventory.playerHealth.shield),
                 MaxShield = (uint)Math.Max(0, player.inventory.playerHealth.maxShield),
                 Inventory = LocalInventory(player.inventory),
-                Name = Configuration.ModConfig.PlayerName.Value
+                Name = GetLocalPlayer()?.Name ?? ""
             };
         }
 

@@ -191,6 +191,7 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Network" "ServerAddress" $(if ($Server) { "127.0.0.1" } else { "" })
     Set-CfgValue $cfg "Network" "InviteServers" $InviteServers
     Set-CfgValue $cfg "Network" "ReplyService" $(if ($InviteServers) { "https://ntfy.sh" } else { "" })
+    Set-CfgValue $cfg "Network" "SteamOnly" "false" # the copies run without Steam
     Set-CfgValue $cfg "Network" "RelayOnly" $(if ($RelayOnly) { "true" } else { "false" })
     Set-CfgValue $cfg "Diagnostics" "LogBandwidth" "true"
     Set-CfgValue $cfg "Diagnostics" "LogDesync" "true"
@@ -217,7 +218,8 @@ try {
         Write-Host "Launching the $($copy.Name) copy: $exe"
         $log = Join-Path $copy.Path "BepInEx\LogOutput.log"
         Remove-Item $log -ErrorAction SilentlyContinue
-        $processes += Start-Process $exe -ArgumentList $windowArgs -WorkingDirectory $copy.Path -PassThru
+        # A log of its own: the copies share a Player.log, and the second one takes it away from the first.
+        $processes += Start-Process $exe -ArgumentList "$windowArgs -logFile `"$(Join-Path (Resolve-Path $OutDir) "$($copy.Name).Player.log")`"" -WorkingDirectory $copy.Path -PassThru
         $processes[-1].PriorityClass = "BelowNormal"
         for ($i = 0; $i -lt 50 -and -not ((Test-Path $log) -and (Select-String -Path $log -Pattern "\[lobby\] Opened|Error loading \[TeamBonk" -Quiet)); $i++) { Start-Sleep -Milliseconds 500 }
         if (Select-String -Path $log -Pattern "Error loading \[TeamBonk" -Quiet) {

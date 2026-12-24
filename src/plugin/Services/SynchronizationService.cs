@@ -2214,6 +2214,11 @@ namespace TeamBonk.Services
             float damageKnockback,
             bool damageIsCrit)
         {
+            if (!float.IsFinite(damage) || !float.IsFinite(damageProcCoefficient) || !float.IsFinite(damageKnockback))
+            {
+                return; // from another computer, and an enemy with such health could never die
+            }
+
             var enemy = enemyManagerService.GetEnemyById(enemyId);
             if (enemy == null)
             {
@@ -5826,9 +5831,12 @@ namespace TeamBonk.Services
                 return;
             }
 
-            pendingSharedXp = (int)Math.Min(1_000_000_000L, (long)pendingSharedXp + xp.Amount);
-            AddSharedXp(xp.Xp);
+            pendingSharedXp = (int)Math.Min(MostXp, (long)pendingSharedXp + xp.Amount);
+            AddSharedXp(Math.Min(MostXp, xp.Xp));
         }
+
+        /// <summary>Far above any run. Without it a made-up number wraps around, and the whole team has less than nothing.</summary>
+        private const int MostXp = 1_000_000_000;
 
         private void AddSharedXp(int sendersTotal = 0)
         {
@@ -5843,7 +5851,7 @@ namespace TeamBonk.Services
 
             using (Plugin.SuppressOutbound())
             {
-                playerXp.xp += amount;
+                playerXp.xp = (int)Math.Max(playerXp.xp, Math.Min(MostXp, (long)playerXp.xp + amount));
 
                 // OB-31: raise to the sender's total; it never exceeds the shared total, so cannot over-count.
                 if (sendersTotal > playerXp.xp)

@@ -54,15 +54,28 @@ Choose **Multiplayer** in the main menu, right under Play.
 
 | You want to play | Host | Everyone else |
 | --- | --- | --- |
-| Through Steam | **Host Game**, **Invite**, **Choose Friends** | Accept the invite, or press **Join** next to the host's name |
-| With a code | **Host Game**, **Invite**, **Copy**, and send the code | **Join With Code**, **Paste**, **Join** |
+| With Steam friends | **Host Game**, **Invite**, **Choose Friends** | Accept the invite, or press **Join** next to the host's name |
+| With anyone on Steam, like your viewers | **Host Game**, **Invite**, **Copy**, and send the code | **Join With Code**, **Paste**, **Join** |
+
+Everything goes through Steam's relays, so nobody in the lobby can see your IP address, and there's none in the code. Everyone has their
+Steam name. The host can remove somebody in the lobby or from the pause menu during a run. They can't come back, and the code changes.
+
+### Without Steam
+
+If one of you plays without Steam, everybody else turns **Steam only** off in the game's Settings, under TeamBonk. It's off by itself for
+whoever starts the game without Steam. You can then also play these ways:
+
+| You want to play | Host | Everyone else |
+| --- | --- | --- |
+| With an IP code | **Host Game**, **Invite**, **Copy**, and send the code | **Join With Code**, **Paste**, **Join** |
 | On the same network | **Host Game** | Press **Join** next to "On your network" |
 | By IP address | **Host Game**, with UDP port 27015 forwarded | **Join With Code**, type `ip:27015`, **Join** |
 | With a room code | Set up [your own server](docs/SERVER.md), then **Host Game** | **Join With Code**, **Paste**, **Join** |
 
-The code contains your IP address, so only send it to people you trust. Every lobby gets a new one.
+These codes contain your IP address, so only send them to people you trust. In the lobby, players on Steam have their Steam picture and
+the others have the TeamBonk icon. Some connections, mostly mobile internet, don't allow direct links.
 
-Some connections, mostly mobile internet, don't allow direct links with a code. Use Steam then, or let somebody else host. The [guide](docs/GUIDE.md) explains votes, reviving, breaks, reconnecting and all the settings.
+The [guide](docs/GUIDE.md) explains votes, reviving, breaks, reconnecting and all the settings.
 
 ## Features
 
@@ -168,17 +181,18 @@ No, only come back to a run they were in.
 
 **How well is it tested?**
 Mostly with two players. Four to six players, a real controller, Linux and the Steam Deck are untested, and the newest version has
-often not seen a full run yet. Joining through Steam is new in 2.0 and hasn't been tried between two accounts.
+often not seen a full run yet. Joining through Steam hasn't been tried between two accounts yet, so please report how it goes.
 
 **What gets sent where?**
-With a code, the game traffic goes straight between you and your friends and isn't encrypted. Through Steam it uses Steam's network. To make invite codes work, the mod asks a public
-STUN server (Google or Cloudflare) for your address, and uses [ntfy.sh](https://ntfy.sh) to tell the host that a friend is joining.
-Both can be turned off in the config file. Once per start it asks GitHub (or Thunderstore, if a mod manager
+The game traffic goes through Steam's network, which encrypts it. Players in your lobby can see which Steam account you play with.
+
+With **Steam only** off, an IP code connects you and your friends directly, and that isn't encrypted. The mod then asks a public STUN server
+(Google or Cloudflare) for your address, and uses [ntfy.sh](https://ntfy.sh) to tell the host that a friend is joining. Once per start it asks GitHub (or Thunderstore, if a mod manager
 installed it) whether there's a new version, and that can be turned off too.
 
 **Something broke.**
-Open an [issue](https://github.com/noahwaseaten/teambonk/issues) with `BepInEx\LogOutput.log` from both players. The log can
-contain IP addresses and invite codes, so take those out first.
+Open an [issue](https://github.com/noahwaseaten/teambonk/issues) with `BepInEx\LogOutput.log` from both players. Player names
+and your Windows user name can be in it.
 
 ## Building
 
@@ -198,6 +212,8 @@ This runs the tests and puts the mod and the server in `artifacts\release`. If y
 Fcornaire are what TeamBonk started from, and a lot of their code is still in here. It also uses
 [LiteNetLib](https://github.com/RevenantX/LiteNetLib) and [MemoryPack](https://github.com/Cysharp/MemoryPack), and runs on [BepInEx](https://github.com/BepInEx/BepInEx).
 The clock you hear in a last stand is by [Paul368](https://freesound.org/s/264065).
+
+Much of the code was written with Claude, an AI assistant.
 
 Megabonk is made by vedinad. This is a fan project and has nothing to do with them.
 

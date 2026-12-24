@@ -11,7 +11,7 @@ shared XP and gold, revives and its own lobby, and it looks like it came with th
 
 ## Features
 
-- **P2P over Steam:** invite your Steam friends without port forwarding. You can also join with a code or on the same network
+- **P2P over Steam:** invite your Steam friends, or send a code to anyone on Steam. No port forwarding, and nobody sees your IP address
 - **Full world sync:** the same map, enemies, bosses, chests, shrines, crypts and portals for everyone
 - **Combat sync:** you see your teammates' weapons, projectiles, auras and skins
 - **Shared XP and gold:** you level up together, and everyone picks for their own build
@@ -59,11 +59,14 @@ Press **Multiplayer** in the main menu. The first start after installing takes a
 
 | Playing | Host | Friends |
 | --- | --- | --- |
-| Through Steam | **Host Game**, **Invite**, **Choose Friends** | Accept the invite, or press **Join** next to the host's name |
-| With a code | **Host Game**, **Invite**, **Copy**, and send it | **Join With Code**, **Paste**, **Join** |
-| On the same network | **Host Game** | Press **Join** next to "On your network" |
+| With Steam friends | **Host Game**, **Invite**, **Choose Friends** | Accept the invite, or press **Join** next to the host's name |
+| With anyone on Steam, like your viewers | **Host Game**, **Invite**, **Copy**, and send it | **Join With Code**, **Paste**, **Join** |
 
-A code contains your IP address, so only give it to people you trust. Every lobby gets a new one.
+Everyone has their Steam name and picture. The host can remove somebody in the lobby or from the pause menu during a run. They
+can't come back, and the code changes.
+
+If a friend plays without Steam, everybody else turns **Steam only** off in the game's Settings, under TeamBonk. You can then also play on
+the same network or with an IP code. Those codes contain your IP address, so only give them to people you trust.
 
 ## Keys
 
@@ -105,26 +108,28 @@ Only if they were in that run and lost the connection.
 <details>
 <summary><b>The code doesn't connect</b></summary>
 
-Some connections, mostly mobile internet, don't allow direct links. Invite through Steam instead, or let somebody else host.
+A code that starts with TS needs Steam to be running for both of you, and one that starts with TB needs **Steam only** off for both of you.
+Some connections, mostly mobile internet, don't allow the direct links that TB codes use.
 
 </details>
 
 <details>
 <summary><b>What does it send, and where?</b></summary>
 
-With a code, the game goes straight between you and your friends and isn't encrypted. Through Steam it uses Steam's network. For invite
-codes the mod asks a public STUN server (Google or Cloudflare) for your address, and uses [ntfy.sh](https://ntfy.sh) to tell the host
-that a friend is joining. Once per start it asks Thunderstore whether there's a new version, or
+The game goes through Steam's network, which encrypts it. Players in your lobby can see which Steam account you play with. With **Steam
+only** off, an IP code connects you and your friends directly, and that isn't encrypted. The mod then asks a public STUN server (Google or
+Cloudflare) for your address, and uses [ntfy.sh](https://ntfy.sh) to tell the host that a friend is joining. Once per start it asks Thunderstore whether there's a new version, or
 GitHub if you installed it by hand. You can turn all of this off in the config.
 
 </details>
 
 ## Known limits
 
-It's mostly tested with two players. Four to six players, controllers, Linux and the Steam Deck haven't been tested.
+It's mostly tested with two players. Four to six players, controllers, Linux and the Steam Deck haven't been tested. Joining
+through Steam hasn't been tried between two accounts yet, so please report how it goes.
 
 If something breaks, open an [issue on GitHub](https://github.com/noahwaseaten/teambonk/issues) with `BepInEx\LogOutput.log` from both
-players. Take IP addresses and invite codes out of it first. The [guide](https://github.com/noahwaseaten/teambonk/blob/main/docs/GUIDE.md)
+players. The [guide](https://github.com/noahwaseaten/teambonk/blob/main/docs/GUIDE.md)
 has all the settings.
 
 ## Credits
@@ -133,4 +138,4 @@ TeamBonk started from [OmniBonk](https://github.com/CEOYap/OmniBonk) by CEOYap a
 [Megabonk Together](https://github.com/Fcornaire/megabonk-together) by Fcornaire, and is GPL-2.0 like both of them. The ticking clock is by
 [Paul368](https://freesound.org/s/264065). Megabonk is made by vedinad, who has nothing to do with this mod.
 
-Claude, an AI assistant, helped with parts of the project.
+Much of the code was written with Claude, an AI assistant.

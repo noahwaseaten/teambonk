@@ -1,5 +1,7 @@
 # Running a TeamBonk server
 
+Room codes only work while **Steam only** in the game's Settings is off, for the host and for the guests.
+
 You only need a server for **room codes**, when invite codes do not work on your connections. Players on the same network find each other without one, and a host whose
 UDP port 27015 is forwarded can be joined by IP address.
 

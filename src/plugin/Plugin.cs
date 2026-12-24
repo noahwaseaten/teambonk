@@ -127,7 +127,6 @@ namespace TeamBonk
             ModConfig.Initialize(Config);
 
             Helpers.UnityDiagnostics.EnableStackTraces();
-            Log.LogInfo($"Player name set to: {ModConfig.PlayerName.Value}");
 
             // Caught at the call site: a MissingMethodException is thrown at JIT time. Fully qualified: "Services." binds to Plugin.Services.
             try

@@ -61,6 +61,7 @@ namespace TeamBonk.Scripts.Modal
             rect.anchoredPosition = new Vector2(205f, 410f);
 
             var players = Plugin.Services.GetRequiredService<IPlayerManagerService>();
+            var session = Plugin.Services.GetRequiredService<NetTransportService>().Session;
             var y = 0f;
             var endless = Plugin.Services.GetRequiredService<IEndlessRunService>();
             if (endless.Active)
@@ -131,6 +132,24 @@ namespace TeamBonk.Scripts.Modal
                     var canGive = ItemGifts.CanGiveTo(to) && ItemGifts.Giveable().Count > 0;
                     MenuKit.Label(font, give.transform, "Give", 0f, 0f, GiveWidth, 35f, 20f, canGive ? Color.white : new Color(1f, 1f, 1f, 0.25f), TextAlignmentOptions.Center);
                     give.SetInteractable(canGive);
+                }
+
+                if (session.IsHost)
+                {
+                    var id = player.ConnectionId;
+                    var armed = false;
+                    VotePanel.AddCross(row, "RemovePlayer", Width - 22f, -8f, () =>
+                    {
+                        if (!armed) // twice, as in the lobby, so that a slip does not throw a friend out
+                        {
+                            armed = true;
+                            name.text = "Press X again";
+                            return;
+                        }
+
+                        session.Kick(id, "The host removed you from this lobby.");
+                        Show(pause);
+                    });
                 }
 
                 for (var i = 0; i < gear.Count && i < GearPerRow; i++)

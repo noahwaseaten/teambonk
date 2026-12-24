@@ -14,6 +14,10 @@ public sealed class FakeFriends : IFriendNetwork
     /// <summary>Knocked, but not let in yet.</summary>
     private readonly ConcurrentQueue<(ulong From, byte[] Message)> atTheDoor = new();
     private bool doorIsOpen;
+    /// <summary>Not on our friends list. They still have a name.</summary>
+    public readonly HashSet<ulong> Strangers = new();
+    public string OwnName = "";
+    public int Closed;
 
     public FakeFriends(ConcurrentDictionary<ulong, FakeFriends> everyone, ulong self)
     {
@@ -37,14 +41,21 @@ public sealed class FakeFriends : IFriendNetwork
         return any;
     }
 
-    public void LetFriendsIn()
+    public void LetIn(Func<ulong, bool> mayTalk)
     {
         doorIsOpen = true;
         while (atTheDoor.TryDequeue(out var one))
         {
-            mail.Enqueue(one);
+            if (mayTalk(one.From))
+            {
+                mail.Enqueue(one);
+            }
         }
     }
+
+    public void Close(ulong friend) => Closed++;
+    public bool IsFriend(ulong who) => !Strangers.Contains(who);
+    public string NameOf(ulong who) => everyone.TryGetValue(who, out var other) ? other.OwnName : "";
 
     public bool IsBroken(ulong friend) => Cut || !everyone.TryGetValue(friend, out var other) || other.Cut;
 }
@@ -163,6 +174,137 @@ public class FriendTests
         Assert.Equal(new uint[] { 3 }, host.Net.PeerIds);
         Assert.Equal("A", host.Net.NameOf(3));
     }
+
+    private Peer SteamHost(params ulong[] strangers)
+    {
+        var host = new Peer();
+        var friends = new FakeFriends(steam, 100);
+        friends.Strangers.UnionWith(strangers);
+        host.Net.Friends = friends;
+        host.Net.AccountsOnly = true;
+        Assert.True(host.Net.Host("Host", new byte[] { 1 }, port: 0));
+        return host;
+    }
+
+    private Peer Knock(ulong self, string claimed, string key, string trueName = "")
+    {
+        var guest = new Peer();
+        guest.Net.Friends = new FakeFriends(steam, self) { OwnName = trueName };
+        guest.Net.AccountsOnly = true;
+        Assert.True(guest.Net.JoinFriend(claimed, 100, key));
+        return guest;
+    }
+
+    [Fact]
+    public void A_stranger_needs_the_key_and_a_friend_does_not()
+    {
+        using var host = SteamHost(200, 300);
+        Assert.Equal(InviteCode.AccountKeyLength, host.Net.JoinKey.Length);
+        using var without = Knock(200, "A", "");
+        Wait.For("the stranger to be refused", () => without.Net.State == SessionState.Failed, 4_000, host, without);
+        Assert.Contains("new code", without.Net.Error);
+        using var with = Knock(300, "B", host.Net.JoinKey);
+        Wait.For("the stranger with the key", () => with.Net.State == SessionState.Connected, 4_000, host, with);
+        using var friend = Knock(400, "C", "");
+        Wait.For("the friend", () => friend.Net.State == SessionState.Connected, 4_000, host, with, friend);
+        Assert.Equal(300ul, host.Net.AccountOf(host.Net.PeerIds.Min()));
+    }
+
+    [Fact]
+    public void A_removed_stranger_stays_out_and_the_old_key_is_worth_nothing()
+    {
+        using var host = SteamHost(200, 300);
+        var key = host.Net.JoinKey;
+        using var a = Knock(200, "A", key);
+        Wait.For("A", () => a.Net.State == SessionState.Connected, 4_000, host, a);
+        host.Net.Kick(2, "<size=900>out");
+        Wait.For("A to hear it", () => a.Net.State == SessionState.Failed, 2_000, host, a);
+        Assert.DoesNotContain("<", a.Net.Error);
+        Assert.NotEqual(key, host.Net.JoinKey);
+
+        a.Net.JoinFriend("Somebody else", 100, host.Net.JoinKey);
+        Wait.For("A to be refused", () => a.Net.State == SessionState.Failed, 4_000, host, a);
+        Assert.Contains("removed you", a.Net.Error);
+        using var b = Knock(300, "B", key);
+        Wait.For("B to be refused", () => b.Net.State == SessionState.Failed, 4_000, host, b);
+        Assert.Contains("new code", b.Net.Error);
+    }
+
+    [Fact]
+    public void Nobody_can_pose_as_somebody_else()
+    {
+        using var host = SteamHost(200);
+        using var a = Knock(200, "Host's best friend", host.Net.JoinKey, trueName: "Real Name");
+        Wait.For("A", () => a.Net.State == SessionState.Connected, 4_000, host, a);
+        Assert.Equal("Real Name", host.Net.NameOf(2));
+        Assert.Equal("Real Name", a.Net.LocalName);
+    }
+
+    [Fact]
+    public void Guessing_keys_ends_in_silence()
+    {
+        using var host = SteamHost(200);
+        for (var i = 0; i < 10; i++)
+        {
+            using var guess = Knock(200, "A", $"GUESS{i:000}");
+            Wait.For($"answer {i}", () => guess.Net.State == SessionState.Failed, 4_000, host, guess);
+        }
+
+        using var right = Knock(200, "A", host.Net.JoinKey);
+        Wait.For("no answer at all", () => right.Net.State == SessionState.Failed, 8_000, host, right);
+        Assert.Contains("No answer", right.Net.Error);
+        Assert.Empty(host.Net.PeerIds);
+    }
+
+    [Fact]
+    public void With_accounts_only_no_address_works_in_either_direction()
+    {
+        using var host = SteamHost();
+        Assert.Equal("", host.Net.PublicCode);
+        using var direct = new Peer();
+        direct.Net.Join("A", "127.0.0.1", host.Net.Port);
+        Wait.For("no way in by address", () => direct.Net.State == SessionState.Failed, 10_000, host, direct);
+
+        using var guest = new Peer();
+        guest.Net.AccountsOnly = true;
+        Assert.False(guest.Net.Join("A", "127.0.0.1", 1234));
+        Assert.False(guest.Net.JoinRoom("A", "ABCDEF", "127.0.0.1", 1234));
+        Assert.False(guest.Net.JoinInvite("A", "TB-ABCD-EFGH-JKMN-PQRS"));
+        guest.Net.SearchLan();
+        Assert.Equal(0, guest.Net.Port);
+        Assert.False(guest.Net.Host("A", new byte[] { 1 }));
+        Assert.Contains("Steam isn't running", guest.Net.Error);
+    }
+
+    [Fact]
+    public void A_Steam_code_carries_the_account_and_the_key()
+    {
+        foreach (var account in new[] { 76561197960265729ul, 76561198000000000ul, 76561197960265728ul + uint.MaxValue })
+        {
+            var key = InviteCode.NewKey(InviteCode.AccountKeyLength);
+            var code = InviteCode.EncodeAccount(account, key);
+            Assert.True(InviteCode.TryDecodeAccount($" {code.ToLowerInvariant()} ", out var read, out var readKey), code);
+            Assert.Equal((account, key), (read, readKey));
+            Assert.False(InviteCode.TryDecodeAccount(code[..^1] + (code[^1] == '7' ? '8' : '7'), out _, out _));
+        }
+
+        foreach (var other in new[] { "", "TS", "TB-ABCD-EFGH-JKMN-PQRS", "192.168.0.2:27015", "TS-UUUU-UUUU-UUUU-UUUU" })
+        {
+            Assert.False(InviteCode.TryDecodeAccount(other, out _, out _), other);
+        }
+    }
+
+    [Theory]
+    [InlineData("\U0001D4DD\U0001D4F8\U0001D4EA\U0001D4F1", "Noah")]
+    [InlineData("\uFF21\uFF22", "AB")]
+    [InlineData("a\u202Eb\u200Bc", "abc")]
+    [InlineData("<b>Zo\u00EB</b>", "bZo\u00EB/b")]
+    [InlineData("\u0416\u0435\u043D\u044F", "\u0416\u0435\u043D\u044F")]
+    [InlineData("\u738B", "\u738B")]
+    public void Names_are_made_readable(string name, string expected) => Assert.Equal(expected, SessionTransport.CleanName(name));
+
+    [Fact]
+    public void Piled_up_marks_are_cut() => Assert.True(SessionTransport.CleanName("a" + new string('\u0335', 20)).Length <= 3);
 
     [Fact]
     public void Nobody_home_fails_with_a_reason()

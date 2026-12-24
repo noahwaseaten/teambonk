@@ -114,7 +114,7 @@ public sealed class Peer : IDisposable
 
     public static readonly SessionTimings Quick = new()
     {
-        LinkTimeoutMs = 1_500, ReconnectGraceMs = 6_000, RetryMs = 300, ConnectTimeoutMs = 6_000, DirectHeadStartMs = 1_000, AckMs = 50, PingMs = 200,
+        LinkTimeoutMs = 1_500, ReconnectGraceMs = 6_000, RetryMs = 300, ConnectTimeoutMs = 6_000, FriendConnectTimeoutMs = 6_000, DirectHeadStartMs = 1_000, AckMs = 50, PingMs = 200,
     };
 
     public Peer(SessionTimings? timings = null)

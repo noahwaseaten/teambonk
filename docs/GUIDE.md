@@ -4,16 +4,29 @@ The longer version of the [README](../README.md), for when you want to know how 
 
 ## Connecting
 
-The easiest way is Steam: press **Invite** in the lobby and then **Choose Friends**, or let your friends press **Join** next to your name
-on their Multiplayer screen. The connection then runs over Steam's own network.
+The mod plays through Steam's relays. Nobody in the lobby can see anybody's IP address, and you have your Steam name and picture.
 
-Invite codes connect your computers directly. A public STUN server (Google or Cloudflare) tells each game its own internet
-address, and [ntfy.sh](https://ntfy.sh) tells the host's game the address of the friend who uses the code. The run itself never goes
-through either of them. If ntfy is down, your friend gets a reply code to send back to you: copy it from the chat and a
-**Paste Reply** button appears in the lobby.
+- **Friends:** press **Invite** in the lobby and then **Choose Friends**, or let them press **Join** next to your name on their Multiplayer
+  screen. They don't need a code.
+- **Anyone else on Steam:** send them the code from the **Invite** window. It starts with TS and contains your Steam account and a key for
+  this lobby. Every lobby gets a new key, and so does yours when you remove somebody. The code stays hidden until you press **Show**, in case
+  you're streaming.
 
-The code contains your internet address, so only give it to people you trust. Every lobby gets a new code and the old one stops working.
-It stays hidden until you press **Show**, in case you're streaming.
+Somebody you removed can't come back to that lobby, and people you blocked on Steam can't get in with a code. Everyone you played with is in
+Steam's list of recent players, where you can block or report them.
+
+### Without Steam
+
+The mod turns **Steam only** on the first time you start the game with Steam. If somebody in your group plays without it, everybody else
+turns that off in the game's Settings, under TeamBonk. It counts from the next lobby you host or join. Players on the same
+network then see each other's lobbies, and codes start with TB and connect your computers directly.
+
+A public STUN server (Google or Cloudflare) tells each game its own internet address, and [ntfy.sh](https://ntfy.sh) tells the host's game the
+address of the friend who uses the code. The run itself never goes through either of them. If ntfy is down, your friend gets a reply code to
+send back to you: copy it from the chat and a **Paste Reply** button appears in the lobby.
+
+A TB code contains your internet address, so only give it to people you trust. Every lobby gets a new code and the old one stops working.
+In the lobby, players on Steam have their picture from there and the others have the TeamBonk icon.
 
 In the same house, use the list on the Multiplayer screen and not the code. Many routers can't send a connection back to themselves.
 
@@ -24,7 +37,7 @@ If a direct link doesn't work with either of you as the host, you need a room co
 
 You see who is there, what they play and their rank with that character. Everyone picks a **Character** and presses **Ready**. Then
 the host picks the map, and **Confirm** starts the run. The host can remove somebody with the red X on their card, and they can't
-come back to that lobby. Unlocks, Quests and Shop open from here too, and what you buy counts for the
+come back to that lobby. During a run the same X is on the teammates in the host's pause menu. Unlocks, Quests and Shop open from here too, and what you buy counts for the
 next run.
 
 After a run you're all back in the same lobby. Leaving through the pause menu leaves the session, and if the host leaves, the run
@@ -125,6 +138,7 @@ everyone's own. Fading is also at the top of the game's own settings and can be 
 | `Gameplay/ItemTrading` | off | Everyone can give a teammate one item per stage |
 | `Lobby/InstantChests` | off | Chests give everyone their item without a window or a freeze |
 | `Gameplay/SaveProgress` | on | "Save progress": keep the quests, silver, unlocks and statistics you earn in co-op. Off: your save goes back to how it was before the run |
+| `Network/SteamOnly` | on with Steam | Play through Steam's relays only. The settings below only matter while it's off. Also in the game's Settings |
 | `Network/ServerAddress` | empty | Server for room codes |
 | `Network/InviteServers` | Google, Cloudflare | STUN servers for invite codes. Empty: no invite codes |
 | `Network/ReplyService` | `https://ntfy.sh` | Tells the host's game who is joining. Empty: reply codes by hand |

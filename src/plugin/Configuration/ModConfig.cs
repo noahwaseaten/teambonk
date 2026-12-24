@@ -8,6 +8,8 @@ namespace TeamBonk.Configuration
         private static ConfigFile configFile;
 
         public static ConfigEntry<string> PlayerName { get; private set; }
+        public static ConfigEntry<bool> SteamOnly { get; private set; }
+        public static ConfigEntry<bool> SteamOnlyChosen { get; private set; }
         public static ConfigEntry<bool> FadeTeammateAttacks { get; private set; }
         public static ConfigEntry<float> TeammateAttackOpacity { get; private set; }
         public static ConfigEntry<bool> CheckForUpdates { get; private set; }
@@ -71,7 +73,7 @@ namespace TeamBonk.Configuration
                 "Player",
                 "PlayerName",
                 "Player",
-                "Your display name shown to other players. Please be respectful!"
+                "Your name for other players, when the game does not run through Steam. With Steam it is your name there."
             );
             FadeTeammateAttacks = config.Bind(
                 "Player",
@@ -102,6 +104,15 @@ namespace TeamBonk.Configuration
             VoteWithMouse = config.Bind("Keys", "VoteWithMouse", true, "Left click is yes and right click is no in a team vote. Off: the two keys below. Also in the game's settings.");
             VoteYesKey = config.Bind("Keys", "VoteYes", KeyCode.F1, "Yes in a team vote, with VoteWithMouse off. On a controller: tap the interact button.");
             VoteNoKey = config.Bind("Keys", "VoteNo", KeyCode.F2, "No in a team vote, with VoteWithMouse off. On a controller: hold the interact button.");
+            SteamOnly = config.Bind(
+                "Network",
+                "SteamOnly",
+                true,
+                "Play through Steam's relays only. Nobody in the lobby can see anybody's IP address, everyone has their Steam name, and codes " +
+                "contain no address. Off: people without Steam can join too, and your IP address is in the code you give them. Also in the " +
+                "game's settings. The other settings here only matter while this is off."
+            );
+            SteamOnlyChosen = config.Bind("Network", "SteamOnlyChosen", false, "Set by the mod. While it's false, SteamOnly follows whether the game started with Steam.");
             ServerAddress = config.Bind(
                 "Network",
                 "ServerAddress",

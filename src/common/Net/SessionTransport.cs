@@ -24,6 +24,8 @@ namespace TeamBonk.Common.Net
         public int ReconnectGraceMs { get; init; } = 120_000;
         public int RetryMs { get; init; } = 2_000;
         public int ConnectTimeoutMs { get; init; } = 15_000;
+        /// <summary>The first way through Steam's network can take a while to find.</summary>
+        public int FriendConnectTimeoutMs { get; init; } = 30_000;
         /// <summary>Head start for a direct or punched link before the relay is used.</summary>
         public int DirectHeadStartMs { get; init; } = 3_500;
         public int HelloTimeoutMs { get; init; } = 6_000;
@@ -62,6 +64,7 @@ namespace TeamBonk.Common.Net
         {
             public uint Id;
             public string Name = "";
+            public ulong Account;
             public ulong Token;
             public readonly HashSet<string> KnownAs = new();
             public Link? Link;
@@ -157,6 +160,17 @@ namespace TeamBonk.Common.Net
         /// <summary>Never use a direct or punched link (tests, or players who want to hide their address).</summary>
         public bool RelayOnly { get; set; }
 
+        /// <summary>
+        /// Everything goes through <see cref="Friends"/>: no address is asked for, shown, searched or listened on, so nobody in the lobby
+        /// can learn anybody's. Set before hosting or joining.
+        /// </summary>
+        public bool AccountsOnly { get; set; }
+
+        /// <summary>Host: what a player who is not a friend needs to get in.</summary>
+        public string JoinKey => IsHost ? joinKey : "";
+
+        private string NewJoinKey() => InviteCode.NewKey(AccountsOnly ? InviteCode.AccountKeyLength : InviteCode.KeyLength);
+
         // ---------------------------------------------------------------- invites without a server
 
         /// <summary>"host:port" of public STUN servers, separated by commas. Empty: no invite codes, and nobody outside is asked.</summary>
@@ -179,7 +193,7 @@ namespace TeamBonk.Common.Net
         public bool NeedsReplyByHand => IsJoiningByInvite && State == SessionState.Connecting
             && (ReplyService.Length == 0 || Now > connectDeadline - InviteWaitMs + ReplyByHandAfterMs);
 
-        private bool UsesPublicCode => net != null && StunServers.Length > 0 && (IsHost ? serverHost.Length == 0 : IsJoiningByInvite);
+        private bool UsesPublicCode => !AccountsOnly && net != null && StunServers.Length > 0 && (IsHost ? serverHost.Length == 0 : IsJoiningByInvite);
 
         /// <summary>
         /// Host: what an invite of this lobby proves. Guest: the one we were given. An address hardly ever changes, so knowing it from
@@ -214,7 +228,22 @@ namespace TeamBonk.Common.Net
         /// <summary>Four letters are only safe while nobody can try them all. Enough for a friend who pastes an old code a few times.</summary>
         private const int MaxWrongKeys = 10;
         private readonly Dictionary<string, int> wrongKeys = new();
-        private static string Knocker(Link link) => link.Relayed ? $"slot {link.Slot}" : link.Peer!.Address.ToString();
+        private static string Knocker(Link link) => link.Friend != 0 ? $"friend {link.Friend}" : link.Relayed ? $"slot {link.Slot}" : link.Peer!.Address.ToString();
+
+        /// <summary>Somebody who was turned away this often is not even answered any more.</summary>
+        private bool IsIgnored(Link link) => wrongKeys.GetValueOrDefault(Knocker(link)) >= MaxWrongKeys;
+
+        private void CountRefusal(Link link) => wrongKeys[Knocker(link)] = wrongKeys.GetValueOrDefault(Knocker(link)) + 1;
+
+        /// <summary>Host: when an account was last turned away. Each new attempt counts as another line, and those must not pile up.</summary>
+        private readonly Dictionary<ulong, long> quietUntil = new();
+        private const int QuietMs = 1_000;
+
+        /// <summary>However much somebody sends, a frame of the game ends. The rest waits.</summary>
+        private const int MaxMessagesPerPoll = 2_000;
+
+        /// <summary>What another computer says is drawn as rich text, like names.</summary>
+        private static string Plain(string text) => text.Replace("<", "").Replace(">", "").Trim();
 
         /// <summary>Host: a removed player knows this room code, so it lets nobody in until the server has given out another.</summary>
         private string burntCode = "";
@@ -224,8 +253,9 @@ namespace TeamBonk.Common.Net
 
         /// <summary>Friends and the own network speak for themselves. Without invite codes an address is all there is.</summary>
         private bool MayKnock(Link link, string key) =>
-            link.Friend != 0 || (!link.Relayed && (StunServers.Length == 0 || (TrustNearby && IsNearby(link.Peer!.Address)))) ||
-            (wrongKeys.GetValueOrDefault(Knocker(link)) < MaxWrongKeys && ((key == joinKey && !link.Relayed) || (RoomCode.Length > 0 && key == RoomCode && key != burntCode)));
+            link.Friend != 0 ? Friends!.IsFriend(link.Friend) || (key == joinKey && !IsIgnored(link)) :
+            (!link.Relayed && (StunServers.Length == 0 || (TrustNearby && IsNearby(link.Peer!.Address)))) ||
+            (!IsIgnored(link) && ((key == joinKey && !link.Relayed) || (RoomCode.Length > 0 && key == RoomCode && key != burntCode)));
 
         /// <summary>The own computer, a home network, or a VPN that friends share.</summary>
         public static bool IsNearby(IPAddress address)
@@ -380,6 +410,8 @@ namespace TeamBonk.Common.Net
         public IEnumerable<uint> PeerIds => remotes.Keys;
         public bool IsSuspended(uint id) => remotes.TryGetValue(id, out var r) && r.Link == null;
         public string NameOf(uint id) => remotes.TryGetValue(id, out var r) ? r.Name : "";
+        /// <summary>Their Steam account, as Steam itself says. 0: they came with a code or an address.</summary>
+        public ulong AccountOf(uint id) => remotes.TryGetValue(id, out var r) ? r.Account : 0;
         public int RttMs(uint id) => remotes.TryGetValue(id, out var r) && r.Link != null ? r.RttMs : -1;
         public int UnackedCount(uint id) => remotes.TryGetValue(id, out var r) ? r.Channel.Pending : 0;
         public string LinkKind(uint id) => !remotes.TryGetValue(id, out var r) || r.Link is not { } l ? "none" : l.Relayed ? "relay" : l.Friend != 0 ? "friend" : "direct";
@@ -408,9 +440,9 @@ namespace TeamBonk.Common.Net
                 var layer = new StunLayer { Router = Router };
                 var candidate = new NetManager(listener, layer)
                 {
-                    UnconnectedMessagesEnabled = true,
-                    BroadcastReceiveEnabled = true,
-                    NatPunchEnabled = true,
+                    UnconnectedMessagesEnabled = !AccountsOnly,
+                    BroadcastReceiveEnabled = !AccountsOnly,
+                    NatPunchEnabled = !AccountsOnly,
                     IPv6Enabled = false,
                     EnableStatistics = true,
                     UpdateTime = 5,
@@ -419,7 +451,8 @@ namespace TeamBonk.Common.Net
                     MaxConnectAttempts = 8,
                 };
 
-                if (candidate.Start(firstPort == 0 ? 0 : firstPort + i))
+                // The socket is not used then, and only this computer could reach it.
+                if (AccountsOnly ? candidate.Start(IPAddress.Loopback, IPAddress.IPv6Loopback, 0) : candidate.Start(firstPort == 0 ? 0 : firstPort + i))
                 {
                     candidate.NatPunchModule.Init(nat);
                     net = candidate;
@@ -436,6 +469,12 @@ namespace TeamBonk.Common.Net
         public bool Host(string name, byte[] welcomePayload, int port = DefaultPort, string server = "", int serverPort = RelayServer.DefaultPort)
         {
             Stop();
+            if (AccountsOnly && Friends == null)
+            {
+                Fail(NoSteam);
+                return false;
+            }
+
             if (!Open(port))
             {
                 return false;
@@ -444,11 +483,11 @@ namespace TeamBonk.Common.Net
             IsHost = true;
             LocalId = HostId;
             LocalName = CleanName(name);
-            joinKey = InviteCode.NewKey();
+            joinKey = NewJoinKey();
             welcome = welcomePayload;
-            SetServer(server, serverPort);
+            SetServer(AccountsOnly ? "" : server, serverPort);
             SetState(SessionState.Connected);
-            log($"hosting on UDP {Port}{(server.Length > 0 ? $", asking {server}:{serverPort} for a room code" : ", no server configured")}");
+            log(AccountsOnly ? "hosting for Steam players only" : $"hosting on UDP {Port}{(server.Length > 0 ? $", asking {server}:{serverPort} for a room code" : ", no server configured")}");
             return true;
         }
 
@@ -461,17 +500,32 @@ namespace TeamBonk.Common.Net
         private Link friendLink;
         private long nextFriendCheckAt;
 
-        /// <summary>Guest: join a friend's lobby without any code.</summary>
-        public bool JoinFriend(string name, ulong friend)
+        private const string NoSteam = "Steam isn't running. Start it, or turn Steam only off in Settings.";
+
+        /// <summary>Guest: join a friend's lobby, or anybody's with the key from their invite.</summary>
+        public bool JoinFriend(string name, ulong friend, string key = "")
         {
-            if (Friends == null || !BeginJoin(name))
+            if (Friends == null)
+            {
+                Stop();
+                Fail(NoSteam);
+                return false;
+            }
+
+            if (!BeginJoin(name, byAddress: false))
             {
                 return false;
             }
 
             friendLink = new Link(null, 0, false, friend);
+            joinKey = key;
+            connectDeadline = Now + timings.FriendConnectTimeoutMs;
             return true;
         }
+
+        /// <summary>The name that the service knows them by, or else what they say.</summary>
+        private string TrueName(Link link, string claimed) =>
+            link.Friend != 0 && Friends!.NameOf(link.Friend) is { Length: > 0 } known ? CleanName(known) : claimed;
 
         private void PollFriends()
         {
@@ -480,7 +534,7 @@ namespace TeamBonk.Common.Net
                 return;
             }
 
-            while (net != null && Friends.TryReceive(out var from, out var message))
+            for (var i = 0; i < MaxMessagesPerPoll && net != null && Friends.TryReceive(out var from, out var message); i++)
             {
                 if (message.Length < 5)
                 {
@@ -488,9 +542,9 @@ namespace TeamBonk.Common.Net
                 }
 
                 var link = new Link(null, BitConverter.ToUInt32(message, 0), false, from);
-                if (!IsHost && link != friendLink)
+                if (IsHost ? !idByLink.ContainsKey(link) && (IsIgnored(link) || Now < quietUntil.GetValueOrDefault(from)) : link != friendLink)
                 {
-                    continue; // an answer to an earlier attempt
+                    continue; // turned away too often or just now, or an answer to an earlier attempt
                 }
 
                 try
@@ -511,7 +565,7 @@ namespace TeamBonk.Common.Net
             nextFriendCheckAt = Now + 500;
             if (IsHost)
             {
-                Friends.LetFriendsIn();
+                Friends.LetIn(who => !IsIgnored(new Link(null, 0, false, who)));
             }
 
             foreach (var link in idByLink.Keys.Where(l => l.Friend != 0 && Friends.IsBroken(l.Friend)).ToList())
@@ -550,9 +604,15 @@ namespace TeamBonk.Common.Net
             return true;
         }
 
-        private bool BeginJoin(string name)
+        private bool BeginJoin(string name, bool byAddress = true)
         {
             Stop();
+            if (AccountsOnly && byAddress)
+            {
+                Fail("That is not a Steam code. Copy it again, or turn Steam only off in Settings to use codes with an IP address.");
+                return false;
+            }
+
             if (!Open(0))
             {
                 return false;
@@ -634,6 +694,7 @@ namespace TeamBonk.Common.Net
             removed.Clear();
             burntCode = "";
             wrongKeys.Clear();
+            quietUntil.Clear();
             nextFriendCheckAt = 0;
             SetState(SessionState.Idle);
         }
@@ -654,7 +715,7 @@ namespace TeamBonk.Common.Net
             }
 
             removed.UnionWith(remote.KnownAs); // also when the connection is down right now
-            joinKey = InviteCode.NewKey(); // they know the old ones
+            joinKey = NewJoinKey(); // they know the old ones
             burntCode = RoomCode;
             AskForNewCode();
 
@@ -792,6 +853,10 @@ namespace TeamBonk.Common.Net
                 {
                     awaitingHello.Remove(link);
                     CloseLink(link);
+                    if (link.Friend != 0 && !idByLink.Keys.Any(l => l.Friend == link.Friend))
+                    {
+                        Friends?.Close(link.Friend);
+                    }
                 }
             }
 
@@ -816,9 +881,9 @@ namespace TeamBonk.Common.Net
                     ? "Lost connection to the host."
                     : Error.Length > 0 ? Error : IsJoiningByInvite
                         ? "No direct connection to your friend. Is the code from their open lobby? If it is, host the game yourself."
-                    : friendLink.Friend != 0 ? "No answer from your friend. Is their lobby still open?"
+                    : friendLink.Friend != 0 ? "No answer from the host. Is their lobby still open?"
                     : directHost.Length > 0
-                        ? $"No answer from {directHost}:{directPort}."
+                        ? "No answer from that address."
                         : ServerStatus.Length > 0 && server == null ? ServerStatus : "Could not reach the host.");
                 return;
             }
@@ -971,7 +1036,7 @@ namespace TeamBonk.Common.Net
             var known = false;
             try
             {
-                known = IsHost && request.Data.GetString(16) == PeerMagic;
+                known = IsHost && !AccountsOnly && request.Data.GetString(16) == PeerMagic;
             }
             catch (Exception)
             {
@@ -1058,7 +1123,7 @@ namespace TeamBonk.Common.Net
             var reason = "";
             if (info.Reason == DisconnectReason.ConnectionRejected && info.AdditionalData is { AvailableBytes: > 0 } data)
             {
-                reason = data.GetString(200);
+                reason = Plain(data.GetString(200));
             }
 
             var lost = server!;
@@ -1130,7 +1195,7 @@ namespace TeamBonk.Common.Net
                     roomSecret = reader.GetString(64);
                     ServerStatus = "";
                     relayReady = true;
-                    log($"room code {RoomCode}");
+                    log("got a room code");
                     AskForNewCode(); // in case the server was away when somebody was removed
                     StateChanged?.Invoke();
                     break;
@@ -1206,7 +1271,7 @@ namespace TeamBonk.Common.Net
             }
             else if (!IsHost && kind == FrameKind.Refuse)
             {
-                Fail(reader.GetString(200));
+                Fail(Plain(reader.GetString(200)));
             }
         }
 
@@ -1253,6 +1318,7 @@ namespace TeamBonk.Common.Net
                 case FrameKind.Bye:
                 case FrameKind.Refuse:
                     var why = new NetDataReader(body.Array, body.Offset, body.Offset + body.Count).GetString(200);
+                    why = Plain(why);
                     if (kind == FrameKind.Bye)
                     {
                         Leave(remote, why);
@@ -1289,7 +1355,7 @@ namespace TeamBonk.Common.Net
                 return;
             }
 
-            var name = CleanName(reader.GetString(200));
+            var name = TrueName(link, CleanName(reader.GetString(200)));
             var token = reader.GetULong();
             var lastReceived = reader.GetUInt();
 
@@ -1310,14 +1376,14 @@ namespace TeamBonk.Common.Net
             var device = reader.GetULong();
             if (WhoIs(link, device).Any(removed.Contains))
             {
+                CountRefusal(link);
                 Refuse(link, "The host removed you from this lobby.");
                 return;
             }
 
             if (!MayKnock(link, key))
             {
-                var stranger = Knocker(link);
-                wrongKeys[stranger] = wrongKeys.GetValueOrDefault(stranger) + 1;
+                CountRefusal(link);
                 Refuse(link, "That invite is from an earlier lobby. Ask the host for the new code.");
                 return;
             }
@@ -1343,6 +1409,7 @@ namespace TeamBonk.Common.Net
             var remote = new Remote
             {
                 Id = nextId++,
+                Account = link.Friend,
                 Name = UniqueName(name),
                 Token = BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)) | 1,
                 Link = link,
@@ -1407,7 +1474,7 @@ namespace TeamBonk.Common.Net
 
             var id = reader.GetUInt();
             var token = reader.GetULong();
-            var hostName = CleanName(reader.GetString(200));
+            var hostName = TrueName(link, CleanName(reader.GetString(200)));
             var ownName = CleanName(reader.GetString(200));
             var resumed = reader.GetBool();
             var lastReceived = reader.GetUInt();
@@ -1432,6 +1499,7 @@ namespace TeamBonk.Common.Net
                 }
 
                 host.Link = link;
+                host.Account = link.Friend;
             }
 
             // The server was only needed to find a direct route.
@@ -1459,6 +1527,11 @@ namespace TeamBonk.Common.Net
             log($"refused a player: {reason}");
             SendControl(link, FrameKind.Refuse, w => w.Put(reason));
             awaitingHello[link] = Now; // the usual timeout closes it once the reason has been delivered
+            if (link.Friend != 0)
+            {
+                quietUntil[link.Friend] = Now + QuietMs;
+            }
+
             if (!link.Relayed && link.Peer != null)
             {
                 link.Peer.Tag = "refused";
@@ -1567,7 +1640,7 @@ namespace TeamBonk.Common.Net
         /// <summary>Call every second or so while the join screen is open. Results arrive in <see cref="LanGames"/>.</summary>
         public void SearchLan(int basePort = DefaultPort)
         {
-            if (!Open(0))
+            if (AccountsOnly || !Open(0))
             {
                 return;
             }
@@ -1618,10 +1691,31 @@ namespace TeamBonk.Common.Net
 
         // ---------------------------------------------------------------- names
 
-        /// <summary>Names are drawn as rich text, so markup and control characters go.</summary>
+        /// <summary>
+        /// Names are drawn as rich text, so markup and control characters go. Fancy letters become plain ones, and what the game's fonts
+        /// don't have, turns the text around or piles up over the line goes too.
+        /// </summary>
         public static string CleanName(string? name)
         {
-            var clean = new string((name ?? "").Where(c => !char.IsControl(c) && c != '<' && c != '>').ToArray()).Trim();
+            var plain = name ?? "";
+            try
+            {
+                plain = plain.Normalize(System.Text.NormalizationForm.FormKC);
+            }
+            catch (Exception ex) when (ex is ArgumentException or PlatformNotSupportedException)
+            {
+                // Broken text: what is wrong with it is dropped below.
+            }
+
+            var marks = 0;
+            var clean = new string(plain.Where(c =>
+            {
+                var kind = char.GetUnicodeCategory(c);
+                marks = kind is System.Globalization.UnicodeCategory.NonSpacingMark or System.Globalization.UnicodeCategory.EnclosingMark ? marks + 1 : 0;
+                return marks <= 2 && c != '<' && c != '>' && kind is not (System.Globalization.UnicodeCategory.Control or System.Globalization.UnicodeCategory.Format
+                    or System.Globalization.UnicodeCategory.Surrogate or System.Globalization.UnicodeCategory.PrivateUse or System.Globalization.UnicodeCategory.OtherNotAssigned
+                    or System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator);
+            }).ToArray()).Trim();
             if (clean.Length > MaxNameLength)
             {
                 clean = clean[..MaxNameLength].Trim();

@@ -13,7 +13,7 @@ body:
     id: version
     attributes:
       label: TeamBonk version
-      placeholder: 2.2.7
+      placeholder: 2.3.0
     validations:
       required: true
   - type: dropdown
@@ -36,7 +36,7 @@ body:
       label: Log
       description: |
         `BepInEx\LogOutput.log` in your Megabonk folder, from the host too if you can. It's overwritten the next time you start the game.
-        **Take out IP addresses and invite codes (TB-...) first, issues are public.**
+        **Take out IP addresses and invite codes (TB-... or TS-...) first, issues are public.**
   - type: input
     id: mods
     attributes:

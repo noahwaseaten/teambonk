@@ -485,6 +485,27 @@ namespace TeamBonk.Scripts.Bot
         private int burgerLogs;
         private float nextBurgerLogTime;
 
+        /// <summary>TB_REMOVE=1: the host removes the first teammate from its pause menu.</summary>
+        private static readonly bool removeTour = System.Environment.GetEnvironmentVariable("TB_REMOVE") == "1";
+        private int removeStep;
+
+        private void TickRemoveTour(PauseUi pause, float seconds)
+        {
+            if (!IsAutoHost || removeStep >= 2 || seconds < 3f + (removeStep * 2f))
+            {
+                return;
+            }
+
+            removeStep++;
+            pause.main.RuntimeGetComponentsInChildren<Button.CustomButton>(true).First(b => b.name == "RemovePlayer").OnClick();
+            if (removeStep == 1 && System.Environment.GetEnvironmentVariable("TB_OWNSHOTS") == "1")
+            {
+                CoroutineRunner.Instance.Run(TakeOwn(System.IO.Path.Combine(System.Environment.GetEnvironmentVariable("TB_PICTURES"), "remove.want")));
+            }
+
+            Plugin.Log.LogInfo($"[bot] remove {removeStep}: {playerManagerService.GetAllPlayers().Count()} player(s) left.");
+        }
+
         /// <summary>TB_GIVE=1: whoever sits in the pause menu gives an item away, one press at a time.</summary>
         private static readonly bool giveTour = System.Environment.GetEnvironmentVariable("TB_GIVE") == "1";
         private int giveStep;
@@ -531,6 +552,11 @@ namespace TeamBonk.Scripts.Bot
             var now = Time.unscaledTime;
             if (pause.IsPaused())
             {
+                if (removeTour)
+                {
+                    TickRemoveTour(pause, now - pauseMenuOpenedAt);
+                }
+
                 if (giveTour)
                 {
                     TickGiveTour(pause, now - pauseMenuOpenedAt);

@@ -26,7 +26,8 @@ namespace TeamBonk.Services
         public NetTransportService(IPlayerManagerService playerManagerService)
         {
             this.playerManagerService = playerManagerService;
-            Session = new SessionTransport(line => Plugin.Log.LogInfo($"[net] {line}"));
+            Session = new SessionTransport(line => Plugin.Log.LogInfo($"[net] {WithoutAddresses(line)}"));
+            Session.AccountsOnly = ModConfig.SteamOnly.Value;
             Session.Received += OnReceived;
             Session.PeerJoined += OnPeerJoined;
             Session.PeerLeft += OnPeerLeft;
@@ -35,18 +36,22 @@ namespace TeamBonk.Services
             Session.StateChanged += OnStateChanged;
         }
 
+        /// <summary>Players post their log when something is wrong.</summary>
+        internal static string WithoutAddresses(string line) => System.Text.RegularExpressions.Regex.Replace(line, @"\b\d{1,3}(\.\d{1,3}){3}\b", "(address)");
+
         // ---------------------------------------------------------------- session
 
         public bool Host()
         {
             UseSteam();
+            SteamFriends.Instance.ForgetStrangers();
             var seed = Random.Shared.Next(1, int.MaxValue);
             var shared = ModConfig.EnabledSharedExperience.Value;
             var welcome = MemoryPackSerializer.Serialize(new SessionWelcome { Seed = seed, SharedExperience = shared });
 
             Session.StunServers = ModConfig.InviteServers.Value;
             Session.ReplyService = ModConfig.ReplyService.Value;
-            if (!Session.Host(ModConfig.PlayerName.Value, welcome, ModConfig.HostPort.Value, ModConfig.ServerAddress.Value, ModConfig.ServerPort.Value))
+            if (!Session.Host(SteamFriends.Instance.OwnName, welcome, ModConfig.HostPort.Value, ModConfig.ServerAddress.Value, ModConfig.ServerPort.Value))
             {
                 return false;
             }
@@ -57,11 +62,12 @@ namespace TeamBonk.Services
             return true;
         }
 
-        public bool JoinFriend(ulong friend)
+        public bool JoinFriend(ulong friend, string key = "")
         {
             UseSteam();
             Session.DeviceId = DeviceId();
-            return Session.JoinFriend(ModConfig.PlayerName.Value, friend);
+            SteamFriends.Instance.AskAbout(friend);
+            return Session.JoinFriend(SteamFriends.Instance.OwnName, friend, key);
         }
 
         /// <summary>Only good for recognizing a player whom a host removed: a hash, from which the device cannot be told.</summary>
@@ -74,23 +80,44 @@ namespace TeamBonk.Services
             SteamFriends.Instance.Prepare();
             Session.Friends = SteamFriends.Instance.IsAvailable ? SteamFriends.Instance : null;
             Session.RelayOnly = ModConfig.RelayOnly.Value;
+            Session.AccountsOnly = ModConfig.SteamOnly.Value;
         }
 
-        /// <summary>Host, now and then: what friends on Steam see of this lobby.</summary>
+        /// <summary>Now and then: what friends on Steam see of this lobby.</summary>
         public void ShowToFriends()
         {
             if (Session.IsHost)
             {
                 SteamFriends.Instance.ShowLobby(Session.PeerIds.Count() + 1, Session.MaxPlayers, !Session.Locked);
             }
+
+            SteamFriends.Instance.ShowGroup(AccountOf(SessionTransport.HostId), playerManagerService.GetAllPlayers().Count());
         }
 
-        /// <summary><paramref name="target"/> is a room code, or an address with an optional port.</summary>
+        /// <summary>Guest: the others' Steam accounts, as told by the host.</summary>
+        private Dictionary<uint, ulong> accounts = [];
+
+        /// <summary>0: not here through Steam, or not known (an older version of the mod).</summary>
+        public ulong AccountOf(uint id) => id == Session.LocalId ? SteamFriends.Instance.OwnAccount
+            : Session.IsHost || id == SessionTransport.HostId ? Session.AccountOf(id)
+            : accounts.GetValueOrDefault(id);
+
+        private void SendAccounts() => SendToAllClients(new PlayerAccounts
+        {
+            Accounts = playerManagerService.GetAllPlayers().Select(p => p.ConnectionId).Where(id => AccountOf(id) != 0).ToDictionary(id => id, AccountOf),
+        }, NetDelivery.ReliableOrdered);
+
+        /// <summary><paramref name="target"/> is a Steam code, a room code, or an address with an optional port.</summary>
         public bool Join(string target)
         {
-            var name = ModConfig.PlayerName.Value;
+            if (InviteCode.TryDecodeAccount(target, out var account, out var key))
+            {
+                return JoinFriend(account, key);
+            }
+
+            UseSteam();
+            var name = SteamFriends.Instance.OwnName;
             Session.DeviceId = DeviceId();
-            Session.RelayOnly = ModConfig.RelayOnly.Value;
             Session.StunServers = ModConfig.InviteServers.Value;
             Session.ReplyService = ModConfig.ReplyService.Value;
 
@@ -119,7 +146,12 @@ namespace TeamBonk.Services
         /// <summary>What the host gives to friends: the code with its server, or an address on this network.</summary>
         private string localAddress;
 
-        public string Invite => Session.RoomCode.Length > 0
+        /// <summary>The invite has no address in it.</summary>
+        public bool IsSteamInvite => Session.AccountsOnly;
+
+        public string Invite => Session.AccountsOnly
+            ? Session.IsHost ? InviteCode.EncodeAccount(SteamFriends.Instance.OwnAccount, Session.JoinKey) : ""
+            : Session.RoomCode.Length > 0
             ? $"{Session.RoomCode}@{ModConfig.ServerAddress.Value}:{ModConfig.ServerPort.Value}"
             : Session.PublicCode.Length > 0 ? Session.PublicCode
             : Session.IsHost ? $"{localAddress ??= SessionTransport.LocalAddress}:{Session.Port}" : "";
@@ -137,7 +169,9 @@ namespace TeamBonk.Services
             lostLinks.Clear();
             localAddress = null;
             lastState = SessionState.Idle;
+            accounts.Clear();
             SteamFriends.Instance.HideLobby();
+            SteamFriends.Instance.ShowGroup(0, 0);
             Session.Stop();
         }
 
@@ -179,6 +213,7 @@ namespace TeamBonk.Services
             playerManagerService.SetSeed(welcome.Seed);
             AddHostAndSelf();
             Plugin.Instance.Mode.EnabledSharedExperience = welcome.SharedExperience;
+            SteamFriends.Instance.PlayedWith(AccountOf(SessionTransport.HostId));
         }
 
         private void OnPeerJoined(uint id, string name)
@@ -186,6 +221,7 @@ namespace TeamBonk.Services
             playerManagerService.AddPlayer(id, isHost: false, isSelf: false, name);
             SendRoster();
             Introduce(id);
+            SteamFriends.Instance.PlayedWith(AccountOf(id));
             Plugin.StartNotification(("TeamBonk", "PlayerJoined"), ("TeamBonk", "PlayerJoined_Description"), [name]);
         }
 
@@ -286,6 +322,7 @@ namespace TeamBonk.Services
                     .Select(p => new LobbyRosterEntry { ConnectionId = p.ConnectionId, Name = p.Name })
                     .ToList(),
             }, NetDelivery.ReliableOrdered);
+            SendAccounts();
         }
 
         // ---------------------------------------------------------------- receive
@@ -319,6 +356,12 @@ namespace TeamBonk.Services
                 if (message is PlayerLinkChanged linkChanged && !Session.IsHost)
                 {
                     OnPlayerLinkChanged(linkChanged);
+                    return;
+                }
+
+                if (message is PlayerAccounts told && !Session.IsHost)
+                {
+                    accounts = told.Accounts ?? [];
                     return;
                 }
 

@@ -17,7 +17,46 @@ namespace TeamBonk.Common.Net
         /// <summary>Letters of an invite that are new for every lobby, or whoever once had a code could come back for good.</summary>
         public const int KeyLength = 4;
 
-        public static string NewKey() => new(Enumerable.Range(0, KeyLength).Select(_ => Alphabet[RandomNumberGenerator.GetInt32(32)]).ToArray());
+        /// <summary>An account is public, unlike an address, so there the key alone has to keep strangers out.</summary>
+        public const int AccountKeyLength = 8;
+
+        /// <summary>What every Steam account number of a person starts with; the code has only the rest.</summary>
+        private const ulong AccountBase = 76561197960265728;
+
+        /// <summary>An invite that names the host's Steam account and contains no address.</summary>
+        public static string EncodeAccount(ulong account, string key)
+        {
+            var number = (uint)(account - AccountBase);
+            var value = (ulong)number << 8 | AccountChecksum(number, key);
+            var letters = new string(Enumerable.Range(0, 8).Select(i => Alphabet[(int)(value >> (35 - (5 * i)) & 31)]).ToArray()) + key;
+            return "TS-" + string.Join('-', letters.Chunk(4).Select(part => new string(part)));
+        }
+
+        public static bool TryDecodeAccount(string? text, out ulong account, out string key)
+        {
+            (account, key) = (0, "");
+            var code = new string((text ?? "").ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
+            if (code.Length != 10 + AccountKeyLength || !code.StartsWith("TS", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            code = code[2..].Replace('O', '0').Replace('I', '1').Replace('L', '1');
+            if (code.Any(letter => !Alphabet.Contains(letter)))
+            {
+                return false;
+            }
+
+            var value = code[..8].Aggregate(0UL, (sum, letter) => sum << 5 | (uint)Alphabet.IndexOf(letter));
+            key = code[8..];
+            account = AccountBase + (value >> 8);
+            return (value & 0xFF) == AccountChecksum((uint)(value >> 8), key);
+        }
+
+        private static uint AccountChecksum(uint number, string key) =>
+            BitConverter.GetBytes(number).Concat(key.Select(letter => (byte)letter)).Aggregate(5u, (sum, b) => (sum * 31 + b) % 251);
+
+        public static string NewKey(int length = KeyLength) => new(Enumerable.Range(0, length).Select(_ => Alphabet[RandomNumberGenerator.GetInt32(32)]).ToArray());
 
         /// <summary>An invite carries the lobby's key, a reply has none.</summary>
         public static string Encode(IPEndPoint address, bool reply, string key = "")

@@ -9,8 +9,13 @@ namespace TeamBonk.Common.Net
         /// <summary>Safe from any thread.</summary>
         void Send(ulong friend, ReadOnlySpan<byte> message, bool reliable);
         bool TryReceive(out ulong friend, out byte[] message);
-        /// <summary>Host, now and then: whoever has knocked may talk to us, if they are a friend.</summary>
-        void LetFriendsIn();
+        /// <summary>Host, now and then: whoever has knocked may talk to us, unless <paramref name="mayTalk"/> says no. Joining takes more than that.</summary>
+        void LetIn(Func<ulong, bool> mayTalk);
         bool IsBroken(ulong friend);
+        /// <summary>No more messages from them until they knock again.</summary>
+        void Close(ulong friend);
+        bool IsFriend(ulong who);
+        /// <summary>What the service calls them, which they cannot make up here. Empty: not known.</summary>
+        string NameOf(ulong who);
     }
 }

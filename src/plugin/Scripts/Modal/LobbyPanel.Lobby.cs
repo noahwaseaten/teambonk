@@ -28,7 +28,7 @@ namespace TeamBonk.Scripts.Modal
         {
             public RectTransform Root;
             public GameObject Filled, Free;
-            public RawImage RankFrame, RankIcon;
+            public RawImage Picture, RankFrame, RankIcon;
             public TextMeshProUGUI Name, Character, Rank, Status;
             public int ShownRank = -1;
             public CustomButton Remove, Invite;
@@ -144,6 +144,7 @@ namespace TeamBonk.Scripts.Modal
             var card = new NameCard { Root = MenuKit.Pinned(screen, "Player", 0.5f, 0.5f, 0f, CardTop, CardWidth, CardHeight, Color.clear) };
             card.Filled = MenuKit.Group(card.Root, "Filled");
             Transform filled = kit.Card(card.Filled.transform, "Card", 0f, 0f, CardWidth, CardHeight);
+            card.Picture = MenuKit.Box(filled, "Picture", 12f, 10f, 32f, 32f, Color.white).GetComponent<RawImage>();
             card.Name = kit.Label(filled, "", 12f, 9f, CardWidth - 24f, 34f, 27f, Color.white, TextAlignmentOptions.Center);
             ShrinkToFit(card.Name, 16f);
             card.Character = kit.Label(filled, "", 0f, 43f, CardWidth, 30f, 21f, Color.white, TextAlignmentOptions.Left);
@@ -176,6 +177,10 @@ namespace TeamBonk.Scripts.Modal
             }
 
             var hasReply = HasReply; // reads the clipboard
+            var showPictures = members.Any(m => transport.AccountOf(m.ConnectionId) != 0);
+#if DEBUG
+            showPictures |= TestScreens;
+#endif
             var people = new List<LobbyStage.Person>();
             for (var i = 0; i < cards.Count; i++)
             {
@@ -200,6 +205,7 @@ namespace TeamBonk.Scripts.Modal
                 {
                     var member = members[i];
                     RefreshCard(card, member, isHost);
+                    ShowPicture(card, showPictures, transport.AccountOf(member.ConnectionId));
                     people.Add(new(member.IsLocal ? LobbyStage.Me : member.ConnectionId, (ECharacter)member.Character, member.Skin, card.Target));
                 }
                 else
@@ -269,6 +275,26 @@ namespace TeamBonk.Scripts.Modal
             Text(card.Status, ping < 120 ? status : $"{status}, {ping} ms");
             card.Status.color = color;
             Show(card.Remove, isHost && !member.IsLocal);
+        }
+
+        /// <summary>Who is here through Steam has their picture from there, and who is not has the mod's. In a lobby without Steam nobody has one.</summary>
+        [HideFromIl2Cpp]
+        private void ShowPicture(NameCard card, bool shown, ulong account)
+        {
+            Active(card.Picture.gameObject, shown);
+            var left = shown ? 50f : 12f;
+            card.Name.rectTransform.anchoredPosition = new Vector2(left, -9f);
+            card.Name.rectTransform.sizeDelta = new Vector2(CardWidth - 12f - left, 34f);
+            if (shown)
+            {
+                card.Picture.texture = account != 0 ? Picture(account) : Pictures.Icon;
+#if DEBUG
+                if (TestScreens && card.Id % 2 == 0) // in place of a picture from Steam, which the test copies don't have
+                {
+                    card.Picture.texture = Skins.Icon(ECharacter.Megachad);
+                }
+#endif
+            }
         }
 
         /// <summary>The character's name with the game's own badge and the rank behind it, in the middle. 0: not known (an older version of the mod).</summary>
@@ -429,14 +455,17 @@ namespace TeamBonk.Scripts.Modal
             Active(steamHint.gameObject, !viaSteam);
 
             var code = lobby.LobbyCode;
+            var steam = transport.IsSteamInvite;
 #if DEBUG
-            code = TestScreens ? "TB-ABCD-EFGH-JKMN-PQRS" : code; // the real one would be in the pictures
+            steam |= TestScreens;
+            code = TestScreens ? "TS-ABCD-EFGH-JKMN-PQRS" : code; // the real one would be in the pictures
 #endif
             var direct = code.Length == 0 && transport.Session.PublicCode.Length > 0;
             Text(codeLabel, !showsCode ? "Hidden" : code.Length > 0 ? code : lobby.Invite);
             codeLabel.color = showsCode ? Color.white : MenuKit.Soft;
             MenuKit.SetLabel(showCodeButton, showsCode ? "Hide" : "Show");
             Text(codeHint, notice.Length > 0 ? notice
+                : steam ? "Works for anyone on Steam."
                 : code.Length > 0 ? ""
                 : ServerSetting().Length > 0 ? transport.Session.ServerStatus
                 : direct && transport.Session.IsHardToReach ? "Your internet connection may block codes. Invite through Steam, or let a friend host."

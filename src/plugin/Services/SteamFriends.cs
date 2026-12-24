@@ -12,7 +12,7 @@ namespace TeamBonk.Services
 {
     /// <summary>
     /// Friends on Steam: who has a lobby open, inviting them, and playing with them without codes or router settings. Uses the Steam
-    /// library the game has already started, as the player who is signed in. Without Steam everything here says no and codes still work.
+    /// library the game has already started, as the player who is signed in. Without Steam everything here says no, and only codes with an address work.
     /// </summary>
     internal sealed class SteamFriends : IFriendNetwork
     {
@@ -32,6 +32,16 @@ namespace TeamBonk.Services
         private string shownLobby = "";
         private bool failed;
 
+        /// <summary>People who sent us something without being a friend, and since when. An invite code lets them in, see <see cref="SessionTransport"/>.</summary>
+        private readonly Dictionary<ulong, long> strangers = [];
+        private const int MaxStrangers = 64;
+        private const int WaitForNameMs = 3_000;
+
+        /// <summary>The player's own name on Steam, or without Steam the one they typed in.</summary>
+        internal string OwnName => (IsAvailable ? KnownName(Read(GetPersonaName(Friends()))) : "") is { Length: > 0 } name ? name : SessionTransport.CleanName(ModConfig.PlayerName.Value);
+
+        internal ulong OwnAccount => IsAvailable ? GetSteamID(User()) : 0;
+
         internal bool IsAvailable
         {
             get
@@ -50,12 +60,24 @@ namespace TeamBonk.Services
         }
 
         /// <summary>When the multiplayer screen opens. Steam needs a few seconds to find its nearest relays, so it starts here.</summary>
+        /// <summary>On from the first start with Steam. Without Steam it's off, and the next start looks again: Steam sometimes just isn't up yet.</summary>
+        internal void ChooseMode()
+        {
+            if (!ModConfig.SteamOnlyChosen.Value)
+            {
+                ModConfig.SteamOnly.Value = ModConfig.SteamOnlyChosen.Value = IsAvailable;
+                ModConfig.Save();
+                Plugin.Log.LogInfo($"[steam] Steam only is {(ModConfig.SteamOnly.Value ? "on" : "off, the game runs without Steam")}.");
+            }
+        }
+
         internal void Prepare()
         {
             if (IsAvailable)
             {
                 InitRelayNetworkAccess(Utils());
-                SetGlobalConfigValueInt32(Utils(), DirectRoutes, ModConfig.RelayOnly.Value ? 0 : -1); // never, or as set in Steam
+                // Never, or as set in Steam. A direct route would show both sides the other's address.
+                SetGlobalConfigValueInt32(Utils(), DirectRoutes, ModConfig.SteamOnly.Value || ModConfig.RelayOnly.Value ? 0 : -1);
                 friends = Enumerable.Range(0, Math.Max(0, GetFriendCount(Friends(), Everyone))).Select(i => GetFriendByIndex(Friends(), i, Everyone)).ToArray();
             }
         }
@@ -74,6 +96,37 @@ namespace TeamBonk.Services
             shownLobby = text;
             SetRichPresence(Friends(), LobbyKey, text);
             SetRichPresence(Friends(), ConnectKey, joinable && maxPlayers > 0 ? $"{ConnectWord} {GetSteamID(User())}" : "");
+        }
+
+        /// <summary>Steam puts friends who play together under one another in its friends list. 0: with nobody.</summary>
+        internal void ShowGroup(ulong host, int size)
+        {
+            if ((host, size) != shownGroup && IsAvailable)
+            {
+                shownGroup = (host, size);
+                SetRichPresence(Friends(), "steam_player_group", host == 0 ? "" : FormattableString.Invariant($"{host}"));
+                SetRichPresence(Friends(), "steam_player_group_size", host == 0 ? "" : FormattableString.Invariant($"{size}"));
+            }
+        }
+
+        private (ulong, int) shownGroup;
+
+        /// <summary>Then they are in Steam's list of recent players, where anyone can be looked up, blocked or reported.</summary>
+        internal void PlayedWith(ulong who)
+        {
+            if (who != 0 && IsAvailable)
+            {
+                SetPlayedWith(Friends(), who);
+            }
+        }
+
+        /// <summary>Steam only has the names and pictures of friends at hand; others it has to fetch.</summary>
+        internal void AskAbout(ulong who)
+        {
+            if (who != 0 && IsAvailable)
+            {
+                RequestUserInformation(Friends(), who, false);
+            }
         }
 
         internal void HideLobby() => ShowLobby(0, 0, false);
@@ -98,10 +151,12 @@ namespace TeamBonk.Services
             return found;
         }
 
-        internal string NameOf(ulong friend) => IsAvailable ? SessionTransport.CleanName(Read(GetFriendPersonaName(Friends(), friend))) : "";
+        public string NameOf(ulong friend) => IsAvailable ? KnownName(Read(GetFriendPersonaName(Friends(), friend))) : "";
+
+        private static string KnownName(string name) => name is "" or "[unknown]" ? "" : SessionTransport.CleanName(name);
 
         /// <summary>An invite is text that anything can start the game with, so it only counts from an accepted friend.</summary>
-        internal bool IsFriend(ulong who) => IsAvailable && GetFriendRelationship(Friends(), who) == 3; // k_EFriendRelationshipFriend
+        public bool IsFriend(ulong who) => IsAvailable && GetFriendRelationship(Friends(), who) == 3; // k_EFriendRelationshipFriend
 
         internal bool CanInvite =>
 #if DEBUG
@@ -161,19 +216,62 @@ namespace TeamBonk.Services
             return true;
         }
 
-        public void LetFriendsIn()
+        public void LetIn(Func<ulong, bool> mayTalk)
         {
             if (!IsAvailable)
             {
                 return;
             }
 
-            foreach (var friend in friends)
+            foreach (var friend in friends.Where(mayTalk))
             {
-                var who = new Identity(friend);
-                AcceptSessionWithUser(Messages(), ref who); // false when they have not knocked
+                Accept(friend);
+            }
+
+            foreach (var (stranger, since) in strangers.ToArray())
+            {
+                // Blocked by the player, in one of the three ways Steam has for it.
+                if (!mayTalk(stranger) || GetFriendRelationship(Friends(), stranger) is 1 or 5 or 6)
+                {
+                    strangers.Remove(stranger);
+                    Close(stranger);
+                }
+                else if (NameOf(stranger).Length > 0 || Environment.TickCount64 - since > WaitForNameMs)
+                {
+                    strangers.Remove(stranger);
+                    Accept(stranger);
+                }
             }
         }
+
+        /// <summary>Does nothing when they have not knocked.</summary>
+        private static void Accept(ulong friend)
+        {
+            var who = new Identity(friend);
+            AcceptSessionWithUser(Messages(), ref who);
+        }
+
+        /// <summary>Somebody wants to talk to us. Only a host lets them, see <see cref="LetIn"/>; otherwise Steam forgets it by itself.</summary>
+        internal void Knocked(IntPtr request)
+        {
+            var who = Marshal.PtrToStructure<Identity>(request);
+            if (who.IsAccount && !IsFriend(who.SteamId) && strangers.Count < MaxStrangers && strangers.TryAdd(who.SteamId, Environment.TickCount64))
+            {
+                AskAbout(who.SteamId);
+            }
+        }
+
+        public void Close(ulong friend)
+        {
+            if (IsAvailable)
+            {
+                var who = new Identity(friend);
+                CloseSessionWithUser(Messages(), ref who);
+            }
+        }
+
+        /// <summary>Before hosting: whoever knocked earlier meant another lobby.</summary>
+        internal void ForgetStrangers() => strangers.Clear();
 
         /// <summary>Connecting, finding a route and connected are fine; nothing at all, closed and failed are not.</summary>
         public bool IsBroken(ulong friend)
@@ -190,6 +288,7 @@ namespace TeamBonk.Services
             [FieldOffset(0)] private readonly int kind = 16; // k_ESteamNetworkingIdentityType_SteamID
             [FieldOffset(4)] private readonly int size = 8;
             [FieldOffset(8)] public readonly ulong SteamId = steamId;
+            public bool IsAccount => kind == 16;
         }
 
         private const string Library = "steam_api64";
@@ -206,6 +305,9 @@ namespace TeamBonk.Services
 
         [DllImport(Library, EntryPoint = "SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValueInt32")] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SetGlobalConfigValueInt32(IntPtr self, int setting, int value);
 
+        [DllImport(Library, EntryPoint = "SteamAPI_ISteamFriends_GetPersonaName")] private static extern IntPtr GetPersonaName(IntPtr self);
+        [DllImport(Library, EntryPoint = "SteamAPI_ISteamFriends_RequestUserInformation")] [return: MarshalAs(UnmanagedType.I1)] private static extern bool RequestUserInformation(IntPtr self, ulong who, [MarshalAs(UnmanagedType.I1)] bool nameOnly);
+        [DllImport(Library, EntryPoint = "SteamAPI_ISteamFriends_SetPlayedWith")] private static extern void SetPlayedWith(IntPtr self, ulong who);
         [DllImport(Library, EntryPoint = "SteamAPI_ISteamFriends_GetFriendRelationship")] private static extern int GetFriendRelationship(IntPtr self, ulong who);
         [DllImport(Library, EntryPoint = "SteamAPI_ISteamFriends_GetFriendCount")] private static extern int GetFriendCount(IntPtr self, int flags);
         [DllImport(Library, EntryPoint = "SteamAPI_ISteamFriends_GetFriendByIndex")] private static extern ulong GetFriendByIndex(IntPtr self, int index, int flags);
@@ -217,6 +319,7 @@ namespace TeamBonk.Services
         [DllImport(Library, EntryPoint = "SteamAPI_ISteamNetworkingMessages_SendMessageToUser")] private static extern unsafe int SendMessageToUser(IntPtr self, ref Identity to, byte* data, uint size, int flags, int channel);
         [DllImport(Library, EntryPoint = "SteamAPI_ISteamNetworkingMessages_ReceiveMessagesOnChannel")] private static extern int ReceiveMessagesOnChannel(IntPtr self, int channel, [Out] IntPtr[] messages, int max);
         [DllImport(Library, EntryPoint = "SteamAPI_ISteamNetworkingMessages_AcceptSessionWithUser")] [return: MarshalAs(UnmanagedType.I1)] private static extern bool AcceptSessionWithUser(IntPtr self, ref Identity who);
+        [DllImport(Library, EntryPoint = "SteamAPI_ISteamNetworkingMessages_CloseSessionWithUser")] [return: MarshalAs(UnmanagedType.I1)] private static extern bool CloseSessionWithUser(IntPtr self, ref Identity who);
         [DllImport(Library, EntryPoint = "SteamAPI_ISteamNetworkingMessages_GetSessionConnectionInfo")] private static extern int GetSessionConnectionInfo(IntPtr self, ref Identity who, IntPtr info, IntPtr status);
         [DllImport(Library, EntryPoint = "SteamAPI_SteamNetworkingMessage_t_Release")] private static extern void Release(IntPtr message);
     }

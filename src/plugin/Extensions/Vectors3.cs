@@ -6,12 +6,13 @@ namespace TeamBonk.Extensions
     {
         public static Vector3 ToUnityVector3(this System.Numerics.Vector3 vector)
         {
-            return new Vector3(vector.X, vector.Y, vector.Z);
+            // From another computer. One "not a number" spreads to all that the physics computes with it.
+            return float.IsFinite(vector.X + vector.Y + vector.Z) ? new Vector3(vector.X, vector.Y, vector.Z) : Vector3.zero;
         }
 
         public static Quaternion ToUnityQuaternion(this System.Numerics.Quaternion vector)
         {
-            return new Quaternion(vector.X, vector.Y, vector.Z, vector.W);
+            return float.IsFinite(vector.X + vector.Y + vector.Z + vector.W) ? new Quaternion(vector.X, vector.Y, vector.Z, vector.W) : Quaternion.identity;
         }
 
         public static System.Numerics.Vector3 ToNumericsVector3(this Vector3 vector)

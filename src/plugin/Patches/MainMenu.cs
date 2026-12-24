@@ -55,6 +55,7 @@ namespace TeamBonk.Patches
 
             Plugin.Instance.PlayTogetherButton = customButton;
             Plugin.Instance.SetMainMenu(__instance);
+            SteamFriends.Instance.ChooseMode();
             SteamInvites.Follow();
             CoroutineRunner.Instance.Run(MarkUpdate(go.transform));
         }

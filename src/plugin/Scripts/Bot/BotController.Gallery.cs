@@ -29,6 +29,12 @@ namespace TeamBonk.Scripts.Bot
                 CoroutineRunner.Instance.Run(gallery == "press" ? PressButtons() : ShowGallery());
             }
 
+            if (gallery != "press" && Rewired.ReInput.isReady)
+            {
+                // The window may take the focus, and whoever sits at the computer goes on typing.
+                Rewired.ReInput.players.GetPlayer(0).controllers.maps.SetAllMapsEnabled(false);
+            }
+
             return true;
         }
 
@@ -78,66 +84,102 @@ namespace TeamBonk.Scripts.Bot
             Application.Quit();
         }
 
+        /// <summary>A picture taken by the game itself, in place of the note that asks for one.</summary>
+        [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
+        private static IEnumerator TakeOwn(string want)
+        {
+            yield return new WaitForEndOfFrame();
+            try
+            {
+                // Raw, for the script to convert: what takes a string or writes a file throws in this build of the game.
+                var picture = ScreenCapture.CaptureScreenshotAsTexture();
+                var read = typeof(Texture2D).GetMethod("GetPixels32", System.Type.EmptyTypes); // returns another type here than in the library we compile with
+                Color32[] pixels = (Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color32>)read.Invoke(picture, null);
+                File.WriteAllBytes(Path.ChangeExtension(want, $".{picture.width}x{picture.height}.RGBA32.raw"), System.Runtime.InteropServices.MemoryMarshal.AsBytes<Color32>(pixels).ToArray());
+                UnityEngine.Object.Destroy(picture);
+            }
+            catch (System.Exception ex)
+            {
+                Plugin.Log.LogError($"[gallery] no picture: {ex}");
+            }
+
+            File.Delete(want);
+        }
+
         private IEnumerator ShowGallery()
         {
             var number = 0;
             string note = null;
 
             // The picture is taken from outside (artifacts/shots.ps1), which removes the note again.
-            void Shot(string name) => File.WriteAllText(note = Path.Combine(gallery, $"{number++:00}-{name}.want"), "");
+            // TB_OWNSHOTS: on a hidden desktop nobody else can take the picture.
+            var own = System.Environment.GetEnvironmentVariable("TB_OWNSHOTS") == "1";
+            void Shot(string name)
+            {
+                File.WriteAllText(note = Path.Combine(gallery, $"{number++:00}-{name}.want"), "");
+                if (own) CoroutineRunner.Instance.Run(TakeOwn(note));
+            }
+
             static WaitForSecondsRealtime Wait(float seconds) => new(seconds);
 
             yield return Wait(3f);
             Shot("menu");
             while (File.Exists(note)) yield return null;
-            Plugin.Instance.GetMainMenu().GoToSettings();
-            yield return Wait(1f);
-            Shot("settings");
-            var all = UnityEngine.Object.FindObjectOfType<Settings>(true).settingsWindow.allButtons;
-            var dead = 0;
-            for (var i = 0; i < all.Count; i++) dead += all[i] == null ? 1 : 0;
-            Plugin.Log.LogInfo($"[settings] dead buttons: {dead} of {all.Count}");
-            while (File.Exists(note)) yield return null;
-            Configuration.ModConfig.SaveProgress.Value = true; // gallery.sh puts the settings back
-            QuestBook.TestFill();
-            Plugin.Instance.GetMainMenu().GoToQuests();
-            yield return Wait(1f);
-            var quests = UnityEngine.Object.FindObjectOfType<QuestsWindowNew>(true);
-            quests.tabNavigation.ButtonPressed(quests.tabNavigation.buttons.Length - 1, true);
-            yield return Wait(1f);
-            Shot("quests");
-            while (File.Exists(note)) yield return null;
-            var silver = SaveManager.Instance.progression.silver;
-            var content = quests.tabVertNavigation.buttonsParent.transform;
-            for (var i = 0; i < content.childCount; i++)
+            if (System.Environment.GetEnvironmentVariable("TB_LOBBYONLY") != "1")
             {
-                if (content.GetChild(i).gameObject.activeSelf)
+                Plugin.Instance.GetMainMenu().GoToSettings();
+                yield return Wait(1f);
+                Shot("settings");
+                var all = UnityEngine.Object.FindObjectOfType<Settings>(true).settingsWindow.allButtons;
+                var dead = 0;
+                for (var i = 0; i < all.Count; i++) dead += all[i] == null ? 1 : 0;
+                Plugin.Log.LogInfo($"[settings] dead buttons: {dead} of {all.Count}");
+                while (File.Exists(note)) yield return null;
+                Configuration.ModConfig.SaveProgress.Value = true; // gallery.sh puts the settings back
+                QuestBook.TestFill();
+                Plugin.Instance.GetMainMenu().GoToQuests();
+                yield return Wait(1f);
+                var quests = UnityEngine.Object.FindObjectOfType<QuestsWindowNew>(true);
+                quests.tabNavigation.ButtonPressed(quests.tabNavigation.buttons.Length - 1, true);
+                yield return Wait(1f);
+                Shot("quests");
+                while (File.Exists(note)) yield return null;
+                var silver = SaveManager.Instance.progression.silver;
+                var content = quests.tabVertNavigation.buttonsParent.transform;
+                for (var i = 0; i < content.childCount; i++)
                 {
-                    content.GetChild(i).GetComponent<MyButton>().OnClick(); // the first can be claimed
-                    content.GetChild(i).GetComponent<MyButton>().StartHover();
-                    break;
+                    if (content.GetChild(i).gameObject.activeSelf)
+                    {
+                        content.GetChild(i).GetComponent<MyButton>().OnClick(); // the first can be claimed
+                        content.GetChild(i).GetComponent<MyButton>().StartHover();
+                        break;
+                    }
                 }
-            }
 
-            yield return Wait(1f);
-            Plugin.Log.LogInfo($"[picture] silver {silver} -> {SaveManager.Instance.progression.silver}");
-            Shot("quests-claimed");
-            while (File.Exists(note)) yield return null;
-            quests.tabNavigation.ButtonPressed(0, true);
-            yield return Wait(1f);
-            Shot("quests-first-tab");
-            while (File.Exists(note)) yield return null;
-            if (System.Environment.GetEnvironmentVariable("TB_QUESTSONLY") == "1")
-            {
-                Application.Quit();
-                yield break;
+                yield return Wait(1f);
+                Plugin.Log.LogInfo($"[picture] silver {silver} -> {SaveManager.Instance.progression.silver}");
+                Shot("quests-claimed");
+                while (File.Exists(note)) yield return null;
+                quests.tabNavigation.ButtonPressed(0, true);
+                yield return Wait(1f);
+                Shot("quests-first-tab");
+                while (File.Exists(note)) yield return null;
+                if (System.Environment.GetEnvironmentVariable("TB_QUESTSONLY") == "1")
+                {
+                    Application.Quit();
+                    yield break;
+                }
             }
 
             Plugin.Instance.GetMainMenu().GoToMenu();
             yield return Wait(1f);
             Plugin.Instance.PlayTogetherButton.OnClick();
+            yield return Wait(1f); // it counts as away from its first frame on
+            for (var i = 0; i < 60 && LobbyPanel.Current?.IsAway != false; i++) yield return Wait(0.5f); // slow on purpose while somebody plays
             yield return Wait(2f);
             Shot("home-empty");
+            var look = LobbyPanel.Current.TestLook();
+            Plugin.Log.LogInfo($"[gallery] {(look.Contains("menu 0,") ? "menu hidden" : "FAIL: the menu shows behind the lobby")}: {look}");
             while (File.Exists(note)) yield return null;
             PastRuns.TestFill();
             LobbyPanel.Current.TestOpen(7);
@@ -149,6 +191,12 @@ namespace TeamBonk.Scripts.Bot
             Shot("runs-six");
             while (File.Exists(note)) yield return null;
             LobbyPanel.Current.TestOpen(1);
+            Configuration.ModConfig.SteamOnly.Value = true;
+            netplaySessionService.Host(); // refused: this copy runs without Steam
+            yield return Wait(1f);
+            Shot("home-no-steam");
+            while (File.Exists(note)) yield return null;
+            Configuration.ModConfig.SteamOnly.Value = false;
             LobbyPanel.TestShowLobbies();
             yield return Wait(1f);
             Shot("home");

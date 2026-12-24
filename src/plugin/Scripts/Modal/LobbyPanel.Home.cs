@@ -37,7 +37,7 @@ namespace TeamBonk.Scripts.Modal
         private readonly LobbyLine[] lines = new LobbyLine[5];
         private List<OpenLobby> openLobbies = [];
         private readonly Dictionary<ulong, Texture2D> pictures = [];
-        private CustomButton hostButton, serverButton, updateButton;
+        private CustomButton hostButton, serverButton, nameButton, updateButton;
         private GameObject updateCard, nobodyCard, homeStatusBox;
         private TextMeshProUGUI nameLabel, homeStatus, updateLabel;
 
@@ -60,7 +60,7 @@ namespace TeamBonk.Scripts.Modal
             var me = MenuKit.Pinned(screen, "Me", 0.5f, 0.5f, HomeX, CardTop, 240f, 132f, Color.clear);
             nameLabel = kit.Label(kit.Card(me, "Card", 0f, 0f, 240f, 56f), "", 12f, 0f, 216f, 56f, 28f, MenuKit.Yellow, TextAlignmentOptions.Center);
             ShrinkToFit(nameLabel, 18f);
-            Add(kit.Button(me, "NameButton", "Change Name", 120f, 66f, () => OpenEntry(Entry.Name, ModConfig.PlayerName.Value), fontSize: 22f, width: 200f));
+            nameButton = Add(kit.Button(me, "NameButton", "Change Name", 120f, 66f, () => OpenEntry(Entry.Name, ModConfig.PlayerName.Value), fontSize: 22f, width: 200f));
 
             var right = MenuKit.Pinned(screen, "FriendsToJoin", 1f, 0.5f, -60f, 215f, 480f, 600f, Color.clear);
             kit.Heading(right, "Join a friend", 4f, 0f, 476f, 40f, 32f, TextAlignmentOptions.Left);
@@ -84,8 +84,8 @@ namespace TeamBonk.Scripts.Modal
             kit.Label(nobodyCard.transform, "Nobody is hosting right now", 15f, 0f, 450f, 64f, 23f, MenuKit.Soft, TextAlignmentOptions.Center);
 
             var corner = MenuKit.Pinned(screen, "Corner", 0f, 0f, 40f, 190f, 260f, 150f, Color.clear);
-            runsButton = Add(kit.Button(corner, "RunsButton", "Past Runs", 130f, 0f, OpenRuns, fontSize: 26f, width: 260f));
-            serverButton = Add(kit.Button(corner, "ServerButton", "Server", 130f, 80f, () => OpenEntry(Entry.Server, ServerSetting()), fontSize: 26f, width: 260f));
+            serverButton = Add(kit.Button(corner, "ServerButton", "Server", 130f, 0f, () => OpenEntry(Entry.Server, ServerSetting()), fontSize: 26f, width: 260f));
+            runsButton = Add(kit.Button(corner, "RunsButton", "Past Runs", 130f, 80f, OpenRuns, fontSize: 26f, width: 260f));
 
             var update = MenuKit.Pinned(screen, "Update", 0f, 1f, 40f, -40f, 470f, 90f, Color.clear);
             updateCard = update.gameObject;
@@ -117,7 +117,9 @@ namespace TeamBonk.Scripts.Modal
             openLobbies.AddRange(TestLobbies);
 #endif
 
-            Text(nameLabel, ModConfig.PlayerName.Value);
+            Text(nameLabel, SteamFriends.Instance.OwnName);
+            Show(nameButton, !SteamFriends.Instance.IsAvailable);
+            Show(serverButton, !ModConfig.SteamOnly.Value);
             MenuKit.SetLabel(serverButton, ServerSetting().Length == 0 ? "Server: Off" : "Server: On");
             Show(runsButton, PastRuns.All.Count > 0);
             Active(nobodyCard, openLobbies.Count == 0);
@@ -153,18 +155,24 @@ namespace TeamBonk.Scripts.Modal
             }
         }
 
-        /// <summary>A friend's picture on Steam, through the game's own loader for its leaderboards.</summary>
+        private readonly Dictionary<ulong, float> nextPictureTry = [];
+        private const float PictureRetrySeconds = 2f;
+
+        /// <summary>Somebody's picture on Steam, through the game's own loader for its leaderboards. Those of strangers take a moment to arrive.</summary>
         private Texture Picture(ulong friend)
         {
-            if (!pictures.TryGetValue(friend, out var picture))
+            pictures.TryGetValue(friend, out var picture);
+            if (picture == null && Time.unscaledTime >= nextPictureTry.GetValueOrDefault(friend))
             {
+                nextPictureTry[friend] = Time.unscaledTime + PictureRetrySeconds;
                 try
                 {
+                    SteamFriends.Instance.AskAbout(friend);
                     picture = Assets.Scripts.Steam.SteamUtility.LoadAvatar(friend, 1);
                 }
                 catch (Exception ex)
                 {
-                    Plugin.Log.LogWarning($"[steam] no picture: {ex.Message}");
+                    Plugin.Log.LogDebug($"[steam] no picture yet: {ex.Message}");
                 }
 
                 pictures[friend] = picture;

@@ -44,7 +44,7 @@ namespace TeamBonk.Services
 
         public void JoinFriend(ulong friend)
         {
-            Begin(Role.Client, $"Joining {SteamFriends.Instance.NameOf(friend)}...");
+            Begin(Role.Client, $"Joining {SteamFriends.Instance.NameOf(friend)}...".Replace(" ...", "..."));
             transport.JoinFriend(friend);
         }
 
@@ -104,7 +104,7 @@ namespace TeamBonk.Services
             StatusMessage = message;
             if (state == NetplayConnectState.Failed)
             {
-                Plugin.Log.LogWarning($"[session] {message}");
+                Plugin.Log.LogWarning($"[session] {NetTransportService.WithoutAddresses(message)}");
             }
         }
     }
