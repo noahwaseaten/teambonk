@@ -36,6 +36,8 @@ right click is no, and you keep playing.
 You leave a grave with a ring around it. Tap jump to dig yourself out, or have a teammate stand in the ring, which is a lot faster. If
 everybody is down you have 10 seconds for one of you to dig out. That works twice in a run.
 
+![A teammate standing in the orange ring around a grave](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/revive.jpg)
+
 Middle click points at an enemy, chest or shrine for your team, also while you're down.
 
 ## Installing

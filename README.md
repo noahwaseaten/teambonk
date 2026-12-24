@@ -106,10 +106,15 @@ left or right click while you keep playing. If two of you ask for something, the
 
 ### Dying
 
-When you go down you leave a grave with a ring around it, and the ghost of your character next to it grows while the ring fills. Tap jump to
-dig yourself out. It goes a lot faster when a teammate stands in the ring, and every enemy killed in there helps. Medkits and some charge shrines speed it up as well.
+<img src="docs/images/revive.jpg" alt="A teammate standing in the orange ring around a grave, which is 42% full" align="right" width="440"/>
+
+When you go down you leave a grave with a ring around it, and the ghost of your character next to it grows while the ring fills. Tap
+jump to dig yourself out. It goes a lot faster when a teammate stands in the ring, and every enemy killed in there helps. Medkits and
+some charge shrines speed it up as well.
 
 If everybody is down, you have 10 seconds for one of you to dig out. That works twice in a run.
+
+<br clear="right"/>
 
 ### Pointing at things
 
