@@ -16,6 +16,10 @@ namespace TeamBonk.Patches
 
         private const string ButtonLabel = "Multiplayer";
 
+        [HarmonyPrefix]
+        [HarmonyPatch(nameof(MainMenu.Awake))]
+        public static void Awake_Prefix() => SaveManagerPatches.OnMainMenu();
+
         [HarmonyPostfix]
         [HarmonyPatch(nameof(MainMenu.Start))]
         public static void Start_Postfix(MainMenu __instance)

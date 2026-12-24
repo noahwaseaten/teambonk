@@ -103,8 +103,8 @@ your items and they get it. Each of you can do that once per stage, as long as y
 The **Team** tab in the Quests screen has 12 quests that count when at least two of you play. Everyone has their own progress, and what the
 team does together counts for all of you. "In one run" quests keep your best run, the others add up.
 
-Each pays 1 to 8 silver. To claim it, turn on **Save progress** in the lobby's options. If it's off, a finished quest stays finished and you
-can claim it later. Your progress is in `BepInEx\config\TeamBonk.quests.json`.
+Each pays 1 to 8 silver. If you turned off **Save progress** in the lobby's options, a finished quest stays finished and you can
+claim it once it's on again. Your progress is in `BepInEx\config\TeamBonk.quests.json`.
 
 ## Past runs
 
@@ -124,7 +124,7 @@ everyone's own. Fading is also at the top of the game's own settings and can be 
 | `Gameplay/ShareUnlocks` | on | Pool everyone's unlocks for the run |
 | `Gameplay/ItemTrading` | off | Everyone can give a teammate one item per stage |
 | `Lobby/InstantChests` | off | Chests give everyone their item without a window or a freeze |
-| `Gameplay/AllowSavesDuringNetplay` | off | "Save progress": keep the quests, silver and statistics you earn in co-op |
+| `Gameplay/SaveProgress` | on | "Save progress": keep the quests, silver, unlocks and statistics you earn in co-op. Off: your save goes back to how it was before the run |
 | `Network/ServerAddress` | empty | Server for room codes |
 | `Network/InviteServers` | Google, Cloudflare | STUN servers for invite codes. Empty: no invite codes |
 | `Network/ReplyService` | `https://ntfy.sh` | Tells the host's game who is joining. Empty: reply codes by hand |

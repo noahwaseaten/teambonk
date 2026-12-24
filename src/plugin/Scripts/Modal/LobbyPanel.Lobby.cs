@@ -468,7 +468,7 @@ namespace TeamBonk.Scripts.Modal
                     ModConfig.SkipChestAnimation, () => host.SkipChests),
                 new("Item trading", "Give a teammate one of your items on every stage, in the pause menu.", Item(EItem.Backpack),
                     ModConfig.ItemTrading, () => host.ItemTrading),
-                new("Save progress", "Keep the quests and silver that you earn in team runs.", Tome(ETome.Silver), ModConfig.AllowSavesDuringNetplay),
+                new("Save progress", "Keep the quests and silver that you earn in team runs.", Tome(ETome.Silver), ModConfig.SaveProgress),
                 new("Fade teammates", "Your teammates' attacks become see-through, so that yours stand out.", Item(EItem.Ghost), ModConfig.FadeTeammateAttacks),
             ];
         }

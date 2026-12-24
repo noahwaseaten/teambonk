@@ -197,7 +197,7 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Diagnostics" "LogFrameTiming" "true"
     Set-CfgValue $cfg "Lobby" "EndlessRun" $(if ($Endless) { "true" } else { "false" })
     # Both copies share one Megabonk save folder; a test session must not write it.
-    Set-CfgValue $cfg "Gameplay" "AllowSavesDuringNetplay" "false"
+    Set-CfgValue $cfg "Gameplay" "SaveProgress" $(if ($env:TB_SAVEPROGRESS) { $env:TB_SAVEPROGRESS } else { "false" })
     Set-CfgValue (Join-Path $copy.Path "BepInEx\config\BepInEx.cfg") "Logging.Disk" "WriteUnityLog" "true"
 }
 

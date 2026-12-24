@@ -1,57 +1,63 @@
 ﻿using HarmonyLib;
-using TeamBonk.Common;
-using TeamBonk.Configuration;
-using TeamBonk.Services;
-using Microsoft.Extensions.DependencyInjection;
 using System;
-using System.IO;
+using TeamBonk.Configuration;
 
 namespace TeamBonk.Patches
 {
+    /// <summary>
+    /// "Save progress" off: a team run leaves nothing in the player's save. Skipping the writes is not enough, because the game keeps
+    /// what was earned in memory and writes it with the next save, so the save is read again once the run is over.
+    /// </summary>
     [HarmonyPatch(typeof(SaveManager))]
     internal static class SaveManagerPatches
     {
-        private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetRequiredService<ISynchronizationService>();
+        private static bool isDropping;
 
-        /// <summary>In the lobby always: what a player buys or changes there is their own, and no run is going on.</summary>
-        private static bool MaySave(string what)
+        /// <summary>What the player has up to here is kept in any case.</summary>
+        internal static void OnTeamRunStarting()
         {
-            if (ModConfig.AllowSavesDuringNetplay.Value || Scripts.Modal.LobbyPanel.Current != null
-                || !(synchronizationService.HasNetplaySessionInitialized() || synchronizationService.IsLoadingNextLevel()))
+            if (isDropping || ModConfig.SaveProgress.Value)
             {
-                return true;
+                return;
             }
 
-            Plugin.Log.LogInfo($"Skipping {what} during netplay session");
-            return false;
+            SaveManager.Instance.SaveProgression();
+            SaveManager.Instance.SaveStats();
+            isDropping = true;
+            Plugin.Log.LogInfo($"[saves] this run is not saved. {Held()}");
+        }
+
+        /// <summary>Every way out of a run leads to the main menu.</summary>
+        internal static void OnMainMenu()
+        {
+            if (!isDropping)
+            {
+                return;
+            }
+
+            isDropping = false;
+            try
+            {
+                var earned = Held();
+                SaveManager.Instance.progression.OnDestroy(); // it listens to static events
+                SaveManager.Instance.Load(false);
+                Plugin.Log.LogInfo($"[saves] back to before the run. {earned} -> {Held()}");
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning($"[saves] the save could not be read again: {ex.Message}");
+            }
+        }
+
+        private static string Held()
+        {
+            var progress = SaveManager.Instance.progression;
+            return $"{progress.silver} silver, {progress.achievements.Count} quests";
         }
 
         [HarmonyPrefix]
         [HarmonyPatch(nameof(SaveManager.SaveStats))]
-        public static bool SaveGame_Prefix()
-        {
-            return MaySave(nameof(SaveManager.SaveStats));
-        }
-
-        [HarmonyPrefix]
         [HarmonyPatch(nameof(SaveManager.SaveProgression))]
-        public static bool SaveProgression_Prefix()
-        {
-            return MaySave(nameof(SaveManager.SaveProgression));
-        }
-
-        [HarmonyPrefix]
-        [HarmonyPatch(nameof(SaveManager.SaveConfig))]
-        public static bool SaveConfig_Prefix()
-        {
-            return MaySave(nameof(SaveManager.SaveConfig));
-        }
-
-        [HarmonyPrefix]
-        [HarmonyPatch(nameof(SaveManager.SaveTemp))]
-        public static bool SaveTemp_Prefix()
-        {
-            return MaySave(nameof(SaveManager.SaveTemp));
-        }
+        public static bool Save_Prefix() => !isDropping;
     }
 }

@@ -22,7 +22,7 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<int> HostPort { get; private set; }
         public static ConfigEntry<bool> RelayOnly { get; private set; }
         public static ConfigEntry<int> ChoiceSeconds { get; private set; }
-        public static ConfigEntry<bool> AllowSavesDuringNetplay { get; private set; }
+        public static ConfigEntry<bool> SaveProgress { get; private set; }
         public static ConfigEntry<bool> EnabledSharedExperience { get; private set; }
         public static ConfigEntry<bool> ShareUnlocks { get; private set; }
         public static ConfigEntry<bool> SameStart { get; private set; }
@@ -381,11 +381,12 @@ namespace TeamBonk.Configuration
                 "Jump is also confirm, and a teammate can open a window while you are jumping. A mouse click always counts. " +
                 "Set to 0 to disable."
             );
-            AllowSavesDuringNetplay = config.Bind(
+            // Was "AllowSavesDuringNetplay" and off, which is written in every older config file. Hence the new name.
+            SaveProgress = config.Bind(
                 "Gameplay",
-                "AllowSavesDuringNetplay",
-                false,
-                "Allow game saves during netplay sessions."
+                "SaveProgress",
+                true,
+                "Keep the quests, silver, unlocks and statistics you earn in team runs. Off: after a team run your save is as it was before it."
             );
             EnabledSharedExperience = config.Bind(
                 "Gameplay",

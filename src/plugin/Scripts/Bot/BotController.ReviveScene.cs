@@ -224,6 +224,7 @@ namespace TeamBonk.Scripts.Bot
         /// <summary>After the game's own camera.</summary>
         public void LateUpdate()
         {
+            TickDeathWatch();
             if (ringGrave == null)
             {
                 return;

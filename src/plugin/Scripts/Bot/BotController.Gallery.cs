@@ -98,7 +98,7 @@ namespace TeamBonk.Scripts.Bot
             for (var i = 0; i < all.Count; i++) dead += all[i] == null ? 1 : 0;
             Plugin.Log.LogInfo($"[settings] dead buttons: {dead} of {all.Count}");
             while (File.Exists(note)) yield return null;
-            Configuration.ModConfig.AllowSavesDuringNetplay.Value = true; // gallery.sh puts the settings back
+            Configuration.ModConfig.SaveProgress.Value = true; // gallery.sh puts the settings back
             QuestBook.TestFill();
             Plugin.Instance.GetMainMenu().GoToQuests();
             yield return Wait(1f);

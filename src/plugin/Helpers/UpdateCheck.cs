@@ -11,6 +11,7 @@ namespace TeamBonk.Helpers
 {
     /// <summary>
     /// Asks GitHub once per start for the number of the newest release, and installs that release when the player presses the button.
+    /// An installation of a mod manager asks Thunderstore instead, and the manager does the updating.
     /// Everyone in a team needs the same version, so it is worth knowing before friends meet in a lobby. Nothing about the player is sent.
     /// </summary>
     internal static class UpdateCheck
@@ -39,6 +40,11 @@ namespace TeamBonk.Helpers
         /// <summary>Installed by a mod manager, which leaves its own note beside the files and wants to do the updating.</summary>
         private static bool IsManaged => File.Exists(Path.Combine(Folder, "manifest.json")) || File.Exists(Path.Combine(Folder, "..", "manifest.json"));
 
+        /// <summary>Mod managers name the folder "Team-TeamBonk". Empty for a zip that was unpacked by hand.</summary>
+        private static string Team => IsManaged ? Regex.Match(Folder, @"[\\/]([A-Za-z0-9_]+)-TeamBonk(?=[\\/]|$)", RegexOptions.RightToLeft).Groups[1].Value : "";
+
+        private static string Page => Team.Length > 0 ? $"https://thunderstore.io/c/megabonk/p/{Team}/TeamBonk/" : Repository + "latest";
+
         internal static void Start()
         {
             try
@@ -65,7 +71,7 @@ namespace TeamBonk.Helpers
             }
             else if (State == Step.Failed || IsManaged || checksum.Length == 0)
             {
-                Application.OpenURL(Repository + "latest");
+                Application.OpenURL(Page);
             }
             else if (State == Step.Available)
             {
@@ -98,7 +104,7 @@ namespace TeamBonk.Helpers
                 own = Environment.GetEnvironmentVariable("TB_OWNVERSION") ?? own;
 #endif
                 using var http = Http(15);
-                var answer = await http.GetStringAsync(Question);
+                var answer = await http.GetStringAsync(Team.Length > 0 ? $"https://thunderstore.io/api/experimental/package/{Team}/TeamBonk/" : Question);
                 Newer = NewerThan(own, answer);
                 checksum = ChecksumOf($"TeamBonk-{Newer}.zip", answer);
                 State = Newer.Length > 0 ? Step.Available : Step.None;
@@ -131,7 +137,7 @@ namespace TeamBonk.Helpers
 
         internal static string NewerThan(string own, string answer)
         {
-            var tag = Regex.Match(answer, "\"tag_name\"\\s*:\\s*\"v?([0-9.]+)\"").Groups[1].Value;
+            var tag = Regex.Match(answer, "\"(?:tag_name|version_number)\"\\s*:\\s*\"v?([0-9.]+)\"").Groups[1].Value;
             return Version.TryParse(tag, out var newest) && Version.TryParse(own, out var mine) && newest > mine ? tag : "";
         }
 

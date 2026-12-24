@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.5
+
+- Save progress is on by default now, so you keep the quests, silver and unlocks from co-op runs. This update turns it on for everyone. If you
+  had it off on purpose, turn it off again under Options in the lobby.
+- With Save progress off, nothing from a run ends up in your save. Before, what you earned could still be saved once you were back in the lobby.
+- Settings you change during a run are saved, also with Save progress off.
+- When the last stand runs out, your character falls over and stays down. It used to stand up again for the death screen.
+- If you installed TeamBonk with a mod manager, the note about a new version comes from Thunderstore and its button opens the page there.
+
 ## 2.2.4
 
 - Your saves are backed up. When the game starts with saves that changed since the last time, the mod copies them to `TeamBonk Backups`,

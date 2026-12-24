@@ -42,7 +42,7 @@ namespace TeamBonk.Helpers
         internal static IReadOnlyList<TeamQuest> FinishedThisRun => finished;
 
         /// <summary>Without it the player's save stays as it is, silver included. The quest waits.</summary>
-        internal static bool PaysSilver => ModConfig.AllowSavesDuringNetplay.Value;
+        internal static bool PaysSilver => ModConfig.SaveProgress.Value;
 
         internal static int ProgressOf(TeamQuest quest) => Progress.ProgressOf(quest);
         internal static bool IsDone(TeamQuest quest) => Progress.IsDone(quest);

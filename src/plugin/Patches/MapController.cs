@@ -35,6 +35,7 @@ namespace TeamBonk.Patches
             if (!isHost)
             {
                 UnityEngine.Random.InitState(playerManagerService.GetSeed());
+                SaveManagerPatches.OnTeamRunStarting();
                 return true;
             }
 
@@ -44,6 +45,7 @@ namespace TeamBonk.Patches
                 return false;
             }
 
+            SaveManagerPatches.OnTeamRunStarting();
             return true;
         }
 

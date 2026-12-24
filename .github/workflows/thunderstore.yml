@@ -1,0 +1,61 @@
+# Puts every GitHub release on Thunderstore as well, and mod managers update from there.
+# Needs the variable THUNDERSTORE_TEAM (name of the team) and the secret THUNDERSTORE_TOKEN (token of a service account of that team).
+name: Thunderstore
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to upload, like v2.2.5
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    if: vars.THUNDERSTORE_TEAM != ''
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      TEAM: ${{ vars.THUNDERSTORE_TEAM }}
+      GH_TOKEN: ${{ github.token }}
+      TCLI_AUTH_TOKEN: ${{ secrets.THUNDERSTORE_TOKEN }}
+      DOTNET_ROLL_FORWARD: Major
+    steps:
+      - name: Get the release
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "TeamBonk-${TAG#v}.zip" -O mod.zip
+          # The same second manifest that scripts/package.ps1 adds: it turns TeamBonk's own updating off.
+          mkdir -p BepInEx/plugins/TeamBonk
+          unzip -p mod.zip manifest.json > BepInEx/plugins/TeamBonk/manifest.json
+          zip mod.zip BepInEx/plugins/TeamBonk/manifest.json
+      - name: Upload
+        run: |
+          cat > thunderstore.toml <<TOML
+          [config]
+          schemaVersion = "0.0.1"
+          [package]
+          namespace = "$TEAM"
+          name = "TeamBonk"
+          versionNumber = "${TAG#v}"
+          description = "Online co-op for Megabonk"
+          websiteUrl = "https://github.com/noahwaseaten/teambonk"
+          containsNsfwContent = false
+          [package.dependencies]
+          BepInEx-BepInExPack_IL2CPP = "6.0.788"
+          [build]
+          icon = "./icon.png"
+          readme = "./README.md"
+          outdir = "./build"
+          [publish]
+          repository = "https://thunderstore.io"
+          communities = ["megabonk"]
+          [publish.categories]
+          megabonk = ["mods"]
+          TOML
+          unzip -o mod.zip icon.png README.md
+          dotnet tool install -g tcli --version 0.2.4
+          "$HOME/.dotnet/tools/tcli" publish --file mod.zip

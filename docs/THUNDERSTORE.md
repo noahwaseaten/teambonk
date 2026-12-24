@@ -40,8 +40,7 @@ If the whole team is down, a clock starts ticking and one of you has 10 seconds 
   click is yes, right click is no, and the game goes on while you vote
 - **Pings:** middle click an enemy, chest or shrine and your team sees its outline, how far it is and where it is on the minimap
 - **Shared map:** what a teammate uncovers shows up on yours
-- **Team quests:** 12 of them, like charging shrines side by side or winning without a weapon in common. They pay silver if you turn on
-  **Save progress**
+- **Team quests:** 12 of them, like charging shrines side by side or winning without a weapon in common. They pay silver
 - **End screen:** everyone's damage, kills, crits and revives, and a list of your last 10 runs
 - **Reconnecting:** if somebody loses the connection, their place is kept for two minutes and they rejoin by themselves
 - **Item trading:** off by default, the host can turn it on in the lobby
@@ -76,8 +75,8 @@ A code contains your IP address, so only give it to people you trust. Every lobb
 <details>
 <summary><b>Does it change my save?</b></summary>
 
-Turn on **Save progress** under Options in the lobby to keep the quests and silver from co-op runs. Co-op runs never go to the
-leaderboards.
+You keep the quests, silver and unlocks you earn in co-op. If you don't want that, turn off **Save progress** under Options in the lobby,
+and your save goes back to how it was before the run. Co-op runs never go to the leaderboards.
 
 When you start the game, TeamBonk copies your saves to `%USERPROFILE%\AppData\LocalLow\Ved\Megabonk\TeamBonk Backups` if they changed
 since the last time. It keeps the newest 20 copies and the very first one. To go back to one, close the game and copy what's in it over
@@ -111,7 +110,8 @@ Some connections, mostly mobile internet, don't allow direct links. Invite throu
 
 With a code, the game goes straight between you and your friends and isn't encrypted. Through Steam it uses Steam's network. For invite
 codes the mod asks a public STUN server (Google or Cloudflare) for your address, and uses [ntfy.sh](https://ntfy.sh) to tell the host
-that a friend is joining. Once per start it asks GitHub whether there's a new version. You can turn all of this off in the config.
+that a friend is joining. Once per start it asks Thunderstore whether there's a new version, or
+GitHub if you installed it by hand. You can turn all of this off in the config.
 
 </details>
 

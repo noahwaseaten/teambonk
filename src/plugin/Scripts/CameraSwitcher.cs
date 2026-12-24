@@ -344,8 +344,38 @@ namespace TeamBonk.Scripts
             heldDirection = direction;
         }
 
+        private Quaternion fallen;
+        private float fallenBy; // degrees
+
+        /// <summary>
+        /// At the end of a run the game tips the player over, and when that is done the body's own rotation takes over again: it stood
+        /// upright on the death screen. It stays as far down as it came.
+        /// </summary>
+        private void KeepLying()
+        {
+            var manager = GameManager.Instance;
+            if (manager == null || !manager.isGameOver || manager.player == null)
+            {
+                fallenBy = 0f;
+                return;
+            }
+
+            var body = manager.player.transform;
+            var tilt = Vector3.Angle(body.up, Vector3.up);
+            if (tilt >= fallenBy)
+            {
+                fallenBy = tilt;
+                fallen = body.rotation;
+            }
+            else
+            {
+                body.rotation = fallen;
+            }
+        }
+
         public void LateUpdate()
         {
+            KeepLying();
             if (!isFollowingTarget || targetTransform == null)
             {
                 if (minimap != null && GameManager.Instance?.player != null)

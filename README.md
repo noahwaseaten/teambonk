@@ -156,8 +156,8 @@ yes, hold for no, and with nothing in reach it points.
 ## FAQ
 
 **Does it change my save?**
-Turn on **Save progress** under Options in the lobby to keep the quests and silver from co-op runs. Co-op runs never go to the
-leaderboards.
+You keep the quests, silver and unlocks you earn in co-op. If you don't want that, turn off **Save progress** under Options in the lobby,
+and your save goes back to how it was before the run. Co-op runs never go to the leaderboards.
 
 When you start the game, TeamBonk copies your saves to `%USERPROFILE%\AppData\LocalLow\Ved\Megabonk\TeamBonk Backups` if they changed
 since the last time. It keeps the newest 20 copies and the very first one. To go back to one, close the game and copy what's in it over
@@ -173,7 +173,8 @@ often not seen a full run yet. Joining through Steam is new in 2.0 and hasn't be
 **What gets sent where?**
 With a code, the game traffic goes straight between you and your friends and isn't encrypted. Through Steam it uses Steam's network. To make invite codes work, the mod asks a public
 STUN server (Google or Cloudflare) for your address, and uses [ntfy.sh](https://ntfy.sh) to tell the host that a friend is joining.
-Both can be turned off in the config file. Once per start it asks GitHub whether there's a new version, and that can be turned off too.
+Both can be turned off in the config file. Once per start it asks GitHub (or Thunderstore, if a mod manager
+installed it) whether there's a new version, and that can be turned off too.
 
 **Something broke.**
 Open an [issue](https://github.com/noahwaseaten/teambonk/issues) with `BepInEx\LogOutput.log` from both players. The log can
