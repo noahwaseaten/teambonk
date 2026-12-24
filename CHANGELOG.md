@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.4
+
+- Your saves are backed up. When the game starts with saves that changed since the last time, the mod copies them to `TeamBonk Backups`,
+  next to the game's `Saves` folder. It keeps the newest 20 copies and the very first one, and an empty save never replaces a good copy.
+- The ring around a grave is only the flames now, without the plain line on top.
+
 ## 2.2.3
 
 Connects to 2.0.0 and later. The size of the ring, the revive times and the last stand are the same as before. Tested in short sessions with

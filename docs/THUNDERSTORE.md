@@ -3,7 +3,7 @@
 <p align="center"><b>Online co-op for Megabonk, up to 6 players</b></p>
 
 Play the whole run with your friends. You're on the same map against the same enemies, you share the XP and gold, and you fight every
-boss together, on normal runs and in Endless. Invite people through Steam or send them a code. You don't have to open any ports.
+boss together, on normal runs and in Endless. Invite people through Steam or send them a code.
 
 **Everyone in the lobby needs TeamBonk, in the same version.**
 
@@ -14,20 +14,19 @@ boss together, on normal runs and in Endless. Invite people through Steam or sen
 | The team shares | Everyone has their own |
 | --- | --- |
 | Map, enemies and bosses | Character, weapons, tomes and items |
-| XP and gold, so you level up together | Pick at level-ups, chests and shrines |
+| XP, gold and levels | Pick at level-ups, chests and shrines |
 | Chest prices and rarity: if you get a legendary, so do your friends | Which item is in the chest |
-| Unlocks, for as long as the run lasts | Shops, where nothing can hurt you |
-| Charging shrines, pylons and boss lamps, twice as fast with two of you | Skin, attacks and auras, and everybody sees them |
+| Unlocks during the run | Shops |
+| Shrines, pylons and boss lamps, which two of you charge twice as fast | Skin, attacks and auras, and everybody sees them |
 
-The game stops for level-ups, chests and shrines until everyone has picked, so nobody dies in a menu. Enemies and bosses get more health
-for every extra player.
+The game stops for level-ups, chests and shrines until everyone has picked.
 
 ## Revive your friends
 
 ![Standing in the ring around a friend's grave until they are back](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/revive.webp)
 
 A player who goes down leaves a grave with a ring around it. Stand in the ring to get them out, and kill enemies in there to speed it
-up. While you're down you can tap jump to dig yourself out, which takes a lot longer.
+up. You can also tap jump to dig yourself out, it just takes longer by yourself.
 
 ### Last stand
 
@@ -47,16 +46,13 @@ If the whole team is down, a clock starts ticking and one of you has 10 seconds 
 - **Reconnecting:** if somebody loses the connection, their place is kept for two minutes and they rejoin by themselves
 - **Item trading:** off by default, the host can turn it on in the lobby
 
-![Everything you can ping, with its outline](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/pings.jpg)
+![A lobby with six players](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/lobby.jpg)
 
 ![The end screen with the numbers of both players](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/end-screen.jpg)
 
-## Getting started
+## Playing together
 
-1. Install TeamBonk with your mod manager. It gets BepInEx for you.
-2. Back up your save: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved` somewhere safe.
-3. Start the game modded. The first start takes a few minutes.
-4. Press **Multiplayer**, right under Play.
+Press **Multiplayer** in the main menu. The first start after installing takes a few minutes.
 
 | Playing | Host | Friends |
 | --- | --- | --- |
@@ -80,8 +76,12 @@ A code contains your IP address, so only give it to people you trust. Every lobb
 <details>
 <summary><b>Does it change my save?</b></summary>
 
-Nothing you earn in co-op is saved unless you turn on **Save progress** under Options in the lobby. Co-op runs never go to the
+Turn on **Save progress** under Options in the lobby to keep the quests and silver from co-op runs. Co-op runs never go to the
 leaderboards.
+
+When you start the game, TeamBonk copies your saves to `%USERPROFILE%\AppData\LocalLow\Ved\Megabonk\TeamBonk Backups` if they changed
+since the last time. It keeps the newest 20 copies and the very first one. To go back to one, close the game and copy what's in it over
+the `Saves` folder next to it.
 
 </details>
 
@@ -128,3 +128,5 @@ has all the settings.
 TeamBonk started from [OmniBonk](https://github.com/CEOYap/OmniBonk) by CEOYap and
 [Megabonk Together](https://github.com/Fcornaire/megabonk-together) by Fcornaire, and is GPL-2.0 like both of them. The ticking clock is by
 [Paul368](https://freesound.org/s/264065). Megabonk is made by vedinad, who has nothing to do with this mod.
+
+Claude, an AI assistant, helped with parts of the project.

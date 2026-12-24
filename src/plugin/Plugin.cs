@@ -124,6 +124,7 @@ namespace TeamBonk
             Log = base.Log;
             Log.LogInfo($"Plugin {MyPluginInfo.PLUGIN_GUID} is loaded!");
 
+            Helpers.SaveCopies.Make();
             ModConfig.Initialize(Config);
 
             Helpers.UnityDiagnostics.EnableStackTraces();

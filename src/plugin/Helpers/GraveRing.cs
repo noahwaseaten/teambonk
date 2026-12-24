@@ -6,8 +6,8 @@ using UnityEngine;
 namespace TeamBonk.Helpers
 {
     /// <summary>
-    /// What shows how far a grave's ring reaches: a dome, flames around its foot and a line that fills up. All three stand on the same rim,
-    /// which lies on the ground all the way around. The game's own dome and ring are flat, and on a slope half in the air, half in the hill.
+    /// What shows how far a grave's ring reaches: a dome and flames around its foot. Both stand on the same rim, which lies on the
+    /// ground all the way around. The game's own dome and ring are flat, and on a slope half in the air, half in the hill.
     /// </summary>
     internal sealed class GraveRing
     {
@@ -29,7 +29,6 @@ namespace TeamBonk.Helpers
         private readonly bool[] isOverNothing = new bool[Corners];
         private readonly GameObject root = new("TeamBonkGraveRing");
         private readonly System.Collections.Generic.List<Object> made = [];
-        private readonly LineRenderer done;
 
         internal MeshRenderer Dome { get; }
 
@@ -39,21 +38,15 @@ namespace TeamBonk.Helpers
             root.transform.position = centre;
             LayRim(radius);
 
-            var bright = Look();
-            var line = Line(bright, 0.2f, new Color(colour.r, colour.g, colour.b, 0.45f));
-            line.loop = true;
-            line.positionCount = Corners;
-            for (var i = 0; i < Corners; i++)
-            {
-                line.SetPosition(i, rim[i] + (Vector3.up * 0.12f));
-            }
-
-            done = Line(bright, 0.4f, Color.Lerp(colour, Color.white, 0.3f));
             if (ShrineParts.Ring != null)
             {
                 var flames = Keep(new Material(ShrineParts.Ring.GetComponent<ParticleSystemRenderer>().sharedMaterial));
                 flames.SetColor("_Tint", colour);
                 AddFlames(flames);
+            }
+            else
+            {
+                AddLine(colour);
             }
 
             if (ShrineParts.DomeLook != null)
@@ -197,46 +190,18 @@ namespace TeamBonk.Helpers
         private static void Set<T>(Mesh mesh, string property, T[] values) where T : unmanaged =>
             AccessTools.PropertySetter(typeof(Mesh), property).Invoke(mesh, [new Il2CppStructArray<T>(values)]);
 
-        /// <summary>The glowing material of the Beacon's ring.</summary>
-        private Material Look()
+        /// <summary>Without the game's flames a plain line shows the way around.</summary>
+        private void AddLine(Color colour)
         {
-            if (ShrineParts.Ring == null)
-            {
-                return Keep(new Material(Shader.Find("Sprites/Default")));
-            }
-
-            var look = Keep(new Material(Il2CppFindHelper.RuntimeGetComponentsInChildren<Renderer>(ShrineParts.Ring, true).First(r => r.name == "IceRing").sharedMaterial));
-            look.SetTexture("_TextureSample", Texture2D.whiteTexture);
-            return look;
-        }
-
-        private LineRenderer Line(Material look, float width, Color colour)
-        {
-            var line = new GameObject("Line").AddComponent<LineRenderer>();
-            line.transform.SetParent(root.transform, false);
-            line.useWorldSpace = true;
-            line.sharedMaterial = look;
-            line.widthMultiplier = width;
+            var line = root.AddComponent<LineRenderer>();
+            line.sharedMaterial = Keep(new Material(Shader.Find("Sprites/Default")));
+            line.widthMultiplier = 0.2f;
             line.startColor = line.endColor = colour;
-            line.positionCount = 0;
-            return line;
-        }
-
-        /// <param name="share">0 to 1: how much of the way around is bright.</param>
-        internal void Show(float share)
-        {
-            var shown = done.positionCount;
-            var count = Mathf.RoundToInt(share * Corners);
-            count = count == 0 ? 0 : count + 1;
-            if (count == shown)
+            line.loop = true;
+            line.positionCount = Corners;
+            for (var i = 0; i < Corners; i++)
             {
-                return;
-            }
-
-            done.positionCount = count;
-            for (var i = shown; i < count; i++)
-            {
-                done.SetPosition(i, rim[i % Corners] + (Vector3.up * 0.17f));
+                line.SetPosition(i, rim[i] + (Vector3.up * 0.12f));
             }
         }
 

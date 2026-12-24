@@ -11,8 +11,8 @@ namespace TeamBonk.Helpers
     [HarmonyPatch(typeof(SaveManager))]
     internal static class TestSaves
     {
-        private static readonly string Folder = System.IO.Path.Combine(BepInEx.Paths.GameRootPath, "test-saves");
-        private static readonly bool Enabled = System.IO.Directory.Exists(Folder);
+        internal static readonly string Folder = System.IO.Path.Combine(BepInEx.Paths.GameRootPath, "test-saves");
+        internal static readonly bool Enabled = System.IO.Directory.Exists(Folder);
         private static bool logged;
 
         [HarmonyPostfix, HarmonyPatch(nameof(SaveManager.GetDataPath))]

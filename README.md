@@ -24,8 +24,7 @@ Everyone needs the mod, in the same version.
 
 ## Installation
 
-You need Megabonk on Steam and Windows, and everyone needs the same TeamBonk version. Back up your save first: copy the folder
-`%USERPROFILE%\AppData\LocalLow\Ved` somewhere safe.
+You need Megabonk on Steam and Windows, and everyone needs the same TeamBonk version.
 
 ### The easy way
 
@@ -76,7 +75,6 @@ Some connections, mostly mobile internet, don't allow direct links with a code. 
 - Two players can charge a shrine, pylon or boss lamp twice as fast (the **Duo shrines** option)
 - A Beacon heals the whole team
 - What one of you has unlocked can show up for everyone during the run
-- Enemies and bosses get more health for every extra player
 - 12 team quests, for example charging shrines side by side or winning without a weapon in common
 - The parts of the map that a teammate uncovers
 
@@ -87,7 +85,7 @@ Some connections, mostly mobile internet, don't allow direct links with a code. 
 <img src="docs/images/level-up.jpg" alt="The level-up window with three offers" align="right" width="440"/>
 
 - Your build. The offers on the first stage are the same for everyone, after that each of you has their own luck
-- Shops. The others play on while you're in one, and nothing can hurt you in there
+- Shops. The others play on while you're in one
 - Your skin, weapons, auras and projectiles, and everyone sees them. If it's too much, you can fade your teammates' attacks
 - Rewards that came while you were down. They wait until you're back
 
@@ -158,8 +156,12 @@ yes, hold for no, and with nothing in reach it points.
 ## FAQ
 
 **Does it change my save?**
-By default nothing you earn in co-op is saved, and your save stays as it was. If you want to keep quests and silver, turn on
-**Save progress** under Options in the lobby. Co-op runs never go to the leaderboards.
+Turn on **Save progress** under Options in the lobby to keep the quests and silver from co-op runs. Co-op runs never go to the
+leaderboards.
+
+When you start the game, TeamBonk copies your saves to `%USERPROFILE%\AppData\LocalLow\Ved\Megabonk\TeamBonk Backups` if they changed
+since the last time. It keeps the newest 20 copies and the very first one. To go back to one, close the game and copy what's in it over
+the `Saves` folder next to it.
 
 **Can someone join a run that has already started?**
 No, only come back to a run they were in.

@@ -357,7 +357,6 @@ namespace TeamBonk.Scripts.Interactables
 
         private void ShowProgress()
         {
-            ring?.Show(Shown);
             ghost?.Tick(Shown, Helpers > 0, Mathf.Clamp01((shakeUntil - Time.time) / ShakeSeconds));
             if (pluses != null && pluses.activeSelf != Helpers > 0)
             {
