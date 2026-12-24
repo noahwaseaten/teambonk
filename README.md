@@ -15,7 +15,7 @@
 
 </div>
 
-TeamBonk makes the whole run multiplayer. You're all on the same map against the same enemies, you share the XP and gold, and you go
+TeamBonk lets you play the whole game with your friends. You're all on the same map against the same enemies, you share the XP and gold, and you go
 through every stage and boss together. Chests, shrines, pylons, crypts, quests and the end screen work for a team too.
 
 Everyone needs the mod, in the same version.

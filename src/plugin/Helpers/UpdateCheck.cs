@@ -11,7 +11,8 @@ namespace TeamBonk.Helpers
 {
     /// <summary>
     /// Asks GitHub once per start for the number of the newest release, and installs that release when the player presses the button.
-    /// An installation of a mod manager asks Thunderstore instead, and the manager does the updating.
+    /// An installation of a mod manager asks Thunderstore instead, and the manager does the updating. Packages there may not be able to
+    /// update themselves, so the build for Thunderstore (-p:Thunderstore=true) has no code for it.
     /// Everyone in a team needs the same version, so it is worth knowing before friends meet in a lobby. Nothing about the player is sent.
     /// </summary>
     internal static class UpdateCheck
@@ -38,7 +39,11 @@ namespace TeamBonk.Helpers
         private static string Folder => Path.GetDirectoryName(typeof(UpdateCheck).Assembly.Location);
 
         /// <summary>Installed by a mod manager, which leaves its own note beside the files and wants to do the updating.</summary>
+#if THUNDERSTORE
+        private static bool IsManaged => true;
+#else
         private static bool IsManaged => File.Exists(Path.Combine(Folder, "manifest.json")) || File.Exists(Path.Combine(Folder, "..", "manifest.json"));
+#endif
 
         /// <summary>Mod managers name the folder "Team-TeamBonk". Empty for a zip that was unpacked by hand.</summary>
         private static string Team => IsManaged ? Regex.Match(Folder, @"[\\/]([A-Za-z0-9_]+)-TeamBonk(?=[\\/]|$)", RegexOptions.RightToLeft).Groups[1].Value : "";
@@ -47,6 +52,7 @@ namespace TeamBonk.Helpers
 
         internal static void Start()
         {
+#if !THUNDERSTORE
             try
             {
                 PluginFiles.Clean(Folder);
@@ -55,6 +61,7 @@ namespace TeamBonk.Helpers
             {
                 Plugin.Log.LogInfo($"[update] files of the last version are still there: {ex.Message}");
             }
+#endif
 
             if (ModConfig.CheckForUpdates.Value)
             {
@@ -73,11 +80,13 @@ namespace TeamBonk.Helpers
             {
                 Application.OpenURL(Page);
             }
+#if !THUNDERSTORE
             else if (State == Step.Available)
             {
                 State = Step.Installing;
                 _ = Task.Run(Install);
             }
+#endif
         }
 
         internal static (string Text, string Button) Note() => State switch
@@ -115,6 +124,7 @@ namespace TeamBonk.Helpers
             }
         }
 
+#if !THUNDERSTORE
         private static async Task Install()
         {
             try
@@ -130,6 +140,7 @@ namespace TeamBonk.Helpers
                 Plugin.Log.LogWarning($"[update] {Newer} could not be installed, everything is as before: {ex.Message}");
             }
         }
+#endif
 
 #if DEBUG
         internal static void Pretend(Step step) => (Newer, checksum, State) = ("1.17", "-", step);

@@ -1,6 +1,7 @@
 <#
 Builds what players and server owners download, into artifacts/release:
   TeamBonk-<version>.zip          the mod, for mod managers or for unzipping into the game folder
+  TeamBonk-<version>-Thunderstore.zip   the same without the code that installs updates
   TeamBonk-Server-<version>.zip   the optional room-code server (needs the .NET 8 runtime)
 
 -MegabonkPath is a Megabonk folder with BepInEx in it, started once so that BepInEx/interop exists. Nothing there is changed.
@@ -37,7 +38,7 @@ Copy-Item "$repo\LICENSE", "$repo\THIRD-PARTY-NOTICES.md", "$repo\CHANGELOG.md",
 Copy-Item "$repo\docs\THUNDERSTORE.md" "$out\mod\README.md"
 @{
     name = "TeamBonk"; version_number = "$version"; website_url = "https://github.com/noahwaseaten/teambonk"
-    description = "Online co-op (coop) multiplayer mod for Megabonk: play the whole run with friends, up to 6 players. Shared XP and gold, same map and bosses, revives, votes, pings and team quests. Join through Steam or with an invite code."
+    description = "Online co-op (coop) multiplayer mod for Megabonk: play the whole game with friends, up to 6 players. Shared XP and gold, same map and bosses, revives, votes, pings and team quests. Join through Steam or with an invite code."
     dependencies = @("BepInEx-BepInExPack_IL2CPP-6.0.788")
 } | ConvertTo-Json | ForEach-Object { [IO.File]::WriteAllText("$out\mod\manifest.json", $_) }
 
@@ -45,8 +46,13 @@ Copy-Item "$repo\LICENSE", "$repo\THIRD-PARTY-NOTICES.md", "$repo\docs\SERVER.md
 
 # tar, not Compress-Archive: Windows PowerShell 5.1 writes backslashes into zips, which mod managers on Linux misread.
 & "$env:SystemRoot\System32\tar.exe" -a -c -f "$out\TeamBonk-$version.zip" -C "$out\mod" @((Get-ChildItem "$out\mod").Name)
-# Thunderstore wants its mod managers to do the updating. The manifest beside the files turns TeamBonk's own updating off (UpdateCheck.IsManaged).
-Copy-Item "$out\mod\manifest.json" $mod
-& "$env:SystemRoot\System32\tar.exe" -a -c -f "$out\TeamBonk-$version-Thunderstore.zip" -C "$out\mod" @((Get-ChildItem "$out\mod").Name)
+# Packages on Thunderstore may not be able to update themselves.
+Invoke-Dotnet build "$repo\src\plugin" -c Release --no-incremental --nologo -v q "-p:MegabonkPath=$MegabonkPath" -p:Thunderstore=true $private -o "$out\build-thunderstore"
+Copy-Item "$out\mod" "$out\thunderstore" -Recurse
+foreach ($file in "TeamBonk.dll", "TeamBonk.Common.dll") {
+    Copy-Item "$out\build-thunderstore\$file" "$out\thunderstore\BepInEx\plugins\TeamBonk" -Force
+    if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$out\build-thunderstore\$file")).Contains("PluginFiles")) { throw "$file for Thunderstore can still update itself" }
+}
+& "$env:SystemRoot\System32\tar.exe" -a -c -f "$out\TeamBonk-$version-Thunderstore.zip" -C "$out\thunderstore" @((Get-ChildItem "$out\thunderstore").Name)
 & "$env:SystemRoot\System32\tar.exe" -a -c -f "$out\TeamBonk-Server-$version.zip" -C "$out\server" @((Get-ChildItem "$out\server").Name)
 Get-ChildItem $out -Filter *.zip | Select-Object Name, Length, @{ n = "SHA256"; e = { (Get-FileHash $_.FullName).Hash } } | Format-List

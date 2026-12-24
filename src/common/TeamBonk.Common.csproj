@@ -8,6 +8,9 @@
 	  <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	  <Nullable>enable</Nullable>
   </PropertyGroup>
+  <ItemGroup Condition=" '$(Thunderstore)' == 'true' ">
+    <Compile Remove="PluginFiles.cs" />
+  </ItemGroup>
 
 	<ItemGroup>
 		<PackageReference Include="MemoryPack" Version="1.21.4" />

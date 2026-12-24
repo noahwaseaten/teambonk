@@ -2,7 +2,7 @@
 
 <p align="center"><b>Online co-op for Megabonk, up to 6 players</b></p>
 
-Play the whole run with your friends. You're on the same map against the same enemies, you share the XP and gold, and you fight every
+Play the whole game with your friends. You're on the same map against the same enemies, you share the XP and gold, and you fight every
 boss together, on normal runs and in Endless. Invite people through Steam or send them a code.
 
 **Everyone in the lobby needs TeamBonk, in the same version.**

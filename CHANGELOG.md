@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.6
+
+- The version on Thunderstore no longer has the code for the Update button, because mod managers do the updating there. Apart from that it's
+  the same as 2.2.5.
+
 ## 2.2.5
 
 - Save progress is on by default now, so you keep the quests, silver and unlocks from co-op runs. This update turns it on for everyone. If you

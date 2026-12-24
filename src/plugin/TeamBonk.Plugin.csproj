@@ -4,7 +4,7 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>TeamBonk</AssemblyName>
     <Product>TeamBonk</Product>
-    <Version>2.2.5</Version>
+    <Version>2.2.6</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <RestoreAdditionalProjectSources>
@@ -16,6 +16,9 @@
   </PropertyGroup>
 
   <!-- Define PROTON when PROTON_BUILD environment variable is set (For Linux/Proton builds) -->
+  <PropertyGroup Condition=" '$(Thunderstore)' == 'true' ">
+    <DefineConstants>$(DefineConstants);THUNDERSTORE</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup Condition=" '$(PROTON_BUILD)' == 'true' ">
     <DefineConstants>$(DefineConstants);PROTON</DefineConstants>
   </PropertyGroup>

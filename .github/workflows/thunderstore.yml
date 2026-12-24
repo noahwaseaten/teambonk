@@ -27,11 +27,7 @@ jobs:
     steps:
       - name: Get the release
         run: |
-          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "TeamBonk-${TAG#v}.zip" -O mod.zip
-          # The same second manifest that scripts/package.ps1 adds: it turns TeamBonk's own updating off.
-          mkdir -p BepInEx/plugins/TeamBonk
-          unzip -p mod.zip manifest.json > BepInEx/plugins/TeamBonk/manifest.json
-          zip mod.zip BepInEx/plugins/TeamBonk/manifest.json
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "TeamBonk-${TAG#v}-Thunderstore.zip" -O mod.zip
       - name: Upload
         run: |
           cat > thunderstore.toml <<TOML
