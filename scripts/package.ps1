@@ -38,7 +38,7 @@ Copy-Item "$repo\LICENSE", "$repo\THIRD-PARTY-NOTICES.md", "$repo\CHANGELOG.md",
 Copy-Item "$repo\docs\THUNDERSTORE.md" "$out\mod\README.md"
 @{
     name = "TeamBonk"; version_number = "$version"; website_url = "https://github.com/noahwaseaten/teambonk"
-    description = "Online co-op (coop) multiplayer mod for Megabonk: play the whole game with friends, up to 6 players. Shared XP and gold, same map and bosses, revives, votes, pings and team quests. Join through Steam or with an invite code."
+    description = "Seamless online co-op (coop) multiplayer for Megabonk, up to 6 players. Play the whole game with your friends: P2P over Steam, full sync, shared XP and gold, revives, spectating, reconnecting, pings, votes and team quests."
     dependencies = @("BepInEx-BepInExPack_IL2CPP-6.0.788")
 } | ConvertTo-Json | ForEach-Object { [IO.File]::WriteAllText("$out\mod\manifest.json", $_) }
 

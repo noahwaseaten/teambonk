@@ -1,13 +1,30 @@
 <p align="center"><img src="https://raw.githubusercontent.com/noahwaseaten/teambonk/main/images/wordmark.png" alt="TeamBonk" width="560"></p>
 
-<p align="center"><b>Online co-op for Megabonk, up to 6 players</b></p>
+<p align="center"><b>Seamless online co-op for Megabonk, up to 6 players</b></p>
 
-Play the whole game with your friends. You're on the same map against the same enemies, you share the XP and gold, and you fight every
-boss together, on normal runs and in Endless. Invite people through Steam or send them a code.
+Play the whole game with your friends, from the first chest to the final boss. TeamBonk is a P2P multiplayer mod with a synced world,
+shared XP and gold, revives and its own lobby, and it looks like it came with the game.
 
 **Everyone in the lobby needs TeamBonk, in the same version.**
 
 ![Two players fighting Anubis and a ghost boss in the desert](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/boss.jpg)
+
+## Features
+
+- **P2P over Steam:** invite your Steam friends without port forwarding. You can also join with a code or on the same network
+- **Full world sync:** the same map, enemies, bosses, chests, shrines, crypts and portals for everyone
+- **Combat sync:** you see your teammates' weapons, projectiles, auras and skins
+- **Shared XP and gold:** you level up together, and everyone picks for their own build
+- **Revives and spectating:** watch your friends while you're down, until one of them gets you out
+- **Normal runs and Endless:** play either one with the whole team
+- **Reconnecting:** if you lose the connection, your place is kept for two minutes and you rejoin by yourself
+- **Votes:** the team decides on summoning the boss, leaving the stage, crypts, and cursed or greed shrines. The game goes on while you vote
+- **Pings and shared map:** mark enemies, chests and shrines for your team, and see what they uncover
+- **Team quests:** 12 of them, like charging shrines side by side or winning without a weapon in common. They pay silver
+- **Team end screen:** everyone's damage, kills, crits and revives, and a list of your last 10 runs
+- **Item trading:** give a friend one item per stage. The host can turn it on in the lobby
+
+![The end screen with the numbers of both players](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/end-screen.jpg)
 
 ## How co-op works
 
@@ -34,22 +51,9 @@ up. You can also tap jump to dig yourself out, it just takes longer by yourself.
 
 If the whole team is down, a clock starts ticking and one of you has 10 seconds to dig out. You get two of these per run.
 
-## Also in it
-
-- **Votes:** the team decides before somebody summons the boss, leaves the stage, opens a crypt or uses a cursed or greed shrine. Left
-  click is yes, right click is no, and the game goes on while you vote
-- **Pings:** middle click an enemy, chest or shrine and your team sees its outline, how far it is and where it is on the minimap
-- **Shared map:** what a teammate uncovers shows up on yours
-- **Team quests:** 12 of them, like charging shrines side by side or winning without a weapon in common. They pay silver
-- **End screen:** everyone's damage, kills, crits and revives, and a list of your last 10 runs
-- **Reconnecting:** if somebody loses the connection, their place is kept for two minutes and they rejoin by themselves
-- **Item trading:** off by default, the host can turn it on in the lobby
+## Playing together
 
 ![A lobby with six players](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/lobby.jpg)
-
-![The end screen with the numbers of both players](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/end-screen.jpg)
-
-## Playing together
 
 Press **Multiplayer** in the main menu. The first start after installing takes a few minutes.
 
