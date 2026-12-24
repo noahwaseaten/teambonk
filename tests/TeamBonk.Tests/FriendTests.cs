@@ -53,6 +53,7 @@ public sealed class FakeFriends : IFriendNetwork
         }
     }
 
+    public bool HasMailFor(ulong friend) => !everyone[friend].mail.IsEmpty || !everyone[friend].atTheDoor.IsEmpty;
     public void Close(ulong friend) => Closed++;
     public bool IsFriend(ulong who) => !Strangers.Contains(who);
     public string NameOf(ulong who) => everyone.TryGetValue(who, out var other) ? other.OwnName : "";
@@ -253,6 +254,35 @@ public class FriendTests
         using var right = Knock(200, "A", host.Net.JoinKey);
         Wait.For("no answer at all", () => right.Net.State == SessionState.Failed, 8_000, host, right);
         Assert.Contains("No answer", right.Net.Error);
+        Assert.Empty(host.Net.PeerIds);
+    }
+
+    [Fact]
+    public void Garbage_from_a_stranger_ends_in_silence()
+    {
+        using var host = SteamHost(200);
+        var stranger = new FakeFriends(steam, 200);
+        for (var i = 0; i < 10; i++)
+        {
+            stranger.Send(100, new byte[] { 1, 0, 0, 0, (byte)FrameKind.Hello }, true); // a greeting that ends right away
+        }
+
+        Wait.For("the host to read it", () => !stranger.HasMailFor(100), 4_000, host);
+        using var right = Knock(200, "A", host.Net.JoinKey);
+        Wait.For("no answer at all", () => right.Net.State == SessionState.Failed, 8_000, host, right);
+        Assert.Contains("No answer", right.Net.Error);
+    }
+
+    [Fact]
+    public void The_short_key_of_an_IP_code_lets_no_stranger_in_through_Steam()
+    {
+        using var host = new Peer();
+        var friends = new FakeFriends(steam, 100);
+        friends.Strangers.Add(200);
+        host.Net.Friends = friends;
+        Assert.True(host.Net.Host("Host", new byte[] { 1 }, port: 0));
+        using var a = Knock(200, "A", host.Net.JoinKey);
+        Wait.For("A to be refused", () => a.Net.State == SessionState.Failed, 4_000, host, a);
         Assert.Empty(host.Net.PeerIds);
     }
 

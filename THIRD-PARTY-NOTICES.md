@@ -9,6 +9,10 @@ Their copyright remains with their authors. What TeamBonk changed is listed in `
 
 Megabonk is made by vedinad. This project is not affiliated with the game's author.
 
+The Steam icon in the menus is read from the Steam program on your computer and isn't part of the download.
+©2026 Valve Corporation. Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation in the U.S. and/or
+other countries. This project is not affiliated with Valve.
+
 ## Sounds included in the download
 
 - The clock of a last stand is cut from **Ticking Clock (Created for a trailer to create tension)** by Paul368,

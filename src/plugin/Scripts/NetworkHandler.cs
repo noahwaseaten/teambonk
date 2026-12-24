@@ -266,6 +266,7 @@ namespace TeamBonk.Scripts
             Helpers.ItemVisualSync.Reset();
             Helpers.TeamStats.Reset();
             Helpers.ItemGifts.Reset();
+            Helpers.Peaks.Reset();
             Interactables.InteractableReviver.ResetRun();
             Helpers.TeamBreak.Reset();
             NetPlayer.CustomInventoryHud.ResetRun();

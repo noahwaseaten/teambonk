@@ -137,5 +137,6 @@ has all the settings.
 TeamBonk started from [OmniBonk](https://github.com/CEOYap/OmniBonk) by CEOYap and
 [Megabonk Together](https://github.com/Fcornaire/megabonk-together) by Fcornaire, and is GPL-2.0 like both of them. The ticking clock is by
 [Paul368](https://freesound.org/s/264065). Megabonk is made by vedinad, who has nothing to do with this mod.
+Steam and the Steam logo are trademarks of Valve Corporation, which has nothing to do with it either.
 
 Much of the code was written with Claude, an AI assistant.

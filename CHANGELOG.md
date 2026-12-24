@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.3.1
+
+Steam:
+
+- The Steam icon marks what goes through Steam: your name, friends' lobbies you can join, players in the lobby and the invite window. It comes from the Steam program on your computer.
+
+Security:
+
+- A guest with a modified game can no longer report made-up chests. Everyone got a free item from each one.
+- Two players who start the same character fight at once get one enemy, and a modified game can't call more.
+- With Steam only off, a stranger can't use part of your code to get in through Steam.
+- Turning Steam only off during a run waits for the next lobby. Before, going back to the lobby could already allow direct connections, which show IP addresses.
+- Somebody who keeps sending broken data to your lobby gets ignored after 10 tries.
+
+For bug reports, the host's log now has the most XP, gold and damage each guest's game sent at once.
+
 ## 2.3.0
 
 Playing through Steam only, and the fixes that were meant for 2.2.7. Tested in short sessions with two copies on one PC, not in a full run.

@@ -1,8 +1,10 @@
 ﻿
 using Assets.Scripts.Inventory__Items__Pickups.Interactables;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace TeamBonk.Services
 {
@@ -15,8 +17,11 @@ namespace TeamBonk.Services
         public Object? GetChest(uint chestId);
         public void RemoveChest(uint chestId);
 
-        /// <summary>Somebody opened it before, so everyone had their item from it.</summary>
-        public bool WasOpened(uint chestId);
+        /// <summary>
+        /// Takes a chest away that another player opened. False if everyone had their item from it before, and on the host also for one
+        /// that a guest made up.
+        /// </summary>
+        public bool TryOpen(uint chestId, bool isHost);
         public KeyValuePair<uint, Object> GetChestByReference(OpenChest instance);
         public void ResetForNextLevel();
     }
@@ -24,11 +29,10 @@ namespace TeamBonk.Services
     {
         private readonly ConcurrentDictionary<uint, Object> chests = [];
         private readonly ConcurrentQueue<uint> nextIds = [];
-        private readonly HashSet<uint> opened = [];
-        private uint nextChestId = 0;
+        private readonly ChestNumbers numbers = new();
         public uint AddChest(Object chestObject)
         {
-            var chestId = nextChestId++;
+            var chestId = numbers.Next();
 
             chests.TryAdd(chestId, chestObject);
 
@@ -62,10 +66,19 @@ namespace TeamBonk.Services
         public void RemoveChest(uint chestId)
         {
             chests.TryRemove(chestId, out _);
-            opened.Add(chestId);
+            numbers.Open(chestId);
         }
 
-        public bool WasOpened(uint chestId) => opened.Contains(chestId);
+        public bool TryOpen(uint chestId, bool isHost)
+        {
+            if (!numbers.TryOpen(chestId, isHost, Environment.TickCount64))
+            {
+                return false;
+            }
+
+            chests.TryRemove(chestId, out _);
+            return true;
+        }
 
         public KeyValuePair<uint, Object> GetChestByReference(OpenChest instance)
         {
@@ -82,9 +95,8 @@ namespace TeamBonk.Services
 
         public void ResetForNextLevel()
         {
-            nextChestId = 0;
+            numbers.NextStage(Environment.TickCount64);
             nextIds.Clear();
-            opened.Clear();
             chests.Clear();
         }
     }

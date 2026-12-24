@@ -24,14 +24,35 @@ namespace TeamBonk.Scripts.Modal
         private const float HomeX = -500f;
 
         /// <summary>A lobby that can be joined with one press: a friend's on Steam, or one on this network.</summary>
-        private sealed record OpenLobby(string Name, string Where, int Players, int MaxPlayers, bool Joinable, bool SameVersion, ulong Friend, Action Join);
+        private sealed record OpenLobby(string Name, bool IsOnSteam, int Players, int MaxPlayers, bool Joinable, bool SameVersion, ulong Friend, Action Join);
 
         private sealed class LobbyLine
         {
             public GameObject Root;
-            public RawImage Picture;
+            public RawImage Picture, Steam;
             public TextMeshProUGUI Name, Where;
             public CustomButton Join;
+        }
+
+        /// <summary>Steam's own icon, next to what goes through Steam. It stands alone and unchanged, as Valve wants it.</summary>
+        [HideFromIl2Cpp]
+        private static RawImage SteamIcon(Transform parent, float x, float y, float size)
+        {
+            var icon = MenuKit.Box(parent, "Steam", x, y, size, size, Color.white).GetComponent<RawImage>();
+            icon.texture = Pictures.Steam;
+            icon.gameObject.SetActive(false);
+            return icon;
+        }
+
+        /// <summary>Shows it or not, and moves the text beside it. Without Steam on this computer there is no icon to show.</summary>
+        [HideFromIl2Cpp]
+        private static void ShowSteam(RawImage icon, bool shown, TextMeshProUGUI text, float left, float right)
+        {
+            shown &= Pictures.Steam != null;
+            Active(icon.gameObject, shown);
+            var from = shown ? left + icon.rectTransform.sizeDelta.x + 8f : left;
+            text.rectTransform.anchoredPosition = new Vector2(from, text.rectTransform.anchoredPosition.y);
+            text.rectTransform.sizeDelta = new Vector2(right - from, text.rectTransform.sizeDelta.y);
         }
 
         private readonly LobbyLine[] lines = new LobbyLine[5];
@@ -39,6 +60,7 @@ namespace TeamBonk.Scripts.Modal
         private readonly Dictionary<ulong, Texture2D> pictures = [];
         private CustomButton hostButton, serverButton, nameButton, updateButton;
         private GameObject updateCard, nobodyCard, homeStatusBox;
+        private RawImage mySteam;
         private TextMeshProUGUI nameLabel, homeStatus, updateLabel;
 
         [HideFromIl2Cpp]
@@ -58,7 +80,9 @@ namespace TeamBonk.Scripts.Modal
             yield return "home";
 
             var me = MenuKit.Pinned(screen, "Me", 0.5f, 0.5f, HomeX, CardTop, 240f, 132f, Color.clear);
-            nameLabel = kit.Label(kit.Card(me, "Card", 0f, 0f, 240f, 56f), "", 12f, 0f, 216f, 56f, 28f, MenuKit.Yellow, TextAlignmentOptions.Center);
+            var myCard = kit.Card(me, "Card", 0f, 0f, 240f, 56f);
+            nameLabel = kit.Label(myCard, "", 12f, 0f, 216f, 56f, 28f, MenuKit.Yellow, TextAlignmentOptions.Center);
+            mySteam = SteamIcon(myCard, 12f, 14f, 28f);
             ShrinkToFit(nameLabel, 18f);
             nameButton = Add(kit.Button(me, "NameButton", "Change Name", 120f, 66f, () => OpenEntry(Entry.Name, ModConfig.PlayerName.Value), fontSize: 22f, width: 200f));
 
@@ -74,6 +98,7 @@ namespace TeamBonk.Scripts.Modal
                     Picture = kit.Portrait(card, 10f, 10f, 76f),
                     Name = kit.Label(card, "", 100f, 16f, 235f, 36f, 28f, Color.white),
                     Where = kit.Label(card, "", 100f, 54f, 235f, 30f, 21f, MenuKit.Soft),
+                    Steam = SteamIcon(card, 100f, 53f, 24f),
                     Join = Add(kit.Button(card, $"JoinLobby{i}", "Join", 408f, 17f, () => JoinLobby(slot), primary: true, fontSize: 26f, width: 116f)),
                 };
                 ShrinkToFit(lines[i].Name, 18f);
@@ -108,9 +133,9 @@ namespace TeamBonk.Scripts.Modal
         {
             transport.Session.SearchLan();
             openLobbies = SteamFriends.Instance.Lobbies()
-                .Select(l => new OpenLobby(l.Name, "On Steam", l.Players, l.MaxPlayers, l.Joinable, l.SameVersion, l.Friend, () => session.JoinFriend(l.Friend)))
+                .Select(l => new OpenLobby(l.Name, true, l.Players, l.MaxPlayers, l.Joinable, l.SameVersion, l.Friend, () => session.JoinFriend(l.Friend)))
                 .Concat(transport.Session.LanGames
-                    .Select(g => new OpenLobby(g.HostName, "On your network", g.Players, g.MaxPlayers, g.Joinable, g.SameVersion, 0, () => session.Join($"{g.Address}:{g.Port}"))))
+                    .Select(g => new OpenLobby(g.HostName, false, g.Players, g.MaxPlayers, g.Joinable, g.SameVersion, 0, () => session.Join($"{g.Address}:{g.Port}"))))
                 .OrderByDescending(l => l.Joinable && l.SameVersion)
                 .ToList();
 #if DEBUG
@@ -118,7 +143,12 @@ namespace TeamBonk.Scripts.Modal
 #endif
 
             Text(nameLabel, SteamFriends.Instance.OwnName);
-            Show(nameButton, !SteamFriends.Instance.IsAvailable);
+            var viaSteam = SteamFriends.Instance.IsAvailable;
+#if DEBUG
+            viaSteam |= TestScreens;
+#endif
+            ShowSteam(mySteam, viaSteam, nameLabel, 12f, 228f);
+            Show(nameButton, !viaSteam);
             Show(serverButton, !ModConfig.SteamOnly.Value);
             MenuKit.SetLabel(serverButton, ServerSetting().Length == 0 ? "Server: Off" : "Server: On");
             Show(runsButton, PastRuns.All.Count > 0);
@@ -150,6 +180,7 @@ namespace TeamBonk.Scripts.Modal
                         : one.Players >= one.MaxPlayers ? "Lobby is full"
                         : !one.Joinable ? "Already in a run"
                         : $"{one.Players} of {one.MaxPlayers} players");
+                    ShowSteam(lines[i].Steam, one.IsOnSteam, lines[i].Where, 100f, 335f);
                     Enable(lines[i].Join, one.SameVersion && one.Joinable);
                 }
             }

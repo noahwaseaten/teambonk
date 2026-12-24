@@ -26,7 +26,7 @@ namespace TeamBonk.Patches.Interactables
                 return false;
             }
 
-            return true;
+            return synchronizationService.TryStartFight(__instance);
         }
     }
 }

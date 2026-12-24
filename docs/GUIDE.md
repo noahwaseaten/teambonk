@@ -26,7 +26,7 @@ address of the friend who uses the code. The run itself never goes through eithe
 send back to you: copy it from the chat and a **Paste Reply** button appears in the lobby.
 
 A TB code contains your internet address, so only give it to people you trust. Every lobby gets a new code and the old one stops working.
-In the lobby, players on Steam have their picture from there and the others have the TeamBonk icon.
+In the lobby, players on Steam have their Steam picture and the Steam icon, and the others have the TeamBonk icon.
 
 In the same house, use the list on the Multiplayer screen and not the code. Many routers can't send a connection back to themselves.
 

@@ -28,7 +28,7 @@ namespace TeamBonk.Scripts.Modal
         {
             public RectTransform Root;
             public GameObject Filled, Free;
-            public RawImage Picture, RankFrame, RankIcon;
+            public RawImage Picture, RankFrame, RankIcon, Steam;
             public TextMeshProUGUI Name, Character, Rank, Status;
             public int ShownRank = -1;
             public CustomButton Remove, Invite;
@@ -153,6 +153,8 @@ namespace TeamBonk.Scripts.Modal
             card.RankIcon = MenuKit.Box(card.RankFrame.transform, "RankIcon", 4f, 6f, 18f, 18f, Color.white).GetComponent<RawImage>();
             card.Rank = kit.Label(filled, "", 0f, 43f, 60f, 30f, 21f, Color.white, TextAlignmentOptions.Left);
             card.Status = kit.Label(filled, "", 0f, 74f, CardWidth, 30f, 22f, Color.white, TextAlignmentOptions.Center);
+            card.Steam = SteamIcon(filled, 12f, 78f, 22f);
+            ShrinkToFit(card.Status, 16f);
             card.Remove = Add(kit.Cross(filled, CardWidth - 22f, -8f, () => RemovePlayer(card.Id)));
             card.Free = MenuKit.Group(card.Root, "Free");
             card.Invite = Add(kit.Button(card.Free.transform, "InviteButton", "Invite", CardWidth / 2f, 28f, InviteOrPaste, primary: true, fontSize: 28f, width: 180f));
@@ -281,6 +283,13 @@ namespace TeamBonk.Scripts.Modal
         [HideFromIl2Cpp]
         private void ShowPicture(NameCard card, bool shown, ulong account)
         {
+            var viaSteam = account != 0;
+#if DEBUG
+            viaSteam |= TestScreens && card.Id % 2 == 0;
+#endif
+            // The same room on both sides, so that the word stays in the middle.
+            ShowSteam(card.Steam, viaSteam, card.Status, 12f, CardWidth - 12f);
+            card.Status.rectTransform.sizeDelta -= new Vector2(card.Status.rectTransform.anchoredPosition.x - 12f, 0f);
             Active(card.Picture.gameObject, shown);
             var left = shown ? 50f : 12f;
             card.Name.rectTransform.anchoredPosition = new Vector2(left, -9f);
@@ -432,7 +441,7 @@ namespace TeamBonk.Scripts.Modal
         {
             var body = kit.Window(Dimmed(View.Invite), "Invite Friends", 0f, 20f, 680f, 530f, () => Open(View.Lobby), out _);
             inviteWindow = body.parent.GetComponent<RectTransform>();
-            kit.Label(body, "On Steam", 40f, 22f, 600f, 34f, 26f, MenuKit.Yellow);
+            ShowSteam(SteamIcon(body, 40f, 20f, 28f), true, kit.Label(body, "On Steam", 40f, 22f, 600f, 34f, 26f, MenuKit.Yellow), 40f, 640f);
             steamButton = Add(kit.Button(body, "SteamInviteButton", "Choose Friends", 340f, 64f, SteamFriends.Instance.Invite, primary: true, fontSize: 32f, width: 600f));
             steamHint = kit.Label(body, "Start the game through Steam to invite friends there.", 40f, 74f, 600f, 40f, 22f, MenuKit.Soft, TextAlignmentOptions.Center);
             kit.Label(body, "With a code", 40f, 170f, 600f, 34f, 26f, MenuKit.Yellow);

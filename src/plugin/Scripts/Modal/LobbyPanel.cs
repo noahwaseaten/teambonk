@@ -233,12 +233,13 @@ namespace TeamBonk.Scripts.Modal
             yield return "past runs";
             VotePanel.Prepare(kit, root.transform);
             yield return "votes";
-            SteamFriends.Instance.Prepare();
-            yield return "Steam";
-            if (!lobby.IsInLobby) // back from a run, the session stays as it was made
+            if (!lobby.IsInLobby) // back from a run, the session stays as it was made: also the ban on direct routes
             {
+                SteamFriends.Instance.Prepare();
                 transport.Session.AccountsOnly = ModConfig.SteamOnly.Value;
             }
+
+            yield return "Steam";
 
             transport.Session.SearchLan();
             yield return "network";
@@ -783,7 +784,7 @@ namespace TeamBonk.Scripts.Modal
             TestScreens = true;
             foreach (var (name, players, max, same) in new[] { ("Theo", 2, 6, true), ("A very long player name", 6, 6, true), ("Mia", 1, 6, false) })
             {
-                TestLobbies.Add(new(name, "On Steam", players, max, players < max, same, 0, () => { }));
+                TestLobbies.Add(new(name, name != "Mia", players, max, players < max, same, 0, () => { }));
             }
         }
 

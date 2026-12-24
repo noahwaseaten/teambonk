@@ -128,6 +128,9 @@ namespace TeamBonk.Services
         public void OnTumbleWeedSpawned(InteractableTumbleWeed instance);
         public void OnTumbleWeedDespawned(InteractableTumbleWeed instance);
         public void OnInteractableFightEnemySpawned(InteractableCharacterFight instance);
+
+        /// <summary>Host: false if the character's enemy is there already. Two players at once are still one fight.</summary>
+        public bool TryStartFight(InteractableCharacterFight instance);
         public void OnWantToStartFollowingPickup(Pickup instance);
         public void SendPickupFollowingPlayer(uint pickupId, uint playerId);
         public void OnItemAdded(EItem item);
@@ -971,6 +974,7 @@ namespace TeamBonk.Services
             projectileManagerService.ResetForNextLevel();
             pickupManagerService.ResetForNextLevel();
             chestManagerService.ResetForNextLevel();
+            startedFights.Clear();
             specificDesertGraves.Clear();
             currentCoffin = null;
             cryptExitId = 0;
@@ -2219,6 +2223,7 @@ namespace TeamBonk.Services
                 return; // from another computer, and an enemy with such health could never die
             }
 
+            Peaks.Note(attackerId, "damage", damage);
             var enemy = enemyManagerService.GetEnemyById(enemyId);
             if (enemy == null)
             {
@@ -2826,9 +2831,16 @@ namespace TeamBonk.Services
         private void OnReceivedChestOpened(ChestOpened opened)
         {
             var chestObject = chestManagerService.GetChest(opened.ChestId);
-            if (chestManagerService.WasOpened(opened.ChestId))
+            var isHost = IsServerMode() ?? false;
+            if (!chestManagerService.TryOpen(opened.ChestId, isHost))
             {
+                logger.LogInfo($"[chest] {opened.OwnerId} opened chest {opened.ChestId}, which was open already or never there.");
                 return;
+            }
+
+            if (isHost)
+            {
+                udpClientService.SendToAllClientsExcept(opened.OwnerId, opened);
             }
 
             if (chestObject == null)
@@ -2855,8 +2867,6 @@ namespace TeamBonk.Services
             {
                 GameObject.DestroyImmediate(chestObject);
             }
-
-            chestManagerService.RemoveChest(opened.ChestId);
         }
 
         public void OnWeaponAdded(WeaponInventory instance, WeaponData weaponData, Il2CppSystem.Collections.Generic.List<StatModifier> upgradeOffer)
@@ -5320,6 +5330,15 @@ namespace TeamBonk.Services
             interactable.SpawnEnemy();
         }
 
+        /// <summary>Host: characters of this stage that somebody has already woken up.</summary>
+        private readonly HashSet<uint> startedFights = [];
+
+        public bool TryStartFight(InteractableCharacterFight instance)
+        {
+            var netplayId = spawnedObjectManagerService.GetByReferenceOrParent(instance.gameObject);
+            return !netplayId.HasValue || startedFights.Add(netplayId.Value);
+        }
+
         public void OnItemAdded(EItem item)
         {
             IGameNetworkMessage message = new ItemAdded
@@ -5831,6 +5850,7 @@ namespace TeamBonk.Services
                 return;
             }
 
+            Peaks.Note(xp.OwnerId, "XP", xp.Amount);
             pendingSharedXp = (int)Math.Min(MostXp, (long)pendingSharedXp + xp.Amount);
             AddSharedXp(Math.Min(MostXp, xp.Xp));
         }
@@ -6135,6 +6155,8 @@ namespace TeamBonk.Services
             {
                 return;
             }
+
+            Peaks.Note(changed.OwnerId, "gold", changed.Amount);
 
             // Capped far above any run: a sum that wrapped around would take gold away.
             pendingSharedGold = (int)Math.Min(1_000_000_000L, (long)pendingSharedGold + changed.Amount);

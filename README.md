@@ -68,12 +68,12 @@ whoever starts the game without Steam. You can then also play these ways:
 | You want to play | Host | Everyone else |
 | --- | --- | --- |
 | With an IP code | **Host Game**, **Invite**, **Copy**, and send the code | **Join With Code**, **Paste**, **Join** |
-| On the same network | **Host Game** | Press **Join** next to "On your network" |
+| On the same network | **Host Game** | Press **Join** next to their name |
 | By IP address | **Host Game**, with UDP port 27015 forwarded | **Join With Code**, type `ip:27015`, **Join** |
 | With a room code | Set up [your own server](docs/SERVER.md), then **Host Game** | **Join With Code**, **Paste**, **Join** |
 
 These codes contain your IP address, so only send them to people you trust. In the lobby, players on Steam have their Steam picture and
-the others have the TeamBonk icon. Some connections, mostly mobile internet, don't allow direct links.
+the Steam icon, and the others have the TeamBonk icon. Some connections, mostly mobile internet, don't allow direct links.
 
 The [guide](docs/GUIDE.md) explains votes, reviving, breaks, reconnecting and all the settings.
 
@@ -216,6 +216,7 @@ The clock you hear in a last stand is by [Paul368](https://freesound.org/s/26406
 Much of the code was written with Claude, an AI assistant.
 
 Megabonk is made by vedinad. This is a fan project and has nothing to do with them.
+Steam and the Steam logo are trademarks of Valve Corporation, which has nothing to do with it either.
 
 ## License
 

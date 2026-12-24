@@ -253,7 +253,7 @@ namespace TeamBonk.Common.Net
 
         /// <summary>Friends and the own network speak for themselves. Without invite codes an address is all there is.</summary>
         private bool MayKnock(Link link, string key) =>
-            link.Friend != 0 ? Friends!.IsFriend(link.Friend) || (key == joinKey && !IsIgnored(link)) :
+            link.Friend != 0 ? Friends!.IsFriend(link.Friend) || (AccountsOnly && key == joinKey && !IsIgnored(link)) : // the key in an IP code is shorter
             (!link.Relayed && (StunServers.Length == 0 || (TrustNearby && IsNearby(link.Peer!.Address)))) ||
             (!IsIgnored(link) && ((key == joinKey && !link.Relayed) || (RoomCode.Length > 0 && key == RoomCode && key != burntCode)));
 
@@ -554,6 +554,10 @@ namespace TeamBonk.Common.Net
                 catch (Exception ex) when (ex is ArgumentException or IndexOutOfRangeException or InvalidOperationException)
                 {
                     log($"discarded a malformed message from a friend: {ex.Message}");
+                    if (IsHost && !idByLink.ContainsKey(link))
+                    {
+                        CountRefusal(link);
+                    }
                 }
             }
 

@@ -326,8 +326,7 @@ namespace TeamBonk.Services
                     Transport.SendToAllClientsExcept(pickupFollowingPlayer.PlayerId, pickupFollowingPlayer);
                     break;
                 case ChestOpened chestOpened:
-                    EventManager.OnChestOpened(chestOpened);
-                    Transport.SendToAllClientsExcept(chestOpened.OwnerId, chestOpened);
+                    EventManager.OnChestOpened(chestOpened); // passes it on, if there is such a chest
                     break;
                 case WeaponAdded weaponAdded:
                     EventManager.OnWeaponAdded(weaponAdded);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using TeamBonk.Common;
 using UnityEngine;
@@ -27,6 +28,67 @@ namespace TeamBonk.Helpers
 
                 return clock;
             }
+        }
+
+        private static Texture2D steam;
+        private static bool lookedForSteam;
+
+        /// <summary>
+        /// Steam's icon as the Steam program on this computer has it. It belongs to Valve, so the mod brings none of its own. Null where there
+        /// is no Steam.
+        /// </summary>
+        internal static Texture2D Steam
+        {
+            get
+            {
+                if (!lookedForSteam)
+                {
+                    lookedForSteam = true;
+                    try
+                    {
+                        steam = LoadSteam();
+                    }
+                    catch (Exception ex)
+                    {
+                        Plugin.Log.LogWarning($"[picture] no Steam icon: {ex.Message}");
+                    }
+                }
+
+                return steam;
+            }
+        }
+
+        private static unsafe Texture2D LoadSteam()
+        {
+            const int Size = 48, Header = 40;
+            var folder = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
+            var path = Path.Combine(folder ?? "", "public", "steam_tray.ico");
+            if (string.IsNullOrEmpty(folder) || !File.Exists(path))
+            {
+                return null;
+            }
+
+            // An icon file is a list of the same picture in many sizes. This one is 32 bits per pixel, from the bottom row up like the engine's.
+            var file = File.ReadAllBytes(path);
+            for (int i = 0, at = 6; i < BitConverter.ToUInt16(file, 4); i++, at += 16)
+            {
+                var start = BitConverter.ToInt32(file, at + 12) + Header;
+                if (file[at] != Size || file[at + 1] != Size || BitConverter.ToUInt16(file, at + 6) != 32 || start < Header || start + (Size * Size * 4) > file.Length)
+                {
+                    continue;
+                }
+
+                var texture = new Texture2D(Size, Size, TextureFormat.BGRA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+                fixed (byte* data = &file[start])
+                {
+                    texture.LoadRawTextureData((IntPtr)data, Size * Size * 4);
+                }
+
+                texture.Apply();
+                return texture;
+            }
+
+            return null;
         }
 
         private static readonly Dictionary<string, Task<(int, int, byte[])>> decoded = [];
