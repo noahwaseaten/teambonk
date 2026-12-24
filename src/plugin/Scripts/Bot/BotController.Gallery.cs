@@ -243,6 +243,12 @@ namespace TeamBonk.Scripts.Bot
             yield return Wait(1f);
             Shot("options");
             while (File.Exists(note)) yield return null;
+            Configuration.ModConfig.OriginalGame.Value = true;
+            LobbyPanel.Current.TestOpen(3);
+            yield return Wait(1f);
+            Shot("options-original");
+            while (File.Exists(note)) yield return null;
+            Configuration.ModConfig.OriginalGame.Value = false;
             LobbyPanel.Current.TestOpen(4);
             yield return Wait(1f);
             LobbyPanel.Current.TestOpen(5);

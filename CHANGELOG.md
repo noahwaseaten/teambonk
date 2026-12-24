@@ -1,234 +1,157 @@
 # Changelog
 
+## 2.4.0
+
+- Added **Original game**, a lobby option for the host. It turns off digging, last stands, revive speed, team quests and shared unlocks
+- Same start, Duo shrines, Endless, Instant chests and Item trading are off with it too. Teammates can still revive you
+- Smaller invite window
+
 ## 2.3.1
 
-Steam:
-
-- The Steam icon marks what goes through Steam: your name, friends' lobbies you can join, players in the lobby and the invite window. It comes from the Steam program on your computer.
-
-Security:
-
-- A guest with a modified game can no longer report made-up chests. Everyone got a free item from each one.
-- Two players who start the same character fight at once get one enemy, and a modified game can't call more.
-- With Steam only off, a stranger can't use part of your code to get in through Steam.
-- Turning Steam only off during a run waits for the next lobby. Before, going back to the lobby could already allow direct connections, which show IP addresses.
-- Somebody who keeps sending broken data to your lobby gets ignored after 10 tries.
-
-For bug reports, the host's log now has the most XP, gold and damage each guest's game sent at once.
+- Added the Steam icon to the Multiplayer screen, the lobby and the invite window
+- Fixed players with a modified game being able to fake chests and spawn extra enemies
+- Fixed strangers being able to join with part of your code while Steam only is on
+- Turning Steam only off during a run now takes effect in the next lobby
+- The host ignores players who keep sending broken data
 
 ## 2.3.0
 
-Playing through Steam only, and the fixes that were meant for 2.2.7. Tested in short sessions with two copies on one PC, not in a full run.
-Joining through Steam hasn't been tried between two accounts yet, so please report how it goes.
+**Added**
 
-If somebody in your group plays without Steam, everybody else turns **Steam only** off in the game's Settings, under TeamBonk.
+- Playing through Steam. Nobody in the lobby can see your IP address
+- **Steam only** in the game's settings, under TeamBonk. Turn it off if somebody in your group plays without Steam
+- Steam names and pictures in the lobby
+- Teammates show up in Steam's list of recent players
+- The host can remove a player during a run, in the pause menu
 
-Steam:
+**Changed**
 
-- Steam only turns itself on the first time you start the game with Steam. The connection goes through Steam's relays, so nobody in the lobby can see your IP address.
-- Codes contain your Steam account and a key for the lobby, and no address. Anyone on Steam can join with one, also if you aren't friends.
-- Your name in the lobby is your Steam name, and the host takes everyone's name from Steam. Without Steam you still type one in.
-- Players on Steam have their Steam picture on their card. The others have the TeamBonk icon.
-- Steam's friends list shows who is playing together, and everyone you played with is in the list of recent players.
-- People you blocked on Steam can't join with a code.
+- Removing a player changes the lobby code
+- People you blocked on Steam can't join with a code
+- Names only show normal letters
+- Better performance when stages load, bosses appear, and lots of projectiles are around
 
-Security:
+**Fixed**
 
-- The host can remove somebody during a run, with the red X on their card in the pause menu. It asks for a second press.
-- Removing somebody changes the code, for Steam codes too. Whoever tries 10 wrong keys gets no more answers.
-- Fancy letters in names become normal ones, and invisible or stacked characters are taken out.
-- Broken numbers from another player's game can't make an enemy immortal, throw off the physics or turn the team's XP negative.
-- Text from another player's game can't change the size or colour of what's on your screen.
-- The mod's own lines in the log no longer have IP addresses or codes in them.
-
-Fixed:
-
-- The main menu no longer shows behind the Multiplayer screen or the lobby, which happened now and then.
-- A teammate's axes spread out like your own. All of them except the last one used to fly the same way.
-- Sandstorms last as long for guests as for the host. For guests they were over right away.
-- When somebody goes down, you see the message and the grave even if their character is missing on your screen.
-- A boss that dies opens the portal for everyone, also when something goes wrong in its death on one computer.
-- A magnet doesn't take the same orb twice, and an orb that was on its way to somebody who left can be picked up again.
-- The duo mark on a charge shrine goes away when the shrine is done.
-- A teammate's aura or shield comes back if it got lost.
-- Teammate cards and the faces in a vote show up even if you never opened the character menu.
-- If the host picks a map that your game doesn't have, the lobby tells you.
-- A teammate's shot that couldn't be drawn completely no longer hangs in the air.
-- Several errors when somebody leaves, comes back or the session ends in the middle of something.
-
-Faster:
-
-- Less of a hitch when a stage loads, when you enter the crypt, when somebody goes down and when a boss appears.
-- Projectiles, hit effects, digging and the vote notice need less time per frame.
-- The mod writes less into the log file.
+- The main menu showing behind the Multiplayer screen and the lobby
+- All of a teammate's axes except the last one flying the same way
+- Sandstorms ending right away for everyone but the host
+- Boss portals sometimes not opening for everyone
+- XP orbs getting picked up twice or getting stuck
+- Teammates' auras and shields disappearing
+- Teammates' projectiles hanging in the air
+- Missing teammate cards and faces in votes
+- Missing message when the host picks a map you don't have
+- Errors when a player leaves or comes back
 
 ## 2.2.6
 
-- The version on Thunderstore no longer has the code for the Update button, because mod managers do the updating there. Apart from that it's
-  the same as 2.2.5.
+- Removed the Update button from the Thunderstore version. Your mod manager does the updating
 
 ## 2.2.5
 
-- Save progress is on by default now, so you keep the quests, silver and unlocks from co-op runs. This update turns it on for everyone. If you
-  had it off on purpose, turn it off again under Options in the lobby.
-- With Save progress off, nothing from a run ends up in your save. Before, what you earned could still be saved once you were back in the lobby.
-- Settings you change during a run are saved, also with Save progress off.
-- When the last stand runs out, your character falls over and stays down. It used to stand up again for the death screen.
-- If you installed TeamBonk with a mod manager, the note about a new version comes from Thunderstore and its button opens the page there.
+- Save progress is now on by default, and this update turns it on for everyone. You can turn it off under Options in the lobby
+- With a mod manager, the update notice opens the Thunderstore page
+- Fixed progress sometimes being saved with Save progress off
+- Fixed settings not being saved when you change them during a run
+- Fixed your character standing up again after a lost last stand
 
 ## 2.2.4
 
-- Your saves are backed up. When the game starts with saves that changed since the last time, the mod copies them to `TeamBonk Backups`,
-  next to the game's `Saves` folder. It keeps the newest 20 copies and the very first one, and an empty save never replaces a good copy.
-- The ring around a grave is only the flames now, without the plain line on top.
+- Added save backups. They're in `TeamBonk Backups`, next to the game's `Saves` folder
+- Removed the plain line around graves, only the flames are left
 
 ## 2.2.3
 
-Connects to 2.0.0 and later. The size of the ring, the revive times and the last stand are the same as before. Tested in short sessions with
-two copies on one PC, not in a full run.
-
-- The ring around a grave is one piece now. The dome, the flames and the line that fills up all follow the ground, up a slope and down over a
-  ledge. They used to be separate, and on uneven ground some of them were in the air and some were in the hill.
-- If a ledge drops down inside the ring, a teammate can also help from below, as long as it's no more than 12 metres down. It was 6.
-- New sounds for digging and reviving. They come from the lamps in the crypt's last room, where the hum and the finish are made for each other.
-  The old hum was a charge shrine's and didn't fit the end. Every time you dig you hear a note, and the notes go up as the ring fills.
-- The whole team hears it when somebody is back, wherever they are. The gravestone breaking apart is quieter so it doesn't cover that sound.
-- While you are down, the camera picks a side with room. With a tree or a wall behind the grave it used to end up inside the stone.
-- The last stand clock and the messages at the top move down when a boss is alive. They covered its health bar.
+- New sounds for digging and reviving. The whole team hears it when somebody is back
+- The ring around a grave follows the ground on slopes and ledges
+- You can revive from further below when there's a ledge inside the ring
+- Fixed the camera ending up inside the gravestone
+- Fixed the last stand clock covering boss health bars
 
 ## 2.2.2
 
-Connects to 2.0.0 and later. The rules of digging, reviving and last stands are the same as before. Tested in short sessions with two copies on
-one PC, not in a full run.
-
-- New last stand. A clock counts down at the top of the screen and ticks once a second. With every tick it gets darker, the edges flash red
-  and the camera moves a little closer. The music sounds muffled until somebody is up.
-- The screen while you are down has one bar at the bottom that shows how far you are. The faces of teammates who are also digging move
-  along on top of it. The circle and the percentages in the middle of the screen are gone, so you can see your grave and what is around it.
-- The screen no longer goes black for a few seconds when the whole team goes down close together. The camera was inside a gravestone.
-- When you watch from inside the dome of a grave, the dome no longer colours the whole screen.
-- The "!" above a teammate's grave is gone. It is the game's sign for things you press E at, and a grave isn't one.
-- The light around a grave follows the ground. It was one flat piece, so on a slope half of it was in the air.
-- The ghost next to a grave floats above the grass and grows while the ring fills. It used to come out of the ground, and on a slope you
-  could see the buried part. It also no longer shows up on the game over screen.
-- In a last stand you see your own grave, not a teammate's.
-- Your aura and the small health bar under your character go away while you are down. They used to stay at the grave.
-- Pings go away when a last stand starts. They covered the clock.
+- New last stand with a ticking clock, a darker screen and muffled music
+- New screen while you're down, with one bar for you and everyone else who is digging
+- The ghost next to a grave grows while the ring fills
+- Pings disappear when a last stand starts
+- Fixed the screen going black when the whole team goes down close together
+- Fixed the dome of a grave colouring the whole screen
+- Fixed your aura and health bar staying at your grave
+- Removed the "!" above graves
 
 ## 2.2.1
 
-Connects to 2.0.0 and later, but everyone should update. In 2.2.0 your game didn't tell the others which items you got. Tested in short
-sessions with two copies on one PC, not in a full run.
-
-- Items are sent to your teammates again. 2.2.0 broke that, so a teammate's Beacon had no healing ring for you, and legendary items never
-  showed up on their card.
-- The healing ring of a teammate's Beacon has the right size. It was drawn 25 times too big, so you couldn't see where it was.
-- New look for graves. The dome, the ring and the light above it have the colour of the player who went down, a bright line around the ring
-  shows how far they are back, and a ghost of their character climbs out of the ground next to the stone. The size of the ring and
-  the revive times are the same as before.
-- A legendary item on a teammate's card spins in with rays and sparks, and flies into their portrait at the end.
-- The camera no longer jumps up to the player you watch when they stand in the healing ring of a Beacon.
+- New look for graves, in the colour of the player who went down
+- New animation when a teammate gets a legendary item
+- Fixed teammates not getting told about your items
+- Fixed the size of a teammate's Beacon ring
+- Fixed the camera jumping while you watch a player inside a Beacon ring
 
 ## 2.2.0
 
-Connects to 2.0.0 and later. Everyone in the lobby should update, because most of these fixes need the new version on both sides. Tested in six short
-sessions with two copies on one PC and with automated tests, not in a full run. The healing ring of a Beacon didn't come up in them.
+**Added**
 
-- Vote with the mouse: left click is yes, right click is no. "Vote with" in the game's settings switches back to F1 and F2.
-- A chest gives everyone the same rarity. If you get a legendary item, so does your teammate, but which one is still random for each of you.
-  The roll uses the team's average luck.
-- New: when a teammate gets a legendary item, its icon shows on their card for five seconds.
-- Items out of a chest that a teammate opened are told to the others. Before, a Beacon from such a chest gave the healing ring to its owner only.
-- A ring that is already there grows for everyone when a teammate finds another Beacon.
-- Gold from teammates that Megabonk doesn't accept in one frame is added in the next frames.
-- The window of a Charge Shrine has the right height again. 2.1.0 broke it.
-- Tab opens the map while you wait for someone after a chest.
-- Two players looking at the map no longer stop the game.
-- Guests no longer see everyone from behind in the lobby after a run, and they see everyone's rank there.
-- Weapons, tomes and items that a teammate gets while your game is still loading the next stage are added once their character is there. Before, they
-  could be missing on your side for the rest of the run.
-- XP from teammates that arrives during loading is added right after it, not with their next gain.
-- Chests keep their particle effects after the first time you waited for someone.
-- A vote no longer waits for someone who dies or loses the connection while it is open. The others decide.
-- A boss that fell through the map and is put back no longer falls through a second time from its own speed.
-- XP pulled in by a magnet goes only to players whose character is in the stage. One who was still loading could stop the whole pull.
-- Pings stay up for their full time when a level-up comes in between.
-- After each pylon phase of the final boss, the random part of its attacks repeated. Now only the places of the pylons are fixed.
-- Tumbleweeds that came to rest are sent again every second, so a lost packet no longer leaves one in the wrong place for a guest.
-- The map is uncovered around a teammate when they move, instead of 50 times a second. It still keeps up while they run.
-- Watching a teammate costs less when a lot of XP lies around them.
-- The team list on the end screen is rebuilt only when a number changes. It used to do that every few seconds, and wrote the file of past runs each time.
-- Each shotgun, revolver and sniper shot of a teammate left its muzzle flash object behind on a guest's PC. They are removed after three seconds.
-- An object of the map that a guest can't place is skipped. Before, everything that came after it could be missing for the rest of the stage.
-- An enemy whose setup fails halfway on a guest's PC still moves and can be killed.
-- An aura or shield that the final boss took stays gone when its owner is revived, until the boss gives it back.
-- An aura picked while its owner is down shows up when they are back, not before.
-- A Slutty Cannon rocket or a burger whose end arrives before its start no longer stays on the map.
-- A rocket that was used to show a teammate's shot works normally when your own cannon uses it next.
-- Switching characters quickly in the lobby always ends on the last one for guests too.
-- The hat of a teammate is put on once, and a failed hat no longer leaves a second body standing there.
-- Shields, lasers and dragon's breath of a player who just left no longer cause errors.
-- Teammate cards, enemy updates and the "Protected" text do less work in each frame.
+- Voting with the mouse: left click for yes, right click for no. You can switch back to F1 and F2 in the settings
+- When a teammate gets a legendary item, it shows on their card
+
+**Changed**
+
+- Everyone gets the same rarity from a chest. The item is still random for each of you
+- Two players looking at the map no longer stop the game
+- Votes don't wait for players who are down or disconnected
+- Better performance while watching teammates and with lots of enemies
+
+**Fixed**
+
+- Items from a teammate's chest not counting for the rest of the team
+- Gold, XP, weapons and items getting lost while a stage loads
+- Bosses falling through the map a second time
+- Magnets sometimes not working for the whole team
+- Pings disappearing early after a level-up
+- Tab not opening the map while you wait for somebody at a chest
+- The height of the Charge Shrine window
+- Guests seeing everyone from behind in the lobby after a run
+- Tumbleweeds, rockets and burgers in the wrong place or stuck on the map
+- Enemies that couldn't be killed
+- Auras and shields not coming back at the right time
+- The wrong character or two bodies showing after switching quickly in the lobby
 
 ## 2.1.2
 
-Connects to 2.0.0 and later. Everyone with 2.1.0 or 2.1.1 has to update. Tested with one copy that presses the buttons like a mouse does.
-
-- The buttons on the Multiplayer screen work again. In 2.1.0 and 2.1.1 none of them could be pressed, so nobody could host or join.
-- A large window no longer flashes up right before the Multiplayer screen.
+- Fixed the buttons on the Multiplayer screen, which didn't work in 2.1.0 and 2.1.1
+- Fixed a large window flashing up before the Multiplayer screen
 
 ## 2.1.1
 
-Connects to 2.0.0 and later. If you host, please update. Tested in short sessions with two copies on one PC and with automated tests.
-
-- One attack fires at most 500 projectiles. 2.1.0 had no limit at all, so a player with a tampered game could freeze the host with an absurd number.
-  Megabonk itself stops at 80.
-- The host no longer accepts stats from a player that aren't numbers.
-- Arrows, and any other shot that ends without the game saying so, now go away for the other players too. 2.1.0 only fixed this for some weapons.
+- One attack can fire up to 500 projectiles
+- Fixed arrows and other projectiles staying on teammates' screens
 
 ## 2.1.0
 
-Connects to 2.0.0 and 2.0.1, but the fixes for speed help most when everyone updates. Tested in short sessions with two copies on one PC and up to
-550 enemies, not in a full run.
-
-- The mod itself needs less of the processor with a big crowd, for the host and for guests. The average frame rate of the host stayed about the same
-  in the tests: most of the time goes to the game's own physics, enemies and drawing.
-- A level-up no longer makes the game stand still while the panel of stats is laid out. This was the longest stutter with many enemies, and it is
-  Megabonk's own.
-- Shots that hit at point-blank range, or that the game used again, stayed on the other players' PCs until the stage ended. Now they go away, so the
-  frame rate doesn't sink during a long stage.
-- The options "No shot limit" and "No enemy limit" are gone. Shots are never cut off any more, and up to 550 enemies can be alive at once, as many
-  as in the game alone (600 from four players on).
-- **New lobby screen:** Unlocks, Quests and Shop are on the left like in the main menu, with a red Leave button under them. Character, Choose Map or
-  Ready, and Options are at the bottom.
-- Multiplayer opens without the big stutter.
-- Players stand on the ground in the lobby and on the Multiplayer screen.
-- Typing an E in your name or a code no longer presses the button.
-- The Multiplayer screen no longer explains where friends will show up.
+- New lobby screen
+- Removed the "No shot limit" and "No enemy limit" options
+- Up to 550 enemies at once, and 600 with four or more players
+- Better performance with lots of enemies, and no more stutter at level-ups
+- The Multiplayer screen opens without a stutter
+- Fixed projectiles staying on teammates' screens until the end of the stage
+- Fixed players floating in the lobby
+- Fixed typing an E pressing the button
 
 ## 2.0.1
 
-Connects to 2.0.0. The fixes only do something on the host's side. Tested with automated tests, not in the game.
-
-- Nobody can guess the code of a lobby by trying again and again. After ten wrong codes an address has to wait for the next lobby.
-- If you play with your own room code server, removing a player now gives the room a new code, so they can't come back with the old one. Update the
-  server too.
+- After ten wrong codes you have to wait for the next lobby
+- On your own server, removing a player changes the room code
 
 ## 2.0.0
 
-Everyone has to update: this version doesn't connect to older ones. Tested in short sessions with two copies on one PC, not in a full run. "Finish a
-stage without anybody going down" and the quests for a won run haven't been finished in a normal run yet.
+Everyone in the lobby needs this version.
 
-- **Team quests:** the Quests screen has a new tab "Team" with 12 quests for two or more players, such as charging shrines side by side, opening chests a
-  teammate pointed at, or winning without a weapon in common. None of them asks you to die. A finished quest shows the game's own pop-up during the run
-  and is on the end screen.
-- Team quests pay 1 to 8 silver, like the game's. You can only claim it while **Save progress** is on. Without it your save isn't touched, and the quest
-  waits for you.
-- Your quest progress is in a file of its own next to the mod's settings.
+- Added team quests: 12 quests for two or more players, in the new Team tab of the Quests screen. They pay 1 to 8 silver
 
 ## 1.17.0
 
-Everyone has to update: this version doesn't connect to older ones. Tested in short sessions with two copies on one PC, not in a full run.
+Everyone has to update: this version doesn't connect to older ones.
 
 - **Past Runs** on the Multiplayer screen keeps your last 10 runs: the map, the time, and what the end screen said about everyone. The list is on
   your PC only and starts with the first run you finish on this version.
@@ -240,8 +163,7 @@ Everyone has to update: this version doesn't connect to older ones. Tested in sh
 
 ## 1.16.0
 
-Everyone has to update: this version doesn't connect to older ones. Joining through Steam was only tested with a stand-in for Steam, never
-between two accounts. Everything else ran in short sessions with two copies on one PC, not in a full run.
+Everyone has to update: this version doesn't connect to older ones.
 
 ### Joining
 
@@ -279,7 +201,7 @@ between two accounts. Everything else ran in short sessions with two copies on o
 
 ## 1.15.6
 
-Not played yet, and the speed changes are not measured. Connects to 1.14.2 and later.
+Connects to 1.14.2 and later.
 
 - **Less work per frame for host and guests.** Enemies, projectiles, tumbleweeds, teammates' cards and damage bookkeeping ask the game for much
   less. Enemies far from every guest are sent a third as often. A magnet over a thousand orbs and each use of a shrine or shop no longer
@@ -296,7 +218,7 @@ Not played yet, and the speed changes are not measured. Connects to 1.14.2 and l
 
 ## 1.15.5
 
-Not played yet. Connects to 1.14.2 and later.
+Connects to 1.14.2 and later.
 
 - **The last stand works as it did before 1.15.4:** everybody digs for themselves and one who gets up is enough, so nobody depends on how
   fast a teammate is. Its new look stays: the time as a bar with the seconds beside it, a teammate's face with how far they are, ticks in

@@ -17,6 +17,7 @@ shared XP and gold, revives and its own lobby, and it looks like it came with th
 - **Shared XP and gold:** you level up together, and everyone picks for their own build
 - **Revives and spectating:** watch your friends while you're down, until one of them gets you out
 - **Normal runs and Endless:** play either one with the whole team
+- **Original game:** one switch in the lobby turns TeamBonk's extras off, for plain Megabonk co-op
 - **Reconnecting:** if you lose the connection, your place is kept for two minutes and you rejoin by yourself
 - **Votes:** the team decides on summoning the boss, leaving the stage, crypts, and cursed or greed shrines. The game goes on while you vote
 - **Pings and shared map:** mark enemies, chests and shrines for your team, and see what they uncover
@@ -125,8 +126,7 @@ GitHub if you installed it by hand. You can turn all of this off in the config.
 
 ## Known limits
 
-It's mostly tested with two players. Four to six players, controllers, Linux and the Steam Deck haven't been tested. Joining
-through Steam hasn't been tried between two accounts yet, so please report how it goes.
+It's mostly tested with two players. Four to six players, controllers, Linux and the Steam Deck haven't been tested.
 
 If something breaks, open an [issue on GitHub](https://github.com/noahwaseaten/teambonk/issues) with `BepInEx\LogOutput.log` from both
 players. The [guide](https://github.com/noahwaseaten/teambonk/blob/main/docs/GUIDE.md)

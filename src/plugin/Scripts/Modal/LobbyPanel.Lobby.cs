@@ -37,7 +37,7 @@ namespace TeamBonk.Scripts.Modal
         }
 
         /// <summary>One thing that can be on or off. The host decides about the run; the rest is everyone's own.</summary>
-        private sealed record Rule(string Title, string Help, Func<Texture> Icon, BepInEx.Configuration.ConfigEntry<bool> Setting, Func<bool> OfHost = null);
+        private sealed record Rule(string Title, string Help, Func<Texture> Icon, BepInEx.Configuration.ConfigEntry<bool> Setting, Func<bool> OfHost = null, bool IsExtra = false);
 
         private const float CardWidth = 210f, CardTop = -314f, CardHeight = 114f, WidestStep = 300f, ChipHeight = 52f, MenuLeft = 40f, SideWidth = 212f;
 
@@ -474,13 +474,12 @@ namespace TeamBonk.Scripts.Modal
             codeLabel.color = showsCode ? Color.white : MenuKit.Soft;
             MenuKit.SetLabel(showCodeButton, showsCode ? "Hide" : "Show");
             Text(codeHint, notice.Length > 0 ? notice
-                : steam ? "Works for anyone on Steam."
-                : code.Length > 0 ? ""
+                : steam || code.Length > 0 ? ""
                 : ServerSetting().Length > 0 ? transport.Session.ServerStatus
                 : direct && transport.Session.IsHardToReach ? "Your internet connection may block codes. Invite through Steam, or let a friend host."
                 : direct ? "Your internet address can be read from it, so give it to friends only."
                 : "For friends on your network. They also see this lobby by themselves.");
-            inviteWindow.sizeDelta = new Vector2(680f, code.Length > 0 ? 490f : 530f); // a code of the server needs no explanation
+            inviteWindow.sizeDelta = new Vector2(680f, steam || code.Length > 0 ? 490f : 530f); // only an IP code needs explaining
             codeHint.color = notice.Length > 0 ? MenuKit.Green : MenuKit.Soft;
         }
 
@@ -494,24 +493,29 @@ namespace TeamBonk.Scripts.Modal
             static Func<Texture> Item(EItem item) => () => DataManager.Instance.itemData.ContainsKey(item) ? DataManager.Instance.GetItem(item).icon : null;
             return
             [
+                new("Original game", "Plain Megabonk: no digging, last stands, team quests or shared unlocks.", Item(EItem.Bonker),
+                    ModConfig.OriginalGame, () => host.OriginalGame),
                 new("Shared XP", "Everyone gets the same XP and gold and levels up together.", Tome(ETome.Xp),
                     ModConfig.EnabledSharedExperience, () => Plugin.Instance.Mode.EnabledSharedExperience ?? true),
                 new("Same start", "The same level-up and shrine choices for all in stage 1. Needs Shared XP.", Item(EItem.Mirror),
-                    ModConfig.SameStart, () => host.SameStart),
+                    ModConfig.SameStart, () => host.SameStart, true),
                 new("Duo shrines", "Shrines and pylons charge twice as fast with two players in them.", Item(EItem.HolyBook),
-                    ModConfig.ShrineDuoBoost, () => host.ShrineDuoBoost),
+                    ModConfig.ShrineDuoBoost, () => host.ShrineDuoBoost, true),
                 new("Endless", "Stage after stage, each harder, until the whole team is down.", Item(EItem.TimeBracelet),
-                    ModConfig.EndlessRun, () => host.EndlessEnabled),
+                    ModConfig.EndlessRun, () => host.EndlessEnabled, true),
                 new("Instant chests", "Chest items go straight into your build, without a window.", Item(EItem.Key),
-                    ModConfig.SkipChestAnimation, () => host.SkipChests),
+                    ModConfig.SkipChestAnimation, () => host.SkipChests, true),
                 new("Item trading", "Give a teammate one of your items on every stage, in the pause menu.", Item(EItem.Backpack),
-                    ModConfig.ItemTrading, () => host.ItemTrading),
+                    ModConfig.ItemTrading, () => host.ItemTrading, true),
                 new("Save progress", "Keep the quests and silver that you earn in team runs.", Tome(ETome.Silver), ModConfig.SaveProgress),
                 new("Fade teammates", "Your teammates' attacks become see-through, so that yours stand out.", Item(EItem.Ghost), ModConfig.FadeTeammateAttacks),
             ];
         }
 
-        private bool IsOn(Rule rule) => rule.OfHost == null || lobby.IsLocalPlayerHost ? rule.Setting.Value : rule.OfHost();
+        private bool IsOn(Rule rule) => rule.OfHost == null || lobby.IsLocalPlayerHost ? rule.Setting.Value && !IsRuledOut(rule) : rule.OfHost();
+
+        /// <summary>The host's choice is kept for when the original game is off again.</summary>
+        private static bool IsRuledOut(Rule rule) => rule.IsExtra && ModConfig.OriginalGame.Value;
 
         [HideFromIl2Cpp]
         private static void Icon(Transform parent, Rule rule, float x, float y, float size)
@@ -525,14 +529,15 @@ namespace TeamBonk.Scripts.Modal
         [HideFromIl2Cpp]
         private IEnumerable<string> BuildOptions()
         {
-            var body = kit.Window(Dimmed(View.Options), "Options", 0f, 0f, 1300f, 730f, () => Open(View.Lobby), out _);
-            foreach (var (title, forEveryone, top) in new[] { ("For everyone, chosen by the host", true, 18f), ("Only for you", false, 418f) })
+            var body = kit.Window(Dimmed(View.Options), "Options", 0f, 0f, 1300f, 826f, () => Open(View.Lobby), out _);
+            AddOption(body, rules[0], 30f, 62f, isWide: true); // it decides about most of the others
+            foreach (var (title, forEveryone, top, first) in new[] { ("For everyone, chosen by the host", true, 18f, 158f), ("Only for you", false, 514f, 558f) })
             {
                 kit.Label(body, title, 35f, top, 1200f, 36f, 28f, MenuKit.Yellow);
                 var index = 0;
-                foreach (var rule in rules.Where(r => r.OfHost != null == forEveryone))
+                foreach (var rule in rules.Skip(1).Where(r => r.OfHost != null == forEveryone))
                 {
-                    AddOption(body, rule, 30f + (index % 3 * 417f), top + 44f + (index / 3 * 170f));
+                    AddOption(body, rule, 30f + (index % 3 * 417f), first + (index / 3 * 170f));
                     index++;
                     yield return "options";
                 }
@@ -540,14 +545,23 @@ namespace TeamBonk.Scripts.Modal
         }
 
         [HideFromIl2Cpp]
-        private void AddOption(Transform body, Rule rule, float x, float y)
+        private void AddOption(Transform body, Rule rule, float x, float y, bool isWide = false)
         {
-            var card = kit.Card(body, rule.Title, x, y, 405f, 158f);
-            Icon(card, rule, 16f, 8f, 58f);
-            ShrinkToFit(kit.Label(card, rule.Title, 88f, 8f, 188f, 58f, 25f, Color.white, TextAlignmentOptions.Left), 20f);
-            kit.Label(card, rule.Help, 18f, 84f, 370f, 66f, 21f, MenuKit.Soft);
-            var state = kit.Label(card, "", 290f, 8f, 98f, 58f, 26f, Color.white, TextAlignmentOptions.Center);
-            var button = Add(kit.Button(card, $"{rule.Title}Toggle", "ON", 338f, 6f, () =>
+            var (width, top) = isWide ? (1239f, 13f) : (405f, 8f);
+            var card = kit.Card(body, rule.Title, x, y, width, isWide ? 84f : 158f);
+            Icon(card, rule, 16f, top, 58f);
+            ShrinkToFit(kit.Label(card, rule.Title, 88f, top, 188f, 58f, 25f, Color.white, TextAlignmentOptions.Left), 20f);
+            if (isWide)
+            {
+                kit.Label(card, rule.Help, 290f, top, 800f, 58f, 21f, MenuKit.Soft, TextAlignmentOptions.Left);
+            }
+            else
+            {
+                kit.Label(card, rule.Help, 18f, 84f, 370f, 66f, 21f, MenuKit.Soft);
+            }
+
+            var state = kit.Label(card, "", width - 115f, top, 98f, 58f, 26f, Color.white, TextAlignmentOptions.Center);
+            var button = Add(kit.Button(card, $"{rule.Title}Toggle", "ON", width - 67f, top - 2f, () =>
             {
                 rule.Setting.Value = !rule.Setting.Value;
                 ModConfig.Save(); // on every press, or quitting before a run would revert it
@@ -572,6 +586,7 @@ namespace TeamBonk.Scripts.Modal
             {
                 var (on, mine) = (IsOn(rule), rule.OfHost == null || lobby.IsLocalPlayerHost);
                 Show(button, mine);
+                Enable(button, !IsRuledOut(rule));
                 MenuKit.SetLabel(button, on ? "ON" : "OFF");
                 kit.SetBlue(button, on);
                 Text(state, mine ? "" : on ? "ON" : "OFF");

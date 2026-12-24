@@ -10,8 +10,15 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
     [MemoryPackable]
     public partial class LobbySettings : IGameNetworkMessage
     {
-        /// <summary>Lifts the game's 80-projectile ceiling on a zero-interval volley.</summary>
-        public bool NoProjectileCap { get; set; }
+        /// <summary>Lifts the game's 80-projectile ceiling on a zero-interval volley. Always, except in <see cref="OriginalGame"/>.</summary>
+        public bool NoProjectileCap { get; set; } = true;
+
+        /// <summary>
+        /// Nothing that the game itself does not have, apart from what a team cannot play without. Read from the old switch above, so that
+        /// versions from before it can still read the message.
+        /// </summary>
+        [MemoryPackIgnore]
+        public bool OriginalGame => !NoProjectileCap;
 
         /// <summary>docs/netplay/18.</summary>
         public bool EndlessEnabled { get; set; }
@@ -37,6 +44,13 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
 
         /// <summary>One item per player and stage may change hands.</summary>
         public bool ItemTrading { get; set; }
+
+        /// <summary>Shared XP stays: how a team earns its levels is a choice of its own.</summary>
+        public void MakeOriginal()
+        {
+            NoProjectileCap = EndlessEnabled = SkipChestAnimation = ShrineDuoBoost = SameStart = ItemTrading = false;
+            TeamUnlocks = new();
+        }
     }
 
     /// <summary>Weapon, tome and item ids that can turn up in a run.</summary>

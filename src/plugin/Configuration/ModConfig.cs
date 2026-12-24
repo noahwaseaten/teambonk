@@ -31,6 +31,7 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<bool> ItemTrading { get; private set; }
         public static ConfigEntry<bool> SkipChestAnimation { get; private set; }
         public static ConfigEntry<bool> ShrineDuoBoost { get; private set; }
+        public static ConfigEntry<bool> OriginalGame { get; private set; }
         public static ConfigEntry<bool> EndlessRun { get; private set; }
         public static ConfigEntry<float> ChoiceGuardSeconds { get; private set; }
         public static ConfigEntry<bool> LogAllocationRate { get; private set; }
@@ -435,6 +436,14 @@ namespace TeamBonk.Configuration
                 true,
                 "During a run, weapons, tomes and items that any player has unlocked can be offered to everyone. Nothing is unlocked " +
                 "permanently. Only the host's setting counts."
+            );
+            OriginalGame = config.Bind(
+                "Lobby",
+                "OriginalGame",
+                false,
+                "Play Megabonk without what TeamBonk adds to it. Same Start, Duo Shrines, Endless, Instant Chests, Item Trading and shared unlocks " +
+                "are off, whatever their own settings say. So are team quests, the same chest rarity for everyone, digging, revive speed and last " +
+                "stands: only a teammate can revive you, and the run is over when everybody is down. Only the host's setting counts."
             );
             SkipChestAnimation = config.Bind(
                 "Lobby",

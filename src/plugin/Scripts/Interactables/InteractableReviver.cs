@@ -56,6 +56,9 @@ namespace TeamBonk.Scripts.Interactables
         /// <summary>There is no other after this one.</summary>
         internal static bool IsFinalStand => lastStands >= ReviveCharge.LastStands;
 
+        /// <summary>Only a teammate in the ring helps: nobody digs, no enemy gives its soul, and there is no last stand.</summary>
+        internal static bool IsOriginal => Plugin.Services.GetRequiredService<ILobbySettingsService>().OriginalGame;
+
         private readonly ReviveCharge charge = new();
         // ponytail: everybody works it out from the shared run clock; send it with the grave if somebody who rejoins next to an old one ever minds
         private float ringRadius;
@@ -233,7 +236,7 @@ namespace TeamBonk.Scripts.Interactables
                 Plugin.Log.LogWarning($"[revive] no ring for the grave of {ownerId}: {ex.Message}");
             }
 
-            if (synchronizationService.IsServerMode() == true)
+            if (synchronizationService.IsServerMode() == true && !IsOriginal)
             {
                 enemyDiedDelegate = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<Enemy, DamageContainer>>(OnEnemyDied);
                 Enemy.A_EnemyDied += enemyDiedDelegate;
@@ -407,7 +410,7 @@ namespace TeamBonk.Scripts.Interactables
             }
 
             transform.rotation = Time.time < shakeUntil ? rest * Quaternion.Euler(0f, 5f * Mathf.Sin(Time.time * 60f), 0f) : rest;
-            if (playerManagerService.IsLocalConnectionId(ownerId))
+            if (playerManagerService.IsLocalConnectionId(ownerId) && !IsOriginal)
             {
                 ReadDigging();
             }
@@ -465,7 +468,7 @@ namespace TeamBonk.Scripts.Interactables
         internal static void OnDug(uint owner)
         {
             var grave = Of(owner);
-            if (grave != null && !grave.finished && grave.charge.Dig(LastStandLeft > 0f, ReviveSpeed.Of(owner)))
+            if (grave != null && !grave.finished && !IsOriginal && grave.charge.Dig(LastStandLeft > 0f, ReviveSpeed.Of(owner)))
             {
                 grave.digs++;
                 grave.Shake();
@@ -543,6 +546,11 @@ namespace TeamBonk.Scripts.Interactables
         /// </summary>
         internal static bool IsLastStand()
         {
+            if (IsOriginal)
+            {
+                return false;
+            }
+
             var isNew = Time.unscaledTime - lastStandSeenAt > 1f;
             var passed = MyTime.paused ? 0f : Time.unscaledTime - lastStandSeenAt;
             lastStandSeenAt = Time.unscaledTime;

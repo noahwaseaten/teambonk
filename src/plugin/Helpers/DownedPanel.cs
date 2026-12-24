@@ -115,6 +115,10 @@ namespace TeamBonk.Helpers
             {
                 action.Set(null, Color.white, null, "Help is here!", MenuKit.Green);
             }
+            else if (InteractableReviver.IsOriginal)
+            {
+                action.Set(null, Color.white, null, "A teammate has to get you out", Color.white);
+            }
             else
             {
                 action.Set(MenuKit.ButtonName(MyInputManager.Jump, "Jump"), Color.white, null, isLastStand ? "Dig! One of you has to get up" : "Dig yourself out", Color.white);

@@ -106,6 +106,12 @@ With **Item trading** on, you can give a teammate one item per stage from the pa
 
 <br clear="right"/>
 
+### Just the original game
+
+If you want plain Megabonk with your friends, the host turns on **Original game** at the top of the lobby's options. Digging, last stands,
+team quests and shared unlocks are off then, and so are Same start, Duo shrines, Endless, Instant chests and Item trading. Everyone gets
+their own luck in chests. If you go down, a teammate standing in the ring gets you out, and if everybody is down the run is over.
+
 ### Votes
 
 <img src="docs/images/vote.jpg" alt="A vote: summon the boss, yes or no" align="right" width="360"/>
@@ -180,8 +186,7 @@ the `Saves` folder next to it.
 No, only come back to a run they were in.
 
 **How well is it tested?**
-Mostly with two players. Four to six players, a real controller, Linux and the Steam Deck are untested, and the newest version has
-often not seen a full run yet. Joining through Steam hasn't been tried between two accounts yet, so please report how it goes.
+Mostly with two players. Four to six players, a real controller, Linux and the Steam Deck are untested.
 
 **What gets sent where?**
 The game traffic goes through Steam's network, which encrypts it. Players in your lobby can see which Steam account you play with.

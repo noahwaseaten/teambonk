@@ -10,6 +10,9 @@ namespace TeamBonk.Services
     {
         bool NoProjectileCap { get; }
 
+        /// <summary>None of the mod's own ideas in this run.</summary>
+        bool OriginalGame { get; }
+
         bool NoEnemyCap { get; }
 
         bool EndlessEnabled { get; }
@@ -52,6 +55,8 @@ namespace TeamBonk.Services
 
         public bool NoProjectileCap => current.NoProjectileCap;
 
+        public bool OriginalGame => current.OriginalGame;
+
         public bool NoEnemyCap => current.NoEnemyCap;
 
         public bool EndlessEnabled => current.EndlessEnabled;
@@ -87,7 +92,6 @@ namespace TeamBonk.Services
         {
             current = new LobbySettings
             {
-                NoProjectileCap = true, // no longer a choice; still told, because guests with 2.0.1 go by it
                 EndlessEnabled = ModConfig.EndlessRun.Value,
                 SharedExperience = ModConfig.EnabledSharedExperience.Value,
                 #if DEBUG
@@ -107,6 +111,11 @@ namespace TeamBonk.Services
                 {
                     current.TeamUnlocks.Add(player.Unlocks);
                 }
+            }
+
+            if (ModConfig.OriginalGame.Value)
+            {
+                current.MakeOriginal();
             }
 
             SameStartPatches.Reset();
@@ -135,7 +144,7 @@ namespace TeamBonk.Services
         }
 
         private static string Describe(LobbySettings settings)
-            => $"no projectile cap {(settings.NoProjectileCap ? "ON" : "off")}, endless {(settings.EndlessEnabled ? "ON" : "off")}, "
+            => $"original game {(settings.OriginalGame ? "ON" : "off")}, endless {(settings.EndlessEnabled ? "ON" : "off")}, "
                + $"shared experience {(settings.SharedExperience ? "ON" : "off")}, no enemy cap {(settings.NoEnemyCap ? "ON" : "off")}, "
                + $"skip chest animation {(settings.SkipChestAnimation ? "ON" : "off")}, duo shrines {(settings.ShrineDuoBoost ? "ON" : "off")}, same start {(settings.SameStart ? "ON" : "off")}, item trading {(settings.ItemTrading ? "ON" : "off")}, "
                + $"{settings.ChoiceSeconds}s to choose, shared unlocks: {settings.TeamUnlocks.Weapons.Count} weapons, "

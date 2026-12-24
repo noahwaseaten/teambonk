@@ -124,6 +124,20 @@ claim it once it's on again. Your progress is in `BepInEx\config\TeamBonk.quests
 **Past Runs** on the Multiplayer screen shows your last 10 runs and everyone's numbers. They are in `BepInEx\config\TeamBonk.runs.json` on
 your PC. Delete the file to clear the list.
 
+## Original game
+
+**Original game** at the top of the lobby's options is for playing Megabonk without what TeamBonk adds. The host turns it on, and everyone
+sees it in the lobby. With it on:
+
+- Same start, Duo shrines, Endless, Instant chests and Item trading are off. The host's choices come back when it's off again
+- Only a teammate in the ring can get you out of a grave. You can't dig, and kills, Medkits and charge shrines don't speed it up
+- There's no last stand. When everybody is down, the run is over
+- Chest items have a different rarity for each of you
+- Unlocks aren't shared, and team quests don't count
+- An attack stops at the game's own limit of 80 shots
+
+Enemies still get tougher with more players, and the team still votes on bosses, crypts and leaving. Shared XP has its own switch.
+
 ## Settings
 
 The lobby has an **Options** window. The rules of the run are up to the host, "Fade teammates' attacks" and "Save progress" are
@@ -136,6 +150,7 @@ everyone's own. Fading is also at the top of the game's own settings and can be 
 | `Gameplay/SameStart` | on | On the first stage everyone is offered the same |
 | `Gameplay/ShareUnlocks` | on | Pool everyone's unlocks for the run |
 | `Gameplay/ItemTrading` | off | Everyone can give a teammate one item per stage |
+| `Lobby/OriginalGame` | off | Megabonk without what TeamBonk adds, see above |
 | `Lobby/InstantChests` | off | Chests give everyone their item without a window or a freeze |
 | `Gameplay/SaveProgress` | on | "Save progress": keep the quests, silver, unlocks and statistics you earn in co-op. Off: your save goes back to how it was before the run |
 | `Network/SteamOnly` | on with Steam | Play through Steam's relays only. The settings below only matter while it's off. Also in the game's Settings |

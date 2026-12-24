@@ -40,6 +40,25 @@ public class MessageTests
         }
     }
 
+    /// <summary>Guests go by what arrives, and nobody is in it before a host said so.</summary>
+    [Fact]
+    public void The_original_game_leaves_out_every_extra()
+    {
+        var settings = new LobbySettings
+        {
+            EndlessEnabled = true, SharedExperience = true, SkipChestAnimation = true, ShrineDuoBoost = true, SameStart = true, ItemTrading = true,
+        };
+        settings.TeamUnlocks.Items.Add(1);
+        Assert.False(settings.OriginalGame);
+
+        settings.MakeOriginal();
+        var told = MemoryPackSerializer.Deserialize<LobbySettings>(MemoryPackSerializer.Serialize(settings))!;
+        Assert.True(told.OriginalGame);
+        Assert.True(told.SharedExperience);
+        Assert.False(told.EndlessEnabled || told.SkipChestAnimation || told.ShrineDuoBoost || told.SameStart || told.ItemTrading);
+        Assert.Empty(told.TeamUnlocks.Items);
+    }
+
     [Fact]
     public void The_real_sender_replaces_the_claimed_one()
     {

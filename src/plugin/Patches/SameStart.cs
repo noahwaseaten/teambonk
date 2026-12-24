@@ -98,7 +98,8 @@ namespace TeamBonk.Patches
         {
             __state = null;
             if (!seed.HasValue && chestType is (EChest.Normal or EChest.Free or EChest.FreeCrypt)
-                && synchronizationService.HasNetplaySessionStarted() && synchronizationService.IsSharedExperienceEnabled())
+                && synchronizationService.HasNetplaySessionStarted() && synchronizationService.IsSharedExperienceEnabled()
+                && !lobbySettingsService.OriginalGame)
             {
                 Start(rolls.Next(playerManagerService.GetSeed(), ChestKind));
                 try

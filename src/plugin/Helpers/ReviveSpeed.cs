@@ -17,13 +17,21 @@ namespace TeamBonk.Helpers
 
         private static float fromShrines;
 
-        internal static bool IsFull => Own >= ReviveCharge.MaxSpeed;
+        private static bool IsOff => Plugin.Services.GetRequiredService<ILobbySettingsService>().OriginalGame;
+
+        /// <summary>Nothing more to gain.</summary>
+        internal static bool IsFull => IsOff || Own >= ReviveCharge.MaxSpeed;
 
         /// <summary>1 is normal.</summary>
         internal static float Own
         {
             get
             {
+                if (IsOff)
+                {
+                    return 1f;
+                }
+
                 var items = GameManager.Instance?.player?.inventory?.itemInventory;
                 return ReviveCharge.LimitSpeed(1f + fromShrines + (items == null ? 0f : PerMedkit * items.GetAmount(EItem.Medkit)));
             }

@@ -17,7 +17,9 @@ namespace TeamBonk.Patches
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
         private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
 
-        private static bool Matters => synchronizationService.HasNetplaySessionStarted() && !playerManagerService.IsAlone;
+        private static readonly ILobbySettingsService lobbySettingsService = Plugin.Services.GetService<ILobbySettingsService>();
+
+        private static bool Matters => synchronizationService.HasNetplaySessionStarted() && !playerManagerService.IsAlone && !lobbySettingsService.OriginalGame;
 
         /// <summary>Everything that shows the panel or a new number on it.</summary>
         [HarmonyPostfix]

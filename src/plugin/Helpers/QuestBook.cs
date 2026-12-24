@@ -34,7 +34,7 @@ namespace TeamBonk.Helpers
         private static InteractableBossSpawner arch;
         private static float findArchAt;
         private static int stagesDone, downsBefore;
-        private static bool hasCleanStage, isOver, isWon;
+        private static bool hasCleanStage, isOver, isWon, isOriginal;
         private static float firstBossSeconds;
 
         private static QuestLog Progress => log ??= Read();
@@ -95,7 +95,7 @@ namespace TeamBonk.Helpers
             arch = null;
             findArchAt = 0f;
             stagesDone = downsBefore = 0;
-            hasCleanStage = isOver = isWon = false;
+            hasCleanStage = isOver = isWon = isOriginal = false;
             firstBossSeconds = 0f;
         }
 
@@ -151,6 +151,13 @@ namespace TeamBonk.Helpers
         {
             try
             {
+                // Kept for the end screen: the host's settings are gone before it is, and the whole run would count at once.
+                isOriginal |= Plugin.Services.GetRequiredService<ILobbySettingsService>().OriginalGame;
+                if (isOriginal)
+                {
+                    return;
+                }
+
                 var team = TeamStats.Ranking.Select(l => l.Stats).Where(s => Players.GetPlayer(s.PlayerId) != null).ToList();
                 if (team.Count < 2)
                 {
