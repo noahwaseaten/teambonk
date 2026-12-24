@@ -6,32 +6,44 @@ using UnityEngine;
 
 namespace TeamBonk.Helpers
 {
-    /// <summary>The mod's own two pictures, which travel inside its file, and a mouse drawn here.</summary>
+    /// <summary>The mod's own pictures, which travel inside its file, and a mouse drawn here.</summary>
     internal static class Pictures
     {
-        private static Texture2D wordmark, icon;
+        private static Texture2D wordmark, icon, clock;
 
         internal static Texture2D Wordmark => wordmark != null ? wordmark : wordmark = Load("wordmark.png");
 
         internal static Texture2D Icon => icon != null ? icon : icon = Load("icon.png");
+
+        /// <summary>10 by 8 drawings of 64 pixels: the time left in steps of 5 degrees, then the dial with 10 and with 9 marks.</summary>
+        internal static Texture2D Clock
+        {
+            get
+            {
+                if (clock == null && (clock = Load("laststand.png")) != null)
+                {
+                    clock.filterMode = FilterMode.Point;
+                }
+
+                return clock;
+            }
+        }
 
         private static readonly Dictionary<string, Task<(int, int, byte[])>> decoded = [];
 
         /// <summary>Unpacks them beside the game, long before the first one is shown.</summary>
         internal static void Prepare()
         {
-            if (wordmark != null && icon != null)
+            foreach (var name in new[] { "wordmark.png", "icon.png", "laststand.png" })
             {
-                return;
-            }
-
-            foreach (var name in new[] { "wordmark.png", "icon.png" })
-            {
-                decoded.TryAdd(name, Task.Run(() =>
+                if (!decoded.ContainsKey(name))
                 {
-                    using var stream = typeof(Pictures).Assembly.GetManifestResourceStream(name);
-                    return Png.Read(stream);
-                }));
+                    decoded[name] = Task.Run(() =>
+                    {
+                        using var stream = typeof(Pictures).Assembly.GetManifestResourceStream(name);
+                        return Png.Read(stream);
+                    });
+                }
             }
         }
 
@@ -92,7 +104,7 @@ namespace TeamBonk.Helpers
                 }
 
                 texture.Apply();
-                decoded.Remove(name);
+                decoded[name] = null; // the texture stays, the bytes need not
                 texture.wrapMode = TextureWrapMode.Clamp;
                 texture.hideFlags = HideFlags.HideAndDontSave;
                 return texture;

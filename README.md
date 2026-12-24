@@ -106,7 +106,7 @@ left or right click while you keep playing. If two of you ask for something, the
 
 ### Dying
 
-When you go down you leave a grave with a ring around it, and the ghost of your character climbs out while the ring fills. Tap jump to
+When you go down you leave a grave with a ring around it, and the ghost of your character next to it grows while the ring fills. Tap jump to
 dig yourself out. It goes a lot faster when a teammate stands in the ring, and every enemy killed in there helps. Medkits and some charge shrines speed it up as well.
 
 If everybody is down, you have 10 seconds for one of you to dig out. That works twice in a run.
@@ -189,6 +189,7 @@ This runs the tests and puts the mod and the server in `artifacts\release`. If y
 [OmniBonk](https://github.com/CEOYap/OmniBonk) by CEOYap and [Megabonk Together](https://github.com/Fcornaire/megabonk-together) by
 Fcornaire are what TeamBonk started from, and a lot of their code is still in here. It also uses
 [LiteNetLib](https://github.com/RevenantX/LiteNetLib) and [MemoryPack](https://github.com/Cysharp/MemoryPack), and runs on [BepInEx](https://github.com/BepInEx/BepInEx).
+The clock you hear in a last stand is by [Paul368](https://freesound.org/s/264065).
 
 Megabonk is made by vedinad. This is a fan project and has nothing to do with them.
 

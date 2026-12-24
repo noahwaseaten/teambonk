@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.2.2
+
+Connects to 2.0.0 and later. The rules of digging, reviving and last stands are the same as before. Tested in short sessions with two copies on
+one PC, not in a full run.
+
+- New last stand. A clock counts down at the top of the screen and ticks once a second. With every tick it gets darker, the edges flash red
+  and the camera moves a little closer. The music sounds muffled until somebody is up.
+- The screen while you are down has one bar at the bottom that shows how far you are. The faces of teammates who are also digging move
+  along on top of it. The circle and the percentages in the middle of the screen are gone, so you can see your grave and what is around it.
+- The screen no longer goes black for a few seconds when the whole team goes down close together. The camera was inside a gravestone.
+- When you watch from inside the dome of a grave, the dome no longer colours the whole screen.
+- The "!" above a teammate's grave is gone. It is the game's sign for things you press E at, and a grave isn't one.
+- The light around a grave follows the ground. It was one flat piece, so on a slope half of it was in the air.
+- The ghost next to a grave floats above the grass and grows while the ring fills. It used to come out of the ground, and on a slope you
+  could see the buried part. It also no longer shows up on the game over screen.
+- In a last stand you see your own grave, not a teammate's.
+- Your aura and the small health bar under your character go away while you are down. They used to stay at the grave.
+- Pings go away when a last stand starts. They covered the clock.
+
 ## 2.2.1
 
 Connects to 2.0.0 and later, but everyone should update. In 2.2.0 your game didn't tell the others which items you got. Tested in short

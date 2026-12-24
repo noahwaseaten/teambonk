@@ -9,6 +9,11 @@ Their copyright remains with their authors. What TeamBonk changed is listed in `
 
 Megabonk is made by vedinad. This project is not affiliated with the game's author.
 
+## Sounds included in the download
+
+- The clock of a last stand is cut from **Ticking Clock (Created for a trailer to create tension)** by Paul368,
+  https://freesound.org/s/264065, public domain (CC0 1.0)
+
 ## Libraries included in the download
 
 - **LiteNetLib** 1.3.5, Copyright 2024 Ruslan Pyrch, MIT licence

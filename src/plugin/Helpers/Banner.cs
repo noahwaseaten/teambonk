@@ -125,6 +125,12 @@ namespace TeamBonk.Helpers
             }
         }
 
+        internal static void ClearNews()
+        {
+            waiting.Clear();
+            Clear(News);
+        }
+
         /// <summary>Leaves what somebody else shows alone.</summary>
         internal static void Clear(string id)
         {
@@ -333,7 +339,7 @@ namespace TeamBonk.Helpers
             {
                 Place.Top => -112f,
                 Place.Bottom => 18f,
-                _ => Patches.PlayerHealthPatches.IsLocalPlayerDown ? 245f : 135f, // down, "who is being watched" is there
+                _ => Patches.PlayerHealthPatches.IsLocalPlayerDown ? 255f : 135f, // down, the bar to dig with is there
             });
         }
 

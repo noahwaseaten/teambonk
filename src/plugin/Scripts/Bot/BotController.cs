@@ -111,7 +111,8 @@ namespace TeamBonk.Scripts.Bot
             }
 
             // Every frame: the game applies its own settings again on every scene.
-            AudioListener.volume = 0f;
+            // TB_SOUND: to record, so quiet that nobody hears it. The recording makes it loud again.
+            AudioListener.volume = System.Environment.GetEnvironmentVariable("TB_SOUND") == "1" && IsAutoHost ? 0.004f : 0f;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = framesPerSecond;
             try

@@ -14,6 +14,8 @@ namespace TeamBonk.Scripts.Bot
     public partial class BotController
     {
         private static readonly bool reviveScene = System.Environment.GetEnvironmentVariable("TB_REVIVESCENE") == "1";
+        /// <summary>TB_LASTSTAND: both fall, the guest gets up at the last moment, falls again, and both are too slow.</summary>
+        private static readonly bool lastStandScene = System.Environment.GetEnvironmentVariable("TB_LASTSTAND") == "1";
         private int sceneFalls;
         private float sceneAt = -1f;
         private bool scenePlaced;
@@ -100,16 +102,22 @@ namespace TeamBonk.Scripts.Bot
             if (mine != null)
             {
                 sceneAt = -1f;
-                BotInput.Jump = !IsAutoHost && Time.time * 4.5f % 1f < 0.5f;
+                var isDigging = !lastStandScene || InteractableReviver.LastStandLeft is > 0f and < 8.6f;
+                var speed = !lastStandScene || (!IsAutoHost && sceneFalls == 1) ? 4.5f : IsAutoHost ? 1.5f : 1.9f;
+                BotInput.Jump = (!IsAutoHost || lastStandScene) && isDigging && Time.time * speed % 1f < 0.5f;
                 return true;
             }
 
             sceneAt = sceneAt < 0f || (IsAutoHost && theirs != null && sceneAt < 100000f && !scenePlaced) ? Time.time : sceneAt;
-            if (IsAutoHost)
+            if (lastStandScene && (IsAutoHost ? theirs != null && Time.time - sceneAt > 2f : sceneFalls == 1 && theirs != null && Time.time - sceneAt > 5f))
+            {
+                Fall(me);
+            }
+            else if (IsAutoHost)
             {
                 TickRescuer(me, other.Model.transform.position, other.ConnectionId);
             }
-            else if (sceneFalls == 0 ? Time.time - sceneAt > 6f : sceneFalls == 1 && theirs != null)
+            else if (sceneFalls == 0 ? Time.time - sceneAt > 6f : sceneFalls == 1 && theirs != null && !lastStandScene)
             {
                 Fall(me);
             }

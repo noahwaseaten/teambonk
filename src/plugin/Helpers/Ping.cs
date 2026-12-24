@@ -8,6 +8,7 @@ using Assets.Scripts.Inventory__Items__Pickups.Interactables;
 using Assets.Scripts.Utility;
 using TeamBonk.Common.Messages;
 using TeamBonk.Configuration;
+using TeamBonk.Scripts.Interactables;
 using TeamBonk.Scripts.Modal;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -213,7 +214,7 @@ namespace TeamBonk.Helpers
 
         internal static void Show(PlayerPinged ping)
         {
-            if (GameManager.Instance == null || GameManager.Instance.player == null || UiManager.Instance == null)
+            if (GameManager.Instance == null || GameManager.Instance.player == null || UiManager.Instance == null || InteractableReviver.LastStandLeft > 0f)
             {
                 return;
             }
@@ -336,8 +337,8 @@ namespace TeamBonk.Helpers
             var metres = -1;
             for (var t = 0f; t < ShowSeconds; t += MyTime.paused ? 0f : Time.unscaledDeltaTime) // behind a level-up nobody sees it
             {
-                // The stage ended, or the same player pointed at something else.
-                if (spot == null || mark.Root == null || GameManager.Instance == null || GameManager.Instance.player == null)
+                // The stage ended, the same player pointed at something else, or nobody is left who could go there.
+                if (spot == null || InteractableReviver.LastStandLeft > 0f || mark.Root == null || GameManager.Instance == null || GameManager.Instance.player == null)
                 {
                     break;
                 }

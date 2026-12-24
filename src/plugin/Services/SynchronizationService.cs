@@ -4585,7 +4585,7 @@ namespace TeamBonk.Services
             TeamStats.Downs++;
             playerManagerService.UpdatePlayer(localPlayer);
             Patches.PlayerHealthPatches.IsLocalPlayerDown = true;
-            GameManager.Instance.player.playerRenderer.gameObject.SetActive(false);
+            ShowLocalPlayer(false);
             Patches.EncounterWindowPatches.LeavePersonalWindow();
 
             var isHost = IsServerMode() ?? false;
@@ -5614,7 +5614,38 @@ namespace TeamBonk.Services
 
             Plugin.Instance.CameraSwitcher.ResetToLocalPlayer();
 
-            player.playerRenderer.gameObject.SetActive(true);
+            ShowLocalPlayer(true);
+        }
+
+        private static readonly List<GameObject> hiddenWithPlayer = [];
+
+        /// <summary>With the auras and the small health bar, which are not part of the body and stayed at the grave.</summary>
+        private static void ShowLocalPlayer(bool isShown)
+        {
+            var player = GameManager.Instance.player;
+            player.playerRenderer.gameObject.SetActive(isShown);
+            foreach (var part in hiddenWithPlayer.Where(p => p != null))
+            {
+                part.SetActive(true);
+            }
+
+            hiddenWithPlayer.Clear();
+            if (isShown)
+            {
+                return;
+            }
+
+            hiddenWithPlayer.Add(player.transform.Find("PlayerUI")?.gameObject);
+            if (player.playerConstantAttacks != null && player.playerConstantAttacks.auras != null)
+            {
+                foreach (var aura in player.playerConstantAttacks.auras.Values)
+                {
+                    hiddenWithPlayer.Add(aura == null ? null : aura.gameObject);
+                }
+            }
+
+            hiddenWithPlayer.RemoveAll(p => p == null || !p.activeSelf); // what was off stays off
+            hiddenWithPlayer.ForEach(p => p.SetActive(false));
         }
 
         /// <summary>A crowd stands exactly where the player comes back.</summary>

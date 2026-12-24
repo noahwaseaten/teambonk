@@ -14,20 +14,21 @@ using UnityEngine.UI;
 namespace TeamBonk.Helpers
 {
     /// <summary>
-    /// The screen of a player who is down. Their face in the circle that fills, the key to press, who is near, and what waits to be
-    /// picked: a card with a picture for each, in place of sentences. At the bottom, who is being watched.
+    /// The screen of a player who is down. At the top what happened, with a clock when it is a last stand; at the bottom the bar they
+    /// dig themselves out with, the others who dig above it, and who is being watched. The middle stays free: that is where to look.
     /// </summary>
     internal sealed class DownedPanel
     {
-        private const float CircleSize = 132f;
-        private const float FaceSize = 82f;
         private const float CardHeight = 44f;
         private const float Gap = 8f;
-        private const float BarWidth = 340f;
-        private const float BarHeight = 34f;
-        private const float BarRoom = 48f;
-        private const float HurrySeconds = 3f;
+        private const float TitleSize = 46f;
+        private const float TitleTop = 215f;
+        private const float ClockMiddle = 205f;
+        private const float TitleBelowClock = 316f;
+        private const float BarHeight = 48f;
+        private const float BarTop = 60f; // the faces are above it
         private const float PopSeconds = 0.4f;
+        private const float SlamSeconds = 0.3f;
 
         private static readonly Color Red = new(1f, 0.3f, 0.25f);
 
@@ -35,50 +36,41 @@ namespace TeamBonk.Helpers
         private readonly IEncounterService encounters = Plugin.Services.GetRequiredService<IEncounterService>();
         private readonly RectTransform top;
         private readonly RectTransform bottom;
-        private readonly RectTransform circle;
         private readonly TextMeshProUGUI title;
-        private readonly TextMeshProUGUI percent;
+        private readonly DigBar bar;
         private readonly Card action;
         private readonly Card teammate;
         private readonly Card rewards;
         private readonly Card watched;
         private readonly Card previous;
         private readonly Card next;
-        private readonly RectTransform content;
-        private readonly DisplayBar bar;
-        private int beatSecond;
-        private Image fill;
+        private readonly LastStandClock clock;
+        private bool isAnyoneUp;
+        private bool wasLastStand;
+        private float slammedAt = -10f;
         private int rewardCount;
         private float poppedAt = -10f;
 
         internal DownedPanel(Transform screen)
         {
-            top = Area(screen, 1f, -215f);
-            bottom = Area(screen, 0f, 220f);
-            title = Text(top, 0f, 46f);
-            bar = new DisplayBar(top, (800f - BarWidth) / 2f, 58f, BarWidth, BarHeight, hasText: true);
-            content = Area(top, 1f, 0f);
-            circle = Area(content, 1f, -58f);
-            circle.sizeDelta = Vector2.one * CircleSize;
-            percent = Text(content, 192f, 26f);
-            action = new Card(content, 232f);
-            teammate = new Card(content, 232f + CardHeight + Gap);
-            rewards = new Card(content, 232f + CardHeight + Gap);
-            watched = new Card(bottom, 0f);
-            previous = new Card(bottom, 0f);
-            next = new Card(bottom, 0f);
-
-            var me = players.GetLocalPlayer();
-            var face = me == null ? null : FaceOf(me);
-            if (face != null)
-            {
-                var picture = MenuKit.Box(circle, "Face", (CircleSize - FaceSize) / 2f, (CircleSize - FaceSize) / 2f, FaceSize, FaceSize, Color.white);
-                picture.GetComponent<RawImage>().texture = face;
-            }
+            top = Area(screen, 1f, 0f);
+            bottom = Area(screen, 0f, 240f);
+            clock = new LastStandClock(screen, top, ClockMiddle, Text(top, 0f, TitleSize));
+            title = Text(top, TitleTop, TitleSize);
+            title.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            teammate = new Card(top, TitleTop + 70f);
+            rewards = new Card(top, TitleTop + 70f);
+            bar = new DigBar(bottom, BarTop);
+            action = new Card(bottom, BarTop + BarHeight + Gap, false);
+            watched = new Card(bottom, BarTop + BarHeight + CardHeight + (2f * Gap));
+            previous = new Card(bottom, BarTop + BarHeight + CardHeight + (2f * Gap));
+            next = new Card(bottom, BarTop + BarHeight + CardHeight + (2f * Gap));
         }
 
         /// <summary>The screen it was on went down with its stage.</summary>
         internal bool IsGone => top == null || bottom == null;
+
+        private bool IsLastStand => InteractableReviver.LastStandLeft > 0f && !isAnyoneUp;
 
         internal bool IsShown => top != null && top.gameObject.activeSelf;
 
@@ -86,12 +78,17 @@ namespace TeamBonk.Helpers
         {
             top.gameObject.SetActive(isShown);
             bottom.gameObject.SetActive(isShown);
+            if (!isShown)
+            {
+                clock.Stop();
+            }
         }
 
         internal void Remove()
         {
             if (!IsGone)
             {
+                clock.Remove();
                 Object.Destroy(top.gameObject);
                 Object.Destroy(bottom.gameObject);
             }
@@ -102,9 +99,10 @@ namespace TeamBonk.Helpers
         /// <summary>A few times a second: what the cards say.</summary>
         internal void Refresh(uint target, List<Scripts.NetPlayer.NetPlayer> watchable)
         {
+            isAnyoneUp = watchable.Count > 0; // known here sooner than from the host
             var me = players.GetLocalPlayer();
             var grave = me == null ? null : InteractableReviver.Of(me.ConnectionId);
-            var isLastStand = InteractableReviver.LastStandLeft > 0f;
+            var isLastStand = IsLastStand;
             var isChoosing = encounters.IsWaiting || TeamBreak.IsSomebodyChoosing;
 
             // Nobody can dig while the game stands still, but they can look around.
@@ -128,7 +126,7 @@ namespace TeamBonk.Helpers
             }
             else if (isLastStand)
             {
-                ShowClosestToGettingUp();
+                teammate.Set(null, Color.white, null, "", Color.white); // they are on the bar
             }
             else
             {
@@ -146,7 +144,13 @@ namespace TeamBonk.Helpers
             rewards.Set(null, Color.white, null, count == 0 || isLastStand ? "" : count == 1 ? "1 reward saved for you" : $"{count} rewards saved for you", MenuKit.Yellow);
             Card.PlaceInRow(teammate, rewards);
 
-            var other = players.GetPlayer(target);
+            bar.SetOthers(players.GetAllPlayersExceptLocal()
+                .Select(p => (Player: p, Grave: InteractableReviver.Of(p.ConnectionId)))
+                .Where(p => p.Grave != null)
+                .Select(p => (p.Player.ConnectionId, FaceOf(p.Player), p.Grave))
+                .ToList());
+
+            var other = isAnyoneUp ? players.GetPlayer(target) : null;
             var isOneOfMany = watchable.Count > 1;
             watched.Set(null, Color.white, other == null ? null : FaceOf(other), other == null ? "" : other.Name, PlayerColours.Of(target));
 
@@ -155,17 +159,6 @@ namespace TeamBonk.Helpers
             previous.Set(!isOneOfMany ? null : isController ? "<" : "Left click", Color.white, null, "", Color.white);
             next.Set(!isOneOfMany ? null : isController ? ">" : "Right click", Color.white, null, "", Color.white);
             Card.PlaceInRow(previous, watched, next);
-        }
-
-        /// <summary>Everybody digs for everybody: how far the best of the others is.</summary>
-        private void ShowClosestToGettingUp()
-        {
-            var best = players.GetAllPlayersExceptLocal()
-                .Select(p => (Player: p, Grave: InteractableReviver.Of(p.ConnectionId)))
-                .Where(p => p.Grave != null)
-                .OrderByDescending(p => p.Grave.Percent)
-                .FirstOrDefault();
-            teammate.Set(null, Color.white, best.Player == null ? null : FaceOf(best.Player), best.Player == null ? "" : $"{best.Grave.Percent}%", Color.white);
         }
 
         /// <summary>Whom the game waits for.</summary>
@@ -196,47 +189,29 @@ namespace TeamBonk.Helpers
         {
             var me = players.GetLocalPlayer();
             var grave = me == null ? null : InteractableReviver.Of(me.ConnectionId);
-            var isHelped = grave != null && grave.Helpers > 0;
-            var left = InteractableReviver.LastStandLeft;
-            var isLastStand = left > 0f;
+            var isLastStand = IsLastStand;
             Write(title, !isLastStand ? "You are down!" : InteractableReviver.IsFinalStand ? "FINAL STAND" : "LAST STAND");
-            title.color = isLastStand && left > HurrySeconds ? MenuKit.Orange : Red;
-            title.transform.localScale = Vector3.one * (isLastStand && left <= HurrySeconds ? 1f + (0.08f * Mathf.PingPong(Time.unscaledTime * 4f, 1f)) : 1f);
-            var second = Mathf.CeilToInt(left);
-            bar.SetShown(isLastStand);
-            content.anchoredPosition = new Vector2(0f, isLastStand ? -BarRoom : 0f);
             if (isLastStand)
             {
-                // The host says how long only a few times a second; the bar glides in between.
-                bar.Set(InteractableReviver.LastStandShare, second, -1, title.color, unit: "");
-                if (second != beatSecond && second <= HurrySeconds)
-                {
-                    MenuKit.PlaySelectSfx();
-                    bar.Flash(Color.white, 0.3f, 4f);
-                }
-
-                bar.Animate();
-
-                beatSecond = second;
+                clock.Tick();
             }
-
-            Write(percent, grave == null ? "" : $"{grave.Percent}%{grave.BonusText}");
-            if (fill == null && grave != null)
+            else
             {
-                // Not before: on a guest the first shrine of the run may have come only just now.
-                fill = ShrineParts.AddCircle(circle, CircleSize);
-                fill?.transform.parent.SetAsFirstSibling(); // behind the face
+                clock.Stop();
             }
 
-            if (fill != null)
-            {
-                fill.fillAmount = grave == null ? 0f : grave.Shown;
-                fill.color = isHelped ? MenuKit.Green : Color.white;
-            }
+            var now = Time.unscaledTime;
+            slammedAt = isLastStand && !wasLastStand ? now : slammedAt;
+            wasLastStand = isLastStand;
+            var slam = 1f - Mathf.Clamp01((now - slammedAt) / SlamSeconds);
+            title.transform.localScale = Vector3.one * (1f + (1.4f * slam * slam));
+            title.color = Color.Lerp(Red, Color.white, slam);
+            title.rectTransform.anchoredPosition = new Vector2(0f, -(isLastStand ? TitleBelowClock : TitleTop) - (TitleSize * 0.65f));
 
+            bar.Animate(grave);
             var isPressed = MyInputManager.GetButton(MyInputManager.Jump) || MyInputManager.GetButton(MyInputManager.JumpBhop);
-            action.Press(isPressed || Mathf.Repeat(Time.unscaledTime, 0.5f) > 0.4f);
-            rewards.Pop(1f - Mathf.Clamp01((Time.unscaledTime - poppedAt) / PopSeconds));
+            action.Press(isPressed || Mathf.Repeat(now, 0.5f) > 0.4f);
+            rewards.Pop(1f - Mathf.Clamp01((now - poppedAt) / PopSeconds));
         }
 
         private static void Write(TextMeshProUGUI label, string text)
@@ -291,10 +266,10 @@ namespace TeamBonk.Helpers
             private readonly float y;
             private float width;
 
-            internal Card(Transform parent, float top)
+            internal Card(Transform parent, float top, bool hasFrame = true)
             {
                 y = -(top + (CardHeight / 2f));
-                root = VotePanel.AddCard(parent, "Card", 0f, 0f, CardHeight, CardHeight);
+                root = hasFrame ? VotePanel.AddCard(parent, "Card", 0f, 0f, CardHeight, CardHeight) : MenuKit.Box(parent, "Row", 0f, 0f, CardHeight, CardHeight, Color.clear);
                 root.anchorMin = root.anchorMax = new Vector2(0.5f, 1f);
                 root.pivot = new Vector2(0.5f, 0.5f);
                 label = Text(root, 0f, 26f);
@@ -360,6 +335,122 @@ namespace TeamBonk.Helpers
             internal void Press(bool isDown) => cap.localScale = Vector3.one * (isDown ? 0.85f : 1f);
 
             internal void Pop(float amount) => root.localScale = Vector3.one * (1f + (0.4f * amount));
+        }
+
+        /// <summary>How far out of the ground this player is, and above it the faces of the others who dig, each as far along as they are.</summary>
+        private sealed class DigBar
+        {
+            private const float Width = 568f;
+            private const float Edge = 8f;
+            private const float Length = Width - (2f * Edge);
+            private const float Speed = 7f;
+
+            private readonly RectTransform root;
+            private readonly RectTransform gain;
+            private readonly RectTransform fill;
+            private readonly RawImage light;
+            private readonly RawImage shade;
+            private readonly TextMeshProUGUI percent;
+            private readonly Dictionary<uint, Pin> pins = [];
+            private float shown;
+
+            internal DigBar(Transform parent, float y)
+            {
+                root = VotePanel.AddCard(parent, "Dig", 0f, 0f, Width, BarHeight);
+                root.anchorMin = root.anchorMax = new Vector2(0.5f, 1f);
+                root.pivot = new Vector2(0.5f, 0.5f);
+                root.anchoredPosition = new Vector2(0f, -y - (BarHeight / 2f));
+                gain = MenuKit.Box(root, "Gain", Edge, Edge, 0f, BarHeight - (2f * Edge), new Color(1f, 0.93f, 0.78f));
+                fill = MenuKit.Box(root, "Fill", Edge, Edge, 0f, BarHeight - (2f * Edge), Color.white);
+                light = fill.GetComponent<RawImage>();
+                var lower = MenuKit.Box(fill, "Shade", 0f, 0f, 0f, 0f, Color.white);
+                lower.anchorMin = Vector2.zero;
+                lower.anchorMax = new Vector2(1f, 0.3f);
+                lower.offsetMin = lower.offsetMax = Vector2.zero;
+                shade = lower.GetComponent<RawImage>();
+                percent = Text(root, 0f, 30f);
+                var place = percent.rectTransform;
+                place.anchorMin = place.anchorMax = place.pivot = new Vector2(0.5f, 0.5f);
+                place.anchoredPosition = Vector2.zero;
+            }
+
+            internal void SetOthers(List<(uint Id, Texture Face, InteractableReviver Grave)> digging)
+            {
+                foreach (var gone in pins.Keys.Where(id => digging.All(d => d.Id != id)).ToList())
+                {
+                    pins[gone].Remove();
+                    pins.Remove(gone);
+                }
+
+                foreach (var (id, face, grave) in digging)
+                {
+                    if (!pins.TryGetValue(id, out var pin))
+                    {
+                        pins[id] = pin = new Pin(root, PlayerColours.Of(id), face);
+                    }
+
+                    pin.Grave = grave;
+                }
+            }
+
+            internal void Animate(InteractableReviver grave)
+            {
+                // Every bit they dig is there at once in a light colour, and the bar follows.
+                var done = grave == null ? 0 : grave.Percent;
+                shown = Mathf.Min(done / 100f, Mathf.Lerp(shown, done / 100f, Time.unscaledDeltaTime * Speed));
+                gain.sizeDelta = new Vector2(Length * Mathf.Clamp01(done / 100f), gain.sizeDelta.y);
+                fill.sizeDelta = new Vector2(Length * Mathf.Clamp01(shown), fill.sizeDelta.y);
+                var colour = grave != null && grave.Helpers > 0 ? MenuKit.Green : MenuKit.Orange;
+                light.color = colour;
+                shade.color = new Color(colour.r * 0.8f, colour.g * 0.72f, colour.b * 0.65f);
+                Write(percent, grave == null ? "" : $"{done}%{grave.BonusText}");
+                foreach (var pin in pins.Values)
+                {
+                    pin.Animate();
+                }
+            }
+
+            private sealed class Pin
+            {
+                private const float Outside = 44f;
+                private const float Above = 17f;
+
+                private readonly RectTransform root;
+                private float shown;
+
+                internal InteractableReviver Grave { get; set; }
+
+                internal Pin(Transform parent, Color colour, Texture face)
+                {
+                    root = MenuKit.Box(parent, "Pin", 0f, 0f, Outside, Outside, Color.black);
+                    root.anchorMin = root.anchorMax = new Vector2(0f, 1f);
+                    root.pivot = new Vector2(0.5f, 0f);
+                    MenuKit.Box(root, "Frame", 2f, 2f, Outside - 4f, Outside - 4f, colour);
+                    MenuKit.Box(root, "Back", 5f, 5f, Outside - 10f, Outside - 10f, new Color32(0x25, 0x24, 0x28, 0xFF));
+                    var picture = MenuKit.Box(root, "Face", 5f, 5f, Outside - 10f, Outside - 10f, Color.white).GetComponent<RawImage>();
+                    picture.texture = face;
+                    picture.enabled = face != null;
+                    for (var step = 0; step < 3; step++)
+                    {
+                        var width = 18f - (6f * step); // an arrow in steps, as in the game's pictures
+                        MenuKit.Box(root, "Edge", ((Outside - width) / 2f) - 2f, Outside + (4f * step), width + 4f, 6f, Color.black);
+                        MenuKit.Box(root, "Arrow", (Outside - width) / 2f, Outside + (4f * step), width, 4f, colour);
+                    }
+                }
+
+                internal void Remove() => Object.Destroy(root.gameObject);
+
+                internal void Animate()
+                {
+                    if (Grave == null)
+                    {
+                        return;
+                    }
+
+                    shown = Mathf.Lerp(shown, Grave.Shown, Time.unscaledDeltaTime * Speed);
+                    root.anchoredPosition = new Vector2(Edge + (Length * Mathf.Clamp01(shown)), Above);
+                }
+            }
         }
     }
 }

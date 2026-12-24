@@ -41,7 +41,10 @@ namespace TeamBonk.Scripts
         public bool IsFollowingTarget => isFollowingTarget;
 
         private IPlayerManagerService playerManager;
-        private const float GraveDistance = 17f; // the stone fills the screen from close by
+        private const float GraveDistance = 7f; // from the edge of its ring
+        private const float FarAway = 30f; // not flown to, but cut
+        private const float PunchMetres = 0.6f;
+        private const float LastStandCloser = 3.5f; // by the end of it
         private const float LowestStart = 20f; // degrees; over the heads of the enemies around the watched player
 
         private void Awake()
@@ -202,6 +205,7 @@ namespace TeamBonk.Scripts
             currentZ = cameraDistance;
             downed?.Remove();
             downed = null;
+            InteractableReviver.HideAround(Vector3.one * 100000f); // shows them all again
         }
 
         /// <summary>Camera collision distance, approximating the game's own function.</summary>
@@ -334,13 +338,15 @@ namespace TeamBonk.Scripts
 
             var cameraTransform = GameManager.Instance.playerCamera.camera.transform;
 
-            // A fallen player's body slides away under the map; their grave stays.
-            var grave = targetTransform.gameObject.activeSelf ? null : InteractableReviver.Of(targetPlayer);
+            // A fallen player's body slides away under the map, seconds before it is switched off, and took the view with it: all
+            // black. Their grave stays. In a last stand it is this player's own: that is where their digging shows.
+            var grave = InteractableReviver.LastStandLeft > 0f && !targetTransform.gameObject.activeSelf ? InteractableReviver.Of(playerManager.GetLocalPlayer().ConnectionId) : null;
+            grave ??= InteractableReviver.Of(targetPlayer);
             var target = grave != null ? grave.transform.position : targetTransform.position;
             Vector3 rawTargetPosition = target;
             rawTargetPosition.y += Plugin.PLAYER_FEET_OFFSET_Y + (grave != null ? 4f : 2.5f);
 
-            if (smoothedTargetPosition == Vector3.zero)
+            if (smoothedTargetPosition == Vector3.zero || (rawTargetPosition - smoothedTargetPosition).sqrMagnitude > FarAway * FarAway)
             {
                 smoothedTargetPosition = rawTargetPosition;
             }
@@ -353,12 +359,12 @@ namespace TeamBonk.Scripts
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 cameraDirection = rotation * Vector3.back;
 
-            float safeDistance = GetSafeDistance(smoothedTargetPosition, cameraDirection, grave != null ? GraveDistance : cameraDistance);
+            float safeDistance = GetSafeDistance(smoothedTargetPosition, cameraDirection, grave != null ? grave.RingRadius + GraveDistance - LastStandCloseness() : cameraDistance);
 
             float speed = Mathf.Clamp01(Time.deltaTime * smoothSpeed);
             currentZ = Mathf.Lerp(currentZ, safeDistance, speed);
 
-            Vector3 finalPosition = smoothedTargetPosition + cameraDirection * currentZ;
+            Vector3 finalPosition = smoothedTargetPosition + cameraDirection * Mathf.Max(0f, currentZ - (PunchMetres * LastStandClock.Punch));
 
             // Not worked out from the two positions: against a wall they are the same, and the view snapped north.
             // The rig too: damage numbers and health bars turn towards it.
@@ -366,9 +372,16 @@ namespace TeamBonk.Scripts
             GameManager.Instance.playerCamera.transform.SetPositionAndRotation(finalPosition, look);
             cameraTransform.SetPositionAndRotation(finalPosition, look);
             CentreMinimap(target);
+            InteractableReviver.HideAround(finalPosition);
 
             // Trees in between turn see-through, as they do for a player's own camera.
             GameManager.Instance.playerCamera.CheckFadeObjects(new Ray(smoothedTargetPosition, cameraDirection), currentZ, cameraRadius);
+        }
+
+        private static float LastStandCloseness()
+        {
+            var left = InteractableReviver.LastStandLeft;
+            return left <= 0f ? 0f : LastStandCloser * (1f - Mathf.Clamp01(left / Mathf.Max(1f, InteractableReviver.LastStandTotal)));
         }
 
         private Camera minimap;
