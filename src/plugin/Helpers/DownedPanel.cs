@@ -23,6 +23,7 @@ namespace TeamBonk.Helpers
         private const float Gap = 8f;
         private const float TitleSize = 46f;
         private const float TitleTop = 215f;
+        private const float BannerRoom = 70f;
         private const float ClockMiddle = 205f;
         private const float TitleBelowClock = 316f;
         private const float BarHeight = 48f;
@@ -199,6 +200,12 @@ namespace TeamBonk.Helpers
             {
                 clock.Stop();
             }
+
+            // Under the health bars of bosses, and unless it is a last stand with room for a banner in between.
+            var bossesEnd = BossBars.Below(top.parent.GetComponent<RectTransform>());
+            var starts = isLastStand ? LastStandClock.Top(ClockMiddle) : TitleTop - BannerRoom;
+            var lower = bossesEnd > 0f ? Mathf.Max(0f, bossesEnd + Gap - starts) : 0f;
+            top.anchoredPosition = new Vector2(0f, Mathf.MoveTowards(top.anchoredPosition.y, -lower, Time.unscaledDeltaTime * 900f));
 
             var now = Time.unscaledTime;
             slammedAt = isLastStand && !wasLastStand ? now : slammedAt;

@@ -87,6 +87,27 @@ namespace TeamBonk.Scripts.Bot
         /// <summary>TB_FPS=-1 measures how fast it can go.</summary>
         private static readonly int framesPerSecond = int.TryParse(System.Environment.GetEnvironmentVariable("TB_FPS"), out var asked) ? asked : 30;
 
+        private float nextVolumeCheck;
+        private float listenerVolume;
+
+        private float ListenerForRecording()
+        {
+            if (Time.unscaledTime >= nextVolumeCheck && float.TryParse(System.Environment.GetEnvironmentVariable("TB_SOUND"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var wanted))
+            {
+                nextVolumeCheck = Time.unscaledTime + 1f; // the headphones may change
+                var windows = OwnVolume.Set(0.004f);
+                if (listenerVolume == 0f)
+                {
+                    Plugin.Log.LogInfo($"[bot] Windows plays this at {windows}.");
+                }
+
+                // record60.py checks from outside that nobody hears it, then leaves this file.
+                listenerVolume = windows < 0.005f ? (System.IO.File.Exists(System.Environment.GetEnvironmentVariable("TB_SOUND_OK")) ? wanted : 0.002f) : 0f;
+            }
+
+            return listenerVolume;
+        }
+
         public void Update()
         {
             if (!ModConfig.BotMode.Value)
@@ -111,10 +132,10 @@ namespace TeamBonk.Scripts.Bot
             }
 
             // Every frame: the game applies its own settings again on every scene.
-            // TB_SOUND: to record, so quiet that nobody hears it. The recording makes it loud again.
-            AudioListener.volume = System.Environment.GetEnvironmentVariable("TB_SOUND") == "1" && IsAutoHost ? 0.004f : 0f;
+            // TB_SOUND: to record. Windows plays this program so quietly that nobody hears it, and the recording makes it loud again.
+            AudioListener.volume = IsAutoHost ? ListenerForRecording() : 0f;
             QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = framesPerSecond;
+            Application.targetFrameRate = IsAutoHost ? framesPerSecond : 30;
             try
             {
                 TickLab();

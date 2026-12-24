@@ -46,6 +46,8 @@ namespace TeamBonk.Helpers
         private float tickedAt = -10f;
         private bool isRunning;
 
+        internal static float Top(float middle) => middle - (Size / 2f);
+
         /// <param name="y">How far below the top of the screen its middle is.</param>
         internal LastStandClock(Transform screen, Transform parent, float y, TextMeshProUGUI number)
         {

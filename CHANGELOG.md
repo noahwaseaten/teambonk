@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.2.3
+
+Connects to 2.0.0 and later. The size of the ring, the revive times and the last stand are the same as before. Tested in short sessions with
+two copies on one PC, not in a full run.
+
+- The ring around a grave is one piece now. The dome, the flames and the line that fills up all follow the ground, up a slope and down over a
+  ledge. They used to be separate, and on uneven ground some of them were in the air and some were in the hill.
+- If a ledge drops down inside the ring, a teammate can also help from below, as long as it's no more than 12 metres down. It was 6.
+- New sounds for digging and reviving. They come from the lamps in the crypt's last room, where the hum and the finish are made for each other.
+  The old hum was a charge shrine's and didn't fit the end. Every time you dig you hear a note, and the notes go up as the ring fills.
+- The whole team hears it when somebody is back, wherever they are. The gravestone breaking apart is quieter so it doesn't cover that sound.
+- While you are down, the camera picks a side with room. With a tree or a wall behind the grave it used to end up inside the stone.
+- The last stand clock and the messages at the top move down when a boss is alive. They covered its health bar.
+
 ## 2.2.2
 
 Connects to 2.0.0 and later. The rules of digging, reviving and last stands are the same as before. Tested in short sessions with two copies on

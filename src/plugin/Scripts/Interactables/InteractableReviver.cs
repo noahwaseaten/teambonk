@@ -23,14 +23,12 @@ namespace TeamBonk.Scripts.Interactables
     /// </summary>
     public class InteractableReviver : BaseInteractable
     {
-        /// <summary>The dome gets wider, not higher, or it would be in front of everything.</summary>
-        private const float DomeHeight = 9f;
+        private const float AboveDome = 18f;
         private const float StoneRoom = 6f;
         /// <summary>The beam shows the way from afar. From closer than this it is only behind everything on the screen.</summary>
         private const float BeamRoom = 12f;
         /// <summary>A jump, or a step in the ground, does not leave the ring.</summary>
         private const float RingAbove = 18f;
-        private const float RingBelow = 6f;
         private const float FreezeRadius = 14f;
         private const float FreezeSeconds = 3f;
         private const float SendSeconds = 0.25f;
@@ -38,7 +36,9 @@ namespace TeamBonk.Scripts.Interactables
         private const float HoldSeconds = 0.45f;
         private const float CircleHeight = 3.2f;
         private const float CircleSize = 1.8f;
-        private const float DigVolume = 0.5f;
+        private const float BangShare = 0.25f; // earth flies, but the finish is what one should hear
+        private const float HumSeconds = 0.9f; // after a dig
+        private const float DigHum = 0.55f; // as loud as with a helper
         private const float ShakeSeconds = 0.25f;
 
         /// <summary>The graves on this map, by the player they belong to.</summary>
@@ -56,12 +56,9 @@ namespace TeamBonk.Scripts.Interactables
         /// <summary>There is no other after this one.</summary>
         internal static bool IsFinalStand => lastStands >= ReviveCharge.LastStands;
 
-        private const int Corners = 64;
-
         private readonly ReviveCharge charge = new();
         // ponytail: everybody works it out from the shared run clock; send it with the grave if somebody who rejoins next to an old one ever minds
         private float ringRadius;
-        private MeshRenderer domeRenderer;
         private Renderer[] stone = [];
         private Renderer[] beams = [];
         private bool isStoneShown = true;
@@ -78,17 +75,9 @@ namespace TeamBonk.Scripts.Interactables
         private AudioSource abortSound;
         private AudioSource digSound;
         private bool wasCharging;
-        private Material edge;
-        private Material bright;
-        private Material dome;
+        private float hum;
+        private GraveRing ring;
         private GraveGhost ghost;
-        private const float SteepestGround = 0.6f; // the upward part of its normal
-        private const int BumpCorners = 4; // a bump this many corners wide is not worth following
-        private readonly Vector3[] corners = new Vector3[Corners];
-        private LineRenderer line;
-        private LineRenderer doneLine;
-        private GameObject wall;
-        private Material light;
         private GameObject glow;
         private GameObject pluses;
         private uint ownerId;
@@ -131,10 +120,10 @@ namespace TeamBonk.Scripts.Interactables
                 }
 
                 var from = camera - grave.transform.position;
-                var metres = from.y > DomeHeight * 2f ? float.MaxValue : new Vector2(from.x, from.z).magnitude;
-                if (grave.domeRenderer != null)
+                var metres = from.y > AboveDome ? float.MaxValue : new Vector2(from.x, from.z).magnitude;
+                if (grave.ring?.Dome != null)
                 {
-                    grave.domeRenderer.enabled = metres > grave.ringRadius + 1f;
+                    grave.ring.Dome.enabled = metres > grave.ringRadius + 1f;
                 }
 
                 foreach (var beam in grave.beams.Where(p => p != null))
@@ -220,7 +209,7 @@ namespace TeamBonk.Scripts.Interactables
 
             foreach (var particles in Il2CppFindHelper.RuntimeGetComponentsInChildren<ParticleSystem>(gameObject, true).Where(p => p.name.StartsWith("Beam")))
             {
-#pragma warning disable CS0618 // see AddGlow
+#pragma warning disable CS0618 // see AddPluses
                 particles.startColor = PlayerColours.Of(ownerId);
 #pragma warning restore CS0618
                 particles.Clear();
@@ -272,25 +261,14 @@ namespace TeamBonk.Scripts.Interactables
         /// <summary>The charge shrine's dome, circle and sounds.</summary>
         private void AddRing()
         {
-            AddEdge();
             ShrineParts.Find();
-            AddGlow();
+            ring = new GraveRing(transform.position, ringRadius, PlayerColours.Of(ownerId));
+            AddPluses();
             if (ShrineParts.DomeLook == null)
             {
                 Plugin.Log.LogInfo("[revive] no charge shrine seen yet; this grave has no dome.");
                 return;
             }
-
-            var ring = new GameObject("TeamBonkGraveRing");
-            ring.transform.SetParent(transform, false);
-            ring.transform.position = transform.position;
-            ring.transform.rotation = Quaternion.identity;
-            ring.transform.localScale = new Vector3(ringRadius, DomeHeight, ringRadius) / (ShrineParts.Dome.bounds.extents.x * transform.lossyScale.x);
-            ring.AddComponent<MeshFilter>().sharedMesh = ShrineParts.Dome;
-            dome = new Material(ShrineParts.DomeLook);
-            dome.SetColor("_MainColor", PlayerColours.Of(ownerId));
-            domeRenderer = ring.AddComponent<MeshRenderer>();
-            domeRenderer.sharedMaterial = dome;
 
             var canvas = new GameObject("TeamBonkGraveCircle").AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
@@ -302,8 +280,7 @@ namespace TeamBonk.Scripts.Interactables
             startSound = ShrineParts.Sound(ShrineParts.Start, transform.position, isMine);
             loopSound = ShrineParts.Sound(ShrineParts.Loop, transform.position, isMine);
             abortSound = ShrineParts.Sound(ShrineParts.Abort, transform.position, isMine);
-            digSound = ShrineParts.Sound(ShrineParts.Start, transform.position, isMine);
-            digSound.volume *= DigVolume;
+            digSound = ShrineParts.Sound(ShrineParts.Dig, transform.position, isMine);
 
             var owner = playerManagerService.GetPlayer(ownerId);
             if (owner != null)
@@ -326,29 +303,30 @@ namespace TeamBonk.Scripts.Interactables
                 return;
             }
 
+            // Whoever digs alone hears it too, softer, as long as they keep at it.
             var isCharging = Helpers > 0;
+            var loudness = isCharging ? 1f : Time.time < shakeUntil - ShakeSeconds + HumSeconds ? DigHum : 0f;
+            hum = Mathf.MoveTowards(hum, loudness, Time.deltaTime * 3f);
+            loopSound.volume = ShrineParts.LoopVolume * hum;
             loopSound.pitch = Mathf.Lerp(ShrineParts.LowPitch, ShrineParts.HighPitch, Shown);
-            if (isCharging && !loopSound.isPlaying)
+            if (hum > 0f && !loopSound.isPlaying)
             {
                 loopSound.Play();
+            }
+            else if (hum <= 0f && loopSound.isPlaying)
+            {
+                loopSound.Stop();
             }
 
             if (isCharging != wasCharging)
             {
                 wasCharging = isCharging;
                 (isCharging ? startSound : abortSound).Play();
-                if (!isCharging)
-                {
-                    loopSound.Stop();
-                }
             }
         }
 
-        /// <summary>
-        /// The ring a Beacon puts around a shrine, in the colour of who lies here, but on the ground: its own two pieces are flat, on a
-        /// slope half in the air and half in the hill. Only its small plus signs stay, and come with a helper.
-        /// </summary>
-        private void AddGlow()
+        /// <summary>Of the ring a Beacon puts around a shrine: its small plus signs, that come with a helper.</summary>
+        private void AddPluses()
         {
             if (ShrineParts.Ring == null)
             {
@@ -358,119 +336,28 @@ namespace TeamBonk.Scripts.Interactables
             glow = GameObject.Instantiate(ShrineParts.Ring, transform.position + (Vector3.up * 0.05f), Quaternion.identity);
             glow.name = "TeamBonkGraveGlow";
             glow.transform.localScale = Vector3.one * ringRadius;
-            var colour = PlayerColours.Of(ownerId);
             foreach (var particles in Il2CppFindHelper.RuntimeGetComponentsInChildren<ParticleSystem>(glow, true))
             {
-#pragma warning disable CS0618 // main.startColor takes a type that does not load at run time
-                particles.startColor = colour;
-#pragma warning restore CS0618
                 if (particles.name == "HealLoop")
                 {
+#pragma warning disable CS0618 // main.startColor takes a type that does not load at run time
+                    particles.startColor = PlayerColours.Of(ownerId);
+#pragma warning restore CS0618
                     pluses = particles.gameObject;
                     pluses.SetActive(false);
-                    continue;
                 }
-
-                var renderer = particles.GetComponent<ParticleSystemRenderer>();
-                renderer.enabled = false;
-                if (particles.transform == glow.transform)
+                else
                 {
-                    light = new Material(renderer.sharedMaterial);
+                    particles.GetComponent<ParticleSystemRenderer>().enabled = false;
                 }
             }
 
             glow.SetActive(true);
-            AddDoneLine();
-            if (light != null)
-            {
-                light.SetColor("_Tint", colour);
-                wall = GroundWall.Build(corners, transform.position, light);
-            }
-        }
-
-        /// <summary>
-        /// Two lines on the ground, one all the way around and one that fills it up: they follow slopes, in which the glow disappears, and
-        /// the dome cannot be seen from the inside.
-        /// </summary>
-        private void AddEdge()
-        {
-            edge = new Material(Shader.Find("Sprites/Default"));
-            var height = transform.position.y;
-            for (var i = 0; i < Corners; i++)
-            {
-                var at = transform.position + (Quaternion.Euler(0f, i * 360f / Corners, 0f) * Vector3.forward * ringRadius);
-                // From a little above the last corner: from higher up it finds the tops of the trees.
-                var from = new Vector3(at.x, height + 2f, at.z);
-                // Up a cliff or over an edge it goes on as before.
-                if (Physics.Raycast(from, Vector3.down, out var ground, 2f + RingBelow, GameManager.Instance.whatIsGround) && ground.normal.y > SteepestGround)
-                {
-                    height = ground.point.y;
-                }
-
-                at.y = height;
-                corners[i] = at + (Vector3.up * 0.4f);
-            }
-
-            // Slopes and steps, but not up and down again over every rock and hole.
-            var heights = corners.Select(c => c.y).ToArray();
-            for (var i = 0; i < Corners; i++)
-            {
-                corners[i].y = Enumerable.Range(i - BumpCorners, (BumpCorners * 2) + 1).Select(n => heights[(n + Corners) % Corners]).OrderBy(y => y).ElementAt(BumpCorners);
-            }
-
-            var colour = PlayerColours.Of(ownerId);
-            line = AddLine();
-            line.loop = true;
-            line.widthMultiplier = 0.2f;
-            line.startColor = line.endColor = new Color(colour.r, colour.g, colour.b, 0.45f);
-            line.positionCount = Corners;
-            for (var i = 0; i < Corners; i++)
-            {
-                line.SetPosition(i, corners[i]);
-            }
-
-        }
-
-        /// <summary>In the glowing material of the ring itself.</summary>
-        private void AddDoneLine()
-        {
-            var glowing = Il2CppFindHelper.RuntimeGetComponentsInChildren<Renderer>(ShrineParts.Ring, true).First(r => r.name == "IceRing").sharedMaterial;
-            bright = new Material(glowing);
-            bright.SetTexture("_TextureSample", Texture2D.whiteTexture);
-            line.sharedMaterial = bright;
-            doneLine = AddLine();
-            doneLine.sharedMaterial = bright;
-            doneLine.widthMultiplier = 0.4f;
-            doneLine.startColor = doneLine.endColor = Color.Lerp(PlayerColours.Of(ownerId), Color.white, 0.3f);
-            doneLine.positionCount = 0;
-        }
-
-        private LineRenderer AddLine()
-        {
-            var line = new GameObject("TeamBonkGraveRing").AddComponent<LineRenderer>();
-            line.transform.SetParent(transform, true);
-            line.useWorldSpace = true;
-            line.sharedMaterial = edge;
-            return line;
         }
 
         private void ShowProgress()
         {
-            if (doneLine != null)
-            {
-                var shown = doneLine.positionCount;
-                var count = Mathf.RoundToInt(Shown * Corners);
-                count = count == 0 ? 0 : count + 1;
-                if (count != shown)
-                {
-                    doneLine.positionCount = count;
-                    for (var i = shown; i < count; i++)
-                    {
-                        doneLine.SetPosition(i, corners[i % Corners] + (Vector3.up * 0.05f));
-                    }
-                }
-            }
-
+            ring?.Show(Shown);
             ghost?.Tick(Shown, Helpers > 0, Mathf.Clamp01((shakeUntil - Time.time) / ShakeSeconds));
             if (pluses != null && pluses.activeSelf != Helpers > 0)
             {
@@ -545,7 +432,7 @@ namespace TeamBonk.Scripts.Interactables
         internal bool IsInRing(Vector3 at)
         {
             var from = at - transform.position;
-            return from.y < RingAbove && from.y > -RingBelow && new Vector2(from.x, from.z).magnitude <= ringRadius;
+            return from.y < RingAbove && from.y > -GraveRing.DeepestDrop && new Vector2(from.x, from.z).magnitude <= ringRadius;
         }
 
         /// <summary>Tapping is fastest; holding works too.</summary>
@@ -587,7 +474,7 @@ namespace TeamBonk.Scripts.Interactables
             shakeUntil = Time.time + ShakeSeconds;
             if (digSound != null)
             {
-                digSound.pitch = Mathf.Lerp(0.8f, ShrineParts.HighPitch, Shown);
+                digSound.pitch = ShrineParts.NoteAt(Shown);
                 digSound.Play();
             }
         }
@@ -720,14 +607,19 @@ namespace TeamBonk.Scripts.Interactables
             if (ShrineParts.Burst != null)
             {
                 GameObject.Destroy(GameObject.Instantiate(ShrineParts.Burst, grave.transform.position, Quaternion.identity), 5f);
-                var done = ShrineParts.Sound(ShrineParts.Complete, grave.transform.position, grave.playerManagerService.IsLocalConnectionId(owner));
-                done.Play();
-                GameObject.Destroy(done.gameObject, 4f);
+                var finish = ShrineParts.Sound(ShrineParts.Finish, grave.transform.position, everywhere: true); // good news for the whole team
+                finish.Play();
+                GameObject.Destroy(finish.gameObject, 4f);
             }
 
             if (grave.explodeFx != null)
             {
                 grave.explodeFx.transform.SetParent(null, true);
+                foreach (var bang in Il2CppFindHelper.RuntimeGetComponentsInChildren<AudioSource>(grave.explodeFx, true))
+                {
+                    bang.volume *= BangShare;
+                }
+
                 grave.explodeFx.SetActive(true);
                 GameObject.Destroy(grave.explodeFx, 5f);
             }
@@ -761,29 +653,11 @@ namespace TeamBonk.Scripts.Interactables
                 Enemy.A_EnemyDied -= enemyDiedDelegate;
             }
 
-            if (edge != null)
-            {
-                Destroy(edge);
-            }
-
-            foreach (var look in new[] { bright, dome, light })
-            {
-                if (look != null)
-                {
-                    Destroy(look);
-                }
-            }
-
+            ring?.Remove();
             ghost?.Remove();
             if (glow != null)
             {
                 Destroy(glow);
-            }
-
-            if (wall != null)
-            {
-                Destroy(wall.GetComponent<MeshFilter>().sharedMesh);
-                Destroy(wall);
             }
 
             if (circle != null)

@@ -201,11 +201,36 @@ namespace TeamBonk.Scripts
             isFollowingTarget = false;
             targetTransform = null;
             lastPlayerRotation = null;
+            watchedGrave = 0;
             smoothedTargetPosition = Vector3.zero;
             currentZ = cameraDistance;
             downed?.Remove();
             downed = null;
             InteractableReviver.HideAround(Vector3.one * 100000f); // shows them all again
+        }
+
+        private int watchedGrave;
+
+        /// <summary>With a tree or a wall right behind it, the camera ended up in the gravestone: the nearest side with room, once per grave.</summary>
+        private float ClearYaw(Vector3 middle, float distance)
+        {
+            var (best, room) = (yaw, 0f);
+            for (var i = 0; i < 12; i++)
+            {
+                var tried = yaw + ((i + 1) / 2 * (i % 2 == 0 ? 30f : -30f));
+                var free = GetSafeDistance(middle, Quaternion.Euler(pitch, tried, 0f) * Vector3.back, distance);
+                if (free > room + 0.5f)
+                {
+                    (best, room) = (tried, free);
+                }
+
+                if (room > distance * 0.9f)
+                {
+                    break;
+                }
+            }
+
+            return best;
         }
 
         /// <summary>Camera collision distance, approximating the game's own function.</summary>
@@ -356,10 +381,18 @@ namespace TeamBonk.Scripts
                 smoothedTargetPosition = Vector3.Lerp(smoothedTargetPosition, rawTargetPosition, t);
             }
 
+            var wanted = grave != null ? grave.RingRadius + GraveDistance - LastStandCloseness() : cameraDistance;
+            var graveId = grave != null ? grave.GetInstanceID() : 0;
+            if (graveId != watchedGrave)
+            {
+                watchedGrave = graveId;
+                yaw = grave != null ? ClearYaw(rawTargetPosition, wanted) : yaw;
+            }
+
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 cameraDirection = rotation * Vector3.back;
 
-            float safeDistance = GetSafeDistance(smoothedTargetPosition, cameraDirection, grave != null ? grave.RingRadius + GraveDistance - LastStandCloseness() : cameraDistance);
+            float safeDistance = GetSafeDistance(smoothedTargetPosition, cameraDirection, wanted);
 
             float speed = Mathf.Clamp01(Time.deltaTime * smoothSpeed);
             currentZ = Mathf.Lerp(currentZ, safeDistance, speed);

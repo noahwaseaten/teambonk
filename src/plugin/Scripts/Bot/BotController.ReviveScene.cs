@@ -14,8 +14,9 @@ namespace TeamBonk.Scripts.Bot
     public partial class BotController
     {
         private static readonly bool reviveScene = System.Environment.GetEnvironmentVariable("TB_REVIVESCENE") == "1";
-        /// <summary>TB_LASTSTAND: both fall, the guest gets up at the last moment, falls again, and both are too slow.</summary>
-        private static readonly bool lastStandScene = System.Environment.GetEnvironmentVariable("TB_LASTSTAND") == "1";
+        /// <summary>TB_LASTSTAND: both fall, the guest gets up at the last moment, falls again, and both are too slow. With 2 the host first helps the guest up, on a slope.</summary>
+        private static readonly bool lastStandScene = System.Environment.GetEnvironmentVariable("TB_LASTSTAND") is "1" or "2";
+        private static readonly int helpFirst = System.Environment.GetEnvironmentVariable("TB_LASTSTAND") == "2" ? 1 : 0;
         private int sceneFalls;
         private float sceneAt = -1f;
         private bool scenePlaced;
@@ -89,10 +90,16 @@ namespace TeamBonk.Scripts.Bot
                 return TickBeaconScene(me);
             }
 
-            var other = reviveScene ? playerManagerService.GetAllSpawnedNetPlayers().FirstOrDefault(p => p != null && p.Model != null) : null;
-            if (other == null || Time.timeSinceLevelLoad < 8f)
+            if (ringTour)
             {
-                return false;
+                return TickRingTour(me);
+            }
+
+            var other = reviveScene ? playerManagerService.GetAllSpawnedNetPlayers().FirstOrDefault(p => p != null && p.Model != null) : null;
+            if (other == null || Time.timeSinceLevelLoad < (IsAutoHost ? 8f + (helpFirst * 2f) : 8f))
+            {
+                BotInput.Move = helpFirst == 1 ? Vector2.zero : BotInput.Move;
+                return helpFirst == 1 && reviveScene;
             }
 
             BotInput.Move = Vector2.zero;
@@ -102,14 +109,15 @@ namespace TeamBonk.Scripts.Bot
             if (mine != null)
             {
                 sceneAt = -1f;
-                var isDigging = !lastStandScene || InteractableReviver.LastStandLeft is > 0f and < 8.6f;
-                var speed = !lastStandScene || (!IsAutoHost && sceneFalls == 1) ? 4.5f : IsAutoHost ? 1.5f : 1.9f;
+                var isHelped = helpFirst == 1 && !IsAutoHost && sceneFalls == 1;
+                var isDigging = !lastStandScene || isHelped || InteractableReviver.LastStandLeft is > 0f and < 8.6f;
+                var speed = isHelped ? 2.5f : !lastStandScene || (!IsAutoHost && sceneFalls == 1 + helpFirst) ? 4.5f : IsAutoHost ? 1.5f : 1.9f;
                 BotInput.Jump = (!IsAutoHost || lastStandScene) && isDigging && Time.time * speed % 1f < 0.5f;
                 return true;
             }
 
             sceneAt = sceneAt < 0f || (IsAutoHost && theirs != null && sceneAt < 100000f && !scenePlaced) ? Time.time : sceneAt;
-            if (lastStandScene && (IsAutoHost ? theirs != null && Time.time - sceneAt > 2f : sceneFalls == 1 && theirs != null && Time.time - sceneAt > 5f))
+            if (lastStandScene && (IsAutoHost ? helpFirst == 0 && theirs != null && Time.time - sceneAt > 2f : (sceneFalls == 1 || sceneFalls == 1 + helpFirst) && theirs != null && Time.time - sceneAt > 5f))
             {
                 Fall(me);
             }
@@ -117,12 +125,116 @@ namespace TeamBonk.Scripts.Bot
             {
                 TickRescuer(me, other.Model.transform.position, other.ConnectionId);
             }
+            else if (helpFirst == 1 && ringSpots == null)
+            {
+                FindSpots();
+                var here = me.transform.position;
+                me.transform.position = ringSpots.Where(s => s.Rough is > 3.5f and < 6.5f).OrderBy(s => InTheWay(s.At)).ThenBy(s => (s.At - here).sqrMagnitude).First().At + (Vector3.up * 0.5f);
+                me.playerMovement.rb.position = me.transform.position;
+                me.playerMovement.rb.velocity = Vector3.zero;
+            }
             else if (sceneFalls == 0 ? Time.time - sceneAt > 6f : sceneFalls == 1 && theirs != null && !lastStandScene)
             {
                 Fall(me);
             }
 
             return true;
+        }
+
+        /// <summary>TB_RINGTOUR: a grave on one uneven spot after the other, seen from two sides, to look at its ring. The number is for its touch.</summary>
+        private static readonly bool ringTour = System.Environment.GetEnvironmentVariable("TB_RINGTOUR") != null;
+        private System.Collections.Generic.List<(Vector3 At, float Rough)> ringSpots;
+        private int ringShown = -1;
+        private float ringAt;
+        private GameObject ringGrave;
+
+        /// <summary>Trees, towers and cliffs around a spot, which would stand in front of the camera.</summary>
+        private static int InTheWay(Vector3 spot) => Enumerable.Range(0, 24).Count(i => Physics.Raycast(spot + (Vector3.up * 4f), Quaternion.Euler(0f, i * 15f, 0f) * Vector3.forward, 26f))
+            + (3 * Enumerable.Range(0, 24).Count(i => GroundUnder(spot + (Quaternion.Euler(0f, i * 15f, 0f) * Vector3.forward * 16f), spot, 3.5f) == spot)); // or on top of a rock
+
+        private void FindSpots()
+        {
+            ringSpots = [];
+            for (var x = -200; x <= 200; x += 10)
+            {
+                for (var z = -200; z <= 200; z += 10)
+                {
+                    if (!Physics.Raycast(new Vector3(x, 200f, z), Vector3.down, out var middle, 400f, GameManager.Instance.whatIsGround) || middle.normal.y < 0.7f)
+                    {
+                        continue;
+                    }
+
+                    var heights = Enumerable.Range(0, 16).Select(i => middle.point + (Quaternion.Euler(0f, i * 22.5f, 0f) * Vector3.forward * 10f))
+                        .Select(p => Physics.Raycast(p + (Vector3.up * 6f), Vector3.down, out var hit, 14f, GameManager.Instance.whatIsGround) ? hit.point.y : middle.point.y - 8f).ToArray();
+                    ringSpots.Add((middle.point, heights.Max() - heights.Min()));
+                }
+            }
+
+            // From nearly flat to the worst.
+            ringSpots = ringSpots.OrderBy(s => s.Rough).ToList();
+        }
+
+        private bool TickRingTour(MyPlayer me)
+        {
+            var other = playerManagerService.GetAllSpawnedNetPlayers().FirstOrDefault(p => p != null && p.Model != null);
+            if (!IsAutoHost || other == null || Time.timeSinceLevelLoad < 8f)
+            {
+                return false;
+            }
+
+            BotInput.Move = Vector2.zero;
+            BotInput.Jump = false;
+            if (ringSpots == null)
+            {
+                FindSpots();
+                ringSpots = Enumerable.Range(0, 8).Select(i => ringSpots[Mathf.Min(ringSpots.Count - 1, (int)(ringSpots.Count * (0.25f + (i * 0.1f))))]).ToList();
+            }
+
+            var now = Time.time;
+            if (ringShown < 0 || now - ringAt > 4f)
+            {
+                ringAt = now;
+                ringShown++;
+                if (ringGrave != null)
+                {
+                    Object.Destroy(ringGrave);
+                }
+
+                if (ringShown < ringSpots.Count)
+                {
+                    var (at, rough) = ringSpots[ringShown];
+                    me.transform.position = at + (Vector3.up * 40f);
+                    me.playerMovement.rb.position = me.transform.position;
+                    me.playerMovement.rb.isKinematic = true;
+                    ringGrave = Object.Instantiate(EffectManager.Instance.desertGraves[0], at, Quaternion.Euler(-90f, 0f, 0f));
+                    var fx = Object.Instantiate(ringGrave.GetComponent<InteractableDesertGrave>().explodeFx, ringGrave.transform);
+                    ringGrave.AddComponent<InteractableReviver>().Initialize(fx, other.ConnectionId);
+                    for (var i = 0; i < 8; i++)
+                    {
+                        InteractableReviver.OnDug(other.ConnectionId);
+                    }
+
+                    Plugin.Log.LogInfo($"[bot] ring {ringShown} at {System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}: {rough:F1} m up and down.");
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>After the game's own camera.</summary>
+        public void LateUpdate()
+        {
+            if (ringGrave == null)
+            {
+                return;
+            }
+
+            var camera = GameManager.Instance.playerCamera;
+            var look = Quaternion.Euler(Time.time - ringAt < 2f ? 24f : 38f, Time.time - ringAt < 2f ? 20f : 200f, 0f);
+            var eye = ringSpots[ringShown].At + (Vector3.up * 2f) + (look * Vector3.back * 21f);
+            camera.transform.SetPositionAndRotation(eye, look);
+            camera.camera.transform.SetPositionAndRotation(eye, look);
+            InteractableReviver.HideAround(eye);
         }
 
         private float theyFellAt = -1f;
@@ -133,13 +245,18 @@ namespace TeamBonk.Scripts.Bot
             var theirs = InteractableReviver.Of(friendId); // not a parameter: Il2CppInterop cannot register a method that takes one
             if (!scenePlaced)
             {
+                if (helpFirst == 1 && theirs == null)
+                {
+                    return; // the guest has yet to go to the slope
+                }
+
                 scenePlaced = true;
                 var spot = friend;
                 for (var i = 0; i < 16; i++)
                 {
                     var side = Quaternion.Euler(0f, i * 22.5f, 0f) * Vector3.forward;
                     var ground = GroundUnder(friend + (side * 16f), friend, 3f);
-                    if (ground != friend && !Physics.Raycast(friend + Vector3.up, side, 16f, GameManager.Instance.whatIsGround))
+                    if (ground != friend && (helpFirst == 0 || Mathf.Abs(ground.y - friend.y) < 2.5f) && !Physics.Raycast(friend + (Vector3.up * 2f), ground - friend, 16f, GameManager.Instance.whatIsGround))
                     {
                         spot = ground;
                         break;
@@ -155,9 +272,16 @@ namespace TeamBonk.Scripts.Bot
             {
                 theyFellAt = theyFellAt < 0f ? Time.time : theyFellAt;
                 friend = theirs.transform.position;
-                if (Time.time - theyFellAt > 8f)
+                if (Time.time - theyFellAt > (helpFirst == 1 ? 4f : 8f))
                 {
-                    SteerTo(me, friend + ((me.transform.position - friend).normalized * 5f), friend);
+                    if (helpFirst == 0)
+                    {
+                        SteerTo(me, friend + ((me.transform.position - friend).normalized * 5f), friend);
+                    }
+                    else if (Vector3.Distance(me.transform.position, friend) > 7f)
+                    {
+                        BotInput.Move = Vector2.up; // the camera looks at the grave
+                    }
                 }
             }
             else if (theyFellAt > 0f && sceneFalls == 0)
@@ -167,10 +291,14 @@ namespace TeamBonk.Scripts.Bot
                 {
                     Fall(me);
                 }
+                else if (helpFirst == 1 && Time.time - theyRoseAt > 1.5f)
+                {
+                    BotInput.Move = Vector3.Distance(me.transform.position, friend) < 24f ? Vector2.down : Vector2.zero; // so that the two graves stand apart
+                }
             }
 
             var look = Quaternion.LookRotation(friend + (Vector3.up * 2f) - GameManager.Instance.playerCamera.camera.transform.position).eulerAngles;
-            look.x = look.x > 180f ? look.x - 360f : look.x;
+            look.x = helpFirst == 1 ? 16f : look.x > 180f ? look.x - 360f : look.x;
             me.playerInput.desiredCameraRotation = look;
             me.playerInput.cameraRotation = look;
         }

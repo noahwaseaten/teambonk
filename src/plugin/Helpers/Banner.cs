@@ -337,7 +337,7 @@ namespace TeamBonk.Helpers
             rect.sizeDelta = new Vector2(width, height);
             rect.anchoredPosition = new Vector2(0f, at switch
             {
-                Place.Top => -112f,
+                Place.Top => -Mathf.Max(112f, BossBars.Below(rect.parent.GetComponent<RectTransform>()) + 8f),
                 Place.Bottom => 18f,
                 _ => Patches.PlayerHealthPatches.IsLocalPlayerDown ? 255f : 135f, // down, the bar to dig with is there
             });
