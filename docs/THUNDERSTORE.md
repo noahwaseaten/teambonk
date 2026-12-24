@@ -1,72 +1,130 @@
-![TeamBonk](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/images/wordmark.png)
+<p align="center"><img src="https://raw.githubusercontent.com/noahwaseaten/teambonk/main/images/wordmark.png" alt="TeamBonk" width="560"></p>
 
-Online co-op for Megabonk, up to six players. The whole run is multiplayer: same map, same enemies, shared XP and gold, and you go
-through every stage and boss together.
+<p align="center"><b>Online co-op for Megabonk, up to 6 players</b></p>
 
-Everyone needs the mod, in the same version.
+Play the whole run with your friends. You're on the same map against the same enemies, you share the XP and gold, and you fight every
+boss together, on normal runs and in Endless. Invite people through Steam or send them a code. You don't have to open any ports.
+
+**Everyone in the lobby needs TeamBonk, in the same version.**
 
 ![Two players fighting Anubis and a ghost boss in the desert](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/boss.jpg)
 
-## What you share
+## How co-op works
 
-- Map, enemies, XP, gold and level-ups
-- The game stops for level-ups, chests and shrines until everyone has picked
-- Chest prices and rarity. Which item you get is random
-- Unlocks: what one of you has can show up for everyone during the run
-- Shrines, pylons and boss lamps, which two players can charge twice as fast
-- 12 team quests
+| The team shares | Everyone has their own |
+| --- | --- |
+| Map, enemies and bosses | Character, weapons, tomes and items |
+| XP and gold, so you level up together | Pick at level-ups, chests and shrines |
+| Chest prices and rarity: if you get a legendary, so do your friends | Which item is in the chest |
+| Unlocks, for as long as the run lasts | Shops, where nothing can hurt you |
+| Charging shrines, pylons and boss lamps, twice as fast with two of you | Skin, attacks and auras, and everybody sees them |
 
-Enemies and bosses get more health for every extra player.
+The game stops for level-ups, chests and shrines until everyone has picked, so nobody dies in a menu. Enemies and bosses get more health
+for every extra player.
 
-## What's your own
+## Revive your friends
 
-- Your build and your items
-- Shops. The others play on and nothing can hurt you in there
-- Your skin, weapons, auras and projectiles. Everyone sees them, and you can fade your teammates' attacks if it's too much
+![Standing in the ring around a friend's grave until they are back](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/revive.webp)
 
-## Votes
+A player who goes down leaves a grave with a ring around it. Stand in the ring to get them out, and kill enemies in there to speed it
+up. While you're down you can tap jump to dig yourself out, which takes a lot longer.
 
-The team votes before somebody summons the boss, leaves the stage, opens a crypt or uses a cursed or greed shrine. Left click is yes,
-right click is no, and you keep playing.
+### Last stand
 
-![A vote: summon the boss, yes or no](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/vote.jpg)
+![Both players are down and dig while the clock counts from ten](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/last-stand.webp)
 
-## Dying
+If the whole team is down, a clock starts ticking and one of you has 10 seconds to dig out. You get two of these per run.
 
-You leave a grave with a ring around it. Tap jump to dig yourself out, or have a teammate stand in the ring, which is a lot faster. If
-everybody is down you have 10 seconds for one of you to dig out. That works twice in a run.
+## Also in it
 
-![A teammate standing in the orange ring around a grave](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/revive.jpg)
+- **Votes:** the team decides before somebody summons the boss, leaves the stage, opens a crypt or uses a cursed or greed shrine. Left
+  click is yes, right click is no, and the game goes on while you vote
+- **Pings:** middle click an enemy, chest or shrine and your team sees its outline, how far it is and where it is on the minimap
+- **Shared map:** what a teammate uncovers shows up on yours
+- **Team quests:** 12 of them, like charging shrines side by side or winning without a weapon in common. They pay silver if you turn on
+  **Save progress**
+- **End screen:** everyone's damage, kills, crits and revives, and a list of your last 10 runs
+- **Reconnecting:** if somebody loses the connection, their place is kept for two minutes and they rejoin by themselves
+- **Item trading:** off by default, the host can turn it on in the lobby
 
-Middle click points at an enemy, chest or shrine for your team, also while you're down.
+![Everything you can ping, with its outline](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/pings.jpg)
 
-## Installing
+![The end screen with the numbers of both players](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/end-screen.jpg)
 
-Install it with your mod manager and start the game modded. The first start takes a few minutes. After that there's a
-**Multiplayer** button under Play.
+## Getting started
 
-Other co-op mods can't run next to TeamBonk, so turn them off first.
+1. Install TeamBonk with your mod manager. It gets BepInEx for you.
+2. Back up your save: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved` somewhere safe.
+3. Start the game modded. The first start takes a few minutes.
+4. Press **Multiplayer**, right under Play.
 
-Back up your save before you start: copy the folder `%USERPROFILE%\AppData\LocalLow\Ved` somewhere safe. Nothing you earn in co-op is
-saved unless you turn on **Save progress** under Options in the lobby.
+| Playing | Host | Friends |
+| --- | --- | --- |
+| Through Steam | **Host Game**, **Invite**, **Choose Friends** | Accept the invite, or press **Join** next to the host's name |
+| With a code | **Host Game**, **Invite**, **Copy**, and send it | **Join With Code**, **Paste**, **Join** |
+| On the same network | **Host Game** | Press **Join** next to "On your network" |
 
-## Playing with friends
+A code contains your IP address, so only give it to people you trust. Every lobby gets a new one.
 
-One of you presses **Host Game**, then **Invite**.
+## Keys
 
-- On Steam: **Choose Friends** sends them an invite. They can also press **Join** next to your name on the Multiplayer screen.
-- With a code: **Copy** it and send it. They press **Join With Code**, then **Paste**. It contains your IP address, so only
-  give it to people you trust. Every lobby gets a new one.
-- On the same network your game shows up on their Multiplayer screen.
+| Key | What it does |
+| --- | --- |
+| <kbd>Left click</kbd> <kbd>Right click</kbd> | Vote yes or no |
+| <kbd>Middle click</kbd> | Ping |
+| <kbd>Jump</kbd> | Dig, while you're down |
+| <kbd>Tab</kbd> | Map, also while you wait for somebody's pick |
 
-## Good to know
+## Questions
 
-It's mostly tested with two players. More than that, a real controller, Linux and the Steam Deck are untested.
+<details>
+<summary><b>Does it change my save?</b></summary>
 
-The [guide](https://github.com/noahwaseaten/teambonk/blob/main/docs/GUIDE.md) explains votes, reviving, reconnecting and the
-settings. If something breaks, open an [issue](https://github.com/noahwaseaten/teambonk/issues) with `BepInEx\LogOutput.log` from both
-players, and take IP addresses and codes out first.
+Nothing you earn in co-op is saved unless you turn on **Save progress** under Options in the lobby. Co-op runs never go to the
+leaderboards.
+
+</details>
+
+<details>
+<summary><b>Can I use it with other mods?</b></summary>
+
+Other co-op mods can't run next to TeamBonk, so turn them off. Most other mods are untested.
+
+</details>
+
+<details>
+<summary><b>Can somebody join in the middle of a run?</b></summary>
+
+Only if they were in that run and lost the connection.
+
+</details>
+
+<details>
+<summary><b>The code doesn't connect</b></summary>
+
+Some connections, mostly mobile internet, don't allow direct links. Invite through Steam instead, or let somebody else host.
+
+</details>
+
+<details>
+<summary><b>What does it send, and where?</b></summary>
+
+With a code, the game goes straight between you and your friends and isn't encrypted. Through Steam it uses Steam's network. For invite
+codes the mod asks a public STUN server (Google or Cloudflare) for your address, and uses [ntfy.sh](https://ntfy.sh) to tell the host
+that a friend is joining. Once per start it asks GitHub whether there's a new version. You can turn all of this off in the config.
+
+</details>
+
+## Known limits
+
+It's mostly tested with two players. Four to six players, controllers, Linux and the Steam Deck haven't been tested.
+
+If something breaks, open an [issue on GitHub](https://github.com/noahwaseaten/teambonk/issues) with `BepInEx\LogOutput.log` from both
+players. Take IP addresses and invite codes out of it first. The [guide](https://github.com/noahwaseaten/teambonk/blob/main/docs/GUIDE.md)
+has all the settings.
+
+## Credits
 
 TeamBonk started from [OmniBonk](https://github.com/CEOYap/OmniBonk) by CEOYap and
-[Megabonk Together](https://github.com/Fcornaire/megabonk-together) by Fcornaire, and is GPL-2.0 like both of them. Megabonk is made by
-vedinad, who has nothing to do with this mod.
+[Megabonk Together](https://github.com/Fcornaire/megabonk-together) by Fcornaire, and is GPL-2.0 like both of them. The ticking clock is by
+[Paul368](https://freesound.org/s/264065). Megabonk is made by vedinad, who has nothing to do with this mod.

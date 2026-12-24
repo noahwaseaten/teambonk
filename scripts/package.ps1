@@ -37,7 +37,7 @@ Copy-Item "$repo\LICENSE", "$repo\THIRD-PARTY-NOTICES.md", "$repo\CHANGELOG.md",
 Copy-Item "$repo\docs\THUNDERSTORE.md" "$out\mod\README.md"
 @{
     name = "TeamBonk"; version_number = "$version"; website_url = "https://github.com/noahwaseaten/teambonk"
-    description = "Online co-op for Megabonk, up to 6 players. Play the whole run together: same map and enemies, shared XP and gold, team votes, revives and team quests. Join through Steam or with a code."
+    description = "Online co-op (coop) multiplayer mod for Megabonk: play the whole run with friends, up to 6 players. Shared XP and gold, same map and bosses, revives, votes, pings and team quests. Join through Steam or with an invite code."
     dependencies = @("BepInEx-BepInExPack_IL2CPP-6.0.788")
 } | ConvertTo-Json | ForEach-Object { [IO.File]::WriteAllText("$out\mod\manifest.json", $_) }
 
@@ -45,5 +45,8 @@ Copy-Item "$repo\LICENSE", "$repo\THIRD-PARTY-NOTICES.md", "$repo\docs\SERVER.md
 
 # tar, not Compress-Archive: Windows PowerShell 5.1 writes backslashes into zips, which mod managers on Linux misread.
 & "$env:SystemRoot\System32\tar.exe" -a -c -f "$out\TeamBonk-$version.zip" -C "$out\mod" @((Get-ChildItem "$out\mod").Name)
+# Thunderstore wants its mod managers to do the updating. The manifest beside the files turns TeamBonk's own updating off (UpdateCheck.IsManaged).
+Copy-Item "$out\mod\manifest.json" $mod
+& "$env:SystemRoot\System32\tar.exe" -a -c -f "$out\TeamBonk-$version-Thunderstore.zip" -C "$out\mod" @((Get-ChildItem "$out\mod").Name)
 & "$env:SystemRoot\System32\tar.exe" -a -c -f "$out\TeamBonk-Server-$version.zip" -C "$out\server" @((Get-ChildItem "$out\server").Name)
 Get-ChildItem $out -Filter *.zip | Select-Object Name, Length, @{ n = "SHA256"; e = { (Get-FileHash $_.FullName).Hash } } | Format-List
