@@ -496,15 +496,9 @@ namespace TeamBonk.Services
             var projectileSnapshots = new List<ProjectileSnapshot>();
             foreach (var proj in projectiles)
             {
-                ReceivedProjectileDiagnostics.Snapshot(proj.Id, Quantizer.Dequantize(proj.Position), Quantizer.Dequantize(proj.FordwardVector));
-
-                projectileSnapshots.Add(new ProjectileSnapshot
-                {
-                    Timestamp = now,
-                    Id = proj.Id,
-                    Position = Quantizer.Dequantize(proj.Position),
-                    Rotation = Quantizer.Dequantize(proj.FordwardVector)
-                });
+                var (position, rotation) = (Quantizer.Dequantize(proj.Position), Quantizer.Dequantize(proj.FordwardVector));
+                ReceivedProjectileDiagnostics.Snapshot(proj.Id, position, rotation);
+                projectileSnapshots.Add(new ProjectileSnapshot { Timestamp = now, Id = proj.Id, Position = position, Rotation = rotation });
             }
 
             projectileManagerService.UpdateProjectileSnapshots(projectileSnapshots);
@@ -569,17 +563,47 @@ namespace TeamBonk.Services
             return true;
         }
 
+        /// <summary>What stands where in the crypt. Made once for all the objects that arrived together: a search through every piece for each
+        /// of them stopped the game for a moment.</summary>
+        private static Dictionary<(int, int, int), GameObject> CryptObjectsByPosition()
+        {
+            var found = new Dictionary<(int, int, int), GameObject>();
+            var rsg = RsgController.Instance;
+            if (rsg == null || rsg.allPieces == null)
+            {
+                return found;
+            }
+
+            foreach (var piece in rsg.allPieces)
+            {
+                if (piece == null || piece.children == null)
+                {
+                    continue;
+                }
+
+                foreach (var child in Il2CppFindHelper.RuntimeGetComponentsInChildren<Transform>(piece.children))
+                {
+                    if (!Patches.MapGeneration.RsgControllerGenerateMapPatches.IsShared(child.name))
+                    {
+                        continue; // something else may stand on the same spot
+                    }
+
+                    var at = Quantizer.Quantize(child.position);
+                    found.TryAdd((at.QuantizedX, at.QuantizedY, at.QuantizedZ), child.gameObject);
+                }
+            }
+
+            return found;
+        }
+
         /// <summary>False to retry. Must not throw: a throw kills <see cref="NewObjectToSpawnRoutine"/>.</summary>
-        private bool UpdateObject(SpawnedObjectInCrypt toUpdate)
+        private bool UpdateObject(SpawnedObjectInCrypt toUpdate, ref Dictionary<(int, int, int), GameObject> inCrypt)
         {
             var rsg = RsgController.Instance;
             if (rsg == null || rsg.allPieces == null)
             {
                 return true;
             }
-
-            var allPieces = rsg.allPieces;
-            var position = toUpdate.Position;
 
             if (toUpdate.IsCryptLeave)
             {
@@ -593,31 +617,16 @@ namespace TeamBonk.Services
                 return true;
             }
 
-            foreach (var piece in allPieces)
+            inCrypt ??= CryptObjectsByPosition();
+            var position = toUpdate.Position;
+            if (!inCrypt.TryGetValue((position.QuantizedX, position.QuantizedY, position.QuantizedZ), out var found) || found == null)
             {
-                if (piece == null || piece.children == null)
-                {
-                    continue;
-                }
-
-                var children = Il2CppFindHelper.RuntimeGetComponentsInChildren<Component>(piece.children);
-
-                foreach (var child in children)
-                {
-                    var quantizedPos = Quantizer.Quantize(child.transform.position);
-                    if (quantizedPos.QuantizedX == position.QuantizedX &&
-                        quantizedPos.QuantizedY == position.QuantizedY &&
-                        quantizedPos.QuantizedZ == position.QuantizedZ)
-                    {
-                        spawnedObjectManagerService.SetSpawnedObject(toUpdate.NetplayId, child.gameObject);
-                        DynamicData.For(child.gameObject).Set("netplayId", toUpdate.NetplayId);
-
-                        return true;
-                    }
-                }
+                return false;
             }
 
-            return false;
+            spawnedObjectManagerService.SetSpawnedObject(toUpdate.NetplayId, found);
+            DynamicData.For(found).Set("netplayId", toUpdate.NetplayId);
+            return true;
         }
 
         /// <summary>Desert-grave chain objects, left inactive for the grave sequence to reveal.</summary>
@@ -947,7 +956,7 @@ namespace TeamBonk.Services
         {
             // OB-40. Pooled enemies are reused by the next stage.
             Patches.Enemies.DebuffAttribution.Clear();
-            DesyncDetectorService.ClearEnemyDiedReceived(); // OB-51: enemy ids restart per stage
+            DesyncDetectorService.ClearEnemyDiedReceived();
 
             encounterService.ClearClosedEncounters();
 
@@ -969,6 +978,7 @@ namespace TeamBonk.Services
             pendingEnemySpawns.Clear();
             enemiesDiedBeforeSpawn.Clear();
             interpolatorOf.Clear();
+            pendingRescaledHp.Clear();
 
             // Queued objects belong to the level they were sent in.
             while (toUpdate.TryTake(out _)) { }
@@ -1186,6 +1196,7 @@ namespace TeamBonk.Services
 
                     var canUpdate = toUpdate.Count > 0;
                     var unupdatedYet = new List<SpawnedObjectInCrypt>();
+                    Dictionary<(int, int, int), GameObject> inCrypt = null;
                     while (canUpdate)
                     {
                         if (toUpdate.TryTake(out var toUpd))
@@ -1193,7 +1204,7 @@ namespace TeamBonk.Services
                             bool success;
                             try
                             {
-                                success = UpdateObject(toUpd);
+                                success = UpdateObject(toUpd, ref inCrypt);
                             }
                             catch (Exception ex)
                             {
@@ -1323,6 +1334,11 @@ namespace TeamBonk.Services
             var enemy = enemyManagerService.GetEnemyById(scaled.Id);
             if (enemy == null)
             {
+                if (enemiesDiedBeforeSpawn.Contains(scaled.Id) || DesyncDetectorService.HasDied(scaled.Id))
+                {
+                    return; // it will not come any more
+                }
+
                 pendingRescaledHp[scaled.Id] = scaled.Hp;
                 Plugin.Log.LogInfo($"[boss] client got max-HP rescale for id {scaled.Id} ({scaled.Hp:F0}) before its spawn; held.");
                 return;
@@ -1710,6 +1726,7 @@ namespace TeamBonk.Services
 
         private void OnReceivedSpawnedProjectile(AbstractSpawnedProjectile projectile)
         {
+            GameObject proj = null;
             try
             {
                 PlayerInventory owner;
@@ -1736,7 +1753,7 @@ namespace TeamBonk.Services
                 {
                     var attack = weapon.weaponData.attack.GetComponent<WeaponAttack>();
                     attack.weaponBase = weapon;
-                    var proj = GameObject.Instantiate(attack.prefabProjectile);
+                    proj = GameObject.Instantiate(attack.prefabProjectile);
 
                     PoolHelper.EnsureWeaponPoolExists(eweapon);
 
@@ -1955,6 +1972,10 @@ namespace TeamBonk.Services
             catch (Exception ex)
             {
                 logger.LogError($"Error in OnReceivedSpawnedProjectile: {ex}");
+                if (proj != null && projectileManagerService.GetReceivedProjectile(projectile.Id) != proj)
+                {
+                    GameObject.Destroy(proj); // half made, and nobody would ever move or end it
+                }
             }
         }
 
@@ -2284,6 +2305,7 @@ namespace TeamBonk.Services
         {
             // OB-51 diagnostic: did a lingering enemy's death ever arrive?
             DesyncDetectorService.NoteEnemyDiedReceived(died.EnemyId);
+            interpolatorOf.Remove(died.EnemyId);
 
             var enemy = enemyManagerService.GetEnemyById(died.EnemyId);
             if (enemy == null)
@@ -2309,6 +2331,11 @@ namespace TeamBonk.Services
                 try
                 {
                     enemy.EnemyDied(damageContainer);
+                }
+                catch (Exception ex)
+                {
+                    // What follows has to happen all the same: without it a dead boss leaves no portal here.
+                    logger.LogWarning($"[enemy] The death of {died.EnemyId} failed halfway: {ex.Message}");
                 }
                 finally
                 {
@@ -2670,6 +2697,17 @@ namespace TeamBonk.Services
             }
         }
 
+        private bool HasBody(uint player)
+        {
+            if (playerManagerService.IsLocalConnectionId(player))
+            {
+                return true;
+            }
+
+            var netPlayer = playerManagerService.GetNetPlayerByNetplayId(player);
+            return netPlayer != null && netPlayer.Model != null;
+        }
+
         private void HandleWantToStartFollowingPickup(uint ownerId, uint pickupId)
         {
             var pickup = pickupManagerService.GetSpawnedPickupById(pickupId);
@@ -2680,7 +2718,7 @@ namespace TeamBonk.Services
             }
 
             var currentOwnerId = DynamicData.For(pickup).Get<uint?>("ownerId");
-            if (currentOwnerId.HasValue)
+            if (currentOwnerId.HasValue && HasBody(currentOwnerId.Value)) // or it lies there for good, promised to somebody who left
             {
                 if (currentOwnerId.Value != ownerId)
                 {
@@ -2876,17 +2914,18 @@ namespace TeamBonk.Services
                 }
 
                 // try/finally (P0-6 shape): a throw must not leave messages off and game statics nulled.
-                Plugin.CAN_SEND_MESSAGES = false;
-                Plugin.Instance.SavePlayerInventoryActions();
-                try
+                using (Plugin.SuppressOutbound())
                 {
-                    player.Inventory.weaponInventory.AddWeapon(weaponData, upgradeModifiers);
-                    player.RefreshConstantAttack(upgradeModifiers);
-                }
-                finally
-                {
-                    Plugin.Instance.RestorePlayerInventoryActions();
-                    Plugin.CAN_SEND_MESSAGES = true;
+                    Plugin.Instance.SavePlayerInventoryActions();
+                    try
+                    {
+                        player.Inventory.weaponInventory.AddWeapon(weaponData, upgradeModifiers);
+                        player.RefreshConstantAttack(upgradeModifiers);
+                    }
+                    finally
+                    {
+                        Plugin.Instance.RestorePlayerInventoryActions();
+                    }
                 }
             }
         }
@@ -2894,20 +2933,17 @@ namespace TeamBonk.Services
         public void OnTomeAdded(TomeInventory instance, TomeData tomeData, Il2CppSystem.Collections.Generic.List<StatModifier> upgradeOffer, ERarity rarity)
         {
             var upgrades = new List<StatModifierModel>();
-            foreach (var modifier in upgradeOffer)
+            if (upgradeOffer != null)
             {
-                upgrades.Add(new StatModifierModel
+                foreach (var modifier in upgradeOffer)
                 {
-                    StatType = (int)modifier.stat,
-                    Value = modifier.modification,
-                    ModificationType = (int)modifier.modifyType
-                });
-            }
-
-            if (tomeData.eTome == ETome.Xp)
-            {
-                var xpMult = GameManager.Instance.player.inventory.playerStats.GetStat(EStat.XpIncreaseMultiplier);
-                logger.LogInfo($"Adding tome {tomeData.eTome} , current player XP : {xpMult}");
+                    upgrades.Add(new StatModifierModel
+                    {
+                        StatType = (int)modifier.stat,
+                        Value = modifier.modification,
+                        ModificationType = (int)modifier.modifyType
+                    });
+                }
             }
 
             IGameNetworkMessage msg = new TomeAdded
@@ -3253,7 +3289,7 @@ namespace TeamBonk.Services
 
             if (used.IsFinalPortal)
             {
-                var finalPortal = Il2CppFindHelper.FindAllGameObjects().FirstOrDefault(go => go.GetComponent<InteractablePortalFinal>() != null)?.GetComponent<InteractablePortalFinal>(); //Find the componnt somehow instead of whole gameobject search
+                var finalPortal = UnityEngine.Object.FindObjectOfType<InteractablePortalFinal>(true);
                 if (finalPortal != null)
                 {
                     // Read before Interact: in Endless that already counts the stage change.
@@ -3572,7 +3608,7 @@ namespace TeamBonk.Services
             if (chargingPlayers.TryGetValue(netplayId, out var chargers)
                 && chargers != null && chargers.Count > 0)
             {
-                logger.LogInfo(
+                logger.LogDebug(
                     $"Another player is already charging this {label} {netplayId}. Preventing re "
                     + $"trigger. Chargers: [{string.Join(", ", chargers)}], joining: {localId}.");
 
@@ -3627,7 +3663,7 @@ namespace TeamBonk.Services
             if (chargers.Count > 0)
             {
                 // Ids logged: a never-removed charger makes the object charge forever.
-                logger.LogInfo(
+                logger.LogDebug(
                     $"Another player is still charging this {label} {netplayId}. Preventing stop "
                     + $"trigger. Remaining chargers: [{string.Join(", ", chargers)}].");
                 return false;
@@ -3725,7 +3761,7 @@ namespace TeamBonk.Services
             }
 
             DuoMark.Set(circle, speed);
-            logger.LogInfo($"[shrine-duo] {what} {changed.ShrineNetplayId}: {changed.ChargerCount} charging, x{speed:F2}, required {required:F2}s.");
+            logger.LogDebug($"[shrine-duo] {what} {changed.ShrineNetplayId}: {changed.ChargerCount} charging, x{speed:F2}, required {required:F2}s.");
         }
 
         /// <summary>Host. Whoever is gone or down sends no stop, so whatever they were charging would charge on without them.</summary>
@@ -4541,7 +4577,7 @@ namespace TeamBonk.Services
             }
             else
             {
-                logger.LogWarning($"Failed to destroy orb with id {destroyed.OrbId} as its not found");
+                logger.LogDebug($"Failed to destroy orb with id {destroyed.OrbId} as its not found");
             }
         }
 
@@ -4625,14 +4661,14 @@ namespace TeamBonk.Services
                 diedPlayer.Hp = 0;
                 playerManagerService.UpdatePlayer(diedPlayer);
                 TellAbout(died.PlayerId, isDown: true);
-                var netPlayer = playerManagerService.GetNetPlayerByNetplayId(died.PlayerId);
-                if (netPlayer == null)
-                {
-                    logger.LogWarning("Died netplayer not found in PlayerManagerService when processing OnReceivedPlayerDied.");
-                    return;
-                }
 
-                netPlayer.OnDied();
+                // Even without a body here: the others have to hear of it, and without a grave nobody could bring them back.
+                var netPlayer = playerManagerService.GetNetPlayerByNetplayId(died.PlayerId);
+                var fellAt = netPlayer != null && netPlayer.Model != null ? netPlayer.Model.transform.position : Quantizer.Dequantize(diedPlayer.Position);
+                if (netPlayer != null)
+                {
+                    netPlayer.OnDied();
+                }
 
                 IGameNetworkMessage diedMessage = new PlayerDied
                 {
@@ -4644,17 +4680,23 @@ namespace TeamBonk.Services
 
                 RemoveCharger(died.PlayerId);
                 MoveEnemiesOff(died.PlayerId);
-                SpawnReviver(netPlayer.Model.transform.position, diedPlayer.ConnectionId);
+                SpawnReviver(fellAt, diedPlayer.ConnectionId);
             }
             else
             {
-                var diedNetPlayer = playerManagerService.GetNetPlayerByNetplayId(died.PlayerId);
-                if (diedNetPlayer == null)
+                var record = playerManagerService.GetPlayer(died.PlayerId);
+                if (record != null)
                 {
-                    return;
+                    record.Hp = 0;
+                    playerManagerService.UpdatePlayer(record);
                 }
 
-                diedNetPlayer.OnDied();
+                var diedNetPlayer = playerManagerService.GetNetPlayerByNetplayId(died.PlayerId);
+                if (diedNetPlayer != null)
+                {
+                    diedNetPlayer.OnDied();
+                }
+
                 TellAbout(died.PlayerId, isDown: true);
             }
         }
@@ -4883,10 +4925,11 @@ namespace TeamBonk.Services
             var stageDataName = started.StageData;
 
             var map = DataManager.Instance.GetMap(mapData);
-            var stageData = map.stages.FirstOrDefault(s => s.name == stageDataName);
+            var stageData = map == null ? null : map.stages.FirstOrDefault(s => s.name == stageDataName);
 
             if (stageData == null)
             {
+                Scripts.Modal.LobbyPanel.Tell("The host started a map this game does not have. Do you both have the same version of Megabonk?");
                 logger.LogWarning($"Stage data {stageDataName} not found in map {mapData} when processing OnReceivedRunStarted.");
                 return;
             }
@@ -5116,7 +5159,7 @@ namespace TeamBonk.Services
                 }
 
                 desertEvent.StartStorm();
-                desertEvent.stormOverAtTime = started.StormOverAtTime;
+                desertEvent.stormOverAtTime = float.MaxValue; // the host says when. What is sent is how long it fades, which had it over at once
             }
             finally
             {
@@ -5532,8 +5575,12 @@ namespace TeamBonk.Services
             {
                 netplayer.Respawn(position);
                 var player = playerManagerService.GetPlayer(ownerId);
-                player.Hp = player.MaxHp;
-                playerManagerService.UpdatePlayer(player);
+                if (player != null)
+                {
+                    player.Hp = System.Math.Max(1u, player.MaxHp); // 0 before their first report would have them down again
+                    playerManagerService.UpdatePlayer(player);
+                }
+
                 TellAbout(ownerId, isDown: false);
             }
             else if (ownerId == playerManagerService.GetLocalPlayer()?.ConnectionId)
@@ -6000,6 +6047,7 @@ namespace TeamBonk.Services
             udpClientService.SendToAllClients(message, NetDelivery.ReliableOrdered);
             var together = shrineChargingPlayers.TryGetValue(shrineNetplayId.Value, out var chargers) && chargers != null ? chargers.Count : 0;
             TeamStats.SharedShrines += together > 1 ? 1 : 0;
+            shrineChargingPlayers.TryRemove(shrineNetplayId.Value, out _); // walking out of it is no news any more
             logger.LogInfo($"OB-6: shrine {shrineNetplayId.Value} completed on the host with {together} in it; told every client.");
         }
 

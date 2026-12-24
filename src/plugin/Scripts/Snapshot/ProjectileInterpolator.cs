@@ -119,10 +119,10 @@ namespace TeamBonk.Scripts.Snapshot
 
         private void AddSnapshot(ProjectileSnapshot snapshot)
         {
+            // One that is not here yet, or not any more: what is kept for it would never be cleared away.
             if (!snapshotsBuffers.TryGetValue(snapshot.Id, out var buffer))
             {
-                buffer = new List<ProjectileSnapshot>();
-                snapshotsBuffers[snapshot.Id] = buffer;
+                return;
             }
 
             // Unreliable stream: drop out-of-order snapshots; the buffer must stay sorted.
@@ -329,24 +329,27 @@ namespace TeamBonk.Scripts.Snapshot
             pendingRemoval.Remove(id);
         }
 
+        [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
+        private static Transform PartOr(GameObject part, GameObject whole) => (part != null ? part : whole).transform;
+
         private Transform GetProjectileTransform(GameObject projectile)
         {
             var projectileCringeSword = projectile.GetComponent<ProjectileCringeSword>();
             if (projectileCringeSword != null)
             {
-                return projectileCringeSword.movingProjectile.transform;
+                return PartOr(projectileCringeSword.movingProjectile, projectile);
             }
 
             var projectileHeroSword = projectile.GetComponent<ProjectileHeroSword>();
             if (projectileHeroSword != null)
             {
-                return projectileHeroSword.movingProjectile.transform;
+                return PartOr(projectileHeroSword.movingProjectile, projectile);
             }
 
             var projectileRocket = projectile.GetComponent<ProjectileRocket>();
             if (projectileRocket != null)
             {
-                return projectileRocket.rocket.transform;
+                return projectileRocket.rocket != null ? projectileRocket.rocket.transform : projectile.transform;
             }
 
             return projectile.transform;

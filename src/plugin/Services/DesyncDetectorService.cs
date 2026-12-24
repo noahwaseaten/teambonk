@@ -218,6 +218,8 @@ namespace TeamBonk.Services
 
         internal static void ClearEnemyDiedReceived() => diedReceived.Clear();
 
+        internal static bool HasDied(uint id) => diedReceived.Contains(id);
+
         internal static void NoteEnemyDiedReceived(uint id)
         {
             if (diedReceived.Count > 20000)

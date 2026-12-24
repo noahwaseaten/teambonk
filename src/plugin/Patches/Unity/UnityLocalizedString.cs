@@ -17,6 +17,11 @@ namespace TeamBonk.Patches.Unity
         public static bool GetLocalizedString_Prefix(LocalizedString __instance, ref string __result)
         {
             var tableRef = __instance.TableReference?.TableCollectionName;
+            if (tableRef != LocalizationService.Table)
+            {
+                return true; // every text of the game comes through here
+            }
+
             var entryRef = __instance.TableEntryReference?.Key;
             var localizedValue = localizationService.GetCustomLocalizedString(tableRef, entryRef);
 
@@ -34,6 +39,11 @@ namespace TeamBonk.Patches.Unity
         public static bool GetLocalizedString_WithArgs_Prefix(LocalizedString __instance, ref string __result)
         {
             var tableRef = __instance.TableReference?.TableCollectionName;
+            if (tableRef != LocalizationService.Table)
+            {
+                return true;
+            }
+
             var entryRef = __instance.TableEntryReference?.Key;
             var localizedValue = localizationService.GetNextCustomLocalizedDescription(tableRef, entryRef);
 

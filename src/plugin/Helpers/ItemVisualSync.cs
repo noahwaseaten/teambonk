@@ -1003,7 +1003,7 @@ namespace TeamBonk.Helpers
 
         private static void Log()
         {
-            Plugin.Log.LogInfo(
+            Plugin.Log.LogDebug(
                 $"[item-vfx] session so far: sent pooled {sent[1]}, sparks {sent[2]}, zap {sent[3]}, mirror {sent[4]}, player {sent[5]}, " +
                 $"rockets {sent[6]}/{sent[7]}; drew pooled {drawn[1]}, sparks {drawn[2]}, zap {drawn[3]}, mirror {drawn[4]}, " +
                 $"player {drawn[5]}, rockets {drawn[6]}/{drawn[7]}; missed {Describe(missed)}, recycled {recycled}. " +

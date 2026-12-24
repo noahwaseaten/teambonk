@@ -4,7 +4,6 @@ using HarmonyLib;
 using TeamBonk.Helpers;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
-using MonoMod.Utils;
 
 namespace TeamBonk.Patches.Projectiles
 {
@@ -19,6 +18,7 @@ namespace TeamBonk.Patches.Projectiles
         // PERF: keyed by instance id so a destroyed projectile cannot keep an Il2Cpp wrapper alive.
         private static readonly System.Collections.Generic.Dictionary<int, ParticleOpacity> opacityComponents = new();
         private static readonly System.Collections.Generic.Dictionary<int, bool> hiddenState = new();
+        private static readonly System.Collections.Generic.HashSet<int> leftHidden = [];
 
         /// <summary>
         /// By instance id: the <c>DynamicData</c> "netplayId" tag sits on a component wrapper nothing holds,
@@ -43,9 +43,7 @@ namespace TeamBonk.Patches.Projectiles
         internal static void ResetReceived() => receivedProjectiles.Clear();
 
         internal static bool IsReceived(ProjectileBase projectile)
-            => projectile != null
-               && (receivedProjectiles.Contains(projectile.GetInstanceID())
-                   || DynamicData.For(projectile).Get<uint?>("netplayId").HasValue);
+            => projectile != null && receivedProjectiles.Contains(projectile.GetInstanceID());
 
         /// <summary>Prefix-false on clients (host simulates hits). Host sets the tracker owner for credit.</summary>
         [HarmonyPrefix]
@@ -142,8 +140,11 @@ namespace TeamBonk.Patches.Projectiles
         {
             var instanceId = projectile.GetInstanceID();
 
-            if (hiddenState.TryGetValue(instanceId, out var wasHidden) && wasHidden == hide)
+            // The game shows a new one itself, unless it went back to its pool while it was hidden.
+            var wasHidden = hiddenState.TryGetValue(instanceId, out var state) ? state : leftHidden.Remove(instanceId);
+            if (wasHidden == hide)
             {
+                hiddenState[instanceId] = hide;
                 return;
             }
 
@@ -183,13 +184,17 @@ namespace TeamBonk.Patches.Projectiles
         internal static void ForgetProjectile(int instanceId)
         {
             opacityComponents.Remove(instanceId);
-            hiddenState.Remove(instanceId);
+            if (hiddenState.Remove(instanceId, out var wasHidden) && wasHidden)
+            {
+                leftHidden.Add(instanceId);
+            }
         }
 
         internal static void ClearOpacityCache()
         {
             opacityComponents.Clear();
             hiddenState.Clear();
+            leftHidden.Clear();
         }
     }
 }

@@ -13,8 +13,10 @@ namespace TeamBonk.Patches.Projectiles
 
         [HarmonyPrefix]
         [HarmonyPatch(nameof(ProjectileBanana.MyFixedUpdate))]
-        private static bool MyFixedUpdate_Prefix(ProjectileBanana __instance)
+        private static bool MyFixedUpdate_Prefix(ProjectileBanana __instance, out bool __state)
         {
+            __state = false;
+
             if (!synchronizationService.HasNetplaySessionStarted())
             {
                 return true;
@@ -26,40 +28,27 @@ namespace TeamBonk.Patches.Projectiles
                 return false;
             }
 
-            var netPlayer = Plugin.Services.GetService<IPlayerManagerService>().GetNetPlayerByWeapon(__instance.weaponBase);
+            var netPlayer = playerManagerService.GetNetPlayerByWeapon(__instance.weaponBase);
             if (netPlayer == null)
             {
                 return true;
             }
 
             playerManagerService.AddGetNetplayerPositionRequest(netPlayer.ConnectionId);
+            __state = true;
 
             return true;
         }
 
         [HarmonyFinalizer] // also when the game's own code fails, or the host would keep standing where a teammate is
         [HarmonyPatch(nameof(ProjectileBanana.MyFixedUpdate))]
-        private static void MyFixedUpdate_Finalizer(ProjectileBanana __instance)
+        private static void MyFixedUpdate_Finalizer(bool __state)
         {
-            if (!synchronizationService.HasNetplaySessionStarted())
+            // By what the prefix did: a banana that ended in this step has no weapon to ask any more.
+            if (__state)
             {
-                return;
+                playerManagerService.UnqueueNetplayerPositionRequest();
             }
-
-            var isHost = synchronizationService.IsServerMode() ?? false;
-            if (!isHost)
-            {
-                return;
-            }
-
-            var netPlayer = Plugin.Services.GetService<IPlayerManagerService>().GetNetPlayerByWeapon(__instance.weaponBase);
-            if (netPlayer == null)
-            {
-                return;
-            }
-
-            playerManagerService.UnqueueNetplayerPositionRequest();
-
         }
     }
 }

@@ -24,6 +24,8 @@ namespace TeamBonk.Patches
         // Must be INetTransport: the inactive transport answers "all ready" from an empty peer set.
         private static readonly INetTransport udpClientService = Plugin.Services.GetService<INetTransport>();
         private static GameObject readyStatusDisplay;
+        private static int activeId;
+        private static string activeName;
 
         [HarmonyPostfix]
         [HarmonyPatch(nameof(WindowManager.WindowOpened))]
@@ -72,13 +74,26 @@ namespace TeamBonk.Patches
         [HarmonyPatch(nameof(WindowManager.Update))]
         public static void Update_Postix()
         {
-            if (ButtonManager.selectedButton2 == Plugin.Instance.PlayTogetherButton && WindowManager.activeWindow?.name == "W_Character")
+            var window = WindowManager.activeWindow;
+            if (window == null)
+            {
+                return; // most of a run
+            }
+
+            var id = window.GetInstanceID();
+            if (id != activeId)
+            {
+                activeId = id;
+                activeName = window.name; // a new string from the game each time it is asked
+            }
+
+            if (activeName == "W_Character" && ButtonManager.selectedButton2 == Plugin.Instance.PlayTogetherButton)
             {
                 Plugin.Log.LogInfo("Resetting selected button");
                 ButtonManager.selectedButton2 = WindowManager.activeWindow.allButtons.Count > 0 ? WindowManager.activeWindow.allButtons[0] : null;
             }
 
-            if (WindowManager.activeWindow?.name == "Maps And Stats")
+            if (activeName == "Maps And Stats")
             {
                 if (Plugin.Instance.Mode.Mode == NetworkModeType.Friendlies && Plugin.Instance.Mode.Role == Role.Host)
                 {

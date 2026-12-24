@@ -12,6 +12,8 @@ namespace TeamBonk.Services
     }
     public class LocalizationService : ILocalizationService
     {
+        internal const string Table = "TeamBonk";
+
         public readonly Dictionary<(string, string), string> LocalizationOverrides = new()
         {
             { ("TeamBonk", "PlayerDisconnected"), "Player left" },

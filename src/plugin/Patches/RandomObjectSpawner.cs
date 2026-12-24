@@ -3,7 +3,7 @@ using HarmonyLib;
 using TeamBonk.Helpers;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
-using MonoMod.Utils;
+using System.Collections.Generic;
 
 namespace TeamBonk.Patches
 {
@@ -49,29 +49,16 @@ namespace TeamBonk.Patches
                 return;
             }
 
+            var names = new List<string>();
             foreach (var prefab in randomObject.prefabs)
             {
-                var inGame = Il2CppFindHelper.FindAllGameObjects();
-                foreach (var obj in inGame)
+                if (!prefab.name.Contains("Microwave")) // handled in MicrowavePatches
                 {
-                    if (IsCopyOf(obj.name, prefab.name) && obj.name != "BarrelMesh" && obj.name != "ArchCollider")
-                    {
-                        if (prefab.name.Contains("Microwave"))
-                        {
-                            continue; //Skip microwaves , handled in MicrowavePatches
-                        }
-
-                        var dynamic = DynamicData.For(obj);
-                        var hasBeenSet = dynamic.Get<bool?>("hasBeenSetByServer");
-                        if (!hasBeenSet.HasValue)
-                        {
-                            synchronizationService.OnSpawnedObject(obj);
-
-                            dynamic.Set("hasBeenSetByServer", true);
-                        }
-                    }
+                    names.Add(prefab.name);
                 }
             }
+
+            MapObjects.SendNew(name => name != "BarrelMesh" && name != "ArchCollider" && names.Exists(prefab => IsCopyOf(name, prefab)));
         }
 
         /// <summary>Not a bare prefix: that matched e.g. <c>ChargeShrineFinishFx</c>.</summary>

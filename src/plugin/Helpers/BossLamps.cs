@@ -62,7 +62,7 @@ namespace TeamBonk.Helpers
                 }
 
                 wasOn[i] = lamp.isTurnedOn;
-                Plugin.Log.LogInfo($"[lamps] {i} {(wasOn[i] ? "on" : "out")} here; {room.lampCount} burning.");
+                Plugin.Log.LogDebug($"[lamps] {i} {(wasOn[i] ? "on" : "out")} here; {room.lampCount} burning.");
                 var state = new BossLampState { LampNetplayId = FirstId + (uint)i, IsOn = wasOn[i] };
                 if (isHost)
                 {
@@ -108,7 +108,7 @@ namespace TeamBonk.Helpers
             if (!isHost)
             {
                 wasOn[index] = lamp.isTurnedOn; // not news for the host
-                Plugin.Log.LogInfo($"[lamps] {index} {(state.IsOn ? "on" : "out")} from the host.");
+                Plugin.Log.LogDebug($"[lamps] {index} {(state.IsOn ? "on" : "out")} from the host.");
             }
         }
     }

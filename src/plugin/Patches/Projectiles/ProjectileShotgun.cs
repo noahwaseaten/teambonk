@@ -21,7 +21,7 @@ namespace TeamBonk.Patches.Projectiles
                 return;
             }
 
-            var netPlayer = Plugin.Services.GetService<IPlayerManagerService>().GetNetPlayerByWeapon(__instance.weaponBase);
+            var netPlayer = playerManagerService.GetNetPlayerByWeapon(__instance.weaponBase);
             if (netPlayer == null)
             {
                 return;
@@ -56,7 +56,7 @@ namespace TeamBonk.Patches.Projectiles
                 return;
             }
 
-            var netPlayer = Plugin.Services.GetService<IPlayerManagerService>().GetNetPlayerByWeapon(__instance.weaponBase);
+            var netPlayer = playerManagerService.GetNetPlayerByWeapon(__instance.weaponBase);
             if (netPlayer == null)
             {
                 return;
@@ -91,7 +91,7 @@ namespace TeamBonk.Patches.Projectiles
                 return;
             }
 
-            var netPlayer = Plugin.Services.GetService<IPlayerManagerService>().GetNetPlayerByWeapon(__instance.weaponBase);
+            var netPlayer = playerManagerService.GetNetPlayerByWeapon(__instance.weaponBase);
             if (netPlayer == null)
             {
                 return;

@@ -395,7 +395,7 @@ namespace TeamBonk.Scripts
 
             // A fallen player's body slides away under the map, seconds before it is switched off, and took the view with it: all
             // black. Their grave stays. In a last stand it is this player's own: that is where their digging shows.
-            var grave = InteractableReviver.LastStandLeft > 0f && !targetTransform.gameObject.activeSelf ? InteractableReviver.Of(playerManager.GetLocalPlayer().ConnectionId) : null;
+            var grave = InteractableReviver.LastStandLeft > 0f && !targetTransform.gameObject.activeSelf ? InteractableReviver.Of(playerManager.GetLocalPlayer()?.ConnectionId ?? uint.MaxValue) : null;
             grave ??= InteractableReviver.Of(targetPlayer);
             var target = grave != null ? grave.transform.position : targetTransform.position;
             Vector3 rawTargetPosition = target;

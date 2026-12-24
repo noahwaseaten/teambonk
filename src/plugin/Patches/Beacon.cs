@@ -95,7 +95,7 @@ namespace TeamBonk.Patches
             }
 
             var inventory = GameManager.Instance.player.inventory;
-            Plugin.Log.LogInfo($"[beacon] ring: radius {__instance.radius:F1}, heals {__instance.healPerInterval:F3} every {__instance.healInterval:F1} s, "
+            Plugin.Log.LogDebug($"[beacon] ring: radius {__instance.radius:F1}, heals {__instance.healPerInterval:F3} every {__instance.healInterval:F1} s, "
                 + $"{inventory.itemInventory.GetAmount(EItem.Beacon)} Beacon(s) of {TeammateCombatStats.SizeOwner?.ToString() ?? "this player"}, "
                 + $"size {PlayerStats.GetStat(EStat.SizeMultiplier):F2}, scale {__instance.transform.lossyScale.x:F1}.");
             TeammateCombatStats.SizeOwner = null;

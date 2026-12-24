@@ -21,7 +21,7 @@ namespace TeamBonk.Patches
             if (netplayerIdNullable.HasValue)
             {
                 var netPlayer = playerManagerService.GetNetPlayerByNetplayId(netplayerIdNullable.Value);
-                if (netPlayer != null)
+                if (netPlayer != null && netPlayer.Model != null)
                 {
                     __result = netPlayer.Model.transform.position;
                 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Assets.Scripts._Data;
 using Assets.Scripts.Camera;
@@ -252,13 +253,15 @@ namespace TeamBonk.Scripts.Modal
         }
 
         private int shownVoters;
+        private (int, int, int) shownVotes = (-1, -1, -1);
 
         private void ShowFace(string image, uint player)
         {
             var asker = Plugin.Services.GetRequiredService<IPlayerManagerService>().GetPlayer(player);
-            if (asker != null && Plugin.Instance.CharactersIcon.TryGetValue((ECharacter)asker.Character, out var icon) && icon != null)
+            var face = asker == null ? null : Skins.Icon((ECharacter)asker.Character);
+            if (face != null)
             {
-                body.Find(image).GetComponent<RawImage>().texture = icon.texture;
+                Part(image).GetComponent<RawImage>().texture = face;
             }
         }
 
@@ -275,7 +278,7 @@ namespace TeamBonk.Scripts.Modal
 
             shownNext = next;
             stripOpen = Mathf.MoveTowards(stripOpen, vote.Waiting > 0 ? 1f : 0f, Time.unscaledDeltaTime / UnfoldSeconds);
-            var strip = body.Find("Strip");
+            var strip = Part("Strip");
             strip.gameObject.SetActive(stripOpen > 0f);
             strip.localScale = new Vector3(1f, stripOpen, 1f);
         }
@@ -350,7 +353,7 @@ namespace TeamBonk.Scripts.Modal
                 ShowNext(vote);
                 ShowDistance(vote);
                 Text("Prompt").text = canAnswer ? "" : "Waiting...";
-                body.Find("Keys").gameObject.SetActive(canAnswer);
+                Part("Keys").gameObject.SetActive(canAnswer);
                 Bar("Time", timeLeft);
                 Bar("Hold", hold);
             }
@@ -396,10 +399,10 @@ namespace TeamBonk.Scripts.Modal
                 panel.SetActive(true);
                 Slide(1f); // all had said yes while it waited in line: decided before it could slide in
                 ShowVotes(vote);
-                body.Find("Keys").gameObject.SetActive(false);
+                Part("Keys").gameObject.SetActive(false);
                 Bar("Hold", 0f);
                 Bar("Time", 1f);
-                body.Find("Time").GetComponent<RawImage>().color = passed ? MenuKit.Green : MenuKit.Red;
+                Part("Time").GetComponent<RawImage>().color = passed ? MenuKit.Green : MenuKit.Red;
                 Text("Prompt").text = text;
                 Text("Prompt").color = passed ? MenuKit.Green : MenuKit.Red;
             }
@@ -414,10 +417,15 @@ namespace TeamBonk.Scripts.Modal
             Close();
         }
 
-        private TextMeshProUGUI Text(string name) => body.Find(name).GetComponent<TextMeshProUGUI>();
+        /// <summary>Refreshed every frame, so nothing is looked up by its name twice.</summary>
+        private readonly Dictionary<string, Transform> parts = [];
+
+        private Transform Part(string name) => parts.TryGetValue(name, out var part) ? part : parts[name] = body.Find(name);
+
+        private TextMeshProUGUI Text(string name) => Part(name).GetComponent<TextMeshProUGUI>();
 
         private void Bar(string name, float part) =>
-            body.Find(name).GetComponent<RectTransform>().sizeDelta = new Vector2(BarWidth * Mathf.Clamp01(part), BarHeight);
+            Part(name).GetComponent<RectTransform>().sizeDelta = new Vector2(BarWidth * Mathf.Clamp01(part), BarHeight);
 
         /// <summary>From beyond the edge of the screen (0) to its place (1), fast first and then settling.</summary>
         private void Slide(float t)
@@ -431,7 +439,7 @@ namespace TeamBonk.Scripts.Modal
             shownVoters = vote.Voters.Length;
             for (var i = 0; i < Slots; i++)
             {
-                var face = body.Find("Voter" + i);
+                var face = Part("Voter" + i);
                 face.gameObject.SetActive(i < vote.Voters.Length);
                 if (i < vote.Voters.Length)
                 {
@@ -450,11 +458,18 @@ namespace TeamBonk.Scripts.Modal
                 ShowVoters(vote); // somebody died or left
             }
 
+            var votes = (vote.Voters.Length, vote.Yes.Length, vote.No.Length);
+            if (votes == shownVotes)
+            {
+                return;
+            }
+
+            shownVotes = votes;
             for (var i = 0; i < Mathf.Min(vote.Voters.Length, Slots); i++)
             {
                 var yes = vote.Yes.Contains(vote.Voters[i]);
                 var no = vote.No.Contains(vote.Voters[i]);
-                var face = body.Find("Voter" + i);
+                var face = Part("Voter" + i);
                 face.GetComponent<RawImage>().color = yes || no ? Color.white : Undecided;
                 face.Find("Answer").GetComponent<RawImage>().color = yes ? MenuKit.Green : no ? MenuKit.Red : Color.clear;
             }

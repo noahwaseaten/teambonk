@@ -3,7 +3,7 @@ using HarmonyLib;
 using TeamBonk.Helpers;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
-using MonoMod.Utils;
+using System.Collections.Generic;
 
 namespace TeamBonk.Patches
 {
@@ -68,71 +68,25 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            var inGame = Il2CppFindHelper.FindAllGameObjects();
-            foreach (var obj in inGame)
+            var names = new List<string>();
+            foreach (var prefab in stageData.stageTilePrefabs.flatTilePrefabs)
             {
-                foreach (var prefab in stageData.stageTilePrefabs.flatTilePrefabs)
-                {
-                    if (obj.name.StartsWith(prefab.name))
-                    {
-                        var dynamic = DynamicData.For(obj);
-                        var hasBeenSet = dynamic.Get<bool?>("hasBeenSetByServer");
-                        if (!hasBeenSet.HasValue)
-                        {
-                            synchronizationService.OnSpawnedObject(obj);
-                            dynamic.Set("hasBeenSetByServer", true);
-                        }
-                    }
-                }
-
-                foreach (var prefab in stageData.stageTilePrefabs.mapSpecificTilesPrefabs)
-                {
-                    if (obj.name.StartsWith(prefab.name))
-                    {
-                        var dynamic = DynamicData.For(obj);
-                        var hasBeenSet = dynamic.Get<bool?>("hasBeenSetByServer");
-                        if (!hasBeenSet.HasValue)
-                        {
-                            synchronizationService.OnSpawnedObject(obj);
-                            dynamic.Set("hasBeenSetByServer", true);
-                        }
-                    }
-                }
-
-                if (obj.name.StartsWith(__instance.bossSpawner.name))
-                {
-                    var dynamic = DynamicData.For(obj);
-                    var hasBeenSet = dynamic.Get<bool?>("hasBeenSetByServer");
-                    if (!hasBeenSet.HasValue)
-                    {
-                        synchronizationService.OnSpawnedObject(obj);
-                        dynamic.Set("hasBeenSetByServer", true);
-                    }
-                }
-
-                if (obj.name.StartsWith(__instance.bossSpawnerFinal.name))
-                {
-                    var dynamic = DynamicData.For(obj);
-                    var hasBeenSet = dynamic.Get<bool?>("hasBeenSetByServer");
-                    if (!hasBeenSet.HasValue)
-                    {
-                        synchronizationService.OnSpawnedObject(obj);
-                        dynamic.Set("hasBeenSetByServer", true);
-                    }
-                }
-
-                if (MapController.currentMap.eMap == Assets.Scripts._Data.MapsAndStages.EMap.Graveyard &&
-                    obj.name.StartsWith(__instance.graveyardBossPortal.name))
-                {
-                    var dynamic = DynamicData.For(obj);
-                    var hasBeenSet = dynamic.Get<bool?>("hasBeenSetByServer");
-                    if (!hasBeenSet.HasValue)
-                    {
-                        synchronizationService.OnSpawnedObject(obj);
-                        dynamic.Set("hasBeenSetByServer", true);
-                    }
-                }
+                names.Add(prefab.name);
             }
+
+            foreach (var prefab in stageData.stageTilePrefabs.mapSpecificTilesPrefabs)
+            {
+                names.Add(prefab.name);
+            }
+
+            names.Add(__instance.bossSpawner.name);
+            names.Add(__instance.bossSpawnerFinal.name);
+            if (MapController.currentMap.eMap == Assets.Scripts._Data.MapsAndStages.EMap.Graveyard)
+            {
+                names.Add(__instance.graveyardBossPortal.name);
+            }
+
+            MapObjects.SendNew(name => MapObjects.StartsWithAny(name, names));
         }
     }
 }

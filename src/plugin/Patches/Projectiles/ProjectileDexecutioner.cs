@@ -28,7 +28,7 @@ namespace TeamBonk.Patches.Projectiles
                 return false;
             }
 
-            var netPlayer = Plugin.Services.GetService<IPlayerManagerService>().GetNetPlayerByWeapon(__instance.weaponBase);
+            var netPlayer = playerManagerService.GetNetPlayerByWeapon(__instance.weaponBase);
             if (netPlayer == null)
             {
                 return true;

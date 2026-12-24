@@ -90,6 +90,12 @@ namespace TeamBonk.Scripts.Modal
             CoroutineRunner.Instance.Run(OpenWhenMenuIsReady());
         }
 
+        internal static void Tell(string text)
+        {
+            Current?.Notice(text);
+            Current?.Refresh();
+        }
+
         /// <summary>A friend's invite was accepted in Steam.</summary>
         internal static void JoinFriend(ulong friend)
         {

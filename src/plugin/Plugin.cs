@@ -49,7 +49,6 @@ namespace TeamBonk
     {
         public static Plugin Instance = null!;
         public NetworkHandler NetworkHandler = null;
-        public Dictionary<ECharacter, RawImage> CharactersIcon = [];
         public NetPlayersDisplayer NetPlayersDisplayer = null;
         public CameraSwitcher CameraSwitcher = null;
         public PlayTogetherButton PlayTogetherButton = null;
@@ -274,6 +273,8 @@ namespace TeamBonk
             prefabs.TryAdd(prefab.name, prefab);
         }
 
+        private readonly HashSet<string> missingPrefabs = [];
+
         public GameObject GetPrefab(string name)
         {
             if (prefabs.TryGetValue(name.Trim(), out var prefab))
@@ -281,7 +282,10 @@ namespace TeamBonk
                 return prefab;
             }
 
-            Plugin.Log.LogWarning($"Prefab not found: {name}");
+            if (missingPrefabs.Add(name)) // asked again until it is there
+            {
+                Plugin.Log.LogWarning($"Prefab not found: {name}");
+            }
 
             return null;
         }
@@ -289,31 +293,7 @@ namespace TeamBonk
         public void ClearPrefabs()
         {
             prefabs.Clear();
-        }
-
-        public void ClearCharacterIcons()
-        {
-            CharactersIcon.Clear();
-        }
-
-        public void AddCharacterIcons(Il2CppSystem.Collections.Generic.List<MyButtonCharacter> characterButtons)
-        {
-            if (CharactersIcon.Count > 0)
-            {
-                Log.LogWarning("Character icons already added");
-                return;
-            }
-
-            foreach (var button in characterButtons)
-            {
-                var iconObj = UnityEngine.Object.Instantiate(button.i_icon);
-                UnityEngine.Object.DontDestroyOnLoad(iconObj);
-                // Characters this player has not unlocked are black shapes in the menu; a teammate may well play one.
-                iconObj.texture = button.characterData.icon;
-                iconObj.color = UnityEngine.Color.white;
-                CharactersIcon.Add(button.characterData.eCharacter, iconObj);
-            }
-
+            missingPrefabs.Clear();
         }
 
         public void PreventDeath()
@@ -437,16 +417,10 @@ namespace TeamBonk
         {
             if (AchievementPopup == null)
             {
-                var gameObject = Il2CppFindHelper.FindAllGameObjects()
-                    .FirstOrDefault(go => go.GetComponent<AchievementPopup>() != null);
-                if (gameObject != null)
+                AchievementPopup = UnityEngine.Object.FindObjectOfType<AchievementPopup>();
+                if (AchievementPopup != null && NotificationQueueManager != null)
                 {
-                    AchievementPopup = gameObject.GetComponent<AchievementPopup>();
-
-                    if (AchievementPopup != null && NotificationQueueManager != null)
-                    {
-                        NotificationQueueManager.Initialize();
-                    }
+                    NotificationQueueManager.Initialize();
                 }
             }
             return AchievementPopup;
@@ -560,9 +534,7 @@ namespace TeamBonk
         {
             if (mapEventsManager == null)
             {
-                mapEventsManager = Il2CppFindHelper.FindAllGameObjects()
-                    .FirstOrDefault(go => go.GetComponent<MapEventsManager>() != null)
-                    ?.GetComponent<MapEventsManager>();
+                mapEventsManager = UnityEngine.Object.FindObjectOfType<MapEventsManager>();
             }
             return mapEventsManager;
         }

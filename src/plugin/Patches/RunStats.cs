@@ -26,7 +26,8 @@ namespace TeamBonk.Patches
             }
 
             // The original throws on a null source; skipping loses nothing.
-            if (string.IsNullOrEmpty(dc?.damageSource))
+            var source = dc?.damageSource;
+            if (string.IsNullOrEmpty(source))
             {
                 return false;
             }
@@ -46,7 +47,6 @@ namespace TeamBonk.Patches
                 }
             }
 
-            var source = dc?.damageSource;
             if (IsTeammatesSource(source))
             {
                 return false;

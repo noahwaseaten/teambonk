@@ -6,11 +6,17 @@ namespace TeamBonk.Helpers
     internal static class BossBars
     {
         private static TargetOfInterestUi bars;
+        private static float nextSearch;
 
         /// <returns>How far it is from the top of the screen, in its own units, to the end of the lowest bar; 0 without a boss.</returns>
         internal static float Below(RectTransform screen)
         {
-            bars = bars != null ? bars : Object.FindObjectOfType<TargetOfInterestUi>(true);
+            if (bars == null && Time.unscaledTime >= nextSearch)
+            {
+                nextSearch = Time.unscaledTime + 1f; // asked every frame, and a search goes through the whole scene
+                bars = Object.FindObjectOfType<TargetOfInterestUi>(true);
+            }
+
             var lowest = 0f;
             for (var i = 0; bars != null && i < bars.prefabs.Count; i++)
             {

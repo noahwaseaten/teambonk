@@ -141,7 +141,7 @@ namespace TeamBonk.Services
 
         public bool IsRemoteTomeInventory(TomeInventory instance)
         {
-            var player = GameManager.Instance.player;
+            var player = GameManager.Instance == null ? null : GameManager.Instance.player;
             if (player == null || player.inventory == null || player.inventory.tomeInventory == null || instance == null)
             {
                 logger.LogWarning("Local player or inventory is null when checking remote TomeInventory.");
@@ -217,10 +217,10 @@ namespace TeamBonk.Services
             }
 
             var localPlayer = GetLocalPlayer();
-            if (localPlayer != null)
+            var body = GameManager.Instance == null ? null : GameManager.Instance.player;
+            if (localPlayer != null && body != null)
             {
-                var playerGameObject = GameManager.Instance.player.gameObject;
-                var rigidbody = playerGameObject.GetComponent<Rigidbody>();
+                var rigidbody = body.GetComponent<Rigidbody>();
                 if (rigidbody != null)
                 {
                     result.Add((localPlayer.ConnectionId, rigidbody));
@@ -950,7 +950,9 @@ namespace TeamBonk.Services
 
         public bool IsANetPlayerAbility(PassiveAbilityBullseye instance)
         {
-            return GetAllSpawnedNetPlayers().Any(netPlayer => netPlayer.Inventory.passiveAbility == instance);
+            // By native pointer: one native object may have several managed wrappers.
+            return instance != null && GetAllSpawnedNetPlayers().Any(netPlayer =>
+                netPlayer != null && netPlayer.Inventory?.passiveAbility is { } ability && ability.Pointer == instance.Pointer);
         }
 
         /// <summary>OB-2: every ghost instance hears the static interaction event. Called from a Harmony prefix.</summary>

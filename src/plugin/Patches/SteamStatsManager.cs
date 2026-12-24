@@ -20,7 +20,7 @@ namespace TeamBonk.Patches
                 return true;
             }
 
-            Plugin.Log.LogInfo("Blocked attempt to upload stats to Steam.");
+            Plugin.Log.LogDebug("Blocked attempt to upload stats to Steam.");
             return false;
         }
 
@@ -34,7 +34,7 @@ namespace TeamBonk.Patches
                 return true;
             }
 
-            Plugin.Log.LogInfo("Blocked attempt to upload stats to Steam.");
+            Plugin.Log.LogDebug("Blocked attempt to upload stats to Steam.");
             return false;
         }
     }

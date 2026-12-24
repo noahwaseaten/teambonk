@@ -1,5 +1,6 @@
 ﻿using Assets.Scripts.Inventory__Items__Pickups.Pickups;
 using HarmonyLib;
+using TeamBonk.Helpers;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using MonoMod.Utils;
@@ -51,46 +52,14 @@ namespace TeamBonk.Patches
 
             var isServer = synchronizationService.IsServerMode() ?? false;
 
-            // OB-5, before the Clear: SpawnPickup (VA 0x1804DED60) merges into an overlapping pickup and returns it,
-            // so a prior pickupId means one object gets a second id. Counted only.
-            if (isServer)
-            {
-                var priorId = DynamicData.For(__result).Get<uint?>("pickupId");
-                if (priorId.HasValue)
-                {
-                    RecordMerge(priorId.Value, ePickup);
-                }
-            }
-
+            // OB-5: SpawnPickup (VA 0x1804DED60) merges into an overlapping pickup and returns it, which then has two ids. The old one has
+            // to stay known: on a guest it can be an orb of its own that somebody walks up to.
             DynamicData.For(__result).Data.Clear();
 
             if (isServer)
             {
                 synchronizationService.OnPickupSpawned(__result, ePickup, pos, value);
             }
-        }
-
-        private static int mergesSinceReport = 0;
-        private static int mergesTotal = 0;
-        private static float lastMergeReport = -999f;
-
-        private static void RecordMerge(uint priorId, EPickup ePickup)
-        {
-            mergesSinceReport++;
-            mergesTotal++;
-
-            var now = Time.unscaledTime;
-            if (now - lastMergeReport < 10f)
-            {
-                return;
-            }
-
-            Plugin.Log.LogInfo(
-                $"OB-5: {mergesSinceReport} pickup merge(s) re-registered under a new id " +
-                $"(latest: {ePickup} formerly id {priorId}; {mergesTotal} this session). " +
-                "Each leaves its old id pointing at the same object.");
-            mergesSinceReport = 0;
-            lastMergeReport = now;
         }
 
         /// <summary>Magnet shrines: XP goes to a random alive player, not just the local one.</summary>
@@ -131,11 +100,18 @@ namespace TeamBonk.Patches
                 return false;
             }
 
+            // Merged orbs have two ids here. Everyone hears of both, but it flies to one player only.
+            var sentTo = new System.Collections.Generic.Dictionary<System.IntPtr, uint>();
             foreach ((var pickupId, var pickup) in pickupManagerService.GetAllPickupXp())
             {
-                var (id, body) = targets[Random.Range(0, targets.Count)];
-                DynamicData.For(pickup).Set("ownerId", id);
-                pickup.StartFollowingPlayer(body);
+                if (!sentTo.TryGetValue(pickup.NativePointer(), out var id))
+                {
+                    (id, var body) = targets[Random.Range(0, targets.Count)];
+                    sentTo[pickup.NativePointer()] = id;
+                    DynamicData.For(pickup).Set("ownerId", id);
+                    pickup.StartFollowingPlayer(body);
+                }
+
                 synchronizationService.SendPickupFollowingPlayer(id, pickupId);
             }
 

@@ -264,7 +264,7 @@ namespace TeamBonk.Services
             }
 
             nextSummaryAt = now + 10f;
-            logger.LogInfo(
+            logger.LogDebug(
                 $"[item-fx] session so far: sent {sentSpawns}; drew souls {drawnByKind[(int)ItemProjectileKind.AngrySoul]}, "
                 + $"orbs {drawnByKind[(int)ItemProjectileKind.Orb]}, ghosts {drawnByKind[(int)ItemProjectileKind.Ghost]}; "
                 + $"{copiesEndedOnEnemy} copies ended on an enemy.");

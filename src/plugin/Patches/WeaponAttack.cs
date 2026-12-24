@@ -31,10 +31,12 @@ namespace TeamBonk.Patches
             var netplayer = playerManagerService.GetNetPlayerByWeapon(__instance.weaponBase);
             synchronizationService.OnSpawnedProjectile(projectile, netplayer?.ConnectionId);
 
+#if DEBUG
             if (synchronizationService.IsServerMode() ?? false)
             {
                 Helpers.ProjectileSizeDiagnostics.Host(__instance.GetSize());
             }
+#endif
         }
 
         [HarmonyPrefix]

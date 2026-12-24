@@ -85,14 +85,6 @@ namespace TeamBonk.Scripts.NetPlayer
                 return;
             }
 
-            var character = (ECharacter)player.Character;
-
-            if (Plugin.Instance == null || !Plugin.Instance.CharactersIcon.ContainsKey(character))
-            {
-                Plugin.Log.LogWarning($"Cannot add player icon for character {character}: icon not found");
-                return;
-            }
-
             float cardHeight = CalculateCardHeight(playerCards.Count + 1);
 
             var playerCard = this.gameObject.AddComponent<NetPlayerCard>();

@@ -438,15 +438,16 @@ namespace TeamBonk.Scripts.NetPlayer
                         continue;
                     }
 
-                    if (constantAttacks.ContainsKey(weapon.weaponData.eWeapon))
+                    if (constantAttacks.TryGetValue(weapon.weaponData.eWeapon, out var running) && running != null)
                     {
                         foreach (var upgrade in upgradeModifiers)
                         {
-                            constantAttacks[weapon.weaponData.eWeapon].OnStatUpdate(upgrade.stat);
+                            running.OnStatUpdate(upgrade.stat);
                         }
                         continue;
                     }
 
+                    constantAttacks.Remove(weapon.weaponData.eWeapon); // destroyed: it is made again below
 
                     var attack = GameObject.Instantiate(weapon.weaponData.attack);
 

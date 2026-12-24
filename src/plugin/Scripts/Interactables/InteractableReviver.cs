@@ -126,9 +126,13 @@ namespace TeamBonk.Scripts.Interactables
                     grave.ring.Dome.enabled = metres > grave.ringRadius + 1f;
                 }
 
-                foreach (var beam in grave.beams.Where(p => p != null))
+                var showBeam = LastStandLeft <= 0f && metres > grave.ringRadius + BeamRoom;
+                foreach (var beam in grave.beams)
                 {
-                    beam.enabled = LastStandLeft <= 0f && metres > grave.ringRadius + BeamRoom;
+                    if (beam != null && beam.enabled != showBeam)
+                    {
+                        beam.enabled = showBeam;
+                    }
                 }
 
                 if (grave.isStoneShown != metres > StoneRoom)
@@ -413,8 +417,8 @@ namespace TeamBonk.Scripts.Interactables
                 return;
             }
 
-            var helpers = CountHelpers();
-            charge.Tick(Time.deltaTime, helpers, HelpSpeed());
+            var (helpers, speed) = CountHelpers();
+            charge.Tick(Time.deltaTime, helpers, speed);
             Show(Mathf.FloorToInt(charge.Progress * 100f), helpers);
 
             if (charge.IsFull)
@@ -478,37 +482,31 @@ namespace TeamBonk.Scripts.Interactables
             }
         }
 
-        private int CountHelpers()
+        /// <summary>And the speed of the fastest one in the ring.</summary>
+        [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
+        private (int Count, float Speed) CountHelpers()
         {
-            var count = 0;
-            foreach (var player in playerManagerService.GetAllPlayersAlive())
+            var (count, best) = (0, 1f);
+            foreach (var player in playerManagerService.GetAllPlayersAliveNonAlloc())
             {
-                count += IsHelping(player.ConnectionId) ? 1 : 0;
+                if (IsHelping(player.ConnectionId))
+                {
+                    count++;
+                    best = Mathf.Max(best, ReviveSpeed.Of(player.ConnectionId));
+                }
             }
 
-            return count;
+            return (count, best);
         }
 
         private bool IsHelping(uint player) => player != ownerId && PositionOf(player) is { } at && IsInRing(at);
-
-        /// <summary>Of the fastest one in the ring.</summary>
-        private float HelpSpeed()
-        {
-            var best = 1f;
-            foreach (var player in playerManagerService.GetAllPlayersAlive())
-            {
-                best = IsHelping(player.ConnectionId) ? Mathf.Max(best, ReviveSpeed.Of(player.ConnectionId)) : best;
-            }
-
-            return best;
-        }
 
         /// <summary>What revive speed adds at this moment.</summary>
         internal string BonusText
         {
             get
             {
-                var speed = Helpers > 0 ? HelpSpeed() : LastStandLeft > 0f ? 1f : ReviveSpeed.Of(ownerId);
+                var speed = Helpers > 0 ? CountHelpers().Speed : LastStandLeft > 0f ? 1f : ReviveSpeed.Of(ownerId);
                 return speed > 1f ? $"  +{(speed - 1f) * 100f:F0}% speed" : "";
             }
         }

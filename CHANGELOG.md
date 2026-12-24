@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.2.7
+
+Bug fixes and less stutter. Connects to 2.0.0 and later. Tested in short sessions with two copies on one PC, not in a full run.
+
+Fixed:
+
+- A teammate's axes spread out like your own. All of them except the last one used to fly the same way.
+- Sandstorms last as long for guests as for the host. For guests they were over right away.
+- When somebody goes down, you see the message and the grave even if their character is missing on your screen.
+- A boss that dies opens the portal for everyone, also when something goes wrong in its death on one computer.
+- A magnet doesn't take the same orb twice, and an orb that was on its way to somebody who left can be picked up again.
+- The duo mark on a charge shrine goes away when the shrine is done.
+- A teammate's aura or shield comes back if it got lost.
+- Teammate cards and the faces in a vote show up even if you never opened the character menu.
+- If the host picks a map that your game doesn't have, the lobby tells you.
+- A teammate's shot that couldn't be drawn completely no longer hangs in the air.
+- Several errors when somebody leaves, comes back or the session ends in the middle of something.
+
+Faster:
+
+- Less of a hitch when a stage loads, when you enter the crypt, when somebody goes down and when a boss appears.
+- Projectiles, hit effects, digging and the vote notice need less time per frame.
+- The mod writes less into the log file.
+
 ## 2.2.6
 
 - The version on Thunderstore no longer has the code for the Update button, because mod managers do the updating there. Apart from that it's

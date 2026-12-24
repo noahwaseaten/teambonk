@@ -12,6 +12,10 @@ namespace TeamBonk.Patches.MapGeneration
     {
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
 
+        /// <summary>What everyone has to know by the same number.</summary>
+        internal static bool IsShared(string name) =>
+            name.StartsWith("Pot", System.StringComparison.Ordinal) || name.StartsWith("ChestFreeCrypt", System.StringComparison.Ordinal);
+
         [HarmonyPostfix]
         [HarmonyPatch(nameof(RsgController._GenerateMap_d__41.MoveNext))]
         public static void MoveNext_Postfix(RsgController._GenerateMap_d__41 __instance, bool __result)
@@ -47,10 +51,10 @@ namespace TeamBonk.Patches.MapGeneration
             var registered = 0;
             foreach (var piece in __instance.__4__this.allPieces)
             {
-                var children = Il2CppFindHelper.RuntimeGetComponentsInChildren<Component>(piece.children);
+                var children = Il2CppFindHelper.RuntimeGetComponentsInChildren<Transform>(piece.children);
                 foreach (var child in children)
                 {
-                    if (child.name.StartsWith("Pot") || child.name.StartsWith("ChestFreeCrypt"))
+                    if (IsShared(child.name))
                     {
                         synchronizationService.OnSpawnedObjectInCrypt(child.gameObject);
                         registered++;

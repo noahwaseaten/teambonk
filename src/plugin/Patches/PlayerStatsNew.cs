@@ -37,8 +37,23 @@ namespace TeamBonk.Patches
                 {
                     return true;
                 }
+
+                var theirs = netPlayer.Inventory?.playerStats;
+                if (theirs == null)
+                {
+                    return true;
+                }
+
                 shouldIgnoreNextPatch = true;
-                __result = netPlayer.Inventory.playerStats.GetStat(stat);
+                try
+                {
+                    __result = theirs.GetStat(stat);
+                }
+                finally
+                {
+                    shouldIgnoreNextPatch = false; // left on, the next question about somebody else was answered with our own stats
+                }
+
                 return false;
             }
 

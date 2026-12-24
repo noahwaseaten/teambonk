@@ -19,7 +19,8 @@ namespace TeamBonk.Patches.Inventories
                 return true;
             }
 
-            if (GameManager.Instance.player.inventory != null && __instance == GameManager.Instance.player.inventory && GameManager.Instance.player.IsDead())
+            var player = GameManager.Instance.player;
+            if (player != null && player.inventory is { } mine && mine.Pointer == __instance.Pointer && player.IsDead())
             {
                 __instance.statusEffects.Tick();
                 return false;

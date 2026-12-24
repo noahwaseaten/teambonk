@@ -507,13 +507,19 @@ namespace TeamBonk.Services
             Plugin.Log.LogInfo($"Player {clientReadyId} is ready.");
         }
 
+        private readonly System.Collections.Generic.HashSet<uint> unknownPlayers = [];
+
         private void OnPlayerUpdate(PlayerUpdate playerUpdate)
         {
             var playerUpdateId = playerUpdate.ConnectionId;
             var playerToUpdate = playerManagerService.GetPlayer(playerUpdateId);
             if (playerToUpdate == null)
             {
-                Plugin.Log.LogWarning($"Received PlayerUpdate from unknown player with connection ID {playerUpdateId}.");
+                if (unknownPlayers.Add(playerUpdateId)) // they send 60 a second
+                {
+                    Plugin.Log.LogWarning($"Received PlayerUpdate from unknown player with connection ID {playerUpdateId}.");
+                }
+
                 return;
             }
 

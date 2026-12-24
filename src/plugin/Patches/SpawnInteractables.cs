@@ -3,7 +3,7 @@ using HarmonyLib;
 using TeamBonk.Helpers;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
-using MonoMod.Utils;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace TeamBonk.Patches
@@ -46,32 +46,8 @@ namespace TeamBonk.Patches
             var isServer = synchronizationService.IsServerMode();
             if (isServer.HasValue && isServer.Value)
             {
-                var inGame = Il2CppFindHelper.FindAllGameObjects();
-                foreach (var obj in inGame)
-                {
-                    if (obj.name.StartsWith(__instance.chest.name) && !obj.name.StartsWith(__instance.chestFree.name) && !obj.name.StartsWith("ChestFreeCrypt"))
-                    {
-                        var dynamic = DynamicData.For(obj);
-                        var hasBeenSet = dynamic.Get<bool?>("hasBeenSetByServer");
-                        if (!hasBeenSet.HasValue)
-                        {
-                            synchronizationService.OnSpawnedObject(obj);
-
-                            dynamic.Set("hasBeenSetByServer", true);
-                        }
-                    }
-
-                    if (obj.name.StartsWith(__instance.chestFree.name) && !obj.name.StartsWith("ChestFreeCrypt"))
-                    {
-                        var dynamic = DynamicData.For(obj);
-                        var hasBeenSet = dynamic.Get<bool?>("hasBeenSetByServer");
-                        if (!hasBeenSet.HasValue)
-                        {
-                            synchronizationService.OnSpawnedObject(obj);
-                            dynamic.Set("hasBeenSetByServer", true);
-                        }
-                    }
-                }
+                string[] chests = [__instance.chest.name, __instance.chestFree.name];
+                MapObjects.SendNew(name => MapObjects.StartsWithAny(name, chests) && !name.StartsWith("ChestFreeCrypt", System.StringComparison.Ordinal));
             }
         }
 
@@ -104,23 +80,13 @@ namespace TeamBonk.Patches
             var isServer = synchronizationService.IsServerMode();
             if (isServer.HasValue && isServer.Value)
             {
-                var inGame = Il2CppFindHelper.FindAllGameObjects();
-                foreach (var obj in inGame)
+                var rails = new List<string>();
+                foreach (var rail in __instance.rails)
                 {
-                    foreach (var rail in __instance.rails)
-                    {
-                        if (obj.name.StartsWith(rail.name))
-                        {
-                            var dynamic = DynamicData.For(obj);
-                            var hasBeenSet = dynamic.Get<bool?>("hasBeenSetByServer");
-                            if (!hasBeenSet.HasValue)
-                            {
-                                synchronizationService.OnSpawnedObject(obj);
-                                dynamic.Set("hasBeenSetByServer", true);
-                            }
-                        }
-                    }
+                    rails.Add(rail.name);
                 }
+
+                MapObjects.SendNew(name => MapObjects.StartsWithAny(name, rails));
             }
         }
 
@@ -153,25 +119,10 @@ namespace TeamBonk.Patches
             var isServer = synchronizationService.IsServerMode();
             if (isServer.HasValue && isServer.Value)
             {
-                var inGame = Il2CppFindHelper.FindAllGameObjects();
-                var shrinesWithoutInteractablesRarity = MapController.currentMap.shrines
-                    .Where(obj => obj.GetComponentInChildren<InteractableShadyGuy>() == null && obj.GetComponentInChildren<InteractableMicrowave>() == null);
-                foreach (var obj in inGame)
-                {
-                    foreach (var shrine in shrinesWithoutInteractablesRarity)
-                    {
-                        if (obj.name.StartsWith(shrine.name))
-                        {
-                            var dynamic = DynamicData.For(obj);
-                            var hasBeenSet = dynamic.Get<bool?>("hasBeenSetByServer");
-                            if (!hasBeenSet.HasValue)
-                            {
-                                synchronizationService.OnSpawnedObject(obj);
-                                dynamic.Set("hasBeenSetByServer", true);
-                            }
-                        }
-                    }
-                }
+                var shrines = MapController.currentMap.shrines
+                    .Where(obj => obj.GetComponentInChildren<InteractableShadyGuy>() == null && obj.GetComponentInChildren<InteractableMicrowave>() == null)
+                    .Select(obj => obj.name).ToList();
+                MapObjects.SendNew(name => MapObjects.StartsWithAny(name, shrines));
             }
         }
     }

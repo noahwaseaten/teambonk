@@ -63,13 +63,13 @@ namespace TeamBonk.Helpers
 
         private static void Log()
         {
-            Plugin.Log.LogInfo(
+            Plugin.Log.LogDebug(
                 $"[explosions] session so far: host exploded {hostMines} mine(s), finished {hostRockets} rocket(s); " +
                 $"drew {drawnMines} mine and {drawnRockets} rocket explosion(s) for received ones.");
 
             if (hostFlasks + hostBluetoothHits + drawnFlasks + missedFlasks + blockedFlaskHits + blockedBluetoothHits > 0)
             {
-                Plugin.Log.LogInfo(
+                Plugin.Log.LogDebug(
                     $"[explosions] flasks: host exploded {hostFlasks}, drew {drawnFlasks} for received ones, " +
                     $"{missedFlasks} arrived after the copy was gone, refused {blockedFlaskHits} local hit call(s); " +
                     $"bluetooth: host hit {hostBluetoothHits}, refused {blockedBluetoothHits} local HitTarget call(s).");

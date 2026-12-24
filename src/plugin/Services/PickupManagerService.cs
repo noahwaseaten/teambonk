@@ -16,7 +16,7 @@ namespace TeamBonk.Services
         public IEnumerable<(uint, Pickup)> GetAllPickupXp();
         public uint AddSpawnedPickup(Pickup pickup);
 
-        /// <summary>OB-5 merges can alias two ids to one object.</summary>
+        /// <summary>OB-5 merges can alias two ids to one object. Both stay: on a guest they may be two orbs.</summary>
         int TrackedPickupCount { get; }
         public void SetSpawnedPickup(uint pickupId, Pickup pickup);
         public KeyValuePair<uint, Pickup> GetPickupByReference(Pickup pickup);
@@ -94,7 +94,8 @@ namespace TeamBonk.Services
                 return;
             }
 
-            if (pickup.ePickup == EPickup.Xp)            {
+            if (pickup.ePickup == EPickup.Xp)
+            {
                 PickupManager.Instance.xpList.RemovePickup(pickup);
             }
         }
@@ -136,6 +137,7 @@ namespace TeamBonk.Services
                     pickup.target = null;
                     pickup.pickedUp = false;
                     DynamicData.For(pickup).Set("ownerId", (uint?)null);
+                    DynamicData.For(pickup).Set("hasSentAlready", false); // or whoever had asked for it could never ask again
                     stopped++;
                 }
                 catch (Exception ex)

@@ -85,7 +85,7 @@ namespace TeamBonk.Patches
         {
             if (!__instance.CanInteract() || !__instance.currentInteractable.CanInteract())
             {
-                Plugin.Log.LogWarning($"Cant interact with {__instance?.currentInteractable}");
+                Plugin.Log.LogDebug($"Cant interact with {__instance?.currentInteractable}");
                 return false;
             }
 

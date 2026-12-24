@@ -60,7 +60,7 @@ namespace TeamBonk.Helpers
 
         private static void Log()
         {
-            Plugin.Log.LogInfo(
+            Plugin.Log.LogDebug(
                 $"[size] session so far: host sent {hostCount} projectile(s), size sum {hostSum:F2}, {hostResized} not 1; " +
                 $"sized {appliedCount} received, size sum {appliedSum:F2}, {appliedResized} not 1.");
         }

@@ -40,7 +40,7 @@ namespace TeamBonk.Helpers
                 parts.Add($"{kv.Key} {kv.Value}");
             }
 
-            Plugin.Log.LogInfo($"[dmg-fwd] replayed hits not sent back to the host: {string.Join(", ", parts)}.");
+            Plugin.Log.LogDebug($"[dmg-fwd] replayed hits not sent back to the host: {string.Join(", ", parts)}.");
         }
     }
 }

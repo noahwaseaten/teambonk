@@ -778,7 +778,7 @@ namespace TeamBonk.Common.Net
                 PollConnecting();
             }
 
-            foreach (var remote in remotes.Values)
+            foreach (var (_, remote) in remotes) // not Values, which is a copy with every call
             {
                 Maintain(remote);
             }
@@ -786,7 +786,7 @@ namespace TeamBonk.Common.Net
 
         private void PollHost()
         {
-            foreach (var (link, since) in awaitingHello.ToList())
+            foreach (var (link, since) in awaitingHello)
             {
                 if (Now - since > timings.HelloTimeoutMs)
                 {
@@ -795,7 +795,7 @@ namespace TeamBonk.Common.Net
                 }
             }
 
-            foreach (var remote in remotes.Values.ToList())
+            foreach (var (_, remote) in remotes)
             {
                 if (remote.Link == null && Now - remote.SuspendedAt > timings.ReconnectGraceMs)
                 {

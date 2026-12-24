@@ -46,6 +46,9 @@ namespace TeamBonk.Services
         private const int FULL_PLAYER_RECORD_EVERY_N_TICKS = 12;
 
         private readonly List<PlayerState> playerStates = [];
+
+        /// <summary>By stream: bytes per item, the largest of the last tick that needed several messages.</summary>
+        private readonly Dictionary<string, int> itemSizes = [];
         private int playerRecordTick;
         private readonly Dictionary<uint, bool> lastSentReadiness = [];
         private bool isGameOver = false;
@@ -332,18 +335,25 @@ namespace TeamBonk.Services
                 return;
             }
 
-            // Serialize as IGameNetworkMessage: the concrete type omits the union tag.
-            byte[] serialized = MemoryPackSerializer.Serialize<IGameNetworkMessage>(buildChunk(items, 0));
-
-            if (serialized.Length < MAX_PACKET_SIZE_BYTES)
+            // Known from the last tick: a big fight used to be written twice, once whole only to find out that it does not fit.
+            var bytesPerItem = itemSizes.TryGetValue(label, out var known) ? known : 0;
+            if (bytesPerItem == 0 || bytesPerItem * items.Count < MAX_PACKET_SIZE_BYTES)
             {
-                Transport.SendToAllClients(serialized, NetDelivery.Unreliable, label);
-                return;
+                // Serialize as IGameNetworkMessage: the concrete type omits the union tag.
+                byte[] serialized = MemoryPackSerializer.Serialize<IGameNetworkMessage>(buildChunk(items, 0));
+
+                if (serialized.Length < MAX_PACKET_SIZE_BYTES)
+                {
+                    Transport.SendToAllClients(serialized, NetDelivery.Unreliable, label);
+                    return;
+                }
+
+                bytesPerItem = Math.Max(1, (int)Math.Ceiling((double)serialized.Length / items.Count));
             }
 
             // Budget below the cap: every chunk repeats the envelope.
-            var bytesPerItem = Math.Max(1, serialized.Length / items.Count);
             var itemsPerChunk = Math.Max(1, (MAX_PACKET_SIZE_BYTES - CHUNK_ENVELOPE_HEADROOM_BYTES) / bytesPerItem);
+            var largest = 0;
 
             for (int start = 0, chunkIndex = 0; start < items.Count; start += itemsPerChunk, chunkIndex++)
             {
@@ -358,7 +368,13 @@ namespace TeamBonk.Services
                     : NetDelivery.Unreliable;
 
                 Transport.SendToAllClients(chunkBytes, deliveryMethod, label);
+                if (count == itemsPerChunk) // in a short one the envelope would count for too much
+                {
+                    largest = Math.Max(largest, (int)Math.Ceiling((double)chunkBytes.Length / count));
+                }
             }
+
+            itemSizes[label] = largest == 0 ? bytesPerItem : largest;
         }
     }
 }

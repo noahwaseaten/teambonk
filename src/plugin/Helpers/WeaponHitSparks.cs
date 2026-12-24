@@ -17,6 +17,9 @@ namespace TeamBonk.Helpers
     {
         /// <summary>Entries per message: about 10 B each, so one batch stays under the MTU.</summary>
         private const int MAX_ENTRIES = 120;
+        /// <summary>Per tick. Nobody can tell more sparks apart, and in a huge volley they took the line from everything else.</summary>
+        private const int MAX_MESSAGES = 3;
+        private static int sentThisTick;
 
         private static readonly INetTransport transport = Plugin.Services.GetService<INetTransport>();
 
@@ -66,6 +69,11 @@ namespace TeamBonk.Helpers
 
         internal static void Queue(Vector3 hitPos, Vector3 moveDir, EWeapon weapon, bool withWeaponPrefab, bool useSfx)
         {
+            if (sentThisTick >= MAX_MESSAGES)
+            {
+                return;
+            }
+
             pending.Weapons.Add((short)weapon);
             pending.Flags.Add((byte)((withWeaponPrefab ? EnemyHitEffects.WEAPON_PREFAB : 0) | (useSfx ? EnemyHitEffects.USE_SFX : 0)));
             pending.Positions.Add(Quantizer.Quantize(hitPos.x));
@@ -78,11 +86,18 @@ namespace TeamBonk.Helpers
 
             if (pending.Weapons.Count >= MAX_ENTRIES)
             {
-                Flush();
+                Send();
             }
         }
 
+        /// <summary>Once per tick.</summary>
         internal static void Flush()
+        {
+            Send();
+            sentThisTick = 0;
+        }
+
+        private static void Send()
         {
             if (pending.Weapons.Count == 0)
             {
@@ -91,6 +106,7 @@ namespace TeamBonk.Helpers
 
             transport.SendToAllClients(pending, NetDelivery.ReliableUnordered);
             pending.Clear();
+            sentThisTick++;
         }
 
         internal static void OnReceived(EnemyHitEffects effects)
@@ -113,6 +129,11 @@ namespace TeamBonk.Helpers
                         Quantizer.Dequantize(effects.Positions[p]),
                         Quantizer.Dequantize(effects.Positions[p + 1]),
                         Quantizer.Dequantize(effects.Positions[p + 2]));
+                    if (Plugin.GetDistanceToPlayer(hitPos) == DistanceToPlayer.Far)
+                    {
+                        continue;
+                    }
+
                     var moveDir = new Vector3(
                         effects.Directions[p] / 127f,
                         effects.Directions[p + 1] / 127f,
@@ -180,7 +201,7 @@ namespace TeamBonk.Helpers
 
         private static void Log()
         {
-            Plugin.Log.LogInfo(
+            Plugin.Log.LogDebug(
                 $"[hit-fx] session so far: host sent {hostQueued} weapon hit spark(s); drew {drawn} from the host, " +
                 $"refused {refusedLocal} local, kept {keptOwnerRun} from own Aegis/laser.");
         }

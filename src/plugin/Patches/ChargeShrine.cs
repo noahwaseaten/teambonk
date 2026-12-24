@@ -75,6 +75,11 @@ namespace TeamBonk.Patches
                 return;
             }
 
+            if (__instance.completed) // a guest's own full bar only asks the host
+            {
+                Helpers.DuoMark.Set(__instance.circleProgress, 1f);
+            }
+
             synchronizationService.OnChargeShrineCompleted(__instance);
         }
 
@@ -114,7 +119,7 @@ namespace TeamBonk.Patches
             {
                 return true;
             }
-            if (!Plugin.CAN_SEND_MESSAGES)
+            if (!Plugin.CAN_SEND_MESSAGES || __instance.completed)
             {
                 return true;
             }

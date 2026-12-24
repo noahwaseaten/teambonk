@@ -102,7 +102,7 @@ namespace TeamBonk.Scripts.NetPlayer
 
         private void AddItems()
         {
-            var original = Il2CppFindHelper.FindAllGameObjects().FirstOrDefault(go => go.GetComponent<InventoryHud>() != null)?.GetComponent<InventoryHud>();
+            var original = Object.FindObjectOfType<InventoryHud>();
             var prefab = original != null && original.itemContainerPrefab != null ? original.itemContainerPrefab
                 : UiManager.Instance?.pause?.inventory?.itemContainerPrefab; // early in a stage the other is not there yet
             if (prefab == null)

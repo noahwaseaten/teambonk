@@ -32,6 +32,7 @@ namespace TeamBonk.Helpers
         private static readonly List<TeamQuest> finished = [];
         private static readonly HashSet<int> pointedChests = [];
         private static InteractableBossSpawner arch;
+        private static float findArchAt;
         private static int stagesDone, downsBefore;
         private static bool hasCleanStage, isOver, isWon;
         private static float firstBossSeconds;
@@ -92,6 +93,7 @@ namespace TeamBonk.Helpers
             finished.Clear();
             pointedChests.Clear();
             arch = null;
+            findArchAt = 0f;
             stagesDone = downsBefore = 0;
             hasCleanStage = isOver = isWon = false;
             firstBossSeconds = 0f;
@@ -202,8 +204,9 @@ namespace TeamBonk.Helpers
                 return;
             }
 
-            if (arch == null)
+            if (arch == null && UnityEngine.Time.unscaledTime >= findArchAt)
             {
+                findArchAt = UnityEngine.Time.unscaledTime + 10f; // not every map has one, and the search goes through all of it
                 arch = UnityEngine.Object.FindObjectOfType<InteractableBossSpawner>();
             }
 

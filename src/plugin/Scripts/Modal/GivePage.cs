@@ -35,14 +35,19 @@ namespace TeamBonk.Scripts.Modal
             Close();
             var original = Original(pause);
             var items = ItemGifts.Giveable();
+            var receiver = Plugin.Services.GetRequiredService<IPlayerManagerService>().GetPlayer(to);
+            if (receiver == null || items.Count == 0) // the pause menu shows how things were when it opened
+            {
+                return;
+            }
+
             var rows = (items.Count + PerRow - 1) / PerRow;
             var gridHeight = rows * Step;
             var height = HeaderHeight + Top + gridHeight + 230f;
 
             page = MenuKit.Group(pause.main.transform.parent, "TeamBonkGive");
             page.transform.SetSiblingIndex(pause.main.transform.GetSiblingIndex() + 1); // below the corners around the selected button
-            var name = Plugin.Services.GetRequiredService<IPlayerManagerService>().GetPlayer(to).Name;
-            var frame = VotePanel.AddWindow(page.transform, $"Give {name} an item", Width, height, Back);
+            var frame = VotePanel.AddWindow(page.transform, $"Give {receiver.Name} an item", Width, height, Back);
             if (frame == null)
             {
                 Close();

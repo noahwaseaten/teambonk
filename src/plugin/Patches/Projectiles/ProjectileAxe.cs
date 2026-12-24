@@ -59,7 +59,7 @@ namespace TeamBonk.Patches.Projectiles
             }
 
             var netPlayer = playerManagerService.GetNetPlayerByWeapon(__instance.weaponBase);
-            if (netPlayer == null)
+            if (netPlayer == null || netPlayer.Model == null)
             {
                 return;
             }
@@ -113,7 +113,7 @@ namespace TeamBonk.Patches.Projectiles
             else if (maxSpreadAngle > 348) //0x15c
                 maxSpreadAngle = 348;
 
-            float t = projectileIndex / (attackQuantity - 1);
+            float t = projectileIndex / (attackQuantity - 1f);
 
             if (t < 0f)
                 t = 0f;

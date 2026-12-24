@@ -503,7 +503,8 @@ namespace TeamBonk.Helpers
         }
 
         /// <summary>Not in a menu or a window.</summary>
-        internal static bool IsPlaying() => !MyTime.paused && GameManager.Instance.player.playerInput.CanInput()
+        internal static bool IsPlaying() => !MyTime.paused && GameManager.Instance is { } game && game != null && game.player != null
+            && game.player.playerInput.CanInput()
             && !UiManager.Instance.encounterWindows.encounterInProgress && !UiManager.Instance.pause.IsPaused();
 
         /// <summary>And nothing in reach that the interact button would use.</summary>

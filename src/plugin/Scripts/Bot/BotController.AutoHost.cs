@@ -260,11 +260,13 @@ namespace TeamBonk.Scripts.Bot
                 }
 
                 var button = entry.buttonScript;
-                if (button == null || !button.canSelect || button.button == null || (entry.locked != null && entry.locked.activeSelf))
+                if (button == null || button.button == null)
                 {
-                    Plugin.Log.LogWarning($"[bot] map {map} cannot be selected (locked?); keeping the selected map.");
+                    Plugin.Log.LogWarning($"[bot] map {map} cannot be selected; keeping the selected map.");
                     return true;
                 }
+
+                button.canSelect = true; // a test save has hardly any maps
 
                 button.button.onClick.Invoke();
                 Plugin.Log.LogInfo($"[bot] selected the {map} map.");

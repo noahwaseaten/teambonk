@@ -1,7 +1,6 @@
 ﻿using HarmonyLib;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
-using MonoMod.Utils;
 using System.Collections.Generic;
 
 namespace TeamBonk.Patches.Projectiles
@@ -29,8 +28,7 @@ namespace TeamBonk.Patches.Projectiles
         internal static void Reset() => receivedRockets.Clear();
 
         private static bool IsReceived(Rocket rocket)
-            => receivedRockets.Contains(rocket.GetInstanceID())
-               || DynamicData.For(rocket).Get<uint?>("ownerId").HasValue;
+            => receivedRockets.Contains(rocket.GetInstanceID());
 
         /// <summary>
         /// Prefix-false on clients for received rockets: <c>Rocket</c> is not a <c>ProjectileBase</c>, and its
@@ -129,7 +127,7 @@ namespace TeamBonk.Patches.Projectiles
                 return true;
             }
 
-            var netPlayer = Plugin.Services.GetService<IPlayerManagerService>().GetNetPlayerByWeapon(__instance.weaponBase);
+            var netPlayer = playerManagerService.GetNetPlayerByWeapon(__instance.weaponBase);
             if (netPlayer == null)
             {
                 return true;

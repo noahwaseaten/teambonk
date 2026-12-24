@@ -45,7 +45,11 @@ namespace TeamBonk.Helpers
             for (var t = 0f; circle != null && label != null && wanted.Contains(id); t += Time.deltaTime)
             {
                 // The circle turns towards the camera, which for a text can mean its back.
-                label.transform.rotation = GameManager.Instance.playerCamera.camera.transform.rotation;
+                if (GameManager.Instance is { } game && game != null && game.playerCamera != null)
+                {
+                    label.transform.rotation = game.playerCamera.camera.transform.rotation;
+                }
+
                 label.transform.localScale = Vector3.one * (1f + Mathf.Max(0f, 0.6f - (t * 3f)));
                 yield return null;
             }

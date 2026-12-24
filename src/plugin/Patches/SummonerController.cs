@@ -58,7 +58,13 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            var currentEvent = __instance.timeline.events[__instance.currentTimelineEvent];
+            var events = __instance.timeline?.events;
+            if (events == null || __instance.currentTimelineEvent >= events.Count)
+            {
+                return; // the last one is over
+            }
+
+            var currentEvent = events[__instance.currentTimelineEvent];
 
             if (currentEvent.eTimelineEvent == ETimelineEvent.ESwarm)
             {
