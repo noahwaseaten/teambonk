@@ -54,8 +54,14 @@ namespace TeamBonk.Patches
         [HarmonyPatch(typeof(ChargeShrine), nameof(ChargeShrine.Complete))]
         public static void Complete_Postfix(ChargeShrine __instance, bool __runOriginal)
         {
+#if DEBUG
+            Plugin.Log.LogInfo($"[beacon] shrine done, ran {__runOriginal}, zone {__instance.healingZone?.activeSelf}, teammate {TeammateWithBeacons()?.Id}, "
+                + string.Join(" ", playerManagerService.GetAllPlayers().ToList().Select(p => $"{p.ConnectionId}:{playerManagerService.FindPlayerInventory(p.ConnectionId)?.itemInventory?.GetAmount(EItem.Beacon)}")));
+#endif
             if (__runOriginal && __instance.healingZone != null && !__instance.healingZone.activeSelf && TeammateWithBeacons() != null)
             {
+                // As the game does for its own: under the shrine it takes over the shrine's scale, 25 times too big to be seen as a ring.
+                __instance.healingZone.transform.SetParent(null, true);
                 __instance.healingZone.SetActive(true);
             }
         }

@@ -130,9 +130,10 @@ namespace TeamBonk.Helpers
                     continue;
                 }
 
-                for (var i = 0; i < count; i++)
+                inventory.AddItem(item); // the first alone, the rest with a count: both ways have to reach the others
+                if (count > 1)
                 {
-                    inventory.AddItem(item);
+                    inventory.AddItem(item, count - 1);
                 }
 
                 Plugin.Log.LogInfo($"[test] OB-45: granted {item} x{count}.");

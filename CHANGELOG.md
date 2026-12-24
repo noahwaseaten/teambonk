@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.2.1
+
+Connects to 2.0.0 and later, but everyone should update. In 2.2.0 your game didn't tell the others which items you got. Tested in short
+sessions with two copies on one PC, not in a full run.
+
+- Items are sent to your teammates again. 2.2.0 broke that, so a teammate's Beacon had no healing ring for you, and legendary items never
+  showed up on their card.
+- The healing ring of a teammate's Beacon has the right size. It was drawn 25 times too big, so you couldn't see where it was.
+- New look for graves. The dome, the ring and the light above it have the colour of the player who went down, a bright line around the ring
+  shows how far they are back, and a ghost of their character climbs out of the ground next to the stone. The size of the ring and
+  the revive times are the same as before.
+- A legendary item on a teammate's card spins in with rays and sparks, and flies into their portrait at the end.
+- The camera no longer jumps up to the player you watch when they stand in the healing ring of a Beacon.
+
 ## 2.2.0
 
 Connects to 2.0.0 and later. Everyone in the lobby should update, because most of these fixes need the new version on both sides. Tested in six short

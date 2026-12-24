@@ -5294,6 +5294,9 @@ namespace TeamBonk.Services
         private void OnReceivedItemAdded(ItemAdded added)
         {
             ApplyForAvatars();
+#if DEBUG
+            logger.LogInfo($"[item-sync] {added.OwnerId} got {(EItem)added.EItem}.");
+#endif
             var netPlayer = playerManagerService.GetNetPlayerByNetplayId(added.OwnerId);
             if (netPlayer == null)
             {

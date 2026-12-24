@@ -2,7 +2,7 @@
 
 <h1><img src="images/wordmark.png" alt="TeamBonk" width="560"/></h1>
 
-**Play Megabonk with up to five friends. One run, and everyone brings their own build.**
+**Online co-op for Megabonk, up to six players**
 
 [![Download TeamBonk for Windows][Badge Download]][Download]
 
@@ -15,33 +15,12 @@
 
 </div>
 
-You drop into the same map, share the XP and gold, and level up at the same moment. Then everyone picks something different and it
-gets out of hand together. When a friend goes down you stand on their grave until they climb back out, and when all of you go down
-there are ten seconds to save the run.
+TeamBonk makes the whole run multiplayer. You're all on the same map against the same enemies, you share the XP and gold, and you go
+through every stage and boss together. Chests, shrines, pylons, crypts, quests and the end screen work for a team too.
+
+Everyone needs the mod, in the same version.
 
 <img src="docs/images/boss.jpg" alt="Two players fighting Anubis and a ghost boss in the desert"/>
-
-- **Nobody dies while picking an upgrade.** Level-ups, chests and shrines freeze the game for the whole team
-  while everyone picks. If someone falls asleep, the game picks for them.
-- **The big calls are a team vote.** When somebody wants to wake the boss or use a greed shrine, a small notice pops up. You
-  left click for yes or right click for no, and keep fighting.
-- **Your friends don't need your unlocks.** What one of you has unlocked can show up for everyone during the run.
-- **Dead players still have something to do.** You dig yourself out, teammates speed it up, and every enemy killed on the grave
-  helps.
-- **The game knows you're a team.** Enemies and bosses get more health for every extra player. With **Duo shrines** on, two players
-  charge shrines, pylons and boss lamps twice as fast.
-- **You see your friends' builds in action:** their skins, weapons, auras and projectiles. If it gets too
-  much, one option fades their attacks.
-- **There are quests for the team.** Charge shrines side by side, open the chests your friends point at, win without a weapon in common:
-  the Quests screen has a **Team** tab with 12 of them.
-- **Join through Steam or with a code.** Invite your Steam friends from the lobby, or send them a code to paste. You don't have to open
-  any ports.
-
-<img src="docs/images/team-quests.jpg" alt="The Team tab in the Quests screen, with twelve quests and their silver"/>
-
-The menus are made from Megabonk's own windows, so it looks like it came with the game.
-
-> The pictures here come from test sessions, some of them on older versions. The menus have changed a bit since.
 
 ## Installation
 
@@ -88,15 +67,31 @@ Some connections, mostly mobile internet, don't allow direct links with a code. 
 
 ## Features
 
-### Your own build
+### What you share
+
+- The map, the enemies, XP and gold. You level up at the same time
+- Level-ups, chests and shrines stop the game for everyone until the last one has picked. If somebody takes too long, the game
+  picks for them
+- Chests cost the same for all of you and have the same rarity for all of you. Which item you get is random
+- Two players can charge a shrine, pylon or boss lamp twice as fast (the **Duo shrines** option)
+- A Beacon heals the whole team
+- What one of you has unlocked can show up for everyone during the run
+- Enemies and bosses get more health for every extra player
+- 12 team quests, for example charging shrines side by side or winning without a weapon in common
+- The parts of the map that a teammate uncovers
+
+<img src="docs/images/team-quests.jpg" alt="The Team tab in the Quests screen, with twelve quests and their silver"/>
+
+### What's your own
 
 <img src="docs/images/level-up.jpg" alt="The level-up window with three offers" align="right" width="440"/>
 
-- Everyone picks from their own offers. On the first stage they're the same for all of you, so nobody starts out ahead. After
-  that you have your own luck
-- Chests cost the same for everyone and give everyone the same rarity, but each player gets a random item
-- Shops don't stop the others. The game goes on, and nothing can hurt you in there
-- If you were down when a reward came, it's saved for you
+- Your build. The offers on the first stage are the same for everyone, after that each of you has their own luck
+- Shops. The others play on while you're in one, and nothing can hurt you in there
+- Your skin, weapons, auras and projectiles, and everyone sees them. If it's too much, you can fade your teammates' attacks
+- Rewards that came while you were down. They wait until you're back
+
+With **Item trading** on, you can give a teammate one item per stage from the pause menu.
 
 <br clear="right"/>
 
@@ -104,46 +99,44 @@ Some connections, mostly mobile internet, don't allow direct links with a code. 
 
 <img src="docs/images/vote.jpg" alt="A vote: summon the boss, yes or no" align="right" width="360"/>
 
-Leaving the stage, summoning the boss, cursed and greed shrines and the crypts change the run for everyone, so the team votes.
-The notice sits under the minimap and shows who asked, how far away it is and who said what. If two of you ask for something, the
-second one waits in line.
+The team votes before somebody leaves the stage, summons the boss, opens a crypt or uses a cursed or greed shrine. You vote with
+left or right click while you keep playing. If two of you ask for something, the second vote comes after the first.
 
 <br clear="right"/>
 
-### Reviving
+### Dying
 
-When you go down, you tap jump to dig yourself out of your grave. A teammate standing in the ring around it is a lot faster, and
-every enemy killed in there helps. Medkits and some charge shrines make you quicker at it.
+When you go down you leave a grave with a ring around it, and the ghost of your character climbs out while the ring fills. Tap jump to
+dig yourself out. It goes a lot faster when a teammate stands in the ring, and every enemy killed in there helps. Medkits and some charge shrines speed it up as well.
 
-If everybody is down you get a last stand, 10 seconds for one of you to dig out. You get two in a run, and the second is a second
-shorter.
+If everybody is down, you have 10 seconds for one of you to dig out. That works twice in a run.
 
 ### Pointing at things
 
 <img src="docs/images/pings.jpg" alt="Everything you can point at, with its outline" align="right" width="440"/>
 
-Click the middle mouse button on an enemy, chest, shrine or portal and your whole team sees it outlined, with the distance and an
-arrow on the minimap. It also works while you're down.
+Middle click an enemy, chest, shrine or portal and your team sees it outlined, with the distance and an arrow on the minimap. You can
+do that while you're down, too.
 
 <br clear="right"/>
 
-### End screen
+### After the run
 
 <img src="docs/images/end-screen.jpg" alt="The end screen with the team table" align="right" width="440"/>
 
-Damage, boss damage, kills, crits, biggest hit and revives for every player, so you can argue about who carried. Your last 10 runs
-stay under **Past Runs** on the Multiplayer screen.
+The end screen shows damage, boss damage, kills, crits, biggest hit and revives for every player. Your last 10 runs are under
+**Past Runs** on the Multiplayer screen, and all of you are back in the same lobby.
 
 <br clear="right"/>
 
-### And the rest
+### Other things
 
-- When all of you have the pause menu open, the game stops. The menu also shows what everyone is building
-- With **Item trading** on, everyone can give a teammate one item per stage from the pause menu
-- If someone's connection drops, the game keeps their place for two minutes and reconnects by itself
-- Endless goes through whole maps in the game's order, and every stage is harder than the last
-- After a run you're all back in the same lobby
-- You can also play on your home network or by IP address, or run [your own server](docs/SERVER.md)
+- The game pauses when all of you have the pause menu open. That menu also shows what everyone is building
+- If someone loses the connection, their place is kept for two minutes and they reconnect by themselves
+- Endless goes through whole maps in the game's order, and each stage is harder than the one before
+- The menus are built from Megabonk's own windows and buttons
+
+The pictures are from test sessions, some of them on older versions, so a few menus look different now.
 
 ### Keys
 

@@ -35,10 +35,6 @@ namespace TeamBonk.Scripts.NetPlayer
         private const int BadLatency = 150;
         private const float LowHealth = 0.3f;
 
-        private const float FindSize = 44f;
-        private const float FindSeconds = 5f;
-        private const float FindPopSeconds = 0.35f;
-
         private static readonly Color HealthRed = new(1f, 0f, 0f);
         private static readonly Color Alarm = new(1f, 0.35f, 0.3f);
         private static readonly Color ShieldBlue = new(0.25f, 0.85f, 1f);
@@ -63,8 +59,7 @@ namespace TeamBonk.Scripts.NetPlayer
         private bool? wasBeating;
         private bool isLow;
         private string shownState;
-        private RectTransform find;
-        private float findAge;
+        private RareFind find;
 
         public Player Player { get; private set; }
 
@@ -146,17 +141,8 @@ namespace TeamBonk.Scripts.NetPlayer
                 return;
             }
 
-            if (find != null)
-            {
-                Object.Destroy(find.gameObject);
-            }
-
-            find = MenuKit.Box(root, "Find", BarWidth + 10f, BarTop - 4f, FindSize, FindSize, MyColorUtility.GetRarityColorBackground(item.rarity));
-            find.pivot = new Vector2(0.5f, 0.5f); // grows from its middle
-            find.anchoredPosition += new Vector2(FindSize / 2f, -FindSize / 2f);
-            find.localScale = Vector3.zero;
-            MenuKit.Box(find, "Picture", 0f, 0f, FindSize, FindSize, Color.white).GetComponent<RawImage>().texture = item.GetIcon();
-            findAge = 0f;
+            find?.Remove();
+            find = new RareFind(root, item, new Vector2(BarWidth + 44f, -BarTop - (BarHeight / 2f)), new Vector2(FaceSize / 2f, -NameHeight - (FaceSize / 2f)));
         }
 
         /// <summary>Its time runs only while the card is there to be seen.</summary>
@@ -167,15 +153,10 @@ namespace TeamBonk.Scripts.NetPlayer
                 return;
             }
 
-            findAge += Time.unscaledDeltaTime;
-            if (findAge >= FindSeconds)
+            find.Tick(Time.unscaledDeltaTime);
+            if (find.IsOver)
             {
-                Object.Destroy(find.gameObject);
                 find = null;
-            }
-            else if (findAge < FindPopSeconds + 0.2f) // once more after the end, to land on exactly 1
-            {
-                find.localScale = Vector3.one * LobbyStage.Pop(Mathf.Min(1f, findAge / FindPopSeconds));
             }
         }
 

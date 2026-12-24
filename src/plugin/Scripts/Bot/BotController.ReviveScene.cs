@@ -2,6 +2,7 @@
 #if DEBUG
 using System.Linq;
 using Assets.Scripts.Actors.Player;
+using TeamBonk.Helpers;
 using TeamBonk.Scripts.Interactables;
 using UnityEngine;
 
@@ -17,8 +18,75 @@ namespace TeamBonk.Scripts.Bot
         private float sceneAt = -1f;
         private bool scenePlaced;
 
+        private static readonly bool beaconScene = System.Environment.GetEnvironmentVariable("TB_BEACONSCENE") == "1";
+        private ChargeShrine beaconShrine;
+        private float beaconAt;
+        private bool beaconDone;
+
+        /// <summary>TB_BEACONSCENE: both stand by the same shrine, and it is completed in front of them.</summary>
+        private bool TickBeaconScene(MyPlayer me)
+        {
+            var other = playerManagerService.GetAllSpawnedNetPlayers().FirstOrDefault(p => p != null && p.Model != null);
+            if (other == null || Time.timeSinceLevelLoad < (IsAutoHost ? 8f : 11f))
+            {
+                return false;
+            }
+
+            BotInput.Move = Vector2.zero;
+            BotInput.Jump = false;
+            if (beaconShrine == null)
+            {
+                beaconShrine = BotTargets.FindChargeShrine(IsAutoHost ? me.transform.position : other.Model.transform.position, 400f, detect);
+                if (beaconShrine == null)
+                {
+                    return true;
+                }
+
+                var center = beaconShrine.transform.position;
+                var spot = GroundUnder(center + (IsAutoHost ? Vector3.forward : Vector3.right) * 13f, center, 3f);
+                me.transform.position = spot;
+                me.playerMovement.rb.position = spot;
+                me.playerMovement.rb.velocity = Vector3.zero;
+                beaconAt = Time.time;
+                Plugin.Log.LogInfo($"[bot] beacon scene at {center}.");
+            }
+
+            if (IsAutoHost && !beaconDone && Time.time - beaconAt > 9f)
+            {
+                beaconDone = true;
+                beaconShrine.Complete();
+            }
+
+            var look = Quaternion.LookRotation(beaconShrine.transform.position - GameManager.Instance.playerCamera.camera.transform.position).eulerAngles;
+            look.x = look.x > 180f ? look.x - 360f : look.x;
+            me.playerInput.desiredCameraRotation = look;
+            me.playerInput.cameraRotation = look;
+            if (!loggedShrine && beaconShrine.healingZone.activeSelf)
+            {
+                loggedShrine = true;
+                Plugin.Log.LogInfo($"[look] zone colour {beaconShrine.zoneColor} start {beaconShrine.startColor}");
+                foreach (var renderer in Il2CppFindHelper.RuntimeGetComponentsInChildren<Renderer>(beaconShrine.healingZone, true).Append(beaconShrine.zoneRenderer))
+                {
+                    var material = renderer.sharedMaterial;
+                    var shader = material.shader;
+                    var values = string.Join(" ", Enumerable.Range(0, shader.GetPropertyCount()).Select(i => (Name: shader.GetPropertyName(i), Type: shader.GetPropertyType(i))).Select(p =>
+                        p.Name + "=" + (p.Type == UnityEngine.Rendering.ShaderPropertyType.Color ? material.GetColor(p.Name).ToString()
+                        : p.Type is UnityEngine.Rendering.ShaderPropertyType.Float or UnityEngine.Rendering.ShaderPropertyType.Range ? material.GetFloat(p.Name).ToString("F2")
+                        : p.Type == UnityEngine.Rendering.ShaderPropertyType.Texture ? material.GetTexture(p.Name)?.name : "?")));
+                    Plugin.Log.LogInfo($"[look] {renderer.name} on {renderer.gameObject.activeInHierarchy} at {renderer.transform.position} bounds {renderer.bounds.size} scale {renderer.transform.lossyScale} turned {renderer.transform.eulerAngles} mesh {renderer.GetComponent<MeshFilter>()?.sharedMesh?.name} material {material.name} shader {shader.name}: {values}");
+                }
+            }
+
+            return true;
+        }
+
         private bool TickReviveScene(MyPlayer me)
         {
+            if (beaconScene)
+            {
+                return TickBeaconScene(me);
+            }
+
             var other = reviveScene ? playerManagerService.GetAllSpawnedNetPlayers().FirstOrDefault(p => p != null && p.Model != null) : null;
             if (other == null || Time.timeSinceLevelLoad < 8f)
             {

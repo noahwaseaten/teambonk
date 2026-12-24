@@ -18,18 +18,13 @@ namespace TeamBonk.Patches.Inventories
         private static bool IsMine(ItemInventory items) => synchronizationService.HasNetplaySessionStarted()
             && GameManager.Instance?.player?.inventory?.itemInventory is { } mine && mine.Pointer == items.Pointer;
 
-        /// <summary>The other overload comes through here.</summary>
+        /// <summary>The overload with a count (0x180442180) only calls this one (0x1804421C0), once for each.</summary>
         [HarmonyPostfix]
-        [HarmonyPatch(nameof(ItemInventory.AddItem), [typeof(EItem), typeof(int)])]
-        public static void AddItem_Postfix(ItemInventory __instance, EItem eItem, int count)
+        [HarmonyPatch(nameof(ItemInventory.AddItem), [typeof(EItem)])]
+        public static void AddItem_Postfix(ItemInventory __instance, EItem eItem)
         {
             Interactables.ChestAnimationSkipPatches.NoteItem(eItem);
-            if (!IsMine(__instance))
-            {
-                return;
-            }
-
-            for (var i = 0; i < count; i++)
+            if (IsMine(__instance))
             {
                 synchronizationService.OnItemAdded(eItem);
             }

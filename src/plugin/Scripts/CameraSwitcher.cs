@@ -234,6 +234,7 @@ namespace TeamBonk.Scripts
                 if (obj.CompareTag("Ignore")) continue;
                 if (obj.CompareTag("Interactable")) continue;
                 if (obj.GetComponentInChildren<Enemy>() != null) continue;
+                if (obj.GetComponent<HealingZone>() != null) continue; // a Beacon's ring, a solid ball for the game
                 // A big banana counted as a wall, and the view jumped right up to the player.
                 if (hit.collider.GetComponentInParent<ProjectileBase>() != null) continue;
 

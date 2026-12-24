@@ -21,6 +21,8 @@ namespace TeamBonk.Helpers
         internal static GameObject Abort { get; private set; }
         internal static GameObject Complete { get; private set; }
         internal static GameObject Burst { get; private set; }
+        /// <summary>What a Beacon puts around a shrine, one metre wide, without the healing.</summary>
+        internal static GameObject Ring { get; private set; }
 
         internal static void Find()
         {
@@ -42,6 +44,12 @@ namespace TeamBonk.Helpers
             Loop = Keep(shrine.audioLoop.gameObject);
             Abort = Keep(shrine.audioAbort.gameObject);
             Complete = Keep(shrine.audioComplete.gameObject);
+            Ring = Keep(shrine.healingZone);
+            Object.DestroyImmediate(Ring.GetComponent<HealingZone>());
+            foreach (var solid in Il2CppFindHelper.RuntimeGetComponentsInChildren<Collider>(Ring, true))
+            {
+                Object.DestroyImmediate(solid); // a wall to the camera that watches a teammate
+            }
         }
 
         /// <summary>A pylon's is the same, for a run that has not seen a shrine.</summary>
