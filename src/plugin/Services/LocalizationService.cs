@@ -25,7 +25,7 @@ namespace TeamBonk.Services
             { ("TeamBonk", "Reconnecting"), "Connection lost" },
             { ("TeamBonk", "Reconnecting_Description"), "Trying to get back to the host..." },
             { ("TeamBonk", "Reconnected"), "Reconnected" },
-            { ("TeamBonk", "Reconnected_Description"), "You are back in the game" },
+            { ("TeamBonk", "Reconnected_Description"), "You're back in the game" },
             { ("TeamBonk", "SessionEnded"), "Session ended" },
             { ("TeamBonk", "SessionEnded_Description"), "{0}" },
             { ("TeamBonk", "InviteWaiting"), "Invite accepted" },

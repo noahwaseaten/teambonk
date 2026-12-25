@@ -43,6 +43,9 @@ needs `BepInExPack_IL2CPP` 6.0.788), or extract it into your Megabonk folder.
 
 ### Other mods
 
+Mods that add characters, weapons and items work too, as long as everyone has the same ones as the host. If something is different, the
+game shows you what when you join. Mods that only change your own screen, like a stat display or a minimap, don't have to match.
+
 Other co-op mods can't run next to TeamBonk, so remove them first. BepInEx and MelonLoader don't go together either: rename
 MelonLoader's `version.dll` to `version.dll.off`, and back when you want those mods again.
 

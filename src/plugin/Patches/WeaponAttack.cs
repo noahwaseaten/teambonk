@@ -1,5 +1,6 @@
 using Assets.Scripts.Inventory__Items__Pickups.Weapons.Attacks;
 using HarmonyLib;
+using TeamBonk.Helpers;
 using Il2CppInterop.Runtime.InteropTypes;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,7 +23,7 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            if (__instance.weaponBase.weaponData.eWeapon == EWeapon.LightningStaff)
+            if (OtherMods.KindOf(__instance.weaponBase.weaponData) == EWeapon.LightningStaff)
             {
                 // Handled in the LightningBolt patch.
                 return;

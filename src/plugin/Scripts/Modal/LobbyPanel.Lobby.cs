@@ -263,7 +263,7 @@ namespace TeamBonk.Scripts.Modal
             Text(card.Name, member.Name);
             card.Name.color = colour;
 
-            var data = DataManager.Instance.GetCharacterData((ECharacter)member.Character);
+            var data = OtherMods.Character((ECharacter)member.Character);
             Text(card.Character, data == null ? "" : data.GetName());
             ShowRank(card, member.IsLocal ? PlayerStatsSyncService.OwnRank() : (int)(stats.GetRemoteStat(member.ConnectionId, PlayerStatsSyncService.RankKey) ?? 0f));
 
@@ -391,7 +391,7 @@ namespace TeamBonk.Scripts.Modal
             {
                 // Another program can hold the clipboard.
                 Plugin.Log.LogWarning($"[lobby] Could not copy the invite: {ex.GetType().Name}: {ex.Message}");
-                Notice("Could not copy. Please type it out.");
+                Notice("Couldn't copy it. Type it out instead.");
             }
 
             Refresh();
@@ -478,7 +478,7 @@ namespace TeamBonk.Scripts.Modal
                 : steam || code.Length > 0 ? ""
                 : ServerSetting().Length > 0 ? transport.Session.ServerStatus
                 : direct && transport.Session.IsHardToReach ? "Your internet connection may block codes. Invite through Steam, or let a friend host."
-                : direct ? "Your internet address can be read from it, so give it to friends only."
+                : direct ? "Your IP address is in it, so only give it to friends."
                 : "For friends on your network. They also see this lobby by themselves.");
             inviteWindow.sizeDelta = new Vector2(680f, steam || code.Length > 0 ? 490f : 530f); // only an IP code needs explaining
             codeHint.color = notice.Length > 0 ? MenuKit.Green : MenuKit.Soft;
@@ -499,18 +499,18 @@ namespace TeamBonk.Scripts.Modal
                     ModConfig.OriginalGame, () => host.OriginalGame),
                 new("Shared XP", "Everyone gets the same XP and gold and levels up together.", Tome(ETome.Xp),
                     ModConfig.EnabledSharedExperience, () => Plugin.Instance.Mode.EnabledSharedExperience ?? true),
-                new("Never pause", "Rewards wait until you open them, and the game goes on.", Item(EItem.TurboSocks),
+                new("Never pause", "The game goes on, and your rewards wait until you open them.", Item(EItem.TurboSocks),
                     ModConfig.NeverPause, () => host.NeverPause, () => ModConfig.EnabledSharedExperience.Value ? null : true),
                 new("Instant chests", "Chest items go straight into your build, without a window.", Item(EItem.Key),
                     ModConfig.SkipChestAnimation, () => host.SkipChests),
-                new("Endless", "Stage after stage, each harder, until the whole team is down.", Item(EItem.TimeBracelet),
+                new("Endless", "Every stage is harder than the last, until the whole team is down.", Item(EItem.TimeBracelet),
                     ModConfig.EndlessRun, () => host.EndlessEnabled, extra),
                 new("Duo shrines", "Shrines and pylons charge twice as fast with two players in them.", Item(EItem.HolyBook),
                     ModConfig.ShrineDuoBoost, () => host.ShrineDuoBoost, extra),
                 new("Item trading", "Give a teammate one of your items on every stage, in the pause menu.", Item(EItem.Backpack),
                     ModConfig.ItemTrading, () => host.ItemTrading, extra),
                 new("Save progress", "Keep the quests and silver that you earn in team runs.", Tome(ETome.Silver), ModConfig.SaveProgress),
-                new("Fade teammates", "Your teammates' attacks become see-through, so that yours stand out.", Item(EItem.Ghost), ModConfig.FadeTeammateAttacks),
+                new("Fade teammates", "Your teammates' attacks are fainter, so you can tell yours apart.", Item(EItem.Ghost), ModConfig.FadeTeammateAttacks),
             ];
         }
 

@@ -33,7 +33,7 @@ namespace TeamBonk.Helpers
 
         internal static SkinData Find(ECharacter character, string name)
         {
-            if (string.IsNullOrEmpty(name))
+            if (string.IsNullOrEmpty(name) || !DataManager.Instance.skinData.ContainsKey(character))
             {
                 return null;
             }
@@ -50,6 +50,6 @@ namespace TeamBonk.Helpers
         }
 
         /// <summary>The face, as in the character menu. A skin's own picture is only a round sample of its colours.</summary>
-        internal static Texture Icon(ECharacter character) => DataManager.Instance.GetCharacterData(character)?.icon;
+        internal static Texture Icon(ECharacter character) => OtherMods.Character(character).icon;
     }
 }

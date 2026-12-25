@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.6.0
+
+Everyone in the lobby needs this version.
+
+- You can play with mods that add characters, weapons and items. Everyone in the lobby needs the same ones
+- If your mods are different from the host's, a window shows what to install or remove. With mods that don't add anything to the game you can join anyway
+- New window for when you can't join or the lobby closes. It says why, and you can try again from there
+- If you have another co-op mod installed, TeamBonk stays off and tells you which one to remove
+- The host sees when somebody can't join because of their mods
+
 ## 2.5.0
 
 Everyone in the lobby needs this version.

@@ -253,7 +253,7 @@ public class InviteTests
         Assert.False(guest.Net.JoinInvite("Guest", InviteCode.Encode(address, reply: true)));
         Assert.Contains("reply code", guest.Net.Error);
         Assert.False(guest.Net.JoinInvite("Guest", "TB-00000-0000-000"));
-        Assert.Contains("not right", guest.Net.Error);
+        Assert.Contains("isn't right", guest.Net.Error);
 
         guest.Net.RelayOnly = true;
         Assert.False(guest.Net.JoinInvite("Guest", InviteCode.Encode(address, reply: false, InviteCode.NewKey())));

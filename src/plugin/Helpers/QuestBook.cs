@@ -158,7 +158,8 @@ namespace TeamBonk.Helpers
                     return;
                 }
 
-                var team = TeamStats.Ranking.Select(l => l.Stats).Where(s => Players.GetPlayer(s.PlayerId) != null).ToList();
+                var here = Players.GetAllPlayers().Select(p => p.ConnectionId).ToHashSet(); // the ranking keeps those who left
+                var team = TeamStats.Ranking.Select(l => l.Stats).Where(s => here.Contains(s.PlayerId)).ToList();
                 if (team.Count < 2)
                 {
                     return;

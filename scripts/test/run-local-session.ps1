@@ -142,7 +142,7 @@ foreach ($copy in Get-Copies) {
     if (Get-Process Megabonk -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$($copy.Path)*" }) {
         throw "Megabonk is already running from $($copy.Path). Close it first."
     }
-    # TeamBonk refuses to load beside the old plugin ([BepInIncompatibility]); a pre-rename build may have put it back.
+    # TeamBonk stays off beside the old plugin; a pre-rename build may have put it back.
     $old = Get-ChildItem (Join-Path $copy.Path "BepInEx\plugins") -Recurse -Filter "MegabonkTogether.dll" -ErrorAction SilentlyContinue
     if ($old) { throw "Old MegabonkTogether plugin at $($old[0].DirectoryName): TeamBonk will not load beside it. Move it out of plugins." }
     $plugins = Join-Path $copy.Path "BepInEx\plugins\TeamBonk"

@@ -86,26 +86,6 @@ namespace TeamBonk.Scripts.Bot
 
         /// <summary>A picture taken by the game itself, in place of the note that asks for one.</summary>
         [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
-        private static IEnumerator TakeOwn(string want)
-        {
-            yield return new WaitForEndOfFrame();
-            try
-            {
-                // Raw, for the script to convert: what takes a string or writes a file throws in this build of the game.
-                var picture = ScreenCapture.CaptureScreenshotAsTexture();
-                var read = typeof(Texture2D).GetMethod("GetPixels32", System.Type.EmptyTypes); // returns another type here than in the library we compile with
-                Color32[] pixels = (Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color32>)read.Invoke(picture, null);
-                File.WriteAllBytes(Path.ChangeExtension(want, $".{picture.width}x{picture.height}.RGBA32.raw"), System.Runtime.InteropServices.MemoryMarshal.AsBytes<Color32>(pixels).ToArray());
-                UnityEngine.Object.Destroy(picture);
-            }
-            catch (System.Exception ex)
-            {
-                Plugin.Log.LogError($"[gallery] no picture: {ex}");
-            }
-
-            File.Delete(want);
-        }
-
         private IEnumerator ShowGallery()
         {
             var number = 0;
@@ -117,7 +97,7 @@ namespace TeamBonk.Scripts.Bot
             void Shot(string name)
             {
                 File.WriteAllText(note = Path.Combine(gallery, $"{number++:00}-{name}.want"), "");
-                if (own) CoroutineRunner.Instance.Run(TakeOwn(note));
+                if (own) CoroutineRunner.Instance.Run(OwnShot.TakeOwn(note));
             }
 
             static WaitForSecondsRealtime Wait(float seconds) => new(seconds);
@@ -196,7 +176,14 @@ namespace TeamBonk.Scripts.Bot
             yield return Wait(1f);
             Shot("home-no-steam");
             while (File.Exists(note)) yield return null;
+            netplaySessionService.Cancel();
             Configuration.ModConfig.SteamOnly.Value = false;
+            netplaySessionService.Join("127.0.0.1:9"); // nobody there
+            for (var i = 0; i < 60 && netplaySessionService.Problem == null; i++) yield return Wait(0.5f);
+            yield return Wait(1f);
+            Shot("no-answer");
+            while (File.Exists(note)) yield return null;
+            netplaySessionService.Cancel();
             LobbyPanel.TestShowLobbies();
             yield return Wait(1f);
             Shot("home");

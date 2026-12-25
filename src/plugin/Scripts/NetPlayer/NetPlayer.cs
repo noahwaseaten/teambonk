@@ -210,7 +210,7 @@ namespace TeamBonk.Scripts.NetPlayer
             Plugin.Log.LogInfo($"Initializing NetPlayer for character {eCharacter} with ConnectionId {connectionId} and skin {skin}");
             this.connectionId = connectionId;
 
-            var characterData = DataManager.Instance.GetCharacterData(eCharacter);
+            var characterData = OtherMods.Character(eCharacter);
             this.Model = GameObject.Instantiate(characterData.prefab);
             this.Model.name = $"NetPlayer_{connectionId}_{eCharacter}";
             inventory = playerManagerService.FindPlayerInventory(connectionId);
@@ -347,7 +347,7 @@ namespace TeamBonk.Scripts.NetPlayer
 
         private bool DoesWeaponNeedConstantAttack(WeaponData weaponData)
         {
-            var eWeapon = weaponData.eWeapon;
+            var eWeapon = OtherMods.KindOf(weaponData);
 
             switch (eWeapon)
             {
@@ -451,7 +451,7 @@ namespace TeamBonk.Scripts.NetPlayer
 
                     var attack = GameObject.Instantiate(weapon.weaponData.attack);
 
-                    switch (weapon.weaponData.eWeapon)
+                    switch (OtherMods.KindOf(weapon.weaponData))
                     {
                         case EWeapon.Aura:
                             var constantAttack = attack.GetComponent<CombatAura>();

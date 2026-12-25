@@ -20,7 +20,8 @@ namespace TeamBonk.Patches
         [HarmonyPatch(nameof(MainMenu.Awake))]
         public static void Awake_Prefix() => SaveManagerPatches.OnMainMenu();
 
-        [HarmonyPostfix]
+        // First: an exception in another mod's postfix ends the ones after it, and with them the way into a lobby.
+        [HarmonyPostfix, HarmonyPriority(Priority.First)]
         [HarmonyPatch(nameof(MainMenu.Start))]
         public static void Start_Postfix(MainMenu __instance)
         {

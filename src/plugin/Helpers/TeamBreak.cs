@@ -116,7 +116,7 @@ namespace TeamBonk.Helpers
                 {
                     Title = IsOn ? "Paused for everyone" : "Your team is still fighting!",
                     Colour = IsOn ? Scripts.Modal.MenuKit.Green : Scripts.Modal.MenuKit.Orange,
-                    Detail = IsOn ? "Goes on when somebody resumes" : "Pauses once everyone is in the menu",
+                    Detail = IsOn ? "The game goes on when somebody resumes" : "Pauses once everyone is in the menu",
                     Players = [.. team],
                     Dimmed = team.Where(id => Of(id) != Busy.Menu).ToArray(),
                     At = Banner.Place.Bottom,

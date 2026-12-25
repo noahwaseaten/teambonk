@@ -149,11 +149,11 @@ public class TransportTests
         using var host = Host();
         host.Net.MaxPlayers = 2;
         using var a = JoinDirect(host.Net.Port, "A", host);
-        Assert.Equal("That lobby is full.", RefusalOf(host, a));
+        Assert.Equal("That lobby is full. The host allows 2 players.", RefusalOf(host, a));
 
         host.Net.MaxPlayers = 6;
         host.Net.Locked = true;
-        Assert.Equal("That run has already started.", RefusalOf(host, a));
+        Assert.Equal("That run has already started. Ask the host to come back to the lobby.", RefusalOf(host, a));
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public class TransportTests
         using var host = Host();
         using var a = JoinDirect(host.Net.Port, "A", host);
         host.Net.Locked = true;
-        Assert.Equal("That run has already started.", RefusalOf(host, a));
+        Assert.Equal("That run has already started. Ask the host to come back to the lobby.", RefusalOf(host, a));
 
         host.Net.Locked = false;
         using var b = JoinDirect(host.Net.Port, "B", host, a);
@@ -203,7 +203,7 @@ public class TransportTests
         old.Connect("127.0.0.1", host.Net.Port, key);
         Wait.For("the refusal", () => { old.PollEvents(); return said.Length > 0; }, 4_000, host);
         old.Stop();
-        Assert.Contains("Different TeamBonk versions", said);
+        Assert.Contains("older than the host", said);
         Assert.Empty(host.Net.PeerIds);
     }
 

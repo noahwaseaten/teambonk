@@ -109,7 +109,7 @@ namespace TeamBonk.Scripts.Modal
 
         private void Dress(Figure figure, Person person)
         {
-            var data = DataManager.Instance.GetCharacterData(person.Character);
+            var data = OtherMods.Character(person.Character);
             if (data == null || figure.Renderer == null)
             {
                 return;

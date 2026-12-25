@@ -42,9 +42,14 @@ namespace TeamBonk
     }
 
     [BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
-    // The projects TeamBonk is based on: with either one installed too, every patch would run twice.
-    [BepInIncompatibility("MegabonkTogether")]
-    [BepInIncompatibility("OmniBonk")]
+    // Other co-op mods, which patch the same things. Soft, so that they are loaded first and OtherMods.CoopMod finds them.
+    [BepInDependency("MegabonkTogether", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("OmniBonk", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("com.BWFTeam.BonkWithFriends", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("void.bonkcoop", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("BonkCoop", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("local.BonkSquad", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("com.multibonk.multiplayer", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BasePlugin
     {
         public static Plugin Instance = null!;
@@ -122,6 +127,11 @@ namespace TeamBonk
 
             Log = base.Log;
             Log.LogInfo($"Plugin {MyPluginInfo.PLUGIN_GUID} is loaded!");
+            if (Helpers.OtherMods.CoopMod() is { } other)
+            {
+                Scripts.Modal.CoopConflict.Start(other);
+                return;
+            }
 
             Helpers.SaveCopies.Make();
             ModConfig.Initialize(Config);

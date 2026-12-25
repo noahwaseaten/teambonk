@@ -290,7 +290,7 @@ namespace TeamBonk.Common.Net
 
             if (!InviteCode.TryDecode(code, out var address, out var reply, out var key) || reply)
             {
-                Fail(reply ? "That is a reply code. The host enters it in the lobby." : "That invite code is not right. Copy it again.");
+                Fail(reply ? "That's a reply code. The host enters it in the lobby." : "That invite code isn't right. Copy it again.");
                 return false;
             }
 
@@ -406,6 +406,17 @@ namespace TeamBonk.Common.Net
         /// <summary>Client: accepted, with the host's welcome payload. Not raised again on a resume.</summary>
         public event Action<byte[]>? Welcomed;
         public event Action? StateChanged;
+        /// <summary>Host: this player's mods differ. False when that keeps them out for now.</summary>
+        public event Action<string, bool>? CameWithOtherMods;
+
+        /// <summary>What this player has installed. Set before hosting or joining.</summary>
+        public IReadOnlyList<ModEntry> Mods { get; set; } = Array.Empty<ModEntry>();
+        /// <summary>Guest: join although mods differ. Never helps when something is missing that a mod adds to the game.</summary>
+        public bool AcceptsOtherMods { get; set; }
+        /// <summary>Guest: what the host has, when it turned this player away because of it.</summary>
+        public IReadOnlyList<ModEntry>? HostMods { get; private set; }
+        /// <summary>Of the mod, for people. <see cref="Protocol.Version"/> is what decides.</summary>
+        public string AppVersion { get; set; } = "";
 
         public IEnumerable<uint> PeerIds => remotes.Keys;
         public bool IsSuspended(uint id) => remotes.TryGetValue(id, out var r) && r.Link == null;
@@ -461,7 +472,7 @@ namespace TeamBonk.Common.Net
                 }
             }
 
-            Fail("Could not open a network port.");
+            Fail("Couldn't open a network port.");
             return false;
         }
 
@@ -613,7 +624,7 @@ namespace TeamBonk.Common.Net
             Stop();
             if (AccountsOnly && byAddress)
             {
-                Fail("That is not a Steam code. Copy it again, or turn Steam only off in Settings to use codes with an IP address.");
+                Fail("That's not a Steam code. Copy it again, or turn Steam only off in Settings to use codes with an IP address.");
                 return false;
             }
 
@@ -681,6 +692,7 @@ namespace TeamBonk.Common.Net
             lookup = null;
             serverHost = roomSecret = directHost = "";
             RoomCode = Error = ServerStatus = "";
+            HostMods = null;
             nextId = HostId + 1;
             LocalId = 0;
             IsHost = Locked = false;
@@ -887,8 +899,8 @@ namespace TeamBonk.Common.Net
                         ? "No direct connection to your friend. Is the code from their open lobby? If it is, host the game yourself."
                     : friendLink.Friend != 0 ? "No answer from the host. Is their lobby still open?"
                     : directHost.Length > 0
-                        ? "No answer from that address."
-                        : ServerStatus.Length > 0 && server == null ? ServerStatus : "Could not reach the host.");
+                        ? "No answer from that address. Is it right, and is the lobby still open?"
+                        : ServerStatus.Length > 0 && server == null ? ServerStatus : "Couldn't reach the host.");
                 return;
             }
 
@@ -1275,7 +1287,9 @@ namespace TeamBonk.Common.Net
             }
             else if (!IsHost && kind == FrameKind.Refuse)
             {
-                Fail(Plain(reader.GetString(200)));
+                var reason = Plain(reader.GetString(200));
+                var hostMods = reader.AvailableBytes > 0 ? ModList.Read(reader) : null;
+                Fail(reason, hostMods);
             }
         }
 
@@ -1347,6 +1361,9 @@ namespace TeamBonk.Common.Net
                 w.Put(lastReceived);
                 w.Put(joinKey);
                 w.Put(DeviceId);
+                w.Put(ModList.Fingerprint(Mods, content: true));
+                w.Put(ModList.Fingerprint(Mods, content: false));
+                w.Put(AcceptsOtherMods);
             });
         }
 
@@ -1355,7 +1372,9 @@ namespace TeamBonk.Common.Net
             var version = reader.GetInt();
             if (version != Protocol.Version)
             {
-                Refuse(link, $"Different TeamBonk versions: the host has protocol {Protocol.Version}, you have {version}. Everyone needs the same version.");
+                Refuse(link, version < Protocol.Version
+                    ? $"Your TeamBonk is older than the host's. Update it to {AppVersion} and join again."
+                    : $"The host still has TeamBonk {AppVersion}. Ask them to update it, then join again.");
                 return;
             }
 
@@ -1400,13 +1419,23 @@ namespace TeamBonk.Common.Net
 
             if (Locked)
             {
-                Refuse(link, "That run has already started.");
+                Refuse(link, "That run has already started. Ask the host to come back to the lobby.");
                 return;
             }
 
             if (remotes.Count + 1 >= MaxPlayers)
             {
-                Refuse(link, "That lobby is full.");
+                Refuse(link, $"That lobby is full. The host allows {MaxPlayers} players.");
+                return;
+            }
+
+            var sameContent = reader.GetULong() == ModList.Fingerprint(Mods, content: true);
+            var sameMods = reader.GetULong() == ModList.Fingerprint(Mods, content: false);
+            var accepts = reader.GetBool();
+            if (!sameContent || (!sameMods && !accepts))
+            {
+                Refuse(link, "Your mods are different from the host's.", w => ModList.Write(w, Mods));
+                CameWithOtherMods?.Invoke(name, false);
                 return;
             }
 
@@ -1424,6 +1453,10 @@ namespace TeamBonk.Common.Net
             SendWelcome(remote, link, resumed: false);
             log($"{remote.Name} joined as {remote.Id} ({LinkKind(remote.Id)})");
             PeerJoined?.Invoke(remote.Id, remote.Name);
+            if (!sameMods)
+            {
+                CameWithOtherMods?.Invoke(remote.Name, true);
+            }
         }
 
         private void Resume(Remote remote, Link link, uint lastReceived)
@@ -1526,10 +1559,14 @@ namespace TeamBonk.Common.Net
             SetState(SessionState.Connected);
         }
 
-        private void Refuse(Link link, string reason)
+        private void Refuse(Link link, string reason, Action<NetDataWriter>? details = null)
         {
             log($"refused a player: {reason}");
-            SendControl(link, FrameKind.Refuse, w => w.Put(reason));
+            SendControl(link, FrameKind.Refuse, w =>
+            {
+                w.Put(reason);
+                details?.Invoke(w);
+            });
             awaitingHello[link] = Now; // the usual timeout closes it once the reason has been delivered
             if (link.Friend != 0)
             {
@@ -1622,11 +1659,12 @@ namespace TeamBonk.Common.Net
             PeerLeft?.Invoke(remote.Id, reason);
         }
 
-        private void Fail(string reason)
+        private void Fail(string reason, List<ModEntry>? hostMods = null)
         {
             log($"session failed: {reason}");
             Stop();
             Error = reason;
+            HostMods = hostMods;
             SetState(SessionState.Failed);
         }
 

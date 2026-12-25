@@ -32,7 +32,7 @@ namespace TeamBonk.Scripts.Interactables
 
             look = new Material(ShrineParts.DomeLook);
             look.SetColor("_MainColor", Color.Lerp(colour, Color.white, 0.6f));
-            body = Object.Instantiate(DataManager.Instance.GetCharacterData(character).prefab, new Vector3(grave.x, ground, grave.z), Quaternion.LookRotation(side));
+            body = Object.Instantiate(OtherMods.Character(character).prefab, new Vector3(grave.x, ground, grave.z), Quaternion.LookRotation(side));
             body.name = "TeamBonkGraveGhost";
             size = body.transform.localScale;
             foreach (var solid in Il2CppFindHelper.RuntimeGetComponentsInChildren<Collider>(body, true))

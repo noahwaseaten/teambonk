@@ -18,10 +18,19 @@ namespace TeamBonk.Services
 
         public string StatusMessage { get; private set; } = "";
 
+        public SessionProblem Problem { get; private set; }
+
+        private System.Action attempt;
+        private bool acceptsOtherMods;
+
+        /// <summary>While it starts: what fails then, such as a wrong code, fails again.</summary>
+        private bool isStarting;
+
         public bool IsBusy => State == NetplayConnectState.Connecting;
 
         public void Host()
         {
+            attempt = Host;
             Begin(Role.Host, "Creating the lobby...");
             if (transport.Host())
             {
@@ -38,18 +47,30 @@ namespace TeamBonk.Services
                 return;
             }
 
+            attempt = () => Join(target);
             Begin(Role.Client, "Joining...");
+            isStarting = true;
             transport.Join(target.Trim());
+            isStarting = false;
         }
 
         public void JoinFriend(ulong friend)
         {
+            attempt = () => JoinFriend(friend);
             Begin(Role.Client, $"Joining {SteamFriends.Instance.NameOf(friend)}...".Replace(" ...", "..."));
             transport.JoinFriend(friend);
         }
 
+        public void TryAgain(bool withOtherMods)
+        {
+            acceptsOtherMods = withOtherMods;
+            attempt?.Invoke();
+            acceptsOtherMods = false;
+        }
+
         public void Cancel()
         {
+            Problem = null;
             if (State == NetplayConnectState.Idle)
             {
                 return;
@@ -62,6 +83,7 @@ namespace TeamBonk.Services
         private void Begin(Role role, string message)
         {
             Cancel();
+            transport.Session.AcceptsOtherMods = acceptsOtherMods;
             Plugin.Instance.Mode = new NetworkMode { Mode = NetworkModeType.Friendlies, Role = role };
             Set(NetplayConnectState.Connecting, message);
         }
@@ -79,8 +101,10 @@ namespace TeamBonk.Services
                     // Read first: the reset below clears it.
                     var reason = transport.Session.Error;
                     var wasPlaying = State == NetplayConnectState.Ready;
+                    var isGone = wasPlaying && Scripts.Modal.LobbyPanel.Current == null;
+                    Problem = isGone ? null : SessionProblem.Of(transport.Session, wasPlaying, Plugin.Instance.Mode.Role == Role.Host, !isStarting);
                     Set(NetplayConnectState.Failed, reason);
-                    if (wasPlaying && Scripts.Modal.LobbyPanel.Current == null)
+                    if (isGone)
                     {
                         Plugin.StartNotification(
                             ("TeamBonk", "SessionEnded"), ("TeamBonk", "SessionEnded_Description"), [reason],

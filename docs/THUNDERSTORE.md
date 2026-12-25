@@ -19,6 +19,7 @@ shared XP and gold, revives and its own lobby, and it looks like it came with th
 - **Pausing is up to you:** the game stops while everyone picks, or never stops and you pick whenever you like
 - **Normal runs and Endless:** play either one with the whole team
 - **Original game:** one switch in the lobby turns TeamBonk's extras off, for plain Megabonk co-op
+- **Works with other mods:** play as characters and with weapons and items from other mods, as long as everyone has them
 - **Reconnecting:** if you lose the connection, your place is kept for two minutes and you rejoin by yourself
 - **Votes:** the team decides on summoning the boss, leaving the stage, crypts, and cursed or greed shrines. The game goes on while you vote
 - **Pings and shared map:** mark enemies, chests and shrines for your team, and see what they uncover
@@ -97,7 +98,11 @@ the `Saves` folder next to it.
 <details>
 <summary><b>Can I use it with other mods?</b></summary>
 
-Other co-op mods can't run next to TeamBonk, so turn them off. Most other mods are untested.
+Yes, also with ones that add characters, weapons and items. Everyone needs the same mods as the host, and the easiest way to get there is a
+profile code from your mod manager. If something is different, the game shows you what when you join. Mods that only change your own screen,
+like a stat display or a minimap, don't have to match.
+
+Other co-op mods can't run next to TeamBonk, so turn them off.
 
 </details>
 

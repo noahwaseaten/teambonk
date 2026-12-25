@@ -93,7 +93,7 @@ namespace TeamBonk.Helpers
         {
             Step.Installing => ($"Installing {Newer}...", "Wait"),
             Step.Installed => ("Restart the game", "Quit"),
-            Step.Failed => ("That did not work", "Open Page"),
+            Step.Failed => ("That didn't work", "Open Page"),
             _ => ($"TeamBonk {Newer} is out", IsManaged || checksum.Length == 0 ? "Open Page" : "Update"),
         };
 

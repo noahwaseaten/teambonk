@@ -127,7 +127,7 @@ namespace TeamBonk.Common.Net
                 var data = request.Data;
                 if (data.GetString(16) != ConnectMagic)
                 {
-                    Reject(request, "This server speaks a different version. Update TeamBonk or the server.");
+                    Reject(request, "The server has a different version. Update TeamBonk or the server.");
                     return;
                 }
 
@@ -200,7 +200,7 @@ namespace TeamBonk.Common.Net
 
             if (room.Host == null)
             {
-                Reject(request, "The host is not connected right now.");
+                Reject(request, "The host isn't connected right now.");
                 return;
             }
 

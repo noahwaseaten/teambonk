@@ -27,6 +27,12 @@ namespace TeamBonk.Services
         /// <summary>A friend on Steam who has a lobby open.</summary>
         void JoinFriend(ulong friend);
 
+        /// <summary>Set until the player closes the window about it, or tries something else.</summary>
+        SessionProblem Problem { get; }
+
+        /// <summary>The last attempt once more. <paramref name="withOtherMods"/>: although the mods differ.</summary>
+        void TryAgain(bool withOtherMods);
+
         /// <summary>Safe when idle.</summary>
         void Cancel();
     }

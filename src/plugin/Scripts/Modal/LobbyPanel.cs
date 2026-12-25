@@ -21,7 +21,7 @@ namespace TeamBonk.Scripts.Modal
     /// </summary>
     internal partial class LobbyPanel : MonoBehaviour
     {
-        private enum View { Home, Entry, Working, Lobby, Invite, Options, Runs }
+        private enum View { Home, Entry, Working, Lobby, Invite, Options, Runs, Problem }
 
         /// <summary>What the text entry is for.</summary>
         private enum Entry { Join, Name, Server }
@@ -68,7 +68,6 @@ namespace TeamBonk.Scripts.Modal
 
         private string notice = "";
         private float noticeUntil;
-        private string shownSessionMessage = "";
 
         internal static LobbyPanel Open(MainMenu menu)
         {
@@ -217,6 +216,8 @@ namespace TeamBonk.Scripts.Modal
             yield return "text entry";
             BuildWorking();
             yield return "joining";
+            BuildProblem();
+            yield return "problems";
             foreach (var step in BuildLobby())
             {
                 yield return step;
@@ -457,6 +458,7 @@ namespace TeamBonk.Scripts.Modal
 
         private View CurrentView() =>
             session.IsBusy ? View.Working
+            : session.Problem != null ? View.Problem
             : lobby.IsInLobby ? inLobbyView
             : view is View.Entry or View.Runs ? view
             : View.Home;
@@ -542,7 +544,7 @@ namespace TeamBonk.Scripts.Modal
                 case View.Home: Leave(); break;
                 case View.Entry or View.Runs: SetView(View.Home); break;
                 case View.Options or View.Invite: Open(View.Lobby); break;
-                case View.Working: session.Cancel(); break;
+                case View.Working or View.Problem: session.Cancel(); break;
                 case View.Lobby: LeaveLobby(); break;
             }
         }
@@ -555,6 +557,10 @@ namespace TeamBonk.Scripts.Modal
             }
 
             nextRefresh = Time.unscaledTime + RefreshIntervalSeconds;
+            if (session.Problem is { WasAccepted: true })
+            {
+                session.TryAgain(true);
+            }
 
             var inLobby = lobby.IsInLobby;
             if (inLobby && (!wasInLobby || seenRoster != lobby.RosterVersion))
@@ -633,6 +639,7 @@ namespace TeamBonk.Scripts.Modal
                 case View.Invite: RefreshLobby(); RefreshInvite(); break;
                 case View.Options: RefreshLobby(); RefreshOptions(); break;
                 case View.Working: RefreshWorking(); break;
+                case View.Problem: RefreshProblem(); break;
             }
 
             if (!lobby.IsInLobby)

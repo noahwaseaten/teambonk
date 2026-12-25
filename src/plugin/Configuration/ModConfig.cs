@@ -10,6 +10,7 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<string> PlayerName { get; private set; }
         public static ConfigEntry<bool> SteamOnly { get; private set; }
         public static ConfigEntry<bool> SteamOnlyChosen { get; private set; }
+        public static ConfigEntry<string> AcceptedMods { get; private set; }
         public static ConfigEntry<bool> FadeTeammateAttacks { get; private set; }
         public static ConfigEntry<float> TeammateAttackOpacity { get; private set; }
         public static ConfigEntry<bool> CheckForUpdates { get; private set; }
@@ -115,6 +116,7 @@ namespace TeamBonk.Configuration
                 "contain no address. Off: people without Steam can join too, and your IP address is in the code you give them. Also in the " +
                 "game's settings. The other settings here only matter while this is off."
             );
+            AcceptedMods = config.Bind("Network", "AcceptedMods", "", "Set by the mod: the different mods for which you last pressed Join Anyway.");
             SteamOnlyChosen = config.Bind("Network", "SteamOnlyChosen", false, "Set by the mod. While it's false, SteamOnly follows whether the game started with Steam.");
             ServerAddress = config.Bind(
                 "Network",

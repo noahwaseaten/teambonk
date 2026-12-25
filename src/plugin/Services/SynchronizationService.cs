@@ -1564,7 +1564,7 @@ namespace TeamBonk.Services
 
             IGameNetworkMessage message;
 
-            switch (instance.weaponBase.weaponData.eWeapon)
+            switch (OtherMods.KindOf(instance.weaponBase.weaponData))
             {
                 case EWeapon.Shotgun:
                     var shotgun = IL2CPP.PointerToValueGeneric<ProjectileShotgun>(proj.Pointer, false, false);
@@ -1761,7 +1761,7 @@ namespace TeamBonk.Services
 
                     PoolHelper.EnsureWeaponPoolExists(eweapon);
 
-                    switch ((EWeapon)projectile.Weapon)
+                    switch (OtherMods.KindOf(weapon.weaponData))
                     {
                         case EWeapon.Axe:
                             var axeProjectile = projectile as SpawnedAxeProjectile;
@@ -4944,7 +4944,7 @@ namespace TeamBonk.Services
 
             if (stageData == null)
             {
-                Scripts.Modal.LobbyPanel.Tell("The host started a map this game does not have. Do you both have the same version of Megabonk?");
+                Scripts.Modal.LobbyPanel.Tell("The host started a map your game doesn't have. Do you both have the same version of Megabonk?");
                 logger.LogWarning($"Stage data {stageDataName} not found in map {mapData} when processing OnReceivedRunStarted.");
                 return;
             }

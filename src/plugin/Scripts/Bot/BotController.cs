@@ -159,6 +159,7 @@ namespace TeamBonk.Scripts.Bot
                 return;
             }
 
+            TickProblem();
             UpdateSessionState();
             TickRunEnd();
             TickPickShots();
@@ -197,6 +198,41 @@ namespace TeamBonk.Scripts.Bot
             }
 
             LogStatus();
+        }
+
+        private float problemSince = -1f;
+        private int problemStep;
+
+        /// <summary>TB_PROBLEM=buttons: takes a picture of the window that says why joining failed, then presses the first of them, and so on.</summary>
+        private void TickProblem()
+        {
+            var presses = System.Environment.GetEnvironmentVariable("TB_PROBLEM");
+            if (presses == null || netplaySessionService.Problem is not { } problem || Modal.LobbyPanel.Current == null)
+            {
+                problemSince = -1f;
+                return;
+            }
+
+            if (problemSince < 0f)
+            {
+                problemSince = Time.unscaledTime;
+                Plugin.Log.LogInfo($"[bot] problem: {problem.Title} | {problem.Text} | {string.Join("; ", problem.Mods.Select(m => $"{m.Name}: {m.Mine ?? "-"} / {m.Theirs ?? "-"}"))}");
+                return;
+            }
+
+            var buttons = presses.Split(',');
+            var seconds = Time.unscaledTime - problemSince;
+            if (problemStep % 2 == 0 && seconds > 3f)
+            {
+                OwnShot.Take($"problem{problemStep / 2}-{System.IO.Path.GetFileName(BepInEx.Paths.GameRootPath)}");
+                problemStep++;
+            }
+            else if (problemStep % 2 == 1 && seconds > 6f && problemStep / 2 < buttons.Length)
+            {
+                Modal.LobbyPanel.Current.TestPress(buttons[problemStep / 2]);
+                problemStep++;
+                problemSince = -1f;
+            }
         }
 
         private static bool shrineFailed;
@@ -501,7 +537,7 @@ namespace TeamBonk.Scripts.Bot
             pause.main.RuntimeGetComponentsInChildren<Button.CustomButton>(true).First(b => b.name == "RemovePlayer").OnClick();
             if (removeStep == 1 && System.Environment.GetEnvironmentVariable("TB_OWNSHOTS") == "1")
             {
-                CoroutineRunner.Instance.Run(TakeOwn(System.IO.Path.Combine(System.Environment.GetEnvironmentVariable("TB_PICTURES"), "remove.want")));
+                CoroutineRunner.Instance.Run(OwnShot.TakeOwn(System.IO.Path.Combine(System.Environment.GetEnvironmentVariable("TB_PICTURES"), "remove.want")));
             }
 
             Plugin.Log.LogInfo($"[bot] remove {removeStep}: {playerManagerService.GetAllPlayers().Count()} player(s) left.");

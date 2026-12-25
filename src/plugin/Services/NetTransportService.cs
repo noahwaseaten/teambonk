@@ -28,6 +28,9 @@ namespace TeamBonk.Services
             this.playerManagerService = playerManagerService;
             Session = new SessionTransport(line => Plugin.Log.LogInfo($"[net] {WithoutAddresses(line)}"));
             Session.AccountsOnly = ModConfig.SteamOnly.Value;
+            Session.AppVersion = MyPluginInfo.PLUGIN_VERSION;
+            Session.CameWithOtherMods += (name, joined) =>
+                Scripts.Modal.LobbyPanel.Tell(joined ? $"{name} joined with different mods" : $"{name} can't join yet: different mods");
             Session.Received += OnReceived;
             Session.PeerJoined += OnPeerJoined;
             Session.PeerLeft += OnPeerLeft;
@@ -77,6 +80,7 @@ namespace TeamBonk.Services
         /// <summary>Guests can come both ways into the same lobby: through Steam, or directly with a code.</summary>
         private void UseSteam()
         {
+            Session.Mods = Helpers.OtherMods.Installed();
             SteamFriends.Instance.Prepare();
             Session.Friends = SteamFriends.Instance.IsAvailable ? SteamFriends.Instance : null;
             Session.RelayOnly = ModConfig.RelayOnly.Value;

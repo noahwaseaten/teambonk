@@ -6,8 +6,8 @@ namespace TeamBonk.Scripts.NetPlayer
 {
     public class CustomInventoryHud : MonoBehaviour
     {
-        private const int MAX_WEAPONS = 5;
-        private const int MAX_TOMES = 5;
+        private const int MAX_WEAPONS = 8;
+        private const int MAX_TOMES = 8;
 
         private Transform weaponParent;
         private Transform tomeParent;

@@ -50,7 +50,7 @@ namespace TeamBonk.Scripts.Bot
             {
                 shotsOf[state] = taken + 1;
                 pickSince = Time.unscaledTime + 2f;
-                CoroutineRunner.Instance.Run(TakeOwn(System.IO.Path.Combine(System.Environment.GetEnvironmentVariable("TB_PICTURES"), $"{state}-{taken + 1}.want")));
+                CoroutineRunner.Instance.Run(OwnShot.TakeOwn(System.IO.Path.Combine(System.Environment.GetEnvironmentVariable("TB_PICTURES"), $"{state}-{taken + 1}.want")));
             }
         }
     }

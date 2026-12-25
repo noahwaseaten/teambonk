@@ -127,12 +127,12 @@ namespace TeamBonk.Patches
         /// <summary>Same order and case rule as DamageSource.GetLevel: weapon first, then item.</summary>
         private static ParsedSource Parse(string source)
         {
-            if (System.Enum.TryParse(source, true, out EWeapon weapon))
+            if (Helpers.OtherMods.TryWeapon(source, out var weapon))
             {
                 return new ParsedSource(SourceKind.Weapon, weapon, default);
             }
 
-            if (System.Enum.TryParse(source, true, out EItem item))
+            if (Helpers.OtherMods.TryItem(source, out var item))
             {
                 return new ParsedSource(SourceKind.Item, default, item);
             }
@@ -163,26 +163,10 @@ namespace TeamBonk.Patches
 
             checkedSources.Add(source);
 
-            if (inventory.weaponInventory?.weapons != null)
+            var parsed = Parse(source);
+            if (parsed.Kind != SourceKind.Other && Holds(inventory, parsed))
             {
-                foreach (var weapon in inventory.weaponInventory.weapons.Keys)
-                {
-                    if (weapon.ToString() == source)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            if (inventory.itemInventory?.items != null)
-            {
-                foreach (var item in inventory.itemInventory.items.Keys)
-                {
-                    if (item.ToString() == source)
-                    {
-                        return;
-                    }
-                }
+                return;
             }
 
             var how = attacker.HasValue ? $"attributed to us ({attacker.Value})" : "unattributed";

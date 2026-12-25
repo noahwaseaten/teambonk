@@ -164,7 +164,7 @@ namespace TeamBonk.Scripts.Modal
                 background.raycastTarget = false;
             }
 
-            Portrait(row, DataManager.Instance.GetCharacterData((ECharacter)line.Character), Skins.Icon((ECharacter)line.Character));
+            Portrait(row, OtherMods.Character((ECharacter)line.Character), Skins.Icon((ECharacter)line.Character));
 
             Label(row, line.IsMe ? $"{line.Name} (you)" : line.Name, left, 8f, 240f, 28f, 24f, colour);
             Label(row, honour, width - 184f, 11f, 170f, 26f, 19f, MenuKit.Orange, TextAlignmentOptions.TopRight);
@@ -238,12 +238,12 @@ namespace TeamBonk.Scripts.Modal
         /// <summary>As this player's game calls it; effects such as burning have no name of their own.</summary>
         private static string NameOf(string source)
         {
-            if (Enum.TryParse(source, true, out EWeapon weapon) && Enum.IsDefined(weapon) && DataManager.Instance.GetWeapon(weapon) is { } weaponData)
+            if (OtherMods.TryWeapon(source, out var weapon) && DataManager.Instance.weapons.ContainsKey(weapon) && DataManager.Instance.GetWeapon(weapon) is { } weaponData)
             {
                 return weaponData.GetName();
             }
 
-            return Enum.TryParse(source, true, out EItem item) && Enum.IsDefined(item) && DataManager.Instance.GetItem(item) is { } itemData ? itemData.GetName() : source;
+            return OtherMods.TryItem(source, out var item) && DataManager.Instance.itemData.ContainsKey(item) && DataManager.Instance.GetItem(item) is { } itemData ? itemData.GetName() : source;
         }
     }
 }

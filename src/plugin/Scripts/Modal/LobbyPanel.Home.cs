@@ -158,13 +158,7 @@ namespace TeamBonk.Scripts.Modal
             Text(updateLabel, update);
             MenuKit.SetLabel(updateButton, press);
 
-            if (session.StatusMessage != shownSessionMessage)
-            {
-                shownSessionMessage = session.StatusMessage;
-                Notice(shownSessionMessage);
-            }
-
-            Text(homeStatus, notice.Length > 0 ? notice : session.StatusMessage ?? ""); // why the last session ended stays readable
+            Text(homeStatus, notice);
             Active(homeStatusBox, homeStatus.text.Length > 0);
 
             for (var i = 0; i < lines.Length; i++)
@@ -445,7 +439,7 @@ namespace TeamBonk.Scripts.Modal
                 case Entry.Server:
                     if (!SessionTransport.TryParseAddress(text, out var host, out var port, RelayServer.DefaultPort))
                     {
-                        Notice("That is not an address. Example: play.example.org:27100");
+                        Notice("That's not an address. Example: play.example.org:27100");
                         return;
                     }
 
