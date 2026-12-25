@@ -26,7 +26,7 @@ namespace TeamBonk.Scripts.Bot
         /// <summary>Call when a window has just opened, so the first action waits for the input grace.</summary>
         internal static void OnWindowOpened()
         {
-            nextActionTime = Time.unscaledTime + (BotController.ReviveUpgradeTour ? 4f : IsMapTour && !Configuration.ModConfig.AutoHost.Value ? 5f : OPEN_DELAY_SECONDS + 0.3f);
+            nextActionTime = Time.unscaledTime + (BotController.ReviveUpgradeTour || (BotController.PickFall > 0f && Configuration.ModConfig.AutoHost.Value) ? 4f : IsMapTour && !Configuration.ModConfig.AutoHost.Value ? 5f : OPEN_DELAY_SECONDS + 0.3f);
             isNew = true;
         }
 

@@ -46,17 +46,18 @@ namespace TeamBonk.Helpers
             /// <summary>If it is about a thing and not about players.</summary>
             internal Texture Picture { get; init; }
 
-            /// <summary>1 to 0, or negative for no bar.</summary>
-            internal float TimeLeft { get; init; } = -1f;
+            /// <summary>1 to 0, or <see cref="NoBar"/>.</summary>
+            internal float TimeLeft { get; init; } = NoBar;
 
             internal Place At { get; init; } = Place.Top;
             internal bool OnlyWhilePaused { get; init; }
 
             internal bool LooksLike(Message other) => other != null && Title == other.Title && Detail == other.Detail && Key == other.Key && At == other.At
-                && Colour == other.Colour && Picture == other.Picture && TimeLeft < 0f == other.TimeLeft < 0f
+                && Colour == other.Colour && Picture == other.Picture && TimeLeft > NoBar == other.TimeLeft > NoBar
                 && Players.SequenceEqual(other.Players) && Dimmed.SequenceEqual(other.Dimmed);
         }
 
+        private const float NoBar = float.MinValue;
         private const string News = "news";
         private const float Margin = 24f;
         private const float FaceSize = 50f;
@@ -157,13 +158,14 @@ namespace TeamBonk.Helpers
         }
 
         /// <summary>The one way in which somebody is told that the game waits for others.</summary>
-        internal static Message Choosing(uint[] players, bool onlyWhilePaused = false) => new()
+        internal static Message Choosing(uint[] players, float waited, bool onlyWhilePaused = false) => new()
         {
             Title = $"{Names(players)} {(players.Length > 1 ? "are" : "is")} choosing",
             Colour = MenuKit.Yellow,
             Key = MenuKit.ButtonName(MyInputManager.MapOverlay, "Map"),
             Detail = "Open the map, or look around",
             Players = players,
+            TimeLeft = 1f - (waited / Plugin.Services.GetRequiredService<ILobbySettingsService>().ChoiceSeconds),
             At = Place.Low,
             OnlyWhilePaused = onlyWhilePaused,
         };
@@ -244,7 +246,7 @@ namespace TeamBonk.Helpers
             var pictures = next.Players.Length > 0 ? next.Players.Length : next.Picture != null ? 1 : 0;
             var textLeft = Margin + (pictures * (FaceSize + FaceGap)) + (pictures > 0 ? 8f : 0f);
             var hasDetail = next.Detail.Length > 0;
-            var hasBar = next.TimeLeft >= 0f;
+            var hasBar = next.TimeLeft > NoBar;
             var height = (pictures > 0 || hasDetail ? 86f : 66f) + (hasBar ? BarRoom : 0f);
             var middle = (height - (hasBar ? BarRoom : 0f)) / 2f;
 
@@ -339,7 +341,7 @@ namespace TeamBonk.Helpers
             {
                 Place.Top => -Mathf.Max(112f, BossBars.Below(rect.parent.GetComponent<RectTransform>()) + 8f),
                 Place.Bottom => 18f,
-                _ => Patches.PlayerHealthPatches.IsLocalPlayerDown ? 255f : 135f, // down, the bar to dig with is there
+                _ => Patches.PlayerHealthPatches.IsLocalPlayerDown ? 320f : 135f, // down, the bar to dig with is there
             });
         }
 

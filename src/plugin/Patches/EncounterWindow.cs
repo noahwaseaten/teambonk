@@ -47,7 +47,7 @@ namespace TeamBonk.Patches
             var hasWindow = windows.encounterInProgress && encounterService.IsPersonal && !isShop;
             var isNext = IsCatchingUp && !windows.encounterInProgress && owed > 0 && windows.rewardQueue.Count > 0;
             var now = Time.unscaledTime;
-            var isOn = (hasWindow || isNext) && synchronizationService.IsSharedExperienceEnabled() && !GameManager.Instance.player.IsDead();
+            var isOn = (hasWindow || isNext) && !lobbySettingsService.NeverPause && !GameManager.Instance.player.IsDead();
             if (isOn && !IsCatchingUp)
             {
                 catchUpStartedAt = now;
@@ -57,10 +57,10 @@ namespace TeamBonk.Patches
             IsCatchingUp = isOn && now < Mathf.Max(catchUpStartedAt, windowOpenedAt) + lobbySettingsService.ChoiceSeconds + 30f;
         }
 
-        /// <summary>Instant chests stay instant for whoever was down when the team opened them.</summary>
+        /// <summary>They also reach whoever is down or busy, as something to choose.</summary>
         private static void TakeInstantChests(EncounterWindows windows)
         {
-            if (!lobbySettingsService.SkipsChestAnimation() || GameManager.Instance.player.IsDead())
+            if (!lobbySettingsService.SkipsChestAnimation() || windows.rewardQueue.Count == 0)
             {
                 return;
             }
@@ -152,11 +152,55 @@ namespace TeamBonk.Patches
         private static void Breathe() => breatheUntil = Time.time
             + Mathf.Min(BreatherSeconds + (BreatherSecondsPerLevel * GameManager.Instance.player.inventory.playerXp.level), LongestBreatherSeconds);
 
-        private static bool IsTeamBreathing() => Time.time < breatheUntil && !playerManagerService.IsAlone && synchronizationService.IsSharedExperienceEnabled();
+        private static bool IsTeamBreathing() => Time.time < breatheUntil && !playerManagerService.IsAlone && !lobbySettingsService.NeverPause;
 
         private static bool IsBreathing() => IsTeamBreathing() && roundStartedAt < 0f && owed == 0
             && UiManager.Instance.encounterWindows.rewardQueue is { Count: > 0 } queue
             && (queue.Peek() == EEncounter.Levelup || (hasJustArrived && queue.Peek() is not (EEncounter.ShadyGuy or EEncounter.Microwave)));
+
+        /// <summary>
+        /// Rewards that stop nobody are opened when their player wants them: all of them if the lobby never pauses, and those of whoever is
+        /// down, with a grave to dig out of. Nothing can hurt them, so they choose while the team chooses, and nobody waits for them.
+        /// </summary>
+        private static bool IsOnDemand(bool isDown) => (isDown || lobbySettingsService.NeverPause) && !playerManagerService.IsAlone;
+
+        /// <summary>Asked for: the next one opens, and with <see cref="takesAll"/> the ones behind it too.</summary>
+        private static bool isWanted, takesAll;
+
+        /// <summary>
+        /// How long this player still cannot be hurt over a choice that stops nobody. It comes back while they fight: a window must not cost
+        /// a life, and must not be a place to hide.
+        /// </summary>
+        private static float shield = ShieldSeconds;
+
+        private const float ShieldSeconds = 10f;
+        private const float ShieldPerSecond = 1f / 3f;
+
+        private static float shieldAt;
+        private static bool isShielded;
+
+        private static void SettleShield()
+        {
+            var passed = Time.time - shieldAt;
+            shield = Mathf.Clamp(shield + (isShielded ? -passed : passed * ShieldPerSecond), 0f, ShieldSeconds);
+            shieldAt = Time.time;
+        }
+
+        private static bool MayOpen(EncounterWindows windows)
+        {
+            var player = GameManager.Instance.player;
+            var isDown = player.IsDead();
+            if (windows.rewardQueue.Count == 0 || (TeamBreak.IsOn && !IsCatchingUp)
+                || (isDown ? IsOver() : !player.playerInput.CanInput() || IsBreathing()))
+            {
+                return false;
+            }
+
+            return !IsOnDemand(isDown) || isWanted || windows.rewardQueue.Peek() is EEncounter.ShadyGuy or EEncounter.Microwave;
+        }
+
+        /// <summary>Down, and with better things to do than to choose.</summary>
+        private static bool IsOver() => Scripts.Interactables.InteractableReviver.LastStandLeft > 0f || GameManager.Instance.isGameOver;
 
         /// <summary>On a new stage everyone first sees where they are. Then all choose at once what they brought along.</summary>
         private const float ArrivalSeconds = 4f;
@@ -168,7 +212,9 @@ namespace TeamBonk.Patches
         {
             breatheUntil = 0f;
             roundStartedAt = -1f;
-            IsAway = false;
+            IsAway = isWanted = takesAll = isShielded = false;
+            shield = ShieldSeconds;
+            shieldAt = Time.time;
             owed = 0;
             IsCatchingUp = false;
             carried.Clear();
@@ -194,6 +240,9 @@ namespace TeamBonk.Patches
 
         private static EEncounter open;
 
+        /// <summary>The open window is a reward and not a shop.</summary>
+        internal static bool IsPicking => !isShop;
+
         /// <summary>Rewards somebody still has to choose when the team leaves; the windows, and the queue in them, belong to the stage.</summary>
         private static readonly System.Collections.Generic.List<EEncounter> carried = [];
 
@@ -207,7 +256,7 @@ namespace TeamBonk.Patches
 
             isOnTheWay = true;
             Banner.Clear(); // who is choosing
-            if (windows.encounterInProgress && !isShop && !encounterService.IsWaiting) // else it is chosen already
+            if (windows.encounterInProgress && !isShop && (!encounterService.IsWaiting || encounterService.IsPersonal)) // else it is chosen already
             {
                 carried.Add(open);
             }
@@ -243,13 +292,14 @@ namespace TeamBonk.Patches
             owed = 0;
             IsCatchingUp = false;
             announcement = null;
+            isWanted = takesAll = isShielded = false;
             if (carried.Count > 0)
             {
                 Plugin.Log.LogInfo($"[rewards] {carried.Count} taken along to the next stage.");
             }
         }
 
-        /// <summary>A shop does not pause, so its customer can die in it. Left open it would block every later reward.</summary>
+        /// <summary>The game goes on around it, so its player can die in it. Left open it would block every later reward; one that was not chosen waits again.</summary>
         internal static void LeavePersonalWindow()
         {
             var windows = UiManager.Instance == null ? null : UiManager.Instance.encounterWindows;
@@ -259,11 +309,29 @@ namespace TeamBonk.Patches
             }
 
             CloseWindow(windows);
+            isWanted = takesAll = false;
+            if (!isShop)
+            {
+                PutFirst(windows, open);
+                owed++;
+            }
+        }
+
+        private static void PutFirst(EncounterWindows windows, EEncounter reward)
+        {
+            var queue = new Il2CppSystem.Collections.Generic.Queue<EEncounter>();
+            queue.Enqueue(reward);
+            while (windows.rewardQueue.Count > 0)
+            {
+                queue.Enqueue(windows.rewardQueue.Dequeue());
+            }
+
+            windows.rewardQueue = queue;
         }
 
         private static void CloseWindow(EncounterWindows windows)
         {
-            // With rewards waiting the game would open the next one, which the dead cannot; they get them once revived.
+            // With rewards waiting the game would open the next one.
             var waiting = windows.rewardQueue;
             windows.rewardQueue = new Il2CppSystem.Collections.Generic.Queue<EEncounter>();
             try
@@ -286,21 +354,30 @@ namespace TeamBonk.Patches
                 return !synchronizationService.IsLoadingNextLevel();
             }
 
-            var player = GameManager.Instance.player;
-            if (!player.playerInput.CanInput() || player.IsDead() || __instance.rewardQueue.Count == 0 || IsBreathing() || (TeamBreak.IsOn && !IsCatchingUp))
+            if (!MayOpen(__instance))
             {
                 return false;
             }
 
             open = __instance.rewardQueue.Peek();
             isShop = open is EEncounter.ShadyGuy or EEncounter.Microwave;
-            encounterService.IsPersonal = owed > 0 || isShop;
+            encounterService.IsPersonal = owed > 0 || isShop || lobbySettingsService.NeverPause || GameManager.Instance.player.IsDead();
             owed = isShop ? owed : Mathf.Max(0, owed - 1);
 
             ClosePauseMenu();
 
+            // The game opens nothing for the dead, and a player who is down is dead to it. Alive for this one call.
+            var health = GameManager.Instance.player.inventory.playerHealth;
+            if (health.hp <= 0)
+            {
+                health.hp = 1;
+                isHealthLent = true;
+            }
+
             return true;
         }
+
+        private static bool isHealthLent;
 
         /// <summary>OB-64: a reward under the pause menu softlocks (<c>WindowOpened</c> 0x18039EAB0, <c>PauseUi.CanPause</c>
         /// 0x180556830), so close the menu first. Its unpause is harmless: the reward pauses after.</summary>
@@ -343,21 +420,17 @@ namespace TeamBonk.Patches
                 breatheUntil = 0f; // it reaches everybody, so everybody stops now
             }
 
-            if (isForMe && __instance.rewardQueue.Count > 0 && !__instance.encounterInProgress)
+            // Their own chest or shrine answers at once. What a teammate opened comes in the middle of something.
+            var isDown = GameManager.Instance.player.IsDead();
+            var isMine = rewardWindowType != EEncounter.Levelup && !isDown && IsOnDemand(isDown) && Plugin.CAN_SEND_MESSAGES;
+            isWanted |= isMine && !isForMe;
+            if ((isForMe || isMine) && __instance.rewardQueue.Count > 0 && !__instance.encounterInProgress)
             {
-                // Ahead of level-ups that wait for the team's next round.
-                var shopFirst = new Il2CppSystem.Collections.Generic.Queue<EEncounter>();
-                shopFirst.Enqueue(rewardWindowType);
-                while (__instance.rewardQueue.Count > 0)
-                {
-                    shopFirst.Enqueue(__instance.rewardQueue.Dequeue());
-                }
-
-                __instance.rewardQueue = shopFirst;
+                PutFirst(__instance, rewardWindowType); // ahead of what waits
                 return false;
             }
 
-            if (__instance.encounterInProgress || encounterService.IsWaiting || GameManager.Instance.player.IsDead())
+            if (__instance.encounterInProgress || encounterService.IsWaiting || isDown)
             {
                 __instance.rewardQueue.Enqueue(rewardWindowType);
                 return false;
@@ -371,6 +444,12 @@ namespace TeamBonk.Patches
         [HarmonyPatch(nameof(EncounterWindows.PopReward))]
         public static void PopReward_Finalizer(bool __runOriginal)
         {
+            if (isHealthLent)
+            {
+                isHealthLent = false;
+                GameManager.Instance.player.inventory.playerHealth.hp = 0;
+            }
+
             if (!__runOriginal || !synchronizationService.HasNetplaySessionStarted())
             {
                 return;
@@ -428,9 +507,22 @@ namespace TeamBonk.Patches
                 MyTime.Unpause();
             }
 
+            if (GameManager.Instance.player.IsDead())
+            {
+                return;
+            }
+
             // The fight goes on around a window only this player has, so it must not cost them their life. Not without end:
             // an open shop is no place to sit out a boss.
-            Protection.Start(lobbySettingsService.ChoiceSeconds, windowOpen: true);
+            if (isShop)
+            {
+                Protection.Start(lobbySettingsService.ChoiceSeconds, windowOpen: true);
+                return;
+            }
+
+            SettleShield();
+            isShielded = true;
+            Protection.Start(shield, windowOpen: true, ShieldSeconds);
         }
 
         /// <summary>To see what is going on and get out of the crowd.</summary>
@@ -455,7 +547,7 @@ namespace TeamBonk.Patches
             synchronizationService.ApplyHeldBack();
 
             // First: a stuck peer is paused or dead, so the early returns below would skip it.
-            if (synchronizationService.IsSharedExperienceEnabled() && encounterService.HasWaitedTooLong())
+            if (encounterService.HasWaitedTooLong())
             {
                 synchronizationService.ForceCloseEncounter(
                     $"no release after {encounterService.WaitFailsafeSeconds:F0}s");
@@ -476,7 +568,7 @@ namespace TeamBonk.Patches
             }
 
             AnnounceLevelUp();
-            if (encounterService.IsWaiting && encounterService.WaitingFor != shownWaitingFor)
+            if (encounterService.IsWaiting && MyTime.paused)
             {
                 ShowWaiting();
             }
@@ -498,8 +590,20 @@ namespace TeamBonk.Patches
                 carried.Clear();
             }
 
+            TakeInstantChests(__instance); // first: nobody has to choose them
             var isDead = GameManager.Instance.player.IsDead();
             KeepUpWithTeam(__instance, isDead);
+            if (isDead && IsOver())
+            {
+                LeavePersonalWindow();
+            }
+
+            // Down, they choose together with the team: nobody can dig while the game stands still.
+            if (ChoicePrompt.Tick(IsOnDemand(isDead) ? __instance.rewardQueue : null, isDead)
+                || (isDead && encounterService.IsWaiting && __instance.rewardQueue.Count > 0))
+            {
+                isWanted = takesAll = true;
+            }
 
             if (__instance.encounterInProgress)
             {
@@ -515,8 +619,7 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            TakeInstantChests(__instance);
-            if (!isDead && __instance.rewardQueue.Count > 0 && !IsBreathing() && GameManager.Instance.player.playerInput.CanInput())
+            if (MayOpen(__instance))
             {
                 __instance.PopReward();
             }
@@ -554,9 +657,9 @@ namespace TeamBonk.Patches
         {
             var waiting = windows.rewardQueue.Count;
             owed = Mathf.Min(owed, waiting);
-            if (!synchronizationService.IsSharedExperienceEnabled())
+            if (lobbySettingsService.NeverPause)
             {
-                owed = isDead ? waiting : owed;
+                owed = 0;
                 return;
             }
 
@@ -676,8 +779,7 @@ namespace TeamBonk.Patches
             }
         }
 
-        private static uint[] shownWaitingFor = [];
-
+        /// <summary>With a bar that moves, for as long as they can take: to somebody who watches a teammate, a game that stands still looks broken.</summary>
         private static void ShowWaiting()
         {
             var windows = UiManager.Instance.encounterWindows;
@@ -686,13 +788,7 @@ namespace TeamBonk.Patches
                 return; // they have something better to do
             }
 
-            shownWaitingFor = encounterService.WaitingFor;
-            if (Plugin.Instance.CameraSwitcher.IsFollowingTarget)
-            {
-                return; // their cards say so (DownedPanel)
-            }
-
-            Banner.Show("waiting", Banner.Choosing(shownWaitingFor, onlyWhilePaused: true));
+            Banner.Show("waiting", Banner.Choosing(encounterService.WaitingFor, encounterService.WaitedSeconds, onlyWhilePaused: true));
         }
 
         /// <summary>Reports the end of a reward to the shared-experience barrier.</summary>
@@ -713,8 +809,12 @@ namespace TeamBonk.Patches
 
             if (!encounterService.IsSharedRound)
             {
-                // The next one comes with the team's next round. Seeing it, the game would try to open it now and stay stuck.
-                if (__instance.rewardQueue.Count > 0 && IsBreathing())
+                SettleShield();
+                isShielded = false;
+                isWanted = takesAll = takesAll && __instance.rewardQueue.Count > 0 && (shield > 0f || GameManager.Instance.player.IsDead());
+
+                // The next one comes later. Seeing it, the game would try to open it now and stay stuck.
+                if (__instance.rewardQueue.Count > 0 && !MayOpen(__instance))
                 {
                     __state = __instance.rewardQueue;
                     __instance.rewardQueue = new Il2CppSystem.Collections.Generic.Queue<EEncounter>();

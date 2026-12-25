@@ -142,7 +142,7 @@ namespace TeamBonk.Services
 
         public bool IsPersonal { get; set; }
 
-        public bool IsSharedRound => !IsPersonal && (Plugin.Instance.Mode.EnabledSharedExperience ?? false);
+        public bool IsSharedRound => !IsPersonal && !lobbySettingsService.NeverPause;
 
         public bool HasWaitedTooLong() => IsWaiting && WaitedSeconds >= WaitFailsafeSeconds;
 

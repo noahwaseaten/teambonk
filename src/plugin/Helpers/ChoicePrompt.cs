@@ -1,0 +1,117 @@
+using Assets.Scripts._Data.Tomes;
+using Assets.Scripts.Inventory__Items__Pickups.Items;
+using Assets.Scripts.UI.InGame.Rewards;
+using Assets.Scripts.Utility;
+using TeamBonk.Scripts.Interactables;
+using TeamBonk.Scripts.Modal;
+using UnityEngine;
+
+namespace TeamBonk.Helpers
+{
+    /// <summary>
+    /// Rewards that wait until their player wants them: a small card over the row of items with the next one and how many there are, and the
+    /// interact button that opens it. Whoever is down has the same on their own screen (DownedPanel).
+    /// </summary>
+    internal static class ChoicePrompt
+    {
+        private const float Top = 204f;
+        private const float PopSeconds = 0.4f;
+        private const float BlinkSeconds = 4f;
+
+        private static DownedPanel.Card card;
+        private static RectTransform area;
+        private static int count;
+        private static float poppedAt = -10f;
+        private static bool wasFree;
+
+        /// <summary>The interact button is taken.</summary>
+        internal static bool IsShown { get; private set; }
+
+        /// <summary>Every frame of a run; true when the player asks for their rewards.</summary>
+        /// <param name="queue">Null while they do not wait for that.</param>
+        internal static bool Tick(Il2CppSystem.Collections.Generic.Queue<EEncounter> queue, bool isDown)
+        {
+            var waiting = queue?.Count ?? 0;
+            var ui = UiManager.Instance;
+            IsShown = waiting > 0 && !MyTime.paused && !ui.encounterWindows.encounterInProgress && !ui.pause.IsPaused()
+                && (isDown ? InteractableReviver.LastStandLeft <= 0f : GameManager.Instance.player.playerInput.CanInput());
+            Draw(queue, waiting, IsShown && !isDown);
+
+            // Both this frame and the last, as in TeamVote: the press that opened a chest was for the chest.
+            var isFree = IsShown && !(TeamVote.UsesInteract && TeamVote.IsOpen) && (isDown || TeamVote.IsButtonFree());
+            var isPressed = isFree && wasFree && MyInputManager.GetButtonDown(MyInputManager.Interact);
+#if DEBUG
+            isPressed |= isFree && Configuration.ModConfig.BotMode.Value && Time.unscaledTime > poppedAt + (isDown ? 1f : TestSeconds);
+#endif
+            wasFree = isFree;
+            return isPressed;
+        }
+
+#if DEBUG
+        /// <summary>TB_PICKAFTER=seconds: how long a bot leaves its rewards.</summary>
+        private static readonly float TestSeconds = float.TryParse(System.Environment.GetEnvironmentVariable("TB_PICKAFTER"), out var seconds) ? seconds : 3f;
+#endif
+
+        /// <summary>"Level up!", or "Chest +2".</summary>
+        internal static (Texture Icon, string Text) Describe(Il2CppSystem.Collections.Generic.Queue<EEncounter> queue)
+        {
+            var data = DataManager.Instance;
+            var (icon, text) = queue.Peek() switch
+            {
+                EEncounter.Levelup => (data.tomeData.ContainsKey(ETome.Xp) ? data.GetTome(ETome.Xp).icon : null, "Level up!"),
+                EEncounter.ChestNormal or EEncounter.ChestFree or EEncounter.ChestEvil or EEncounter.ChestFreeCrypt or EEncounter.ChestGhost
+                    => (data.itemData.ContainsKey(EItem.Key) ? data.GetItem(EItem.Key).icon : null, "Chest"),
+                _ => (data.itemData.ContainsKey(EItem.HolyBook) ? data.GetItem(EItem.HolyBook).icon : null, "Shrine"),
+            };
+            return (icon, queue.Count > 1 ? $"{text} +{queue.Count - 1}" : text);
+        }
+
+        private static void Draw(Il2CppSystem.Collections.Generic.Queue<EEncounter> queue, int waiting, bool isShown)
+        {
+            var now = Time.unscaledTime;
+            var isNew = waiting > count;
+            var isSame = waiting == count;
+            count = waiting;
+            if (isNew)
+            {
+                poppedAt = now;
+                if (isShown)
+                {
+                    MenuKit.PlaySelectSfx();
+                }
+            }
+
+            if (area == null)
+            {
+                if (!isShown)
+                {
+                    return;
+                }
+
+                area = DownedPanel.Area(UiManager.Instance.encounterWindows.transform, 0f, Top);
+                card = new DownedPanel.Card(area, 0f);
+                isSame = false;
+            }
+
+            if (area.gameObject.activeSelf != isShown)
+            {
+                area.gameObject.SetActive(isShown);
+                isSame = false; // the device may have changed meanwhile, and with it the button
+            }
+
+            if (!isShown)
+            {
+                return;
+            }
+
+            if (!isSame)
+            {
+                var (icon, text) = Describe(queue);
+                card.Set(MenuKit.ButtonName(MyInputManager.Interact, "Interact"), Color.white, icon, text, MenuKit.Yellow);
+            }
+
+            card.Pop(1f - Mathf.Clamp01((now - poppedAt) / PopSeconds));
+            card.Press(now < poppedAt + BlinkSeconds && Mathf.Repeat(now, 0.5f) > 0.4f);
+        }
+    }
+}

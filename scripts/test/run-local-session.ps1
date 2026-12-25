@@ -54,6 +54,7 @@ param(
     [switch] $ChestWindows,
     [switch] $DuoShrines,
     [switch] $OriginalGame,
+    [switch] $NeverPause,
     [switch] $ShareShrines,
     [switch] $ShowLobbyOptions,
     # The client sees the attacks of its teammates faded; the host does not, to compare.
@@ -174,6 +175,7 @@ foreach ($copy in Get-Copies) {
     Set-CfgValue $cfg "Lobby" "InstantChests" $(if ($ChestWindows) { "false" } else { "true" })
     Set-CfgValue $cfg "Lobby" "ShrineDuoBoost" $(if ($DuoShrines) { "true" } else { "false" })
     Set-CfgValue $cfg "Lobby" "OriginalGame" $(if ($OriginalGame) { "true" } else { "false" })
+    Set-CfgValue $cfg "Gameplay" "NeverPause" $(if ($NeverPause) { "true" } else { "false" })
     Set-CfgValue $cfg "Gameplay" "ItemTrading" $(if ($env:TB_GIVE) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestShareShrines" $(if ($ShareShrines) { "true" } else { "false" })
     Set-CfgValue $cfg "Testing" "TestShowLobbyOptions" $(if ($ShowLobbyOptions) { "true" } else { "false" })

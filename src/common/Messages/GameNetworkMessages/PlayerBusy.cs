@@ -13,6 +13,8 @@ namespace TeamBonk.Common.Messages
         Away,
         /// <summary>Choosing alone what came while they were down. The game stands still for everyone meanwhile.</summary>
         Choosing,
+        /// <summary>Choosing a reward while the game goes on.</summary>
+        Picking,
     }
 
     /// <summary>What keeps a player from fighting, sent when it changes. Everyone needs it: see TeamBreak.</summary>

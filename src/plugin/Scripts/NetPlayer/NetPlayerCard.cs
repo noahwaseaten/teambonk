@@ -245,7 +245,7 @@ namespace TeamBonk.Scripts.NetPlayer
                 {
                     Busy.Menu => ("In the menu", Color.white),
                     Busy.Shop => ("Shopping", Color.white),
-                    Busy.Choosing => ("Choosing", Color.white),
+                    Busy.Choosing or Busy.Picking => ("Choosing", Color.white),
                     Busy.Away => ("Away", MenuKit.Orange),
                     // Only worth the space when it explains why this teammate jerks about.
                     _ => latency >= BadLatency ? ("Lagging", latency < 2 * BadLatency ? MenuKit.Orange : Alarm) : ("", Color.white),

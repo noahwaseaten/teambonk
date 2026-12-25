@@ -112,7 +112,7 @@ namespace TeamBonk.Helpers
             }
 
             // Both this frame and the last, as in TeamVote: the press that opened a chest is not a ping.
-            var isFree = TeamVote.UsesInteract && !TeamVote.IsOpen && TeamVote.IsButtonFree();
+            var isFree = TeamVote.UsesInteract && !TeamVote.IsOpen && !ChoicePrompt.IsShown && TeamVote.IsButtonFree();
             var isPressed = isFree && wasFree && MyInputManager.GetButtonDown(MyInputManager.Interact);
             wasFree = isFree;
             return isPressed;

@@ -465,10 +465,10 @@ namespace TeamBonk.Scripts.Bot
 
         private float nextBossHelp;
 
-        /// <summary>Test tiers only: young bots cannot beat a tier 3 boss, so it is weakened every 10 seconds. They still have to kill it.</summary>
+        /// <summary>Test tiers and TB_PICKSHOTS only: young bots cannot beat a tier 3 boss, so it is weakened every 10 seconds. They still have to kill it.</summary>
         private void HelpAgainstBoss()
         {
-            if (!IsAutoHost || ModConfig.TestMapTier.Value == 0 || Time.time < nextBossHelp)
+            if (!IsAutoHost || (ModConfig.TestMapTier.Value == 0 && !pickShots) || Time.time < nextBossHelp)
             {
                 return;
             }

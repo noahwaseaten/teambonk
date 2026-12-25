@@ -30,6 +30,8 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<bool> SameStart { get; private set; }
         public static ConfigEntry<bool> ItemTrading { get; private set; }
         public static ConfigEntry<bool> SkipChestAnimation { get; private set; }
+
+        public static ConfigEntry<bool> NeverPause { get; private set; }
         public static ConfigEntry<bool> ShrineDuoBoost { get; private set; }
         public static ConfigEntry<bool> OriginalGame { get; private set; }
         public static ConfigEntry<bool> EndlessRun { get; private set; }
@@ -405,8 +407,15 @@ namespace TeamBonk.Configuration
                 "SharedExperience",
                 true,
                 "Everyone earns the same XP and gold and levels up together. The game pauses while each player picks their own reward, " +
-                "then resumes for everyone at once. Off gives each player their own XP and never pauses. " +
+                "then resumes for everyone at once, unless NeverPause is on. Off gives each player their own XP and never pauses. " +
                 "Builds are always your own. Only the host's setting counts."
+            );
+            NeverPause = config.Bind(
+                "Gameplay",
+                "NeverPause",
+                false,
+                "The game goes on while players choose. Level-ups and what teammates open wait until you press the interact button with nothing " +
+                "in reach; your own chests and shrines open at once. You are protected for up to 10 seconds while you choose. Only the host's setting counts."
             );
             ChoiceSeconds = config.Bind(
                 "Gameplay",
@@ -441,7 +450,7 @@ namespace TeamBonk.Configuration
                 "Lobby",
                 "OriginalGame",
                 false,
-                "Play Megabonk without what TeamBonk adds to it. Same Start, Duo Shrines, Endless, Instant Chests, Item Trading and shared unlocks " +
+                "Play Megabonk without what TeamBonk adds to it. Same Start, Duo Shrines, Endless, Item Trading and shared unlocks " +
                 "are off, whatever their own settings say. So are team quests, the same chest rarity for everyone, digging, revive speed and last " +
                 "stands: only a teammate can revive you, and the run is over when everybody is down. Only the host's setting counts."
             );

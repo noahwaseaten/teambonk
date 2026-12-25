@@ -61,7 +61,7 @@ namespace TeamBonk.Helpers
             var inWindow = ui.encounterWindows.encounterInProgress;
             var now = Patches.EncounterWindowPatches.IsCatchingUp ? Busy.Choosing
                 : ui.pause.IsPaused() && ui.pause.current != ui.pause.map ? Busy.Menu // two looks at the map are no break
-                : inWindow && Plugin.Services.GetRequiredService<IEncounterService>().IsPersonal ? Busy.Shop
+                : inWindow && Plugin.Services.GetRequiredService<IEncounterService>().IsPersonal ? Patches.EncounterWindowPatches.IsPicking ? Busy.Picking : Busy.Shop
                 : Patches.EncounterWindowPatches.IsAway ? Busy.Away
                 : Busy.No;
             if (now != mine)
@@ -109,8 +109,7 @@ namespace TeamBonk.Helpers
             }
 
             var others = choosing.Where(id => id != me.ConnectionId).ToArray();
-            Say(others.Length > 0 && Plugin.Instance.CameraSwitcher.IsFollowingTarget ? null // DownedPanel
-                : others.Length > 0 && now != Busy.Choosing ? Banner.Choosing(others)
+            Say(others.Length > 0 && now != Busy.Choosing ? inWindow ? null : Banner.Choosing(others, Time.unscaledTime - since)
                 : now != Busy.Menu || Plugin.Services.GetRequiredService<IEncounterService>().IsWaiting ? null
                 : ui.pause.current != ui.pause.main ? null // it would lie across the settings and the map
                 : new Banner.Message

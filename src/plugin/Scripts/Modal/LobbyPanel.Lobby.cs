@@ -36,8 +36,9 @@ namespace TeamBonk.Scripts.Modal
             public uint Id;
         }
 
-        /// <summary>One thing that can be on or off. The host decides about the run; the rest is everyone's own.</summary>
-        private sealed record Rule(string Title, string Help, Func<Texture> Icon, BepInEx.Configuration.ConfigEntry<bool> Setting, Func<bool> OfHost = null, bool IsExtra = false);
+        /// <summary>One thing that can be on or off. The host decides about the run; the rest is everyone's own. <c>Fixed</c>: what another
+        /// rule makes of it, or null while there is a choice.</summary>
+        private sealed record Rule(string Title, string Help, Func<Texture> Icon, BepInEx.Configuration.ConfigEntry<bool> Setting, Func<bool> OfHost = null, Func<bool?> Fixed = null);
 
         private const float CardWidth = 210f, CardTop = -314f, CardHeight = 114f, WidestStep = 300f, ChipHeight = 52f, MenuLeft = 40f, SideWidth = 212f;
 
@@ -491,31 +492,29 @@ namespace TeamBonk.Scripts.Modal
             var host = Plugin.Services.GetRequiredService<ILobbySettingsService>();
             static Func<Texture> Tome(ETome tome) => () => DataManager.Instance.tomeData.ContainsKey(tome) ? DataManager.Instance.GetTome(tome).icon : null; // some are not in the game yet
             static Func<Texture> Item(EItem item) => () => DataManager.Instance.itemData.ContainsKey(item) ? DataManager.Instance.GetItem(item).icon : null;
+            Func<bool?> extra = () => ModConfig.OriginalGame.Value ? false : null; // the host's own choice comes back with the switch
             return
             [
-                new("Original game", "Plain Megabonk: no digging, last stands, team quests or shared unlocks.", Item(EItem.Bonker),
+                new("Original game", "No digging, last stands, team quests or shared unlocks, and none of these:", Item(EItem.Bonker),
                     ModConfig.OriginalGame, () => host.OriginalGame),
                 new("Shared XP", "Everyone gets the same XP and gold and levels up together.", Tome(ETome.Xp),
                     ModConfig.EnabledSharedExperience, () => Plugin.Instance.Mode.EnabledSharedExperience ?? true),
-                new("Same start", "The same level-up and shrine choices for all in stage 1. Needs Shared XP.", Item(EItem.Mirror),
-                    ModConfig.SameStart, () => host.SameStart, true),
-                new("Duo shrines", "Shrines and pylons charge twice as fast with two players in them.", Item(EItem.HolyBook),
-                    ModConfig.ShrineDuoBoost, () => host.ShrineDuoBoost, true),
-                new("Endless", "Stage after stage, each harder, until the whole team is down.", Item(EItem.TimeBracelet),
-                    ModConfig.EndlessRun, () => host.EndlessEnabled, true),
+                new("Never pause", "Rewards wait until you open them, and the game goes on.", Item(EItem.TurboSocks),
+                    ModConfig.NeverPause, () => host.NeverPause, () => ModConfig.EnabledSharedExperience.Value ? null : true),
                 new("Instant chests", "Chest items go straight into your build, without a window.", Item(EItem.Key),
-                    ModConfig.SkipChestAnimation, () => host.SkipChests, true),
+                    ModConfig.SkipChestAnimation, () => host.SkipChests),
+                new("Endless", "Stage after stage, each harder, until the whole team is down.", Item(EItem.TimeBracelet),
+                    ModConfig.EndlessRun, () => host.EndlessEnabled, extra),
+                new("Duo shrines", "Shrines and pylons charge twice as fast with two players in them.", Item(EItem.HolyBook),
+                    ModConfig.ShrineDuoBoost, () => host.ShrineDuoBoost, extra),
                 new("Item trading", "Give a teammate one of your items on every stage, in the pause menu.", Item(EItem.Backpack),
-                    ModConfig.ItemTrading, () => host.ItemTrading, true),
+                    ModConfig.ItemTrading, () => host.ItemTrading, extra),
                 new("Save progress", "Keep the quests and silver that you earn in team runs.", Tome(ETome.Silver), ModConfig.SaveProgress),
                 new("Fade teammates", "Your teammates' attacks become see-through, so that yours stand out.", Item(EItem.Ghost), ModConfig.FadeTeammateAttacks),
             ];
         }
 
-        private bool IsOn(Rule rule) => rule.OfHost == null || lobby.IsLocalPlayerHost ? rule.Setting.Value && !IsRuledOut(rule) : rule.OfHost();
-
-        /// <summary>The host's choice is kept for when the original game is off again.</summary>
-        private static bool IsRuledOut(Rule rule) => rule.IsExtra && ModConfig.OriginalGame.Value;
+        private bool IsOn(Rule rule) => rule.OfHost == null || lobby.IsLocalPlayerHost ? rule.Fixed?.Invoke() ?? rule.Setting.Value : rule.OfHost();
 
         [HideFromIl2Cpp]
         private static void Icon(Transform parent, Rule rule, float x, float y, float size)
@@ -529,18 +528,15 @@ namespace TeamBonk.Scripts.Modal
         [HideFromIl2Cpp]
         private IEnumerable<string> BuildOptions()
         {
-            var body = kit.Window(Dimmed(View.Options), "Options", 0f, 0f, 1300f, 826f, () => Open(View.Lobby), out _);
-            AddOption(body, rules[0], 30f, 62f, isWide: true); // it decides about most of the others
-            foreach (var (title, forEveryone, top, first) in new[] { ("For everyone, chosen by the host", true, 18f, 158f), ("Only for you", false, 514f, 558f) })
+            var body = kit.Window(Dimmed(View.Options), "Options", 0f, 0f, 1300f, 812f, () => Open(View.Lobby), out _);
+            kit.Label(body, "For everyone, chosen by the host", 35f, 18f, 1200f, 36f, 28f, MenuKit.Yellow);
+            kit.Label(body, "Only for you", 35f, 506f, 1200f, 36f, 28f, MenuKit.Yellow);
+            AddOption(body, rules[0], 30f, 232f, isWide: true); // over those it turns off
+            for (var i = 1; i < rules.Count; i++)
             {
-                kit.Label(body, title, 35f, top, 1200f, 36f, 28f, MenuKit.Yellow);
-                var index = 0;
-                foreach (var rule in rules.Skip(1).Where(r => r.OfHost != null == forEveryone))
-                {
-                    AddOption(body, rule, 30f + (index % 3 * 417f), first + (index / 3 * 170f));
-                    index++;
-                    yield return "options";
-                }
+                var row = (i - 1) / 3;
+                AddOption(body, rules[i], 30f + ((i - 1) % 3 * 417f), row == 0 ? 62f : row == 1 ? 328f : 550f);
+                yield return "options";
             }
         }
 
@@ -586,7 +582,7 @@ namespace TeamBonk.Scripts.Modal
             {
                 var (on, mine) = (IsOn(rule), rule.OfHost == null || lobby.IsLocalPlayerHost);
                 Show(button, mine);
-                Enable(button, !IsRuledOut(rule));
+                Enable(button, rule.Fixed?.Invoke() == null);
                 MenuKit.SetLabel(button, on ? "ON" : "OFF");
                 kit.SetBlue(button, on);
                 Text(state, mine ? "" : on ? "ON" : "OFF");

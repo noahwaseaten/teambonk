@@ -25,6 +25,9 @@ namespace TeamBonk.Services
         bool SkipChests { get; }
         bool ItemTrading { get; }
 
+        /// <summary>Always so when everyone levels up on their own.</summary>
+        bool NeverPause { get; }
+
         /// <summary>What any player can be offered this run; empty when unlocks are not shared.</summary>
         UnlockSet TeamUnlocks { get; }
 
@@ -71,6 +74,8 @@ namespace TeamBonk.Services
 
         public bool ItemTrading => current.ItemTrading;
 
+        public bool NeverPause => current.NeverPause || !current.SharedExperience;
+
         public UnlockSet TeamUnlocks => current.TeamUnlocks;
 
         public bool SkipsChestAnimation()
@@ -102,6 +107,7 @@ namespace TeamBonk.Services
                 ChoiceSeconds = ModConfig.ChoiceSeconds.Value,
                 SameStart = ModConfig.SameStart.Value,
                 ItemTrading = ModConfig.ItemTrading.Value,
+                NeverPause = ModConfig.NeverPause.Value,
             };
 
             if (ModConfig.ShareUnlocks.Value)
@@ -146,7 +152,7 @@ namespace TeamBonk.Services
         private static string Describe(LobbySettings settings)
             => $"original game {(settings.OriginalGame ? "ON" : "off")}, endless {(settings.EndlessEnabled ? "ON" : "off")}, "
                + $"shared experience {(settings.SharedExperience ? "ON" : "off")}, no enemy cap {(settings.NoEnemyCap ? "ON" : "off")}, "
-               + $"skip chest animation {(settings.SkipChestAnimation ? "ON" : "off")}, duo shrines {(settings.ShrineDuoBoost ? "ON" : "off")}, same start {(settings.SameStart ? "ON" : "off")}, item trading {(settings.ItemTrading ? "ON" : "off")}, "
+               + $"skip chest animation {(settings.SkipChestAnimation ? "ON" : "off")}, duo shrines {(settings.ShrineDuoBoost ? "ON" : "off")}, same start {(settings.SameStart ? "ON" : "off")}, item trading {(settings.ItemTrading ? "ON" : "off")}, never pause {(settings.NeverPause ? "ON" : "off")}, "
                + $"{settings.ChoiceSeconds}s to choose, shared unlocks: {settings.TeamUnlocks.Weapons.Count} weapons, "
                + $"{settings.TeamUnlocks.Tomes.Count} tomes, {settings.TeamUnlocks.Items.Count} items";
     }

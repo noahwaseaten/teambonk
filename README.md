@@ -83,7 +83,7 @@ The [guide](docs/GUIDE.md) explains votes, reviving, breaks, reconnecting and al
 
 - The map, the enemies, XP and gold. You level up at the same time
 - Level-ups, chests and shrines stop the game for everyone until the last one has picked. If somebody takes too long, the game
-  picks for them
+  picks for them. The host can turn that off with **Never pause**, and then you pick whenever you like
 - Chests cost the same for all of you and have the same rarity for all of you. Which item you get is random
 - Two players can charge a shrine, pylon or boss lamp twice as fast (the **Duo shrines** option)
 - A Beacon heals the whole team
@@ -100,7 +100,7 @@ The [guide](docs/GUIDE.md) explains votes, reviving, breaks, reconnecting and al
 - Your build. The offers on the first stage are the same for everyone, after that each of you has their own luck
 - Shops. The others play on while you're in one
 - Your skin, weapons, auras and projectiles, and everyone sees them. If it's too much, you can fade your teammates' attacks
-- Rewards that came while you were down. They wait until you're back
+- Your picks, also while you're down. You don't have to wait until you're back
 
 With **Item trading** on, you can give a teammate one item per stage from the pause menu.
 
@@ -108,8 +108,8 @@ With **Item trading** on, you can give a teammate one item per stage from the pa
 
 ### Just the original game
 
-If you want plain Megabonk with your friends, the host turns on **Original game** at the top of the lobby's options. Digging, last stands,
-team quests and shared unlocks are off then, and so are Same start, Duo shrines, Endless, Instant chests and Item trading. Everyone gets
+If you want plain Megabonk with your friends, the host turns on **Original game** in the lobby's options. Digging, last stands,
+team quests and shared unlocks are off then, and so are Same start, Duo shrines, Endless and Item trading. Everyone gets
 their own luck in chests. If you go down, a teammate standing in the ring gets you out, and if everybody is down the run is over.
 
 ### Votes

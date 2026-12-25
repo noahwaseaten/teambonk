@@ -55,7 +55,7 @@ namespace TeamBonk.Helpers
         internal DownedPanel(Transform screen)
         {
             top = Area(screen, 1f, 0f);
-            bottom = Area(screen, 0f, 240f);
+            bottom = Area(screen, 0f, 310f); // clear of the item row
             clock = new LastStandClock(screen, top, ClockMiddle, Text(top, 0f, TitleSize));
             title = Text(top, TitleTop, TitleSize);
             title.rectTransform.pivot = new Vector2(0.5f, 0.5f);
@@ -106,10 +106,10 @@ namespace TeamBonk.Helpers
             var isLastStand = IsLastStand;
             var isChoosing = encounters.IsWaiting || TeamBreak.IsSomebodyChoosing;
 
-            // Nobody can dig while the game stands still, but they can look around.
+            // Nobody can dig while the game stands still; the banner says why it does.
             if (isChoosing)
             {
-                action.Set(MenuKit.ButtonName(MyInputManager.MapOverlay, "Map"), Color.white, null, "Map", Color.white);
+                action.Set(null, Color.white, null, "", Color.white);
             }
             else if (grave != null && grave.Helpers > 0)
             {
@@ -124,12 +124,7 @@ namespace TeamBonk.Helpers
                 action.Set(MenuKit.ButtonName(MyInputManager.Jump, "Jump"), Color.white, null, isLastStand ? "Dig! One of you has to get up" : "Dig yourself out", Color.white);
             }
 
-            if (isChoosing)
-            {
-                var chooser = Chooser();
-                teammate.Set(null, Color.white, chooser == null ? null : FaceOf(chooser), chooser == null ? "Choosing..." : $"{chooser.Name} is choosing", MenuKit.Yellow);
-            }
-            else if (isLastStand)
+            if (isLastStand || isChoosing)
             {
                 teammate.Set(null, Color.white, null, "", Color.white); // they are on the bar
             }
@@ -138,7 +133,8 @@ namespace TeamBonk.Helpers
                 ShowNearest(grave, watchable);
             }
 
-            var count = UiManager.Instance.encounterWindows.rewardQueue?.Count ?? 0;
+            var queue = UiManager.Instance.encounterWindows.rewardQueue;
+            var count = queue?.Count ?? 0;
             if (count > rewardCount)
             {
                 poppedAt = Time.unscaledTime;
@@ -146,7 +142,9 @@ namespace TeamBonk.Helpers
             }
 
             rewardCount = count;
-            rewards.Set(null, Color.white, null, count == 0 || isLastStand ? "" : count == 1 ? "1 reward saved for you" : $"{count} rewards saved for you", MenuKit.Yellow);
+            var canChoose = count > 0 && !isLastStand;
+            var (icon, text) = canChoose ? ChoicePrompt.Describe(queue) : (null, "");
+            rewards.Set(canChoose ? MenuKit.ButtonName(MyInputManager.Interact, "Interact") : null, Color.white, icon, text, MenuKit.Yellow);
             Card.PlaceInRow(teammate, rewards);
 
             bar.SetOthers(players.GetAllPlayersExceptLocal()
@@ -164,14 +162,6 @@ namespace TeamBonk.Helpers
             previous.Set(!isOneOfMany ? null : isController ? "<" : "Left click", Color.white, null, "", Color.white);
             next.Set(!isOneOfMany ? null : isController ? ">" : "Right click", Color.white, null, "", Color.white);
             Card.PlaceInRow(previous, watched, next);
-        }
-
-        /// <summary>Whom the game waits for.</summary>
-        private Player Chooser()
-        {
-            var others = players.GetAllPlayersExceptLocal().ToList();
-            return others.FirstOrDefault(p => TeamBreak.Of(p.ConnectionId) == Busy.Choosing)
-                ?? others.FirstOrDefault(p => encounters.WaitingFor.Contains(p.ConnectionId));
         }
 
         /// <summary>Whether help is on its way.</summary>
@@ -233,7 +223,7 @@ namespace TeamBonk.Helpers
             }
         }
 
-        private static RectTransform Area(Transform parent, float anchor, float y)
+        internal static RectTransform Area(Transform parent, float anchor, float y)
         {
             var rect = new GameObject("TeamBonkDowned").AddComponent<RectTransform>();
             rect.SetParent(parent, false);
@@ -263,7 +253,7 @@ namespace TeamBonk.Helpers
         }
 
         /// <summary>One of the thin bordered cards: a key or a number, a face, and a word or two. As wide as it has to be; gone without content.</summary>
-        private sealed class Card
+        internal sealed class Card
         {
             private const float Pad = 10f;
             private const float Picture = 32f;

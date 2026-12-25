@@ -26,8 +26,8 @@ namespace TeamBonk.Scripts.Bot
             var other = team.Where(id => !playerManagerService.IsLocalConnectionId(id)).ToArray();
             Banner.Message[] all =
             [
-                Banner.Choosing(other),
-                Banner.Choosing(team),
+                Banner.Choosing(other, 8f),
+                Banner.Choosing(team, 8f),
                 new() { Title = "Your team is waiting!", Colour = MenuKit.Orange, Detail = "The first option gets picked in 7", TimeLeft = 0.7f },
                 new() { Title = "Level up!", Colour = MenuKit.Yellow, Detail = "You choose in 2", At = Banner.Place.Low },
                 new() { Title = $"{Banner.Names(other)} is down!", Colour = MenuKit.Red, Detail = "Stand in the ring at their grave", Players = other },

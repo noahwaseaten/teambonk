@@ -1,5 +1,7 @@
+using Assets.Scripts.Inventory__Items__Pickups.Items;
 using Assets.Scripts.Utility;
 using System.Collections;
+using TeamBonk.Scripts.Modal;
 using UnityEngine;
 
 namespace TeamBonk.Helpers
@@ -14,7 +16,8 @@ namespace TeamBonk.Helpers
         private const float WorthShowingSeconds = 1.5f;
 
         private static Coroutine routine;
-        private static TMPro.TextMeshProUGUI label;
+        private static GameObject panel;
+        private static RectTransform bar;
         private static string shown;
 
         internal static bool IsActive { get; private set; }
@@ -24,8 +27,9 @@ namespace TeamBonk.Helpers
 
         /// <summary>Never shortens a protection that is already there.</summary>
         /// <param name="windowOpen">Says so when it ends, because the player is still reading a window.</param>
-        public static void Start(float seconds, bool windowOpen = false, string reason = "Protected") =>
-            Restart(Mathf.Max(seconds, routine == null ? 0f : secondsLeft), windowOpen, reason);
+        /// <param name="full">What a full bar stands for, if there can be more than this.</param>
+        public static void Start(float seconds, bool windowOpen = false, float full = 0f) =>
+            Restart(Mathf.Max(seconds, routine == null ? 0f : secondsLeft), windowOpen, full);
 
         /// <summary>The window closed: a short moment more, and no text left behind.</summary>
         public static void WindowClosed(float seconds)
@@ -37,11 +41,11 @@ namespace TeamBonk.Helpers
         }
 
         /// <summary>For when the time that is left no longer applies.</summary>
-        public static void Restart(float seconds, bool windowOpen = false, string reason = "Protected")
+        public static void Restart(float seconds, bool windowOpen = false, float full = 0f, string reason = "Protected")
         {
             CoroutineRunner.Instance.Stop(routine);
             isForWindow = windowOpen;
-            routine = CoroutineRunner.Instance.Run(Run(seconds, windowOpen, reason));
+            routine = CoroutineRunner.Instance.Run(Run(seconds, windowOpen, Mathf.Max(seconds, full), reason));
         }
 
         public static void Stop()
@@ -49,10 +53,10 @@ namespace TeamBonk.Helpers
             CoroutineRunner.Instance.Stop(routine);
             routine = null;
             IsActive = false;
-            Show(null, Color.white);
+            Show(null);
         }
 
-        private static IEnumerator Run(float seconds, bool windowOpen, string reason)
+        private static IEnumerator Run(float seconds, bool windowOpen, float full, string reason)
         {
             IsActive = true;
 #if DEBUG
@@ -60,14 +64,14 @@ namespace TeamBonk.Helpers
 #endif
 
             var show = seconds >= WorthShowingSeconds;
-            Show(null, Color.white);
+            Show(null);
 
             for (secondsLeft = seconds; secondsLeft > 0f; secondsLeft -= MyTime.paused ? 0f : Time.deltaTime)
             {
                 if (show)
                 {
                     // Nothing to protect from while the game stands still, and a window is in its place.
-                    Show(MyTime.paused ? null : $"{reason} {Mathf.CeilToInt(secondsLeft)}", Color.white);
+                    Show(MyTime.paused ? null : reason, secondsLeft / full);
                 }
 
                 yield return null;
@@ -84,7 +88,7 @@ namespace TeamBonk.Helpers
             }
 
             IsActive = false;
-            Show(windowOpen ? "Enemies can hurt you again" : null, new Color(1f, 0.35f, 0.3f));
+            Show(windowOpen ? "Enemies can hurt you again" : null);
 
             // With a window open the routine still counts as running, so that closing it takes the warning away.
             if (!windowOpen)
@@ -93,44 +97,73 @@ namespace TeamBonk.Helpers
             }
         }
 
-        private static void Show(string text, Color color)
+        private const float Height = 70f;
+        private const float Icon = 46f;
+        private const float Margin = 18f;
+
+        /// <summary>Between the window and the row of items.</summary>
+        private const float Bottom = 91f;
+        private const float MinWidth = 400f;
+
+        /// <param name="left">1 to 0; without it there is nothing left, and it is a warning.</param>
+        private static void Show(string text, float left = 0f)
         {
-            if (text == null)
+            var ui = UiManager.Instance;
+            if (text == null || ui == null || ui.encounterWindows == null)
             {
-                if (label != null)
+                if (panel != null)
                 {
-                    label.enabled = false;
+                    panel.SetActive(false);
                 }
 
                 return;
             }
 
-            if (label == null)
+            if (panel == null || text != shown)
             {
-                var ui = UiManager.Instance;
-                if (ui == null || ui.encounterWindows == null)
+                if (panel != null)
                 {
-                    return;
+                    Object.Destroy(panel);
                 }
 
-                label = new GameObject("TeamBonkProtection").AddComponent<TMPro.TextMeshProUGUI>();
-                label.transform.SetParent(ui.encounterWindows.transform, false);
-                label.raycastTarget = false;
-                label.alignment = TMPro.TextAlignmentOptions.Center;
-                label.fontSize = 30;
-                var rect = label.rectTransform;
-                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
-                rect.anchoredPosition = new Vector2(0f, 105f);
-                rect.sizeDelta = new Vector2(800f, 44f);
-                shown = null;
+                shown = text;
+                Build(ui.encounterWindows.transform, text, left > 0f);
             }
 
-            label.enabled = true;
-            if (text != shown) // asked every frame, new once a second
+            panel.SetActive(true);
+            if (bar != null)
             {
-                shown = text;
-                label.color = color;
-                label.text = text;
+                bar.localScale = new Vector3(Mathf.Clamp01(left), 1f, 1f);
+            }
+        }
+
+        private static void Build(Transform parent, string text, bool isProtected)
+        {
+            panel = MenuKit.Group(parent, "TeamBonkProtection");
+            var words = MenuKit.Label(TMPro.TMP_Settings.defaultFontAsset, panel.transform, text, 0f, 0f, 10f, 10f, 32f,
+                isProtected ? Color.white : new Color(1f, 0.35f, 0.3f), TMPro.TextAlignmentOptions.Left);
+            words.enableWordWrapping = false;
+            var wide = Mathf.Max(words.GetPreferredValues(text).x, MinWidth - (2f * Margin) - Icon - 10f);
+            var width = Margin + Icon + 10f + wide + Margin;
+
+            var rect = panel.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
+            rect.anchoredPosition = new Vector2(0f, Bottom);
+            rect.sizeDelta = new Vector2(width, Height);
+            var frame = VotePanel.AddFrame(panel.transform, "Frame", 0f, 0f, width, Height);
+            words.transform.SetAsLastSibling();
+            words.rectTransform.anchoredPosition = new Vector2(Margin + Icon + 10f, isProtected ? -8f : -15f);
+            words.rectTransform.sizeDelta = new Vector2(wide + 4f, 40f);
+
+            var data = DataManager.Instance;
+            var icon = MenuKit.Box(frame, "Icon", Margin, (Height - Icon) / 2f, Icon, Icon, Color.white).GetComponent<UnityEngine.UI.RawImage>();
+            icon.texture = data.itemData.ContainsKey(EItem.GoldenShield) ? data.GetItem(EItem.GoldenShield).icon : null;
+            icon.enabled = icon.texture != null;
+            bar = null;
+            if (isProtected)
+            {
+                MenuKit.Box(frame, "TimeBack", Margin + Icon + 10f, Height - 23f, wide, 10f, Color.black);
+                bar = MenuKit.Box(frame, "Time", Margin + Icon + 10f, Height - 23f, wide, 10f, new Color(0.35f, 0.75f, 1f));
             }
         }
     }

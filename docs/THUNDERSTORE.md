@@ -16,6 +16,7 @@ shared XP and gold, revives and its own lobby, and it looks like it came with th
 - **Combat sync:** you see your teammates' weapons, projectiles, auras and skins
 - **Shared XP and gold:** you level up together, and everyone picks for their own build
 - **Revives and spectating:** watch your friends while you're down, until one of them gets you out
+- **Pausing is up to you:** the game stops while everyone picks, or never stops and you pick whenever you like
 - **Normal runs and Endless:** play either one with the whole team
 - **Original game:** one switch in the lobby turns TeamBonk's extras off, for plain Megabonk co-op
 - **Reconnecting:** if you lose the connection, your place is kept for two minutes and you rejoin by yourself
@@ -37,7 +38,8 @@ shared XP and gold, revives and its own lobby, and it looks like it came with th
 | Unlocks during the run | Shops |
 | Shrines, pylons and boss lamps, which two of you charge twice as fast | Skin, attacks and auras, and everybody sees them |
 
-The game stops for level-ups, chests and shrines until everyone has picked.
+The game stops for level-ups, chests and shrines until everyone has picked. With **Never pause** on it goes on, and your rewards wait
+until you open them.
 
 ## Revive your friends
 

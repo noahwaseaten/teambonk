@@ -161,6 +161,7 @@ namespace TeamBonk.Scripts.Bot
 
             UpdateSessionState();
             TickRunEnd();
+            TickPickShots();
 
             switch (State)
             {

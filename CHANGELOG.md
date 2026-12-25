@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.5.0
+
+Everyone in the lobby needs this version.
+
+- Added **Never pause**, a lobby option for the host. The game goes on while you pick, and rewards wait until you open them with your interact button
+- You can pick your rewards while you're down, together with the others
+- When the game stops for a teammate's pick, spectators now see who is picking and how long it can take
+- Instant chests can be used together with Original game
+- Without Shared XP, a level-up no longer opens in the middle of a fight
+- New order in the options window. Same start is now only in the config file
+- Fixed the game stopping for a moment when a teammate was down and Instant chests was on
+- Fixed a reward getting lost when you went down while picking it
+
 ## 2.4.0
 
 - Added **Original game**, a lobby option for the host. It turns off digging, last stands, revive speed, team quests and shared unlocks

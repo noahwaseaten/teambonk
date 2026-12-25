@@ -23,7 +23,7 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
         /// <summary>docs/netplay/18.</summary>
         public bool EndlessEnabled { get; set; }
 
-        /// <summary>Pause and shared XP.</summary>
+        /// <summary>The same XP and gold for all. The team also stops to choose its rewards, unless <see cref="NeverPause"/>.</summary>
         public bool SharedExperience { get; set; }
 
         public bool NoEnemyCap { get; set; }
@@ -45,10 +45,13 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
         /// <summary>One item per player and stage may change hands.</summary>
         public bool ItemTrading { get; set; }
 
-        /// <summary>Shared XP stays: how a team earns its levels is a choice of its own.</summary>
+        /// <summary>Rewards wait until their player opens them, and the game goes on.</summary>
+        public bool NeverPause { get; set; }
+
+        /// <summary>Shared XP and pauses stay, and so do instant chests, which are a setting of the game itself: they are how to play it, not what is in it.</summary>
         public void MakeOriginal()
         {
-            NoProjectileCap = EndlessEnabled = SkipChestAnimation = ShrineDuoBoost = SameStart = ItemTrading = false;
+            NoProjectileCap = EndlessEnabled = ShrineDuoBoost = SameStart = ItemTrading = false;
             TeamUnlocks = new();
         }
     }

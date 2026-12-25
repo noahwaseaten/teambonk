@@ -47,7 +47,7 @@ ends for everyone.
 
 | What | Who decides | Does the game stop? |
 | --- | --- | --- |
-| Level-up, chest, reward shrine | Everyone, for their own build | Yes, until everyone has picked (30 seconds at most) |
+| Level-up, chest, reward shrine | Everyone, for their own build | Yes, until everyone has picked (30 seconds at most). No with Never pause on |
 | Next stage, boss, cursed shrine, greed shrine, crypts | The team votes | No |
 | Shop, microwave | Only you | No, but nothing can hurt you in there |
 
@@ -59,7 +59,19 @@ doesn't pick something at random. `ChoiceGuardSeconds` in the config file change
 Late in a run levels come very fast. There are always some seconds of fighting between two level-up stops, 5 at first and up to 20
 later, and whatever comes in meanwhile is chosen in one go.
 
-If you were down or busy when a reward came, it's saved for you, also across stages. When you pick it, the game stops for everyone.
+If you're down, you pick while the others pick, and nobody has to wait for you. You can also open a reward later with your interact button.
+Whatever is left when you get up stops the game for everyone until you've picked it.
+
+### Never pause
+
+With **Never pause** on in the lobby's options, picking a reward doesn't stop the game for anyone.
+
+- Level-ups and your teammates' chests and shrines wait for you. A card over your items shows how many there are
+- Press the interact button (<kbd>E</kbd>) with nothing in reach to open them
+- Chests and shrines you use yourself open right away
+- Nothing can hurt you for up to 10 seconds while you pick. That time comes back while you fight, at a third of the speed
+
+Without Shared XP it always works like this.
 
 ## Votes
 
@@ -126,17 +138,18 @@ your PC. Delete the file to clear the list.
 
 ## Original game
 
-**Original game** at the top of the lobby's options is for playing Megabonk without what TeamBonk adds. The host turns it on, and everyone
+**Original game** in the lobby's options is for playing Megabonk without what TeamBonk adds. The host turns it on, and everyone
 sees it in the lobby. With it on:
 
-- Same start, Duo shrines, Endless, Instant chests and Item trading are off. The host's choices come back when it's off again
+- Same start, Duo shrines, Endless and Item trading are off. The host's choices come back when it's off again
 - Only a teammate in the ring can get you out of a grave. You can't dig, and kills, Medkits and charge shrines don't speed it up
 - There's no last stand. When everybody is down, the run is over
 - Chest items have a different rarity for each of you
 - Unlocks aren't shared, and team quests don't count
 - An attack stops at the game's own limit of 80 shots
 
-Enemies still get tougher with more players, and the team still votes on bosses, crypts and leaving. Shared XP has its own switch.
+Enemies still get tougher with more players, and the team still votes on bosses, crypts and leaving. Shared XP, Never pause and Instant chests have
+their own switches and work with it too.
 
 ## Settings
 
@@ -146,8 +159,9 @@ everyone's own. Fading is also at the top of the game's own settings and can be 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `Gameplay/SharedExperience` | on | Shared XP and gold, and choosing at the same time. Off: everyone earns their own and nothing pauses |
+| `Gameplay/NeverPause` | off | Rewards wait until you open them, and the game goes on |
 | `Gameplay/ChoiceSeconds` | 30 | How long a choice may take (10 to 120) |
-| `Gameplay/SameStart` | on | On the first stage everyone is offered the same |
+| `Gameplay/SameStart` | on | On the first stage everyone is offered the same. Only in this file |
 | `Gameplay/ShareUnlocks` | on | Pool everyone's unlocks for the run |
 | `Gameplay/ItemTrading` | off | Everyone can give a teammate one item per stage |
 | `Lobby/OriginalGame` | off | Megabonk without what TeamBonk adds, see above |

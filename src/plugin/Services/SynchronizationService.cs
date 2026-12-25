@@ -3245,7 +3245,7 @@ namespace TeamBonk.Services
             chest.Interact();
         }
 
-        /// <summary>For a dead player the window waits until they are revived. With skipped chests nobody else has one, so it holds up no round.</summary>
+        /// <summary>With instant chests this player has theirs in the next frame (EncounterWindowPatches.TakeInstantChests), and it holds up no round.</summary>
         private void AddChestWindow(EChest type)
         {
             var windows = UiManager.Instance.encounterWindows;
@@ -3371,7 +3371,7 @@ namespace TeamBonk.Services
                         var shrineBalance = interactableObj.GetComponentInChildren<InteractableShrineBalance>();
                         if (shrineBalance != null)
                         {
-                            // Dead or alive: a dead player gets this reward once revived.
+                            // Dead or alive.
                             Patches.EncounterWindowPatches.Announce(used.OwnerId, "used a shrine");
                             shrineBalance.Interact();
                             break;
@@ -3380,7 +3380,7 @@ namespace TeamBonk.Services
                         var moai = interactableObj.GetComponentInChildren<InteractableShrineMoai>();
                         if (moai != null)
                         {
-                            // Dead or alive: a dead player gets this reward once revived.
+                            // Dead or alive.
                             Patches.EncounterWindowPatches.Announce(used.OwnerId, "used a shrine");
                             moai.Interact();
                             break;

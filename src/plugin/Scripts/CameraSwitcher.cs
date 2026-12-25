@@ -54,8 +54,8 @@ namespace TeamBonk.Scripts
 
         private void UpdateUI()
         {
-            // A window (the last seconds of a shop, the pause menu) has the screen to itself.
-            var show = isFollowingTarget && !UiManager.Instance.pause.IsPaused();
+            // A window (a reward to choose, the pause menu) has the screen to itself.
+            var show = isFollowingTarget && !UiManager.Instance.pause.IsPaused() && !UiManager.Instance.encounterWindows.encounterInProgress;
             downed = downed == null || downed.IsGone ? null : downed;
             if (downed == null && !show)
             {
@@ -314,7 +314,7 @@ namespace TeamBonk.Scripts
                 targetLostAt = -1f;
             }
 
-            if (!UiManager.Instance.pause.IsPaused())
+            if (!UiManager.Instance.pause.IsPaused() && !UiManager.Instance.encounterWindows.encounterInProgress)
             {
                 ReadSwitching();
             }

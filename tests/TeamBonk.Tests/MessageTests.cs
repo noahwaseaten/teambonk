@@ -46,7 +46,7 @@ public class MessageTests
     {
         var settings = new LobbySettings
         {
-            EndlessEnabled = true, SharedExperience = true, SkipChestAnimation = true, ShrineDuoBoost = true, SameStart = true, ItemTrading = true,
+            EndlessEnabled = true, SharedExperience = true, SkipChestAnimation = true, ShrineDuoBoost = true, SameStart = true, ItemTrading = true, NeverPause = true,
         };
         settings.TeamUnlocks.Items.Add(1);
         Assert.False(settings.OriginalGame);
@@ -54,8 +54,8 @@ public class MessageTests
         settings.MakeOriginal();
         var told = MemoryPackSerializer.Deserialize<LobbySettings>(MemoryPackSerializer.Serialize(settings))!;
         Assert.True(told.OriginalGame);
-        Assert.True(told.SharedExperience);
-        Assert.False(told.EndlessEnabled || told.SkipChestAnimation || told.ShrineDuoBoost || told.SameStart || told.ItemTrading);
+        Assert.True(told.SharedExperience && told.NeverPause && told.SkipChestAnimation);
+        Assert.False(told.EndlessEnabled || told.ShrineDuoBoost || told.SameStart || told.ItemTrading);
         Assert.Empty(told.TeamUnlocks.Items);
     }
 
