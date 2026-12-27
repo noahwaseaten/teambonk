@@ -19,13 +19,18 @@ namespace TeamBonk.Helpers
     internal static class AimLock
     {
         private const float LookSeconds = 0.1f;
-        private const float Range = 60f;
+        private const float Range = 80f;
         private const float PickDegrees = 14f;
 
-        /// <summary>The marked one stays while the camera moves in a crowd, until it is this far off and another is right in the middle.</summary>
+        /// <summary>The marked one stays while the camera moves in a crowd, until it is this far off or the player rests on another.</summary>
         private const float KeepDegrees = 32f;
-        private const float LeaveDegrees = 8f;
-        private const float MiddleDegrees = 3f;
+        private const float RestSeconds = 0.25f;
+
+        /// <summary>Next to a boss, an ordinary enemy in the crosshair is only in the way.</summary>
+        private const float BossLeaveDegrees = 8f;
+
+        /// <summary>A shorter press turns aiming on or off, a longer one aims as long as it lasts.</summary>
+        private const float HoldSeconds = 0.35f;
 
         /// <summary>A moment behind a tree is not the end.</summary>
         private const float HiddenSeconds = 1f;
@@ -37,7 +42,8 @@ namespace TeamBonk.Helpers
         private static Enemy target;
         private static uint targetId, sentId;
         private static float nextLookAt, seenAt, markedAt;
-        private static float votingUntil;
+        private static Enemy other;
+        private static float otherSince, votingUntil, pressedAt;
         private static bool wasAiming, isOn;
         private static Image corners;
 
@@ -52,6 +58,7 @@ namespace TeamBonk.Helpers
             var player = GameManager.Instance.player;
             var input = player.playerInput;
             KeepThroughVote(input);
+            LetGo(input);
             if (!IsOriginal && !player.inventory.weaponInventory.hasAimableWeapon)
             {
                 player.inventory.weaponInventory.hasAimableWeapon = true; // without it the game ignores the button and hides its crosshair
@@ -132,6 +139,7 @@ namespace TeamBonk.Helpers
         {
             var ray = GameManager.Instance.playerCamera.camera.ScreenPointToRay(CrosshairUi.GetCrosshairRaycastPosition()); // it is above the middle
             var (from, forward) = (ray.origin, ray.direction);
+            var middle = GameManager.Instance.playerCamera.camera.transform.forward;
             Enemy best = null;
             var (bestId, bestAngle) = (0u, PickDegrees);
             foreach (var (id, enemy) in Enemies.GetAllRegisteredEnemies())
@@ -141,18 +149,25 @@ namespace TeamBonk.Helpers
                     continue;
                 }
 
-                var angle = AngleTo(enemy, from, forward) - (enemy.IsBoss() || enemy.IsElite() ? 5f : 0f); // more likely meant than the crowd around it
+                var angle = Angle(enemy);
+                angle -= angle < 0f && IsBig(enemy) ? 100f : 0f; // whoever looks at a boss means the boss, whatever runs past in front of it
                 if (angle < bestAngle && IsInSight(enemy, from))
                 {
                     (best, bestId, bestAngle) = (enemy, id, angle);
                 }
             }
 
-            if (target != null)
+            if (target != null && best != target)
             {
-                var angle = AngleTo(target, from, forward);
+                var angle = Angle(target);
                 seenAt = IsInSight(target, from) ? Time.unscaledTime : seenAt;
-                if (angle < KeepDegrees && Time.unscaledTime < seenAt + HiddenSeconds && !(angle > LeaveDegrees && bestAngle < MiddleDegrees))
+                var isLeaving = best != null && bestAngle < 0f && (IsBig(best) && !IsBig(target) || angle > (IsBig(target) && !IsBig(best) ? BossLeaveDegrees : 0f));
+                if (!isLeaving || best != other)
+                {
+                    (other, otherSince) = (isLeaving ? best : null, Time.unscaledTime);
+                }
+
+                if (angle < KeepDegrees && Time.unscaledTime < seenAt + HiddenSeconds && !(isLeaving && Time.unscaledTime > otherSince + RestSeconds))
                 {
                     return;
                 }
@@ -162,7 +177,16 @@ namespace TeamBonk.Helpers
             {
                 Mark(best, bestId);
             }
+            else
+            {
+                (seenAt, other) = (Time.unscaledTime, null);
+            }
+
+            // The crosshair is above the middle of the screen, and a boss is big enough to be looked at with either.
+            float Angle(Enemy enemy) => IsBig(enemy) ? Mathf.Min(AngleTo(enemy, from, forward), AngleTo(enemy, from, middle)) : AngleTo(enemy, from, forward);
         }
+
+        private static bool IsBig(Enemy enemy) => enemy.IsBoss() || enemy.IsStageBoss() || enemy.IsFinalBoss();
 
         /// <summary>From its edge: close by, an enemy fills more of the screen.</summary>
         private static float AngleTo(Enemy enemy, Vector3 from, Vector3 forward)
@@ -190,6 +214,34 @@ namespace TeamBonk.Helpers
                     Plugin.Services.GetRequiredService<INetTransport>().SendToHost(new PlayerAimed { EnemyId = id }, NetDelivery.ReliableOrdered);
                 }
             }
+        }
+
+        /// <summary>The game's setting is one or the other. Here a long press ends with the button, also when a tap would turn it on for good.</summary>
+        private static void LetGo(PlayerInput input)
+        {
+            if (input == null || IsOriginal || Time.unscaledTime < votingUntil)
+            {
+                pressedAt = 0f;
+                return;
+            }
+
+            if (MyInputManager.GetButton(MyInputManager.Aim))
+            {
+                pressedAt = pressedAt > 0f || MyTime.paused ? pressedAt : Time.unscaledTime; // a click in a menu is not one
+                if (pressedAt > 0f && !MyTime.paused && Time.unscaledTime > pressedAt + HoldSeconds && !input.aiming)
+                {
+                    input.aiming = wasAiming = true; // it was on already, and the press turned it off
+                }
+
+                return;
+            }
+
+            if (pressedAt > 0f && Time.unscaledTime > pressedAt + HoldSeconds)
+            {
+                input.aiming = wasAiming = false;
+            }
+
+            pressedAt = 0f;
         }
 
         /// <summary>With votes on the mouse, a no is the aim button too.</summary>

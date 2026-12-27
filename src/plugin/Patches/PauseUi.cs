@@ -19,6 +19,9 @@ namespace TeamBonk.Patches
         private static float toggledAt = -1f;
         private static bool wantsMap;
 
+        /// <summary>The button brought up the map while waiting, and not the pause menu.</summary>
+        private static bool isOnlyMap;
+
         /// <summary>Others are choosing and this player is not: together with the team, or somebody what they missed.</summary>
         private static bool IsStandingStill => encounterService.IsWaiting || (Helpers.TeamBreak.IsSomebodyChoosing && !EncounterWindowPatches.IsCatchingUp);
 
@@ -66,6 +69,15 @@ namespace TeamBonk.Patches
                 {
                     Close(pause);
                 }
+            }
+
+            // Whatever leads from that map to the menu's first page: whoever only wanted a look at the map is done.
+            isOnlyMap = canToggle && pause.IsPaused() && (isOnlyMap || (wantsMap && now < toggledAt + 0.3f));
+            if (isOnlyMap && pause.current != pause.map)
+            {
+                Plugin.Log.LogInfo($"[map] Left for {pause.current?.name}: closed.");
+                Close(pause);
+                isOnlyMap = false;
             }
 
             isForWaiting |= IsStandingStill && pause.IsPaused() && !wasOpen;

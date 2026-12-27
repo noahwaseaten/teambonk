@@ -105,8 +105,9 @@ The second one is 9 seconds, and after that there are none left. Revive Speed do
 
 ## Aiming
 
-Press the game's aim button, right click by default, to turn aiming on or off. A crosshair shows up, and the enemy closest to it gets a
-yellow frame. Everything you fire that can reach that enemy goes there. Look at another enemy to switch.
+Tap the game's aim button, right click by default, to turn aiming on or off, or hold it to aim for as long as you hold it. A crosshair
+shows up, and the enemy closest to it gets a yellow frame. Everything you fire that can reach that enemy goes there. Look at another
+enemy to switch. If you look at a boss, the boss gets the frame, even when others run past in front of it.
 
 With **Original game** on, only those two can aim.
 

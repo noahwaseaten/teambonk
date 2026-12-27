@@ -168,7 +168,7 @@ The pictures are from test sessions, some of them on older versions, so a few me
 | Key | What it does |
 | --- | --- |
 | Left click, right click | Vote yes or no (<kbd>F1</kbd> and <kbd>F2</kbd> if you turn mouse voting off in the settings) |
-| <kbd>Right mouse</kbd> | Aim on or off, with any weapon. Your weapons go for the enemy in the yellow frame |
+| <kbd>Right mouse</kbd> | Aim, with any weapon: tap for on and off, or hold. Your weapons go for the enemy in the yellow frame |
 | <kbd>Middle mouse</kbd> | Point at something |
 | <kbd>Jump</kbd> | Dig, while you're down |
 | <kbd>Tab</kbd> | Open the map, also while you wait for someone's choice |

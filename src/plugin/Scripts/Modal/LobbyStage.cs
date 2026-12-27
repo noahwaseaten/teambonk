@@ -31,6 +31,7 @@ namespace TeamBonk.Scripts.Modal
             public ECharacter Character;
             public string Skin;
             public float X, Target, BornAt;
+            public int Repairs;
         }
 
         private readonly Dictionary<uint, Figure> figures = [];
@@ -79,21 +80,25 @@ namespace TeamBonk.Scripts.Modal
                     Dress(figure, person);
                 }
 
-                if (person.Id == Me && Time.unscaledTime > figure.BornAt + 1f && ownRepairs < 3)
+                if (Time.unscaledTime > figure.BornAt + 1f && figure.Repairs < 3)
                 {
-                    CheckOwnBody(figure);
+                    CheckBody(figure, person);
                 }
             }
 
             Tick();
         }
 
-        private int ownRepairs;
-
-        /// <summary>The game dresses our own figure. After a run somebody saw only the shadow of theirs.</summary>
-        private void CheckOwnBody(Figure figure)
+        /// <summary>After a run somebody saw only the shadow of their own figure, which the game dresses.</summary>
+        private void CheckBody(Figure figure, Person person)
         {
-            var look = display.playerRenderer;
+            var isMine = person.Id == Me;
+            var look = isMine ? display.playerRenderer : figure.Renderer;
+            if (look == null)
+            {
+                return;
+            }
+
             var body = look.rendererObject;
             var skin = look.renderer;
             var problem = body == null ? "no body"
@@ -103,13 +108,14 @@ namespace TeamBonk.Scripts.Modal
                 : null;
             if (problem == null)
             {
+                figure.Repairs = 0;
                 return;
             }
 
-            ownRepairs++;
+            figure.Repairs++;
             figure.BornAt = Time.unscaledTime;
             var character = display.currentCharacter == null ? CharacterMenu.selectedCharacter : display.currentCharacter.eCharacter;
-            Plugin.Log.LogWarning($"[figures] Our own figure is not there ({problem}), {character}: dressed again.");
+            Plugin.Log.LogWarning($"[figures] {(isMine ? $"Our own figure, {character}," : $"The figure of {person.Id}, {person.Character},")} is not there ({problem}): dressed again.");
             try
             {
                 if (look.hatTransform == null)
@@ -120,6 +126,12 @@ namespace TeamBonk.Scripts.Modal
                     look.hatFilter = hat.AddComponent<MeshFilter>();
                     look.hatRenderer = hat.AddComponent<MeshRenderer>();
                     hat.transform.SetParent(look.transform, false);
+                }
+
+                if (!isMine)
+                {
+                    Dress(figure, person);
+                    return;
                 }
 
                 look.SetCharacter(OtherMods.Character(character), null, Vector3.zero);
@@ -230,7 +242,11 @@ namespace TeamBonk.Scripts.Modal
             Say("after 4 s");
             if (System.Environment.GetEnvironmentVariable("TB_NOBODY") == "1")
             {
-                Object.Destroy(display.playerRenderer.rendererObject);
+                foreach (var figure in figures.Values)
+                {
+                    Object.Destroy((figure.Renderer == null ? display.playerRenderer : figure.Renderer).rendererObject);
+                }
+
                 yield return new WaitForSecondsRealtime(3f);
                 Say("after our body was taken away");
             }

@@ -389,6 +389,11 @@ namespace TeamBonk.Patches
                 return;
             }
 
+            if (pause.current != pause.main)
+            {
+                pause.GoToMain(); // or it opens on that page the next time
+            }
+
             pause.gameObject.SetActive(false);
             Plugin.Log.LogInfo("[pause-menu] Closed the pause menu: a reward window is opening (OB-64).");
         }

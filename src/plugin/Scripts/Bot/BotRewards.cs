@@ -81,6 +81,18 @@ namespace TeamBonk.Scripts.Bot
                 Plugin.Log.LogInfo($"[maptour] wait {mapWaits}, press {mapPresses}.");
                 BotInput.Hold(MyInputManager.MapOverlay, 0.1f, mapWaits % 3 == 1 ? 2 : 1);
                 BotInput.Hold("Tab", 0.1f, mapWaits % 3 == 1 ? 1 : 2);
+                if (mapWaits % 3 == 0 && mapPresses == 1)
+                {
+                    Helpers.CoroutineRunner.Instance.Run(ToMenu()); // as a player saw it: the pause menu instead of the map
+                }
+
+                static System.Collections.IEnumerator ToMenu()
+                {
+                    yield return new UnityEngine.WaitForSecondsRealtime(0.5f);
+                    Plugin.Log.LogInfo("[maptour] now to the menu's first page.");
+                    UiManager.Instance.pause.GoToMain();
+                }
+
                 Helpers.CoroutineRunner.Instance.Run(Picture($"map-{mapWaits}-{mapPresses}"));
 
                 static System.Collections.IEnumerator Picture(string name)

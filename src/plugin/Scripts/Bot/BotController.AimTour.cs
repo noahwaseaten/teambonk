@@ -1,5 +1,6 @@
 // Debug-only test tooling. See docs/netplay/05-local-testing.md.
 #if DEBUG
+using Actors.Enemies;
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Scripts.Actors.Enemies;
@@ -76,9 +77,25 @@ namespace TeamBonk.Scripts.Bot
                     return false;
                 }
 
-                if (aimPhase == 1 || aimPhase == 3)
+                if (aimPhase == 1)
                 {
-                    BotInput.Hold(MyInputManager.Aim, 0.1f); // a press
+                    BotInput.Hold(MyInputManager.Aim, 0.1f); // a tap
+                }
+                else if (aimPhase == 2)
+                {
+                    // Held for the whole phase while it is already on, with a boss there.
+                    CoroutineRunner.Instance.Run(HoldLater());
+                }
+
+                static System.Collections.IEnumerator HoldLater()
+                {
+                    yield return new WaitForSeconds(1f);
+                    BotInput.Hold(MyInputManager.Aim, AimPhaseSeconds - 2f);
+                    if (IsAutoHost)
+                    {
+                        var me = GameManager.Instance.player.transform;
+                        Assets.Scripts.Managers.EnemyManager.Instance.SpawnBoss(EEnemy.Ent1, 0, EEnemyFlag.SummonerMiniboss, me.position + (me.forward * 18f), 1f);
+                    }
                 }
 
                 CoroutineRunner.Instance.Run(Look());
@@ -91,6 +108,8 @@ namespace TeamBonk.Scripts.Bot
                     Plugin.Log.LogInfo($"[aim-tour] phase {aimPhase}: aiming {input.aiming}/{input.IsAiming()}, crosshair visible {crosshair?.isVisible}, group {crosshair?.group?.alpha}, size {crosshair?.desiredSize}, "
                         + $"outer {crosshair?.crosshairOuter?.color}, inner {crosshair?.crosshairInner?.color}, aimable {me.inventory.weaponInventory.hasAimableWeapon}, zoom {camera.currentZ:F2}, fov {camera.camera.fieldOfView:F0}, state {camera.cameraState}.");
                     OwnShot.Take($"aim-{(IsAutoHost ? "host" : "guest")}-{aimPhase}");
+                    yield return new WaitForSeconds(4f);
+                    OwnShot.Take($"aim-{(IsAutoHost ? "host" : "guest")}-{aimPhase}b");
                 }
             }
 
@@ -104,6 +123,8 @@ namespace TeamBonk.Scripts.Bot
             var from = me.transform.position;
 
             // The camera stays on one enemy, never the closest one.
+            var boss = Il2CppFindHelper.FindAll<Enemy>().FirstOrDefault(e => e.enemyData?.enemyName == EEnemy.Ent1 && !e.IsDead());
+            aimAt = boss != null ? boss : aimAt;
             if (aimAt == null || !aimAt.gameObject.activeInHierarchy || aimAt.IsDead())
             {
                 aimAt = Il2CppFindHelper.FindAll<Enemy>()
