@@ -74,6 +74,9 @@ its character.
   `Helpers/Protection.cs` keeps the player unharmed while such a window is open.
 - **Pings** (`Helpers/Ping.cs`) send a position, and the id of an enemy; every game looks up by itself what stands there and
   outlines it with the game's own outline materials (`Helpers/PingOutline.cs`).
+- **Aiming** (`Helpers/AimLock.cs`): the game reads the aim button only with a Shotgun or a Sniper Rifle, which is one flag in the weapon
+  inventory. With it set for everyone, `EnemyTargeting.GetEnemy` answers with the enemy next to the crosshair. The host fires everyone's
+  weapons, so guests tell it which enemy they aim at (`PlayerAimed`).
 - **Teammates' attacks** (`Helpers/TeammateLook.cs`) can be faded with see-through copies of their materials. The game's particle
   shaders cannot be see-through (opacity only removes pixels), so those effects are drawn with `Sprites/Default`; models get their opacity
   from the game's `ParticleOpacity`, which would overwrite any other. The game reuses these objects for everybody, so the fade comes off whenever one returns to its pool or is taken from it.

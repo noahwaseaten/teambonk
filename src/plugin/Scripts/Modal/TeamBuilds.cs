@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Assets.Scripts._Data;
 using Assets.Scripts.Inventory__Items__Pickups.Items;
+using Assets.Scripts.Saves___Serialization.Progression.Achievements;
 using Assets.Scripts.Utility;
 using TeamBonk.Helpers;
 using TeamBonk.Services;
@@ -82,29 +83,30 @@ namespace TeamBonk.Scripts.Modal
                 }
 
                 var colour = PlayerColours.Of(player.ConnectionId);
-                var gear = new List<(Texture, string)>();
+                var gear = new List<(UnlockableBase, string)>();
                 foreach (var weapon in inventory.weaponInventory.weapons.Keys)
                 {
-                    gear.Add((DataManager.Instance.GetWeapon(weapon)?.GetIcon(), $"{inventory.weaponInventory.weapons[weapon].level}"));
+                    gear.Add((DataManager.Instance.GetWeapon(weapon), $"{inventory.weaponInventory.weapons[weapon].level}"));
                 }
 
                 foreach (var tome in inventory.tomeInventory.tomeLevels.Keys)
                 {
-                    gear.Add((DataManager.Instance.GetTome(tome)?.GetIcon(), $"{inventory.tomeInventory.tomeLevels[tome]}"));
+                    gear.Add((DataManager.Instance.GetTome(tome), $"{inventory.tomeInventory.tomeLevels[tome]}"));
                 }
 
-                var items = new List<(Texture, int, EItemRarity)>();
+                var items = new List<(ItemData Item, int Amount)>();
                 foreach (var item in inventory.itemInventory.items.Keys)
                 {
                     var data = DataManager.Instance.GetItem(item);
                     if (data != null)
                     {
-                        items.Add((data.GetIcon(), inventory.itemInventory.items[item].amount, data.rarity));
+                        items.Add((data, inventory.itemInventory.items[item].amount));
                     }
                 }
 
                 // The rarest first, of those the most collected: that is what the build is about.
-                var shown = items.OrderByDescending(i => i.Item3).ThenByDescending(i => i.Item2).Take(items.Count > MostItems ? MostItems - 1 : MostItems).ToList();
+                items = [.. items.OrderByDescending(i => i.Item.rarity).ThenByDescending(i => i.Amount)];
+                var shown = items.Take(items.Count > MostItems ? MostItems - 1 : MostItems).ToList();
                 var itemRows = (Math.Min(items.Count, MostItems) + ItemsPerRow - 1) / ItemsPerRow;
                 var height = GearTop + GearSize + (itemRows * ItemRow) + Margin;
                 var row = VotePanel.AddFrame(panel.transform, "Player", 0f, y, Width, height);
@@ -160,14 +162,15 @@ namespace TeamBonk.Scripts.Modal
                 for (var i = 0; i < shown.Count; i++)
                 {
                     var (x, top) = Slot(i);
-                    MenuKit.Box(row, "Rarity", x, top, ItemSize, ItemSize, MyColorUtility.GetRarityColorBackground(shown[i].Item3));
-                    Icon(row, shown[i].Item1, x, top, ItemSize, shown[i].Item2 > 1 ? $"x{shown[i].Item2}" : "", font);
+                    MenuKit.Box(row, "Rarity", x, top, ItemSize, ItemSize, MyColorUtility.GetRarityColorBackground(shown[i].Item.rarity));
+                    Icon(row, shown[i].Item, x, top, ItemSize, shown[i].Amount > 1 ? $"x{shown[i].Amount}" : "", font);
                 }
 
                 if (items.Count > shown.Count)
                 {
                     var (x, top) = Slot(shown.Count);
-                    MenuKit.Label(font, row, $"+{items.Count - shown.Count}", x, top, ItemSize, ItemSize, 16f, MenuKit.Soft, TextAlignmentOptions.Center);
+                    var more = MenuKit.Label(font, row, $"+{items.Count - shown.Count}", x, top, ItemSize, ItemSize, 16f, MenuKit.Soft, TextAlignmentOptions.Center);
+                    Explain(more, string.Join("\n", items.Skip(shown.Count).Select(i => i.Item.GetName() + (i.Amount > 1 ? $" x{i.Amount}" : ""))));
                 }
             }
 
@@ -177,14 +180,24 @@ namespace TeamBonk.Scripts.Modal
             static (float X, float Y) Slot(int i) => (Margin + (i % ItemsPerRow * (ItemSize + 1f)), GearTop + GearSize + 6f + (i / ItemsPerRow * ItemRow));
         }
 
-        private static void Icon(Transform row, Texture picture, float x, float y, float size, string number, TMP_FontAsset font)
+        /// <summary>The game's own tooltip, as on the player's own items.</summary>
+        private static void Explain(Graphic part, string text)
         {
-            if (picture == null)
+            part.raycastTarget = true;
+            part.gameObject.AddComponent<ToolTipObject>().text = text;
+        }
+
+        private static void Icon(Transform row, UnlockableBase thing, float x, float y, float size, string number, TMP_FontAsset font)
+        {
+            var texture = thing == null ? null : thing.GetIcon();
+            if (texture == null)
             {
                 return;
             }
 
-            MenuKit.Box(row, "Icon", x, y, size, size, Color.white).GetComponent<RawImage>().texture = picture;
+            var picture = MenuKit.Box(row, "Icon", x, y, size, size, Color.white).GetComponent<RawImage>();
+            picture.texture = texture;
+            Explain(picture, $"<color=#F0FF00>{thing.GetName()}</color>\n{thing.GetDescription()}");
             if (number.Length > 0)
             {
                 var label = MenuKit.Label(font, row, number, x, y + size - 14f, size, 16f, 15f, Color.white, TextAlignmentOptions.BottomRight);

@@ -36,19 +36,58 @@ namespace TeamBonk.Scripts.Bot
         internal static readonly bool IsMapTour = System.Environment.GetEnvironmentVariable("TB_MAP") == "1";
 
         private static float waitingSince = -1f;
+        private static string mapLook = "";
+        private static int mapPresses, mapWaits;
+        private static float fightMapAt;
 
         internal static void TickMapTour()
         {
             var isWaiting = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<Services.IEncounterService>(Plugin.Services).IsWaiting;
             var now = Time.unscaledTime;
             waitingSince = !isWaiting ? -1f : waitingSince < 0f ? now : waitingSince;
-            if (isWaiting && now > waitingSince + 1f)
+            var pause = UiManager.Instance.pause;
+            var look = $"open {pause.IsPaused()}, page {pause.current?.name}, main {pause.main.activeInHierarchy}, map {pause.map.activeInHierarchy}, focus {WindowManager.activeWindow?.name}";
+            if (look != mapLook)
             {
-                waitingSince = float.MaxValue; // once for each wait
-                var pause = UiManager.Instance.pause;
-                var refused = !pause.CanPause();
-                Patches.PauseUiPatches.OpenMap(pause);
-                Plugin.Log.LogInfo($"[maptour] refused by the game {refused}; open {pause.IsPaused()}, page {pause.current?.name}, focus {WindowManager.activeWindow?.name}.");
+                mapLook = look;
+                Plugin.Log.LogInfo($"[maptour] {(isWaiting ? $"{now - waitingSince:F2} s into the wait" : "not waiting")}: {look}.");
+            }
+
+            // The real button: on, off, on again. The game may hear of a key a frame before or after Unity does. Every third wait ends with the map open.
+            if (!isWaiting)
+            {
+                mapWaits += mapPresses > 0 ? 1 : 0;
+                mapPresses = 0;
+
+                // From the third wait on, the map or the menu is also open in the fight, and a reward comes over it.
+                if (mapWaits >= 2 && !pause.IsPaused() && !UiManager.Instance.encounterWindows.encounterInProgress && now > fightMapAt)
+                {
+                    fightMapAt = now + 12f;
+                    Plugin.Log.LogInfo($"[maptour] in the fight: {(mapWaits % 2 == 0 ? "map" : "menu")}.");
+                    if (mapWaits % 2 == 0)
+                    {
+                        BotInput.Hold(MyInputManager.MapOverlay, 0.1f);
+                        BotInput.Hold("Tab", 0.1f);
+                    }
+                    else
+                    {
+                        pause.Pause();
+                    }
+                }
+            }
+            else if (mapPresses < (mapWaits % 3 == 2 ? 1 : 3) && now > waitingSince + 1f + (mapPresses * 1.2f))
+            {
+                mapPresses++;
+                Plugin.Log.LogInfo($"[maptour] wait {mapWaits}, press {mapPresses}.");
+                BotInput.Hold(MyInputManager.MapOverlay, 0.1f, mapWaits % 3 == 1 ? 2 : 1);
+                BotInput.Hold("Tab", 0.1f, mapWaits % 3 == 1 ? 1 : 2);
+                Helpers.CoroutineRunner.Instance.Run(Picture($"map-{mapWaits}-{mapPresses}"));
+
+                static System.Collections.IEnumerator Picture(string name)
+                {
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    OwnShot.Take(name);
+                }
             }
         }
 

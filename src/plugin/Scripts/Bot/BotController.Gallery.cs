@@ -120,6 +120,14 @@ namespace TeamBonk.Scripts.Bot
                 Plugin.Instance.GetMainMenu().GoToQuests();
                 yield return Wait(1f);
                 var quests = UnityEngine.Object.FindObjectOfType<QuestsWindowNew>(true);
+                if (QuestProbe.IsOn)
+                {
+                    yield return QuestProbe.Run(quests);
+                    yield return Wait(1f);
+                    Application.Quit();
+                    yield break;
+                }
+
                 quests.tabNavigation.ButtonPressed(quests.tabNavigation.buttons.Length - 1, true);
                 yield return Wait(1f);
                 Shot("quests");

@@ -103,6 +103,13 @@ While you're down you watch your teammates, and left and right click switch betw
 When everybody is down you get a last stand: 10 seconds in which digging is much faster. If one of you gets out, the run goes on.
 The second one is 9 seconds, and after that there are none left. Revive Speed doesn't count here.
 
+## Aiming
+
+Press the game's aim button, right click by default, to turn aiming on or off. A crosshair shows up, and the enemy closest to it gets a
+yellow frame. Everything you fire that can reach that enemy goes there. Look at another enemy to switch.
+
+With **Original game** on, only those two can aim.
+
 ## Pointing at things
 
 Press the middle mouse button, or the interact button on a controller with nothing in reach. For 6 seconds everyone sees your name,

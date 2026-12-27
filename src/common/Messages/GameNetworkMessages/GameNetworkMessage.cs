@@ -104,6 +104,7 @@ namespace TeamBonk.Common.Messages
     [MemoryPackUnion(102, typeof(BossLampState))]
     [MemoryPackUnion(103, typeof(ItemGiven))]
     [MemoryPackUnion(104, typeof(PlayerAccounts))]
+    [MemoryPackUnion(105, typeof(PlayerAimed))]
     public partial interface IGameNetworkMessage
     {
 

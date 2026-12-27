@@ -70,6 +70,12 @@ namespace TeamBonk.Patches.Bot
         [HarmonyPatch(nameof(MyInputManager.GetButton))]
         public static bool GetButton_Prefix(string action, ref bool __result)
         {
+            if (BotInput.IsHeld(action, down: false))
+            {
+                __result = true;
+                return false;
+            }
+
             interact ??= MyInputManager.Interact;
             if (BotInput.Jump && IsSteering() && action == MyInputManager.Jump)
             {
@@ -92,6 +98,12 @@ namespace TeamBonk.Patches.Bot
         [HarmonyPatch(nameof(MyInputManager.GetButtonDown))]
         public static bool GetButtonDown_Prefix(string action, ref bool __result)
         {
+            if (BotInput.IsHeld(action, down: true))
+            {
+                __result = true;
+                return false;
+            }
+
             if (!IsSteering())
             {
                 return true;

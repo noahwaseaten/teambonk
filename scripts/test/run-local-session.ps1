@@ -225,8 +225,8 @@ try {
         # A log of its own: the copies share a Player.log, and the second one takes it away from the first.
         $processes += Start-Process $exe -ArgumentList "$windowArgs -logFile `"$(Join-Path (Resolve-Path $OutDir) "$($copy.Name).Player.log")`"" -WorkingDirectory $copy.Path -PassThru
         $processes[-1].PriorityClass = "BelowNormal"
-        for ($i = 0; $i -lt 50 -and -not ((Test-Path $log) -and (Select-String -Path $log -Pattern "\[lobby\] Opened|Error loading \[TeamBonk" -Quiet)); $i++) { Start-Sleep -Milliseconds 500 }
-        if (Select-String -Path $log -Pattern "Error loading \[TeamBonk" -Quiet) {
+        for ($i = 0; $i -lt 300 -and -not ((Test-Path $log) -and (Select-String -Path $log -Pattern "\[lobby\] Opened|Error loading \[TeamBonk" -Quiet)); $i++) { Start-Sleep -Milliseconds 500 }
+        if ((Test-Path $log) -and (Select-String -Path $log -Pattern "Error loading \[TeamBonk" -Quiet)) {
             throw "TeamBonk did not load in the $($copy.Name) copy; see its LogOutput.log."
         }
     }

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.7.0
+
+Everyone in the lobby needs this version.
+
+- The aim button (right click) now works with every weapon. The enemy you're aiming at gets a yellow frame, and your weapons go for that one
+- Hover over a weapon, tome or item on a teammate's card in the pause menu to read what it does
+- Team quests now look, sound and pay out like the game's own quests
+- Changed the name button to "Pick a Name" until you have one
+- Fixed aiming doing nothing for players who joined a lobby
+- Fixed sounds like the flying banana going on while the game waits for a pick
+- Fixed the map button opening the pause menu while you wait for a teammate
+- Fixed your own character sometimes missing in the lobby after a run
+
 ## 2.6.0
 
 Everyone in the lobby needs this version.

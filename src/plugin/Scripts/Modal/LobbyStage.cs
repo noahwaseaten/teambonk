@@ -78,9 +78,60 @@ namespace TeamBonk.Scripts.Modal
                     (figure.Character, figure.Skin) = (person.Character, person.Skin);
                     Dress(figure, person);
                 }
+
+                if (person.Id == Me && Time.unscaledTime > figure.BornAt + 1f && ownRepairs < 3)
+                {
+                    CheckOwnBody(figure);
+                }
             }
 
             Tick();
+        }
+
+        private int ownRepairs;
+
+        /// <summary>The game dresses our own figure. After a run somebody saw only the shadow of theirs.</summary>
+        private void CheckOwnBody(Figure figure)
+        {
+            var look = display.playerRenderer;
+            var body = look.rendererObject;
+            var skin = look.renderer;
+            var problem = body == null ? "no body"
+                : !body.activeInHierarchy ? "switched off"
+                : skin == null || !skin.enabled ? "not drawn"
+                : skin.RuntimeGetSharedMaterials().Any(m => m == null) ? "no materials"
+                : null;
+            if (problem == null)
+            {
+                return;
+            }
+
+            ownRepairs++;
+            figure.BornAt = Time.unscaledTime;
+            var character = display.currentCharacter == null ? CharacterMenu.selectedCharacter : display.currentCharacter.eCharacter;
+            Plugin.Log.LogWarning($"[figures] Our own figure is not there ({problem}), {character}: dressed again.");
+            try
+            {
+                if (look.hatTransform == null)
+                {
+                    // The hat sits on the body and is gone with it. Without one the game cannot put on any other body.
+                    var hat = new GameObject("Hat");
+                    look.hatTransform = hat.transform;
+                    look.hatFilter = hat.AddComponent<MeshFilter>();
+                    look.hatRenderer = hat.AddComponent<MeshRenderer>();
+                    hat.transform.SetParent(look.transform, false);
+                }
+
+                look.SetCharacter(OtherMods.Character(character), null, Vector3.zero);
+                if (Skins.Find(character, Skins.Mine(character)) is { } worn)
+                {
+                    look.SetSkin(worn);
+                }
+            }
+            catch (System.Exception ex)
+            {
+                Plugin.Log.LogWarning($"[figures] That did not work: {ex.Message}");
+            }
         }
 
         private (Transform, PlayerRenderer) NewPlace()
@@ -177,6 +228,14 @@ namespace TeamBonk.Scripts.Modal
         {
             yield return new WaitForSecondsRealtime(4f);
             Say("after 4 s");
+            if (System.Environment.GetEnvironmentVariable("TB_NOBODY") == "1")
+            {
+                Object.Destroy(display.playerRenderer.rendererObject);
+                yield return new WaitForSecondsRealtime(3f);
+                Say("after our body was taken away");
+            }
+
+            Bot.OwnShot.Take($"stage-{System.IO.Path.GetFileName(BepInEx.Paths.GameRootPath)}-{Time.frameCount}");
         }
 
         private void Say(string when)

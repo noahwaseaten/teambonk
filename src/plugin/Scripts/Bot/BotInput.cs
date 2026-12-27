@@ -12,6 +12,14 @@ namespace TeamBonk.Scripts.Bot
 
         internal static bool Jump;
 
+        private static readonly System.Collections.Generic.Dictionary<string, (int Frame, float Until)> held = [];
+
+        /// <summary>Presses any button of the game from the next frame on, for so many seconds; 0 lets go.</summary>
+        internal static void Hold(string action, float seconds, int framesLater = 1) => held[action] = (Time.frameCount + framesLater, Time.unscaledTime + seconds);
+
+        internal static bool IsHeld(string action, bool down) => action != null && held.TryGetValue(action, out var press)
+            && (down ? Time.frameCount == press.Frame : Time.frameCount >= press.Frame && Time.unscaledTime < press.Until);
+
         private static bool interactLatched;
         private static int interactTargetId;
 

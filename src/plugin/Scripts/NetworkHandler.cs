@@ -150,6 +150,8 @@ namespace TeamBonk.Scripts
                     Helpers.Ping.Tick();
                     Helpers.TeamBreak.Tick();
                     Helpers.PylonMarks.Tick();
+                    Helpers.StoppedSounds.Tick();
+                    Helpers.AimLock.Tick();
                     projectileManagerService ??= Plugin.Services.GetService<IProjectileManagerService>();
                     farAwayAccumulator += Time.unscaledDeltaTime;
                     if (Due(ref farAwayAccumulator, FarAwaySeconds))
@@ -269,6 +271,7 @@ namespace TeamBonk.Scripts
             Helpers.Peaks.Reset();
             Interactables.InteractableReviver.ResetRun();
             Helpers.TeamBreak.Reset();
+            Helpers.AimLock.Reset();
             NetPlayer.CustomInventoryHud.ResetRun();
             Helpers.PlayerColours.EndRun();
             Helpers.ReplayedHitDiagnostics.Reset();

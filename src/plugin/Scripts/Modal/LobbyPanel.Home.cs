@@ -149,6 +149,9 @@ namespace TeamBonk.Scripts.Modal
 #endif
             ShowSteam(mySteam, viaSteam, nameLabel, 12f, 228f);
             Show(nameButton, !viaSteam);
+            var isNameless = ModConfig.PlayerName.Value == (string)ModConfig.PlayerName.DefaultValue; // or the others play with "Player"
+            MenuKit.SetLabel(nameButton, isNameless ? "Pick a Name" : "Change Name");
+            kit.SetBlue(nameButton, isNameless);
             Show(serverButton, !ModConfig.SteamOnly.Value);
             MenuKit.SetLabel(serverButton, ServerSetting().Length == 0 ? "Server: Off" : "Server: On");
             Show(runsButton, PastRuns.All.Count > 0);

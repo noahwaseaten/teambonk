@@ -1,0 +1,254 @@
+using System.Collections.Generic;
+using Assets.Scripts.Actors.Enemies;
+using Assets.Scripts.Utility;
+using Microsoft.Extensions.DependencyInjection;
+using TeamBonk.Common;
+using TeamBonk.Common.Messages;
+using TeamBonk.Configuration;
+using TeamBonk.Scripts.Modal;
+using TeamBonk.Services;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TeamBonk.Helpers
+{
+    /// <summary>
+    /// The game's aim button, for every weapon. In the game it does nothing without a Shotgun or a Sniper Rifle, and only those two follow
+    /// it. Here the enemy in the crosshair is marked with the menu's own corners, and what this player fires goes there.
+    /// </summary>
+    internal static class AimLock
+    {
+        private const float LookSeconds = 0.1f;
+        private const float Range = 60f;
+        private const float PickDegrees = 14f;
+
+        /// <summary>The marked one stays while the camera moves in a crowd, until it is this far off and another is right in the middle.</summary>
+        private const float KeepDegrees = 32f;
+        private const float LeaveDegrees = 8f;
+        private const float MiddleDegrees = 3f;
+
+        /// <summary>A moment behind a tree is not the end.</summary>
+        private const float HiddenSeconds = 1f;
+        private const float PopSeconds = 0.2f;
+
+        /// <summary>Host only: what the others aim at.</summary>
+        private static readonly Dictionary<uint, uint> theirs = [];
+
+        private static Enemy target;
+        private static uint targetId, sentId;
+        private static float nextLookAt, seenAt, markedAt;
+        private static float votingUntil;
+        private static bool wasAiming, isOn;
+        private static Image corners;
+
+        private static readonly IEnemyManagerService Enemies = Plugin.Services.GetRequiredService<IEnemyManagerService>();
+        private static readonly IPlayerManagerService Players = Plugin.Services.GetRequiredService<IPlayerManagerService>();
+
+        private static bool IsOriginal => Plugin.Services.GetRequiredService<ILobbySettingsService>().OriginalGame;
+
+        /// <summary>Every frame of a run.</summary>
+        internal static void Tick()
+        {
+            var player = GameManager.Instance.player;
+            var input = player.playerInput;
+            KeepThroughVote(input);
+            if (!IsOriginal && !player.inventory.weaponInventory.hasAimableWeapon)
+            {
+                player.inventory.weaponInventory.hasAimableWeapon = true; // without it the game ignores the button and hides its crosshair
+            }
+
+            if (input == null || player.IsDead() || IsOriginal || !input.IsAiming())
+            {
+                Mark(null, 0);
+                ShowCorners(false);
+                isOn = false;
+                return;
+            }
+
+            if (!isOn)
+            {
+                isOn = true;
+                nextLookAt = 0f;
+                MenuKit.PlaySelectSfx();
+            }
+
+            if (!IsThere(target))
+            {
+                Mark(null, 0);
+            }
+
+            if (Time.unscaledTime >= nextLookAt && !MyTime.paused)
+            {
+                nextLookAt = Time.unscaledTime + LookSeconds;
+                Look();
+            }
+
+            ShowCorners(target != null && !MyTime.paused);
+        }
+
+        /// <summary>
+        /// The game asks this for each thing that is fired. A second target, for something that jumps on, is the game's to choose.
+        /// </summary>
+        internal static Enemy For(Vector3 from, float range, GameObject except)
+        {
+            if (except != null || (target == null && theirs.Count == 0))
+            {
+                return null;
+            }
+
+            var aimed = ShooterElsewhere() is not { } shooter ? IsThere(target) ? target : null
+                : theirs.TryGetValue(shooter, out var id) ? Enemies.GetEnemyById(id) : null;
+            var canReach = aimed != null && !aimed.IsDead() && Vector3.Distance(from, aimed.GetCenterPosition()) <= range + aimed.meshRadius;
+#if DEBUG
+            var answer = (ShooterElsewhere() == null ? "mine " : "theirs ") + (canReach ? "taken" : aimed == null ? "none" : "too far");
+            Answers[answer] = Answers.GetValueOrDefault(answer) + 1;
+#endif
+            return canReach ? aimed : null;
+        }
+
+        /// <summary>The host fires for everyone: the teammate whose weapons are at it right now.</summary>
+        internal static uint? ShooterElsewhere() => Players.PeakNetplayerPositionRequest();
+
+        internal static void OnAimed(PlayerAimed message) => theirs[message.OwnerId] = message.EnemyId;
+
+        internal static void Reset()
+        {
+            theirs.Clear();
+            sentId = 0; // nobody to tell any more
+            Mark(null, 0);
+            ShowCorners(false);
+            isOn = false;
+        }
+
+#if DEBUG
+        internal static readonly Dictionary<string, int> Answers = [];
+        internal static Enemy Target => target;
+#endif
+
+        /// <summary>Enemies come from a pool: the same object can already be the next one.</summary>
+        private static bool IsThere(Enemy enemy) => enemy != null && enemy.id == targetId && !enemy.IsDead() && enemy.gameObject.activeInHierarchy;
+
+        private static void Look()
+        {
+            var ray = GameManager.Instance.playerCamera.camera.ScreenPointToRay(CrosshairUi.GetCrosshairRaycastPosition()); // it is above the middle
+            var (from, forward) = (ray.origin, ray.direction);
+            Enemy best = null;
+            var (bestId, bestAngle) = (0u, PickDegrees);
+            foreach (var (id, enemy) in Enemies.GetAllRegisteredEnemies())
+            {
+                if (enemy == null || enemy.IsDead())
+                {
+                    continue;
+                }
+
+                var angle = AngleTo(enemy, from, forward) - (enemy.IsBoss() || enemy.IsElite() ? 5f : 0f); // more likely meant than the crowd around it
+                if (angle < bestAngle && IsInSight(enemy, from))
+                {
+                    (best, bestId, bestAngle) = (enemy, id, angle);
+                }
+            }
+
+            if (target != null)
+            {
+                var angle = AngleTo(target, from, forward);
+                seenAt = IsInSight(target, from) ? Time.unscaledTime : seenAt;
+                if (angle < KeepDegrees && Time.unscaledTime < seenAt + HiddenSeconds && !(angle > LeaveDegrees && bestAngle < MiddleDegrees))
+                {
+                    return;
+                }
+            }
+
+            if (best != target)
+            {
+                Mark(best, bestId);
+            }
+        }
+
+        /// <summary>From its edge: close by, an enemy fills more of the screen.</summary>
+        private static float AngleTo(Enemy enemy, Vector3 from, Vector3 forward)
+        {
+            var to = enemy.GetCenterPosition() - from;
+            return Vector3.Angle(forward, to) - (Mathf.Atan2(enemy.GetHeight() / 2f, to.magnitude) * Mathf.Rad2Deg);
+        }
+
+        private static bool IsInSight(Enemy enemy, Vector3 from)
+        {
+            var to = enemy.GetCenterPosition() - from;
+            return to.magnitude < Range && !Physics.Raycast(from, to, to.magnitude, GameManager.Instance.whatIsGround);
+        }
+
+        /// <param name="id">The team's number for it. The game's own is another one.</param>
+        private static void Mark(Enemy enemy, uint id)
+        {
+            (target, targetId) = (enemy, enemy == null ? 0 : enemy.id);
+            seenAt = markedAt = Time.unscaledTime;
+            if (id != sentId)
+            {
+                sentId = id;
+                if (Plugin.Services.GetRequiredService<ISynchronizationService>().IsServerMode() == false)
+                {
+                    Plugin.Services.GetRequiredService<INetTransport>().SendToHost(new PlayerAimed { EnemyId = id }, NetDelivery.ReliableOrdered);
+                }
+            }
+        }
+
+        /// <summary>With votes on the mouse, a no is the aim button too.</summary>
+        private static void KeepThroughVote(PlayerInput input)
+        {
+            if (input == null)
+            {
+                return;
+            }
+
+            if (Time.unscaledTime < votingUntil && ModConfig.VoteWithMouse.Value && input.aiming != wasAiming)
+            {
+                input.aiming = wasAiming;
+            }
+
+            votingUntil = TeamVote.Current != null ? Time.unscaledTime + 0.15f : votingUntil; // the click that ends the vote may be read later
+            wasAiming = input.aiming;
+        }
+
+        private static void ShowCorners(bool isShown)
+        {
+            if (corners == null)
+            {
+                var menu = SelectionArrow.Instance == null ? null : SelectionArrow.Instance.renderer;
+                if (!isShown || menu == null)
+                {
+                    return;
+                }
+
+                corners = new GameObject("TeamBonkAim").AddComponent<Image>();
+                corners.sprite = menu.sprite;
+                corners.type = menu.type;
+                corners.pixelsPerUnitMultiplier = menu.pixelsPerUnitMultiplier;
+                corners.raycastTarget = false;
+                corners.rectTransform.SetParent(UiManager.Instance.encounterWindows.transform.parent, false);
+                corners.rectTransform.SetAsFirstSibling(); // under windows
+                corners.rectTransform.anchorMin = corners.rectTransform.anchorMax = corners.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            }
+
+            var camera = GameManager.Instance.playerCamera.camera;
+            var at = isShown ? camera.WorldToScreenPoint(target.GetCenterPosition()) : default;
+            isShown &= at.z > 0f;
+            if (corners.gameObject.activeSelf != isShown)
+            {
+                corners.gameObject.SetActive(isShown);
+            }
+
+            if (!isShown)
+            {
+                return;
+            }
+
+            var pixels = target.GetHeight() / at.z * (Screen.height / (2f * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad)));
+            var size = Mathf.Clamp(pixels * 1080f / Screen.height * 1.15f, 56f, 460f);
+            corners.rectTransform.sizeDelta = Vector2.one * size;
+            corners.rectTransform.position = new Vector3(at.x, at.y, 0f);
+            corners.color = MenuKit.Yellow;
+            var age = (Time.unscaledTime - markedAt) / PopSeconds;
+            corners.rectTransform.localScale = Vector3.one * (age >= 1f ? 1f : Mathf.Lerp(1.7f, 1f, 1f - ((1f - age) * (1f - age)))); // closes in on the enemy
+        }
+    }
+}

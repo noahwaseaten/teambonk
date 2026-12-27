@@ -434,6 +434,9 @@ namespace TeamBonk.Services
                     TeamBreak.OnBusy(playerBusy);
                     Transport.SendToAllClientsExcept(playerBusy.OwnerId, playerBusy);
                     break;
+                case PlayerAimed playerAimed:
+                    AimLock.OnAimed(playerAimed);
+                    break;
                 case GraveDug graveDug:
                     Scripts.Interactables.InteractableReviver.OnDug(graveDug.OwnerId);
                     break;

@@ -485,7 +485,7 @@ namespace TeamBonk.Scripts.Bot
                 TickBannerTour(); // before the check below: alone, this menu is what pauses the game
             }
 
-            if (synchronizationService.HasNetplaySessionStarted() && !MyTime.paused && (TickPingTour(me) || TickQuestScene(me) || TickLookScene(me) || TickReviveScene(me)))
+            if (synchronizationService.HasNetplaySessionStarted() && !MyTime.paused && (TickAimTour(me) || TickPingTour(me) || TickQuestScene(me) || TickLookScene(me) || TickReviveScene(me)))
             {
                 return;
             }
@@ -567,7 +567,7 @@ namespace TeamBonk.Scripts.Bot
             Plugin.Log.LogInfo($"[bot] give {giveStep}: {inventory.items.Count} kinds of items, page {pause.current?.name}, may give again: {ItemGifts.CanGiveTo(them)}");
         }
 
-        private float nextPauseMenuTime;
+        private float nextPauseMenuTime, nextTooltipLook;
         private float pauseMenuOpenedAt = -1f;
         private int pauseMenusOpened;
         private int pauseMenusClosedByBot;
@@ -575,7 +575,7 @@ namespace TeamBonk.Scripts.Bot
         /// <summary>Test only (OB-64): sits in the pause menu so a reward arrives under it; closes it after 10 s.</summary>
         private void TickPauseMenuTest()
         {
-            if (!ModConfig.TestOpenPauseMenu.Value)
+            if (!ModConfig.TestOpenPauseMenu.Value || (aimTour && IsAutoHost && aimPhase < AimPhases))
             {
                 return;
             }
@@ -598,13 +598,35 @@ namespace TeamBonk.Scripts.Bot
                 {
                     TickGiveTour(pause, now - pauseMenuOpenedAt);
                 }
-                else if (pauseMenuOpenedAt >= 0f && now - pauseMenuOpenedAt > 5f && pause.current == pause.main)
+                else if (pauseMenuOpenedAt >= 0f && now - pauseMenuOpenedAt > 5f && pause.current == pause.main && now > nextTooltipLook)
                 {
+                    nextTooltipLook = now + 15f;
                     foreach (var shown in UiManager.Instance.pause.inventory.itemContainers) // what hovering over an item says
                     {
-                        Plugin.Log.LogInfo($"[bot] tooltip: {shown.toolTipObject.text.Replace("\n", " / ")}");
+                        Plugin.Log.LogInfo($"[bot] tooltip: {shown.toolTipObject.text.Replace("\n", " / ")}, after {shown.toolTipObject.hoverTimeForShow} s");
                     }
 
+                    var theirs = pause.main.transform.Find("TeamBonkBuilds")?.gameObject.RuntimeGetComponentsInChildren<ToolTipObject>(true);
+                    foreach (var tip in theirs ?? [])
+                    {
+                        Plugin.Log.LogInfo($"[bot] a teammate's tooltip: {tip.text.Replace("\n", " / ")}, after {tip.hoverTimeForShow} s");
+                    }
+
+                    if (theirs is { Length: > 0 })
+                    {
+                        var last = theirs[theirs.Length - 1];
+                        ToolTip.Instance?.SetTip(last.text, last.GetComponent<RectTransform>());
+                        CoroutineRunner.Instance.Run(OnceOpen());
+                        static System.Collections.IEnumerator OnceOpen()
+                        {
+                            yield return new WaitForSecondsRealtime(0.8f); // it grows in
+                            OwnShot.Take("tooltip");
+                        }
+                    }
+
+                }
+                else if (pauseMenuOpenedAt >= 0f && now - pauseMenuOpenedAt > 7f && pause.current == pause.main)
+                {
                     pause.GoToOptions();
                 }
 

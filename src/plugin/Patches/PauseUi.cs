@@ -16,7 +16,8 @@ namespace TeamBonk.Patches
 
         private static bool wasOpen;
         private static bool isForWaiting;
-        private static float toggledAt;
+        private static float toggledAt = -1f;
+        private static bool wantsMap;
 
         /// <summary>Others are choosing and this player is not: together with the team, or somebody what they missed.</summary>
         private static bool IsStandingStill => encounterService.IsWaiting || (Helpers.TeamBreak.IsSomebodyChoosing && !EncounterWindowPatches.IsCatchingUp);
@@ -37,17 +38,33 @@ namespace TeamBonk.Patches
             var hasWindow = UiManager.Instance.encounterWindows.encounterInProgress && (encounterService.IsPersonal || !encounterService.IsWaiting);
 
             // Tab also by itself: under a window the game may not listen to its own map button.
-            if (IsStandingStill && !hasWindow && (MyInputManager.GetButtonDown(MyInputManager.MapOverlay) || UnityEngine.Input.GetKeyDown(UnityEngine.KeyCode.Tab))
-                && pause.IsPaused() == wasOpen && UnityEngine.Time.unscaledTime > toggledAt + 0.15f)
+            var isPressed = MyInputManager.GetButtonDown(MyInputManager.MapOverlay) || UnityEngine.Input.GetKeyDown(UnityEngine.KeyCode.Tab);
+#if DEBUG
+            isPressed |= Scripts.Bot.BotInput.IsHeld("Tab", down: true);
+#endif
+            var now = UnityEngine.Time.unscaledTime;
+            var canToggle = IsStandingStill && !hasWindow;
+            if (canToggle && isPressed && now > toggledAt + 0.15f)
             {
-                toggledAt = UnityEngine.Time.unscaledTime; // the two may come a frame apart
-                if (wasOpen)
+                toggledAt = now; // the two may come a frame apart
+                wantsMap = !wasOpen;
+            }
+
+            // The game may do something of its own with the same press, such as going from the map to the menu's first page.
+            if (canToggle && now < toggledAt + 0.3f && (pause.IsPaused() != wantsMap || (wantsMap && pause.current != pause.map)))
+            {
+                if (now > toggledAt)
                 {
-                    Close(pause);
+                    Plugin.Log.LogInfo($"[map] {now - toggledAt:F2} s after the button: open {pause.IsPaused()}, page {pause.current?.name}, wanted {wantsMap}.");
+                }
+
+                if (wantsMap)
+                {
+                    OpenMap(pause);
                 }
                 else
                 {
-                    OpenMap(pause);
+                    Close(pause);
                 }
             }
 
