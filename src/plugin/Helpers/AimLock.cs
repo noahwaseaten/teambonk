@@ -30,7 +30,7 @@ namespace TeamBonk.Helpers
         private const float BossLeaveDegrees = 8f;
 
         /// <summary>A shorter press turns aiming on or off, a longer one aims as long as it lasts.</summary>
-        private const float HoldSeconds = 0.35f;
+        internal const float HoldSeconds = 0.35f;
 
         /// <summary>A moment behind a tree is not the end.</summary>
         private const float HiddenSeconds = 1f;
@@ -43,8 +43,9 @@ namespace TeamBonk.Helpers
         private static uint targetId, sentId;
         private static float nextLookAt, seenAt, markedAt;
         private static Enemy other;
-        private static float otherSince, votingUntil, pressedAt;
-        private static bool wasAiming, isOn;
+        private static float otherSince, pressedAt;
+        private static bool wasAiming, wasChanged, isOn;
+        private static int clickFrame = -10;
         private static Image corners;
 
         private static readonly IEnemyManagerService Enemies = Plugin.Services.GetRequiredService<IEnemyManagerService>();
@@ -219,7 +220,7 @@ namespace TeamBonk.Helpers
         /// <summary>The game's setting is one or the other. Here a long press ends with the button, also when a tap would turn it on for good.</summary>
         private static void LetGo(PlayerInput input)
         {
-            if (input == null || IsOriginal || Time.unscaledTime < votingUntil)
+            if (input == null || IsOriginal)
             {
                 pressedAt = 0f;
                 return;
@@ -244,7 +245,7 @@ namespace TeamBonk.Helpers
             pressedAt = 0f;
         }
 
-        /// <summary>With votes on the mouse, a no is the aim button too.</summary>
+        /// <summary>With votes on the mouse, a click for no is the aim button too, and must not turn aiming on or off. Held, it aims: <see cref="LetGo"/>.</summary>
         private static void KeepThroughVote(PlayerInput input)
         {
             if (input == null)
@@ -252,13 +253,24 @@ namespace TeamBonk.Helpers
                 return;
             }
 
-            if (Time.unscaledTime < votingUntil && ModConfig.VoteWithMouse.Value && input.aiming != wasAiming)
+            if (TeamVote.TakesRightClick && TeamVote.IsRightHeld())
+            {
+                clickFrame = Time.frameCount;
+            }
+
+            var isClick = Time.frameCount <= clickFrame + 2; // the game may turn it on after this, and by the next frame a quick click is over
+            var isChanged = (TeamVote.TakesRightClick || isClick) && input.aiming != wasAiming;
+            if (isChanged && isClick)
             {
                 input.aiming = wasAiming;
             }
+            else if (!isChanged || wasChanged) // the game may hear of the button a frame earlier; with another aim button it never comes
+            {
+                wasAiming = input.aiming;
+                isChanged = false;
+            }
 
-            votingUntil = TeamVote.Current != null ? Time.unscaledTime + 0.15f : votingUntil; // the click that ends the vote may be read later
-            wasAiming = input.aiming;
+            wasChanged = isChanged;
         }
 
         private static void ShowCorners(bool isShown)

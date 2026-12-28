@@ -105,7 +105,7 @@ namespace TeamBonk.Configuration
                 "Shows the team what you are looking at. Mouse2 is the middle mouse button. On a controller it is the interact button, " +
                 "with nothing in reach."
             );
-            VoteWithMouse = config.Bind("Keys", "VoteWithMouse", true, "Left click is yes and right click is no in a team vote. Off: the two keys below. Also in the game's settings.");
+            VoteWithMouse = config.Bind("Keys", "VoteWithMouse", true, "Left click is yes and a quick right click is no in a team vote; holding right click aims. Off: the two keys below. Also in the game's settings.");
             VoteYesKey = config.Bind("Keys", "VoteYes", KeyCode.F1, "Yes in a team vote, with VoteWithMouse off. On a controller: tap the interact button.");
             VoteNoKey = config.Bind("Keys", "VoteNo", KeyCode.F2, "No in a team vote, with VoteWithMouse off. On a controller: hold the interact button.");
             SteamOnly = config.Bind(

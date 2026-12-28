@@ -76,7 +76,7 @@ the same network or with an IP code. Those codes contain your IP address, so onl
 
 | Key | What it does |
 | --- | --- |
-| <kbd>Left click</kbd> <kbd>Right click</kbd> | Vote yes or no |
+| <kbd>Left click</kbd> <kbd>Right click</kbd> | Vote yes or no, with a quick click |
 | <kbd>Right click</kbd> | Aim, with any weapon: tap for on and off, or hold. Your weapons go for the enemy in the yellow frame |
 | <kbd>Middle click</kbd> | Ping |
 | <kbd>Jump</kbd> | Dig, while you're down |

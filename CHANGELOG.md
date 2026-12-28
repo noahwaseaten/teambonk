@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.1
+
+- In a vote, a quick right click is still a no, but holding right click only aims
+- After you've voted, right click aims as usual while the others decide
+- Fixed aiming getting stuck on when a vote started while you were holding right click
+
 ## 2.7.0
 
 Everyone in the lobby needs this version.

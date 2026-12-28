@@ -66,6 +66,11 @@ namespace TeamBonk.Scripts.Bot
                 return down && pressFrame == Time.frameCount;
             }
 
+            if (BotController.IsVoteTour)
+            {
+                return false; // answers with the mouse
+            }
+
             if (votedOn != vote.VoteId)
             {
                 var refuses = vote.Topic == 1 && !refusedOnce && System.Environment.GetEnvironmentVariable("TB_QUESTS") != "scene";

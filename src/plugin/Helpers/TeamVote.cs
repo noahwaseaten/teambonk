@@ -67,6 +67,15 @@ namespace TeamBonk.Helpers
 
         internal static VoteState Current => current;
 
+        /// <summary>A click of the right mouse button is a no right now. Holding it still aims, see <see cref="AimLock"/>.</summary>
+        internal static bool TakesRightClick { get; private set; }
+
+        internal static bool IsRightHeld() => Input.GetKey(KeyCode.Mouse1) || Input.GetKeyDown(KeyCode.Mouse1) // a click can be over within one frame
+#if DEBUG
+            || Scripts.Bot.BotInput.IsHeld("Mouse1", down: false)
+#endif
+            ;
+
         /// <summary>A controller has no buttons to spare, so there the interact button does it all. The test bot has only that one too.</summary>
         internal static bool UsesInteract => MyInputManager.IsUsingController()
 #if DEBUG
@@ -334,6 +343,7 @@ namespace TeamBonk.Helpers
             var wasFree = false;
             var playingFor = 0f;
             var hasAnswered = false;
+            var (wasRight, rightSince) = (IsRightHeld(), -1f);
             var panel = new VotePanel(current);
 
             while (current != null && current.VoteId == id && outcome == null)
@@ -367,13 +377,33 @@ namespace TeamBonk.Helpers
                 var canAnswer = !hasAnswered && CanAnswer(me);
                 bool? answer = null;
                 playingFor = IsPlaying() ? playingFor + Time.unscaledDeltaTime : 0f;
+
+                // The second click of a double click on a window that is gone is no answer.
+                TakesRightClick = canAnswer && !isPaused && elapsed > DeafSeconds && playingFor >= DeafSeconds && ModConfig.VoteWithMouse.Value;
                 if (canAnswer && !isPaused && elapsed > DeafSeconds)
                 {
-                    // The second click of a double click on a window that is gone is no answer.
                     answer = ModConfig.VoteWithMouse.Value
-                        ? playingFor < DeafSeconds ? null : Input.GetKeyDown(KeyCode.Mouse0) ? true : Input.GetKeyDown(KeyCode.Mouse1) ? false : null
+                        ? TakesRightClick && Input.GetKeyDown(KeyCode.Mouse0) ? true : null
                         : Input.GetKeyDown(ModConfig.VoteYesKey.Value) ? true : Input.GetKeyDown(ModConfig.VoteNoKey.Value) ? false : null;
                 }
+
+                // The right button also aims. Only a click that began and ended with the question open is a no.
+                var isRight = IsRightHeld();
+                if (!TakesRightClick)
+                {
+                    rightSince = -1f;
+                }
+                else if (isRight && !wasRight)
+                {
+                    rightSince = Time.unscaledTime;
+                }
+                else if (!isRight && rightSince >= 0f)
+                {
+                    answer ??= Time.unscaledTime - rightSince < AimLock.HoldSeconds ? false : null;
+                    rightSince = -1f;
+                }
+
+                wasRight = isRight;
 
                 // Both this frame and the last: a chest that was just opened is gone already, but the press was for the chest.
                 var isFree = !isPaused && UsesInteract && IsButtonFree();
@@ -414,6 +444,7 @@ namespace TeamBonk.Helpers
                 yield return null;
             }
 
+            TakesRightClick = false;
             if (current == null || current.VoteId != id) // the stage or the session ended, or the next vote is here already
             {
                 panel.Close();
