@@ -39,7 +39,7 @@ When a new version is out, the Multiplayer screen shows it with an **Update** bu
 ### With a mod manager, or if you already have BepInEx
 
 Get `TeamBonk-x.y.z.zip` from the [releases][Releases]. Import it as a local mod in r2modman or the Thunderstore Mod Manager (it
-needs `BepInExPack_IL2CPP` 6.0.788), or extract it into your Megabonk folder.
+needs `BepInExPack_IL2CPP` 6.0.788 or newer), or extract it into your Megabonk folder.
 
 ### Other mods
 

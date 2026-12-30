@@ -17,7 +17,7 @@ namespace TeamBonk.Services
             waiting = SteamFriends.ReadInvite(string.Join(' ', Environment.GetCommandLineArgs()));
             try
             {
-                ClassInjector.RegisterTypeInIl2Cpp<SteamJoinListener>();
+                Helpers.Injected.Register<SteamJoinListener>();
                 listener = new SteamJoinListener();
                 Steamworks.CallbackDispatcher.Register(listener);
             }
@@ -29,7 +29,7 @@ namespace TeamBonk.Services
 
             try
             {
-                ClassInjector.RegisterTypeInIl2Cpp<SteamKnockListener>();
+                Helpers.Injected.Register<SteamKnockListener>();
                 knocks = new SteamKnockListener();
                 Steamworks.CallbackDispatcher.Register(knocks);
             }

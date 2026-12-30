@@ -126,6 +126,17 @@ namespace TeamBonk
             Instance = this;
 
             Log = base.Log;
+#if DEBUG
+            // First of all: a test copy whose mod stops loading later would open the player's real saves.
+            try
+            {
+                new HarmonyLib.Harmony(MyPluginInfo.PLUGIN_GUID + ".saves").PatchAll(typeof(TestSaves));
+            }
+            catch (Exception ex)
+            {
+                Environment.FailFast("Test saves", ex);
+            }
+#endif
             Log.LogInfo($"Plugin {MyPluginInfo.PLUGIN_GUID} is loaded!");
             if (Helpers.OtherMods.CoopMod() is { } other)
             {
@@ -158,30 +169,30 @@ namespace TeamBonk
                 Log.LogWarning($"[log-capture] Diagnostic unavailable, continuing without it: {ex.GetType().Name}: {ex.Message}");
             }
 
-            ClassInjector.RegisterTypeInIl2Cpp<NetPlayer>();
-            ClassInjector.RegisterTypeInIl2Cpp<CoroutineRunner>();
-            ClassInjector.RegisterTypeInIl2Cpp<MainThreadDispatcher>();
-            ClassInjector.RegisterTypeInIl2Cpp<NetworkHandler>();
+            Helpers.Injected.Register<NetPlayer>();
+            Helpers.Injected.Register<CoroutineRunner>();
+            Helpers.Injected.Register<MainThreadDispatcher>();
+            Helpers.Injected.Register<NetworkHandler>();
 #if DEBUG
-            ClassInjector.RegisterTypeInIl2Cpp<Scripts.Bot.BotController>();
+            Helpers.Injected.Register<Scripts.Bot.BotController>();
 #endif
-            ClassInjector.RegisterTypeInIl2Cpp<PlayerInterpolator>();
-            ClassInjector.RegisterTypeInIl2Cpp<EnemyInterpolator>();
-            ClassInjector.RegisterTypeInIl2Cpp<BossOrbInterpolator>();
-            ClassInjector.RegisterTypeInIl2Cpp<ProjectileInterpolator>();
-            ClassInjector.RegisterTypeInIl2Cpp<TumbleWeedInterpolator>();
-            ClassInjector.RegisterTypeInIl2Cpp<NetPlayersDisplayer>();
-            ClassInjector.RegisterTypeInIl2Cpp<NetPlayerCard>();
-            ClassInjector.RegisterTypeInIl2Cpp<CustomInventoryHud>();
-            ClassInjector.RegisterTypeInIl2Cpp<CameraSwitcher>();
-            ClassInjector.RegisterTypeInIl2Cpp<PlayTogetherButton>();
-            ClassInjector.RegisterTypeInIl2Cpp<CustomButton>();
-            ClassInjector.RegisterTypeInIl2Cpp<Scripts.Modal.LobbyPanel>();
-            ClassInjector.RegisterTypeInIl2Cpp<TargetSwitcher>();
-            ClassInjector.RegisterTypeInIl2Cpp<TargetSwitcherManager>();
-            ClassInjector.RegisterTypeInIl2Cpp<EnemyInterpolatorManager>();
-            ClassInjector.RegisterTypeInIl2Cpp<InteractableReviver>();
-            ClassInjector.RegisterTypeInIl2Cpp<NotificationQueueManager>();
+            Helpers.Injected.Register<PlayerInterpolator>();
+            Helpers.Injected.Register<EnemyInterpolator>();
+            Helpers.Injected.Register<BossOrbInterpolator>();
+            Helpers.Injected.Register<ProjectileInterpolator>();
+            Helpers.Injected.Register<TumbleWeedInterpolator>();
+            Helpers.Injected.Register<NetPlayersDisplayer>();
+            Helpers.Injected.Register<NetPlayerCard>();
+            Helpers.Injected.Register<CustomInventoryHud>();
+            Helpers.Injected.Register<CameraSwitcher>();
+            Helpers.Injected.Register<PlayTogetherButton>();
+            Helpers.Injected.Register<CustomButton>();
+            Helpers.Injected.Register<Scripts.Modal.LobbyPanel>();
+            Helpers.Injected.Register<TargetSwitcher>();
+            Helpers.Injected.Register<TargetSwitcherManager>();
+            Helpers.Injected.Register<EnemyInterpolatorManager>();
+            Helpers.Injected.Register<InteractableReviver>();
+            Helpers.Injected.Register<NotificationQueueManager>();
 
             var services = new ServiceCollection();
 
