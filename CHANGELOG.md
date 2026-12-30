@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.7.2
+
+- Fixed TeamBonk not loading with the new BepInEx version (6.0.794)
+
 ## 2.7.1
 
 - In a vote, a quick right click is still a no, but holding right click only aims

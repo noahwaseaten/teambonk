@@ -20,8 +20,8 @@ namespace TeamBonk.Scripts.Modal
         {
             other = name;
             Plugin.Log.LogWarning($"[mods] TeamBonk is off: {name} is installed too. Only one co-op mod can run at a time.");
-            ClassInjector.RegisterTypeInIl2Cpp<CustomButton>();
-            ClassInjector.RegisterTypeInIl2Cpp<CoroutineRunner>();
+            Helpers.Injected.Register<CustomButton>();
+            Helpers.Injected.Register<CoroutineRunner>();
             var harmony = new Harmony(MyPluginInfo.PLUGIN_GUID);
 #if DEBUG
             harmony.PatchAll(typeof(TestSaves)); // or a test copy would open the player's real saves
