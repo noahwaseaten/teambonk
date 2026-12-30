@@ -232,7 +232,9 @@ Steam and the Steam logo are trademarks of Valve Corporation, which has nothing 
 [GPL-2.0](LICENSE), like the projects it's based on. Notices for the libraries are in
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-Made by [@noahwaseaten](https://github.com/noahwaseaten).
+## Made by
+
+Noah ([@noahwaseaten](https://github.com/noahwaseaten)), in Sofia. Everything else I make is on [noahwaseaten.com](https://noahwaseaten.com).
 
 <!------- { Summary } ------>
 [Installation]: #installation
