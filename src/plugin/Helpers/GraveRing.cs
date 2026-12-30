@@ -32,7 +32,7 @@ namespace TeamBonk.Helpers
 
         internal MeshRenderer Dome { get; }
 
-        internal GraveRing(Vector3 centre, float radius, Color colour)
+        internal GraveRing(Vector3 centre, float radius, Color colour, bool hasDome = true)
         {
             this.centre = centre;
             root.transform.position = centre;
@@ -49,7 +49,7 @@ namespace TeamBonk.Helpers
                 AddLine(colour);
             }
 
-            if (ShrineParts.DomeLook != null)
+            if (hasDome && ShrineParts.DomeLook != null)
             {
                 var look = Keep(new Material(ShrineParts.DomeLook));
                 look.SetColor("_MainColor", colour);
@@ -210,6 +210,8 @@ namespace TeamBonk.Helpers
             made.Add(thing);
             return thing;
         }
+
+        internal bool IsGone => root == null;
 
         internal void Remove()
         {

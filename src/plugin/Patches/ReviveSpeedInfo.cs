@@ -90,6 +90,10 @@ namespace TeamBonk.Patches
             {
                 __result += $"\n+{ReviveSpeed.PerMedkit * 100f:F0}% Revive Speed";
             }
+            else if (__instance.eItem == EItem.Campfire && Matters)
+            {
+                __result += "\nAlso heals teammates in its ring";
+            }
         }
     }
 }

@@ -505,7 +505,7 @@ namespace TeamBonk.Scripts.Modal
                     ModConfig.SkipChestAnimation, () => host.SkipChests),
                 new("Endless", "Every stage is harder than the last, until the whole team is down.", Item(EItem.TimeBracelet),
                     ModConfig.EndlessRun, () => host.EndlessEnabled, extra),
-                new("Duo shrines", "Shrines and pylons charge twice as fast with two players in them.", Item(EItem.HolyBook),
+                new("Duo shrines", "Shrines and pylons charge faster with every player in them.", Item(EItem.HolyBook),
                     ModConfig.ShrineDuoBoost, () => host.ShrineDuoBoost, extra),
                 new("Item trading", "Give a teammate one of your items on every stage, in the pause menu.", Item(EItem.Backpack),
                     ModConfig.ItemTrading, () => host.ItemTrading, extra),

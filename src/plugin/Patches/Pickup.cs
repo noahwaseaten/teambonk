@@ -14,7 +14,17 @@ namespace TeamBonk.Patches
         private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
         private static readonly IPickupManagerService pickupManagerService = Plugin.Services.GetService<IPickupManagerService>();
 
-        /// <summary>Applies only pickups the local player owns (time/magnet and shared XP excepted).</summary>
+        /// <summary>
+        /// Whoever picks one of these up picks it up for the team, like the game's own freeze and magnet do here. They fall as often as
+        /// for one player, so in a big team most would otherwise go without. Health stays with whoever took it.
+        /// </summary>
+        internal static bool IsForTeam(EPickup pickup) => pickup is EPickup.Rage or EPickup.Haste or EPickup.Shield or EPickup.Stonks
+            && !Plugin.Services.GetRequiredService<ILobbySettingsService>().OriginalGame;
+
+        /// <summary>Set while a teammate's pickup is given to this player.</summary>
+        internal static bool IsGivenByTeam;
+
+        /// <summary>Applies only pickups the local player owns (those for the whole team and shared XP excepted).</summary>
         [HarmonyPrefix]
         [HarmonyPatch(nameof(Pickup.ApplyPickup))]
         public static bool ApplyPickup_Prefix(Pickup __instance, ref bool? __state)
@@ -25,7 +35,7 @@ namespace TeamBonk.Patches
             }
             __state = true;
 
-            if (__instance.ePickup == EPickup.Time || __instance.ePickup == EPickup.Magnet)
+            if (__instance.ePickup == EPickup.Time || __instance.ePickup == EPickup.Magnet || IsGivenByTeam)
             {
                 return true;
             }
@@ -35,6 +45,12 @@ namespace TeamBonk.Patches
             if (ownerId.HasValue)
             {
                 var isRemote = playerManagerService.IsRemoteConnectionId(ownerId.Value);
+
+                if (isRemote && IsForTeam(__instance.ePickup))
+                {
+                    __state = null; // it stays until its owner says that they have it: that is when everyone gets it, once
+                    return false;
+                }
 
                 if (isRemote)
                 {

@@ -90,7 +90,7 @@ namespace TeamBonk.Scripts.Interactables
         private Quaternion rest;
         private float shakeUntil;
         private float dugAt;
-        private bool wasHeld = true; // the jump they fell in is not a dig
+        private bool wasHeld = true; // what they held when they fell is not a dig
         private byte digs;
         private byte souls;
 
@@ -441,11 +441,16 @@ namespace TeamBonk.Scripts.Interactables
             return from.y < RingAbove && from.y > -GraveRing.DeepestDrop && new Vector2(from.x, from.z).magnitude <= ringRadius;
         }
 
+        /// <summary>The left mouse button, and on a controller the jump button (which is what the test bot has, too).</summary>
+        internal static bool IsDigHeld => TeamVote.UsesInteract
+            ? MyInputManager.GetButton(MyInputManager.Jump) || MyInputManager.GetButton(MyInputManager.JumpBhop)
+            : Input.GetKey(KeyCode.Mouse0) || Input.GetKeyDown(KeyCode.Mouse0); // a click can be over within one frame
+
         /// <summary>Tapping is fastest; holding works too.</summary>
         private void ReadDigging()
         {
             var isFree = !UiManager.Instance.pause.IsPaused() && !UiManager.Instance.encounterWindows.encounterInProgress;
-            var isHeld = isFree && (MyInputManager.GetButton(MyInputManager.Jump) || MyInputManager.GetButton(MyInputManager.JumpBhop));
+            var isHeld = isFree && IsDigHeld;
             var isPressed = isHeld && !wasHeld;
             wasHeld = isHeld;
             if (!isHeld || Time.time < dugAt + (isPressed ? TapSeconds : HoldSeconds))
@@ -510,7 +515,7 @@ namespace TeamBonk.Scripts.Interactables
             get
             {
                 var speed = Helpers > 0 ? CountHelpers().Speed : LastStandLeft > 0f ? 1f : ReviveSpeed.Of(ownerId);
-                return speed > 1f ? $"  +{(speed - 1f) * 100f:F0}% speed" : "";
+                return (Helpers > 1 ? $"  x{Helpers}" : "") + (speed > 1f ? $"  +{(speed - 1f) * 100f:F0}% speed" : "");
             }
         }
 

@@ -121,7 +121,7 @@ namespace TeamBonk.Helpers
             }
             else
             {
-                action.Set(MenuKit.ButtonName(MyInputManager.Jump, "Jump"), Color.white, null, isLastStand ? "Dig! One of you has to get up" : "Dig yourself out", Color.white);
+                action.Set(MyInputManager.IsUsingController() ? MenuKit.ButtonName(MyInputManager.Jump, "Jump") : Card.LeftMouse, Color.white, null, isLastStand ? "Dig! One of you has to get up" : "Dig yourself out", Color.white);
             }
 
             if (isLastStand || isChoosing)
@@ -144,7 +144,7 @@ namespace TeamBonk.Helpers
             rewardCount = count;
             var canChoose = count > 0 && !isLastStand;
             var (icon, text) = canChoose ? ChoicePrompt.Describe(queue) : (null, "");
-            rewards.Set(canChoose ? MenuKit.ButtonName(MyInputManager.Interact, "Interact") : null, Color.white, icon, text, MenuKit.Yellow);
+            rewards.Set(canChoose ? MenuKit.ButtonName(ChoicePrompt.ActionFor(isDown: true), "Interact") : null, Color.white, icon, text, MenuKit.Yellow);
             Card.PlaceInRow(teammate, rewards);
 
             bar.SetOthers(players.GetAllPlayersExceptLocal()
@@ -159,8 +159,8 @@ namespace TeamBonk.Helpers
 
             // On either side of who is being watched: what brings the one before and the one after.
             var isController = MyInputManager.IsUsingController();
-            previous.Set(!isOneOfMany ? null : isController ? "<" : "Left click", Color.white, null, "", Color.white);
-            next.Set(!isOneOfMany ? null : isController ? ">" : "Right click", Color.white, null, "", Color.white);
+            previous.Set(!isOneOfMany ? null : isController ? "<" : "Q", Color.white, null, "", Color.white);
+            next.Set(!isOneOfMany ? null : isController ? ">" : "E", Color.white, null, "", Color.white);
             Card.PlaceInRow(previous, watched, next);
         }
 
@@ -210,8 +210,7 @@ namespace TeamBonk.Helpers
             title.rectTransform.anchoredPosition = new Vector2(0f, -(isLastStand ? TitleBelowClock : TitleTop) - (TitleSize * 0.65f));
 
             bar.Animate(grave);
-            var isPressed = MyInputManager.GetButton(MyInputManager.Jump) || MyInputManager.GetButton(MyInputManager.JumpBhop);
-            action.Press(isPressed || Mathf.Repeat(now, 0.5f) > 0.4f);
+            action.Press(InteractableReviver.IsDigHeld || Mathf.Repeat(now, 0.5f) > 0.4f);
             rewards.Pop(1f - Mathf.Clamp01((now - poppedAt) / PopSeconds));
         }
 
@@ -259,6 +258,9 @@ namespace TeamBonk.Helpers
             private const float Picture = 32f;
             private const float CapSize = 30f;
 
+            /// <summary>As a key: a picture of the mouse.</summary>
+            internal const string LeftMouse = "Left click";
+
             private readonly RectTransform root;
             private readonly RectTransform cap;
             private readonly TextMeshProUGUI capText;
@@ -297,8 +299,16 @@ namespace TeamBonk.Helpers
                 cap.gameObject.SetActive(key != null);
                 if (key != null)
                 {
-                    var capWidth = MenuKit.SetKey(cap, capText, key, CapSize);
-                    cap.GetComponent<RawImage>().color = keyColour;
+                    var isMouse = key == LeftMouse;
+                    var capWidth = MenuKit.SetKey(cap, capText, isMouse ? "" : key, CapSize);
+                    var image = cap.GetComponent<RawImage>();
+                    (image.color, image.texture) = (keyColour, isMouse ? Pictures.Mouse(isLeft: true, MenuKit.Green) : null);
+                    if (isMouse)
+                    {
+                        capWidth = CapSize * 11f / 13f;
+                        cap.sizeDelta = new Vector2(capWidth, CapSize);
+                    }
+
                     cap.anchoredPosition = new Vector2(x + (capWidth / 2f), -CardHeight / 2f);
                     x += capWidth + Pad;
                 }

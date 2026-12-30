@@ -207,10 +207,6 @@ namespace TeamBonk.Services
                         enemy.target = playerRigidbody;
                     }
                 }
-                else
-                {
-                    Plugin.Log.LogWarning($"Failed to retarget enemy {enemyId} to new target {newTargetId} - enemy not found");
-                }
             }
         }
 

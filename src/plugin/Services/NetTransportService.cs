@@ -179,7 +179,8 @@ namespace TeamBonk.Services
             Session.Stop();
         }
 
-        /// <summary>After a run: the same people meet in the same lobby. Players come back one by one; see <see cref="Introduce"/>.</summary>
+        /// <summary>After a run: the same people meet in the same lobby. Everyone forgets the others here, and players come back one by one,
+        /// so each of them is told anew who is there; see <see cref="Introduce"/>.</summary>
         public void ReopenLobby()
         {
             selectedCharacter.Clear();
@@ -223,7 +224,6 @@ namespace TeamBonk.Services
         private void OnPeerJoined(uint id, string name)
         {
             playerManagerService.AddPlayer(id, isHost: false, isSelf: false, name);
-            SendRoster();
             Introduce(id);
             SteamFriends.Instance.PlayedWith(AccountOf(id));
             Plugin.StartNotification(("TeamBonk", "PlayerJoined"), ("TeamBonk", "PlayerJoined_Description"), [name]);
@@ -234,6 +234,8 @@ namespace TeamBonk.Services
 
         private void Introduce(uint id)
         {
+            // Whoever comes back from the end screen after the host was sent the roster too early, and has forgotten it since.
+            SendRoster();
             foreach (var other in playerManagerService.GetAllPlayers().Where(p => p.ConnectionId != id && (p.IsHost || selectedCharacter.Contains(p.ConnectionId))))
             {
                 SendToClient(id, new SelectedCharacter { ConnectionId = other.ConnectionId, Character = other.Character, Skin = other.Skin });

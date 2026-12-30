@@ -78,7 +78,7 @@ namespace TeamBonk.Scripts.Bot
                 votedOn = vote.VoteId;
                 votePressed = false;
                 voteFrom = Time.unscaledTime + 3f;
-                voteHold = refuses ? 1.2f : 0.2f;
+                voteHold = refuses ? 0.2f : 1.2f;
             }
 
             // Again and again: next to a chest the button means the chest.

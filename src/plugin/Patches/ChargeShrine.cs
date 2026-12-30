@@ -12,6 +12,20 @@ namespace TeamBonk.Patches
         private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
 
         [HarmonyPrefix]
+        [HarmonyPatch(nameof(ChargeShrine.Awake))]
+        public static void Awake_Prefix(ChargeShrine __instance, out bool __state)
+        {
+#if DEBUG
+            __instance.goldChance = System.Environment.GetEnvironmentVariable("TB_GOLD") == "1" ? 0.5f : __instance.goldChance;
+#endif
+            __state = SameStartPatches.BeginGolden(__instance.transform.position);
+        }
+
+        [HarmonyFinalizer]
+        [HarmonyPatch(nameof(ChargeShrine.Awake))]
+        public static void Awake_Finalizer(bool __state) => SameStartPatches.EndGolden(__state);
+
+        [HarmonyPrefix]
         [HarmonyPatch(nameof(ChargeShrine.OnTriggerEnter))]
         public static bool OnTriggerEnter_Prefix(ChargeShrine __instance)
         {

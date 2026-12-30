@@ -254,6 +254,12 @@ namespace TeamBonk.Patches.Items
                 return;
             }
 
+            if (stat == EStat.Luck && SameStartPatches.TeamLuck.HasValue)
+            {
+                __result = SameStartPatches.TeamLuck.Value;
+                return;
+            }
+
             var owner = TeammateCombatStats.CurrentTeammate();
             if (!owner.HasValue || !TeammateCombatStats.CombatStats.Contains((int)stat))
             {

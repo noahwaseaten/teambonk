@@ -3,9 +3,12 @@
 using System.Collections;
 using System.Linq;
 using Assets.Scripts.Actors.Player;
+using Assets.Scripts.Inventory__Items__Pickups.Pickups;
 using Assets.Scripts.Utility;
 using TeamBonk.Common.Messages;
 using TeamBonk.Helpers;
+using TeamBonk.Services;
+using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
 namespace TeamBonk.Scripts.Bot
@@ -14,11 +17,48 @@ namespace TeamBonk.Scripts.Bot
     public partial class BotController
     {
         internal static readonly bool IsVoteTour = System.Environment.GetEnvironmentVariable("TB_VOTETOUR") == "1";
+        private static readonly bool isCardTour = System.Environment.GetEnvironmentVariable("TB_VOTETOUR") == "2";
+        private static readonly bool isCampTour = System.Environment.GetEnvironmentVariable("TB_VOTETOUR") == "3";
         private bool voteTourStarted;
+
+        /// <summary>TB_VOTETOUR=3: everybody stands still at half health next to the host, who has a campfire.</summary>
+        private IEnumerator CampTour(MyPlayer me)
+        {
+            var host = playerManagerService.GetAllPlayers().First(p => p.IsHost).ConnectionId;
+            if (!IsAutoHost && playerManagerService.GetNetPlayerByNetplayId(host)?.Model is { } model)
+            {
+                me.transform.position = me.playerMovement.rb.position = (model.transform.position + (Vector3.right * (playerManagerService.GetLocalPlayer().ConnectionId == 2 ? 3f : 12f)) + (Vector3.up * 2f));
+            }
+
+            yield return new WaitForSecondsRealtime(2f);
+            var health = me.inventory.playerHealth;
+            health.hp = health.maxHp / 2;
+            for (var i = 0; i < 8; i++)
+            {
+                Plugin.Log.LogInfo($"[camp] {i * 5} s: {health.hp} of {health.maxHp}, on {CampfireHeal.IsOn}.");
+                if (i is 3 or 5)
+                {
+                    OwnShot.Take($"camp-{playerManagerService.GetLocalPlayer().ConnectionId}-{i}");
+                }
+
+                yield return new WaitForSecondsRealtime(5f);
+            }
+        }
 
         private bool TickVoteTour(MyPlayer me)
         {
-            if (!IsVoteTour || !IsAutoHost)
+            if (isCampTour && !voteTourStarted && MyTime.runTimer > 3f)
+            {
+                voteTourStarted = true;
+                CoroutineRunner.Instance.Run(CampTour(me));
+            }
+
+            if (isCampTour && MyTime.runTimer < 60f)
+            {
+                return true;
+            }
+
+            if (!(IsVoteTour || isCardTour) || !IsAutoHost)
             {
                 return false;
             }
@@ -26,10 +66,91 @@ namespace TeamBonk.Scripts.Bot
             if (!voteTourStarted && MyTime.runTimer > 3f && TeamVote.IsPlaying())
             {
                 voteTourStarted = true;
-                CoroutineRunner.Instance.Run(VoteTour(me, playerManagerService.GetAllPlayersAlive().Select(p => p.ConnectionId).First(id => id != playerManagerService.GetLocalPlayer().ConnectionId)));
+                var tour = isCardTour ? (System.Func<MyPlayer, uint, IEnumerator>)CardTour : VoteTour;
+                CoroutineRunner.Instance.Run(tour(me, playerManagerService.GetAllPlayersAlive().Select(p => p.ConnectionId).First(id => id != playerManagerService.GetLocalPlayer().ConnectionId)));
             }
 
             return true;
+        }
+
+        /// <summary>What the game itself says and shows about everything on the stage that is voted on.</summary>
+        private static void LogThings()
+        {
+            foreach (var thing in Il2CppFindHelper.FindAll<BaseInteractable>())
+            {
+                try
+                {
+                    var (picture, colour) = TeamVote.IconOf(thing);
+                    var greed = thing.GetComponent<InteractableShrineGreed>();
+                    var stat = greed == null || greed.statEffect == null ? "" : $"effect '{greed.statEffect.GetDescription()}', short '{greed.statEffect.GetShortDescription()}'";
+                    if (!thing.gameObject.name.StartsWith("Chest") && !thing.gameObject.name.StartsWith("Pot"))
+                    {
+                        Plugin.Log.LogInfo($"[thing] '{thing.gameObject.name}' says '{thing.GetInteractString()}'; icon {(picture == null ? "none" : $"{picture.name} {picture.width}x{picture.height} {colour}")}, bosses {1 + GameManager.Instance.bossCurses} {stat}");
+                    }
+                }
+                catch (System.Exception ex)
+                {
+                    Plugin.Log.LogInfo($"[thing] {thing.gameObject.name}: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>TB_VOTETOUR=2: a picture of the card for one thing of each kind on this stage, of a full team's, and power-ups for everyone.</summary>
+        private static IEnumerator CardTour(MyPlayer me, uint teammate)
+        {
+            LogThings();
+            for (byte topic = 1; topic < 10; topic++)
+            {
+                var thing = Il2CppFindHelper.FindAll<BaseInteractable>().FirstOrDefault(t => t.gameObject.activeInHierarchy && TeamVote.Is(t, topic));
+                if (thing == null)
+                {
+                    continue;
+                }
+
+                while (TeamVote.IsOpen || !TeamVote.IsPlaying())
+                {
+                    yield return null;
+                }
+
+                yield return new WaitForSecondsRealtime(2.5f);
+                var at = thing.transform.position;
+                TeamVote.OnCast(new VoteCast { OwnerId = teammate, Topic = topic, X = at.x, Z = at.z, Yes = true });
+                yield return new WaitForSecondsRealtime(2f);
+                OwnShot.Take($"card{topic}");
+                yield return new WaitForSecondsRealtime(1.3f);
+                OwnShot.Take($"card{topic}-hold");
+            }
+
+            while (TeamVote.IsOpen || !TeamVote.IsPlaying())
+            {
+                yield return null;
+            }
+
+            yield return new WaitForSecondsRealtime(2f);
+            var mine = Plugin.Services.GetRequiredService<IPlayerManagerService>().GetLocalPlayer().ConnectionId;
+            var six = new VoteState { VoteId = 200, Topic = 5, AskedBy = teammate, Voters = [teammate, 91, mine, 92, 93, 94], Yes = [teammate, 91], No = [92], Waiting = 2, NextTopic = 6, NextBy = mine };
+            var panel = new Modal.VotePanel(six);
+            for (var t = 0f; t < 3f; t += Time.unscaledDeltaTime)
+            {
+                panel.Refresh(six, t < 1.5f, 0.7f, t < 1f ? 0f : 0.6f, true);
+                if (t is > 1.2f and < 1.4f || t > 2.6f)
+                {
+                    OwnShot.Take(t < 2f ? "six" : "six-waiting");
+                    t += 0.3f;
+                }
+
+                yield return null;
+            }
+
+            panel.Close();
+            foreach (var kind in new[] { EPickup.Stonks, EPickup.Rage, EPickup.Haste, EPickup.Shield })
+            {
+                PickupManager.Instance.SpawnPickup(kind, me.transform.position, 1, false);
+                yield return new WaitForSecondsRealtime(3f);
+                OwnShot.Take($"power-{kind}");
+            }
+
+            Plugin.Log.LogInfo("[votetour] done.");
         }
 
         private static IEnumerator VoteTour(MyPlayer me, uint teammate)

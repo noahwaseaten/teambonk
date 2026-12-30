@@ -349,9 +349,17 @@ namespace TeamBonk.Helpers
             return best;
         }
 
-        internal static void CaptureCampStart(Vector3 pos) => Queue(NewEntry(ItemVisualKind.CampStart, 0, pos, Quaternion.identity));
+        internal static void CaptureCampStart(Vector3 pos)
+        {
+            Queue(NewEntry(ItemVisualKind.CampStart, 0, pos, Quaternion.identity));
+            CampfireHeal.Light(playerManagerService.GetLocalPlayer().ConnectionId, pos);
+        }
 
-        internal static void CaptureCampEnd() => Queue(NewEntry(ItemVisualKind.CampEnd, 0, Vector3.zero, Quaternion.identity));
+        internal static void CaptureCampEnd()
+        {
+            Queue(NewEntry(ItemVisualKind.CampEnd, 0, Vector3.zero, Quaternion.identity));
+            CampfireHeal.PutOut(playerManagerService.GetLocalPlayer().ConnectionId);
+        }
 
         internal static void CaptureLantern(GameObject explosion)
         {
@@ -639,10 +647,12 @@ namespace TeamBonk.Helpers
                         }
 
                         camp.StartFire(pos);
+                        CampfireHeal.Light(e.Owner, pos);
                         return true;
                     }
 
                 case ItemVisualKind.CampEnd:
+                    CampfireHeal.PutOut(e.Owner);
                     if (!campfires.TryGetValue(e.Owner, out var fire) || fire == null)
                     {
                         return false;
@@ -693,6 +703,11 @@ namespace TeamBonk.Helpers
                 return false;
             }
 
+            if (!parent.gameObject.activeInHierarchy)
+            {
+                return true; // they are down: their last shots still hit, but there is no body to show it on
+            }
+
             if (!playerFx.TryGetValue((e.Owner, fx), out var player) || player == null)
             {
                 var prefab = GetPlayerFxPrefab(fx);
@@ -715,6 +730,14 @@ namespace TeamBonk.Helpers
             }
 
             player.transform.localScale = new Vector3(e.Sx, e.Sy, e.Sz);
+            player.gameObject.SetActive(true); // it switches itself off after playing, and is silent until it is on again
+#if DEBUG
+            var source = player.randomSfx == null ? null : player.randomSfx.s;
+            if (source != null && !source.isActiveAndEnabled)
+            {
+                Plugin.Log.LogInfo($"[fx-off] {fx} of {e.Owner}: source on {source.enabled}, its object {source.gameObject.activeSelf}, effect {player.gameObject.activeSelf}, player {parent.gameObject.activeInHierarchy}");
+            }
+#endif
             player.Play();
             return true;
         }
@@ -937,6 +960,7 @@ namespace TeamBonk.Helpers
             borgorIds.Clear();
             borgors.Clear();
             campfires.Clear();
+            CampfireHeal.Reset();
             lanterns.Clear();
             Array.Clear(sent, 0, sent.Length);
             Array.Clear(sentPool, 0, sentPool.Length);

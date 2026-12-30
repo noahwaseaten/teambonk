@@ -17,8 +17,6 @@ namespace TeamBonk.Common
         public const float LastStandPower = 2.5f;
         /// <summary>A charge shrine takes 5.</summary>
         public const float HelperSeconds = 6f;
-        /// <summary>Every helper after the first counts for this much of one.</summary>
-        public const float ExtraHelper = 0.5f;
         public const float PerKill = 0.02f;
         /// <summary>A late swarm dies by the dozen; without a limit it would make every revive instant.</summary>
         public const float KillsPerSecondLimit = 0.12f;
@@ -65,7 +63,7 @@ namespace TeamBonk.Common
             sinceDig += seconds;
             var fromKills = Math.Min(saved, KillsPerSecondLimit * seconds);
             saved -= fromKills;
-            var fromHelpers = helpers <= 0 ? 0f : speed * (1f + ((helpers - 1) * ExtraHelper)) / HelperSeconds;
+            var fromHelpers = Math.Max(0, helpers) * speed / HelperSeconds;
             Progress = Math.Min(1f, Progress + fromKills + (seconds * fromHelpers));
         }
 

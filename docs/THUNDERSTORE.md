@@ -35,9 +35,9 @@ shared XP and gold, revives and its own lobby, and it looks like it came with th
 | --- | --- |
 | Map, enemies and bosses | Character, weapons, tomes and items |
 | XP, gold and levels | Pick at level-ups, chests and shrines |
-| Chest prices and rarity: if you get a legendary, so do your friends | Which item is in the chest |
+| Chest prices, and the rarity from chests and charge shrines: if you get a legendary, so do your friends | Which item is in the chest |
 | Unlocks during the run | Shops |
-| Shrines, pylons and boss lamps, which two of you charge twice as fast | Skin, attacks and auras, and everybody sees them |
+| Shrines, pylons and boss lamps, which charge faster with every player in them | Skin, attacks and auras, and everybody sees them |
 
 The game stops for level-ups, chests and shrines until everyone has picked. With **Never pause** on it goes on, and your rewards wait
 until you open them.
@@ -47,7 +47,7 @@ until you open them.
 ![Standing in the ring around a friend's grave until they are back](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/revive.webp)
 
 A player who goes down leaves a grave with a ring around it. Stand in the ring to get them out, and kill enemies in there to speed it
-up. You can also tap jump to dig yourself out, it just takes longer by yourself.
+up. You can also tap left click to dig yourself out, it just takes longer by yourself.
 
 ### Last stand
 
@@ -76,10 +76,11 @@ the same network or with an IP code. Those codes contain your IP address, so onl
 
 | Key | What it does |
 | --- | --- |
-| <kbd>Left click</kbd> <kbd>Right click</kbd> | Vote yes or no, with a quick click |
+| Hold <kbd>Left click</kbd>, tap <kbd>Right click</kbd> | Vote yes or no |
 | <kbd>Right click</kbd> | Aim, with any weapon: tap for on and off, or hold. Your weapons go for the enemy in the yellow frame |
 | <kbd>Middle click</kbd> | Ping |
-| <kbd>Jump</kbd> | Dig, while you're down |
+| <kbd>Left click</kbd> | Dig, while you're down |
+| <kbd>Q</kbd> <kbd>E</kbd> | Switch between teammates, while you're down |
 | <kbd>Tab</kbd> | Map, also while you wait for somebody's pick |
 
 ## Questions

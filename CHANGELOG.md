@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.8.0
+
+Everyone in the lobby should update.
+
+- New vote card: a picture of what the vote is about, what happens if you say yes, and who has answered. Hold left click for yes, right click for no
+- A vote waits for everyone. Once enough players agree, the rest have 4 more seconds to answer
+- Rage, Haste, Shield and Stonks now work for the whole team, whoever picks them up
+- A teammate's campfire heals you too when you stand in its ring
+- Charge shrines offer the whole team the same rarity on every stage, and a golden shrine is golden for everyone
+- Shrines and pylons charge faster with every player in them, and reviving is faster with every player who helps
+- Bosses and enemies have less health with 3 or more players, and bosses also when several come at once
+- Dig out of your grave with left click. Switch between teammates with Q and E while you watch them
+- Fixed guests not seeing each other in the lobby after a run
+- Fixed some of your teammates' item sounds not playing
+
 ## 2.7.2
 
 - Fixed TeamBonk not loading with the new BepInEx version (6.0.794)

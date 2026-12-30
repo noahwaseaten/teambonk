@@ -152,6 +152,7 @@ namespace TeamBonk.Scripts
                     Helpers.PylonMarks.Tick();
                     Helpers.StoppedSounds.Tick();
                     Helpers.AimLock.Tick();
+                    Helpers.CampfireHeal.Tick();
                     projectileManagerService ??= Plugin.Services.GetService<IProjectileManagerService>();
                     farAwayAccumulator += Time.unscaledDeltaTime;
                     if (Due(ref farAwayAccumulator, FarAwaySeconds))

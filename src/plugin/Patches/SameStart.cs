@@ -1,8 +1,10 @@
 using Assets.Scripts._Data;
+using Assets.Scripts.Inventory.Stats;
 using Assets.Scripts.Inventory__Items__Pickups;
 using Assets.Scripts.Inventory__Items__Pickups.Interactables;
 using Assets.Scripts.Inventory__Items__Pickups.Items;
 using Assets.Scripts.Managers;
+using Assets.Scripts.Menu.Shop;
 using Assets.Scripts.Saves___Serialization.Progression.Achievements;
 using Assets.Scripts.Saves___Serialization.Progression.Unlocks;
 using Assets.Scripts.UI.InGame.Levelup;
@@ -21,7 +23,8 @@ namespace TeamBonk.Patches
     /// <summary>
     /// On the first stage everyone is offered the same: the third level-up, Moai or shrine is the same roll for all, and each still
     /// picks for their own build. The game keeps its own odds: only its two random generators are set for the length of a roll.
-    /// Of a chest only the rarity is the same, on every stage: nobody gets a common item next to somebody's legendary one, and the
+    /// A charge shrine is the same roll on every stage, golden or not, with the luck of the whole team: when one player is offered
+    /// something legendary, so are the others. Of a chest only the rarity is the same, on every stage: nobody gets a common item next to somebody's legendary one, and the
     /// items stay a surprise that is different for everyone.
     /// </summary>
     [HarmonyPatch]
@@ -36,6 +39,10 @@ namespace TeamBonk.Patches
 
         private const int RefreshKind = 1000;
         private const int ChestKind = 2000;
+        private const int GoldenKind = 3000;
+
+        /// <summary>Instead of this player's own luck, while a charge shrine is rolled.</summary>
+        internal static float? TeamLuck { get; private set; }
 
         /// <summary>Set while a shared roll runs.</summary>
         private static int? seed;
@@ -49,7 +56,8 @@ namespace TeamBonk.Patches
 
         private static bool Begin(int kind)
         {
-            if (seed.HasValue || !lobbySettingsService.SameStart || !synchronizationService.HasNetplaySessionStarted() || MapController.index != 0)
+            var isShrine = kind == (int)EEncounter.RandomStats && IsSharing;
+            if (seed.HasValue || !synchronizationService.HasNetplaySessionStarted() || (!isShrine && (!lobbySettingsService.SameStart || MapController.index != 0)))
             {
                 return false;
             }
@@ -59,6 +67,9 @@ namespace TeamBonk.Patches
             lastSeed = isRefreshing ? lastSeed : seed.Value;
             return true;
         }
+
+        /// <summary>Rewards come to the whole team at once.</summary>
+        private static bool IsSharing => synchronizationService.IsSharedExperienceEnabled() && !lobbySettingsService.OriginalGame;
 
         private static void Start(int with)
         {
@@ -98,8 +109,7 @@ namespace TeamBonk.Patches
         {
             __state = null;
             if (!seed.HasValue && chestType is (EChest.Normal or EChest.Free or EChest.FreeCrypt)
-                && synchronizationService.HasNetplaySessionStarted() && synchronizationService.IsSharedExperienceEnabled()
-                && !lobbySettingsService.OriginalGame)
+                && synchronizationService.HasNetplaySessionStarted() && IsSharing)
             {
                 Start(rolls.Next(playerManagerService.GetSeed(), ChestKind));
                 try
@@ -222,7 +232,14 @@ namespace TeamBonk.Patches
 
         [HarmonyPrefix]
         [HarmonyPatch(typeof(EncounterData), nameof(EncounterData.GetOffers))]
-        public static void Offers_Prefix(EncounterData __instance, out bool __state) => __state = Begin((int)__instance.encounterType);
+        public static void Offers_Prefix(EncounterData __instance, out bool __state)
+        {
+            __state = Begin((int)__instance.encounterType);
+            if (__state && __instance.encounterType == EEncounter.RandomStats && IsSharing)
+            {
+                TeamLuck = playerStatsSyncService.GetTeamLuck(PlayerStats.GetStat(EStat.Luck));
+            }
+        }
 
         [HarmonyFinalizer]
         [HarmonyPatch(typeof(EncounterData), nameof(EncounterData.GetOffers))]
@@ -230,8 +247,24 @@ namespace TeamBonk.Patches
         {
             End(__state);
 #if DEBUG
-            Plugin.Log.LogInfo($"[same-start] shrine {__instance.encounterType} shared={__state} {string.Join(" | ", (__result ?? new EncounterOffer[0]).Select(o => $"{o.rarity} {o.GetEffectsDescription()}"))}");
+            Plugin.Log.LogInfo($"[same-start] shrine {__instance.encounterType} shared={__state} golden={ChargeShrine.lastRewardShrine?.isGolden} luck {PlayerStats.GetStat(EStat.Luck)} team {TeamLuck} {string.Join(" | ", (__result ?? new EncounterOffer[0]).Select(o => $"{o.rarity} {o.GetEffectsDescription()}"))}");
 #endif
+            TeamLuck = null;
         }
+
+        /// <summary>Whether a shrine is golden is rolled as it appears, by each game for itself. Where it stands is the same for all.</summary>
+        internal static bool BeginGolden(Vector3 place)
+        {
+            if (seed.HasValue || !synchronizationService.HasNetplaySessionInitialized())
+            {
+                return false;
+            }
+
+            var at = SharedRoll.Mix(Mathf.RoundToInt(place.x * 4f), Mathf.RoundToInt(place.z * 4f));
+            Start(SharedRoll.Mix(SharedRoll.Mix(playerManagerService.GetSeed(), GoldenKind), at));
+            return true;
+        }
+
+        internal static void EndGolden(bool began) => End(began);
     }
 }

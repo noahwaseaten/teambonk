@@ -18,7 +18,8 @@ namespace TeamBonk.Helpers
     /// <summary>
     /// Builds are everyone's own and are never voted on. What changes the run for the whole team and cannot be taken back is:
     /// leaving the stage, summoning the boss, and the shrines that make the run harder. The fight goes on meanwhile: a notice asks, and
-    /// two keys of their own answer it (on a controller the interact button, a tap for yes and holding it for no). Who is too busy to answer does not block the others. The host
+    /// two keys of their own answer it. A yes has to be held for a moment, because people said yes without reading; a no is a tap. On a
+    /// controller the interact button does both. Who is too busy to answer does not block the others. The host
     /// counts; whoever asked then does it on their own machine, as if nobody had been asked. Every shrine is a vote of its own. What is
     /// asked while a vote is open waits in line (<see cref="VoteLine"/>), and the notice says what comes next.
     /// </summary>
@@ -32,9 +33,12 @@ namespace TeamBonk.Helpers
         private const float GiveUpSeconds = Seconds + 5f;
 
         /// <summary>A press that was meant for something else when the question came is not an answer.</summary>
-        private const float DeafSeconds = 0.6f;
+        private const float DeafSeconds = 1f;
 
-        private const float HoldSeconds = 0.6f;
+        private const float HoldSeconds = 0.5f;
+
+        /// <summary>For whoever is still reading when the others have decided.</summary>
+        private const float LastCallSeconds = 4f;
 
         private const float AskAgainSeconds = 15f;
 
@@ -197,6 +201,82 @@ namespace TeamBonk.Helpers
             _ => "Use a greed shrine?",
         };
 
+        /// <summary>It makes the run harder.</summary>
+        internal static bool IsRisky(byte topic) => (Topic)topic is Topic.Boss or Topic.Curse or Topic.Greed;
+
+        /// <summary>What a yes does, for those who do not know the thing.</summary>
+        internal static string Effect(byte topic, BaseInteractable thing)
+        {
+            var bosses = 1 + (GameManager.Instance == null ? 0 : GameManager.Instance.bossCurses);
+            return (Topic)topic switch
+            {
+                Topic.Boss => bosses == 1 ? "The boss of this stage comes" : $"{bosses} bosses come at once",
+                Topic.Curse => $"One more boss: {bosses + 1} instead of {bosses}, minibosses too",
+                Topic.Greed => $"{Difficulty(thing)}, until the end of the run",
+                Topic.KeyDoor => "Everyone goes in, against the clock",
+                Topic.WayOut => "Everyone leaves the crypt",
+                _ => "Everyone goes, and there is no way back",
+            };
+        }
+
+#if DEBUG
+        internal static bool Is(BaseInteractable thing, byte topic) => TopicOf(thing) == (Topic)topic;
+#endif
+
+        /// <summary>In the game's own words and numbers, "5% Difficulty", but without the colours.</summary>
+        private static string Difficulty(BaseInteractable thing)
+        {
+            var greed = thing == null ? null : thing.GetComponentInChildren<InteractableShrineGreed>();
+            var words = greed == null || greed.statEffect == null ? null : greed.statEffect.GetShortDescription();
+            return string.IsNullOrEmpty(words) ? "More difficulty" : "+" + System.Text.RegularExpressions.Regex.Replace(words, "<[^>]*>", "").Trim().TrimStart('+');
+        }
+
+        /// <summary>The thing on this machine, or null.</summary>
+        internal static BaseInteractable Find(VoteState vote) => Il2CppFindHelper.FindAll<BaseInteractable>().FirstOrDefault(thing =>
+        {
+            if (thing == null || !thing.gameObject.activeInHierarchy)
+            {
+                return false;
+            }
+
+            var at = thing.transform.position;
+            return VoteLine.IsSame(vote, new VoteState { Topic = vote.Topic, X = at.x, Z = at.z }) && TopicOf(thing) == (Topic)vote.Topic;
+        });
+
+        /// <summary>What the minimap shows for it, and in which colour.</summary>
+        internal static (Texture Picture, Color Colour) IconOf(BaseInteractable thing)
+        {
+            if (thing == null)
+            {
+                return (null, Color.white);
+            }
+
+            GameObject icon = null;
+            if (thing.GetComponentInChildren<InteractableShrineCursed>() is { } cursed && cursed != null)
+            {
+                icon = cursed.minimapIcon;
+            }
+            else if (thing.GetComponentInChildren<InteractableShrineGreed>() is { } greed && greed != null)
+            {
+                icon = greed.minimapIcon;
+            }
+            else if (thing.GetComponentInChildren<InteractableBossSpawner>() is { } boss && boss != null)
+            {
+                icon = boss.minimapIcon;
+            }
+            else if (Il2CppFindHelper.RuntimeGetComponentsInChildren<MinimapIcon>(thing.gameObject, true).FirstOrDefault() is { } other && other != null)
+            {
+                icon = other.gameObject;
+            }
+
+            var drawn = icon == null ? null : Il2CppFindHelper.RuntimeGetComponentsInChildren<Renderer>(icon, true).FirstOrDefault();
+#if DEBUG
+            Plugin.Log.LogInfo($"[thing] {thing.gameObject.name}: icon {(icon == null ? "none" : icon.name)}, drawn by {(drawn == null ? "nothing" : drawn.name)}, {(drawn == null || drawn.sharedMaterial == null ? "" : $"{drawn.sharedMaterial.shader.name} {drawn.sharedMaterial.mainTexture?.name}")}");
+#endif
+            var material = drawn == null ? null : drawn.sharedMaterial;
+            return material == null ? (null, Color.white) : (material.mainTexture, material.HasProperty("_Color") ? material.color : Color.white);
+        }
+
         /// <summary>For the line under the notice.</summary>
         internal static string Short(byte topic) => (Topic)topic switch
         {
@@ -340,9 +420,11 @@ namespace TeamBonk.Helpers
             var isHost = Session.IsServerMode() == true;
             var elapsed = 0f;
             var heldFor = -1f;
+            var isTapNo = false;
             var wasFree = false;
             var playingFor = 0f;
             var hasAnswered = false;
+            var lastCallAt = -1f;
             var (wasRight, rightSince) = (IsRightHeld(), -1f);
             var panel = new VotePanel(current);
 
@@ -351,7 +433,10 @@ namespace TeamBonk.Helpers
                 // Nobody loses time to a level-up in between.
                 var isPaused = MyTime.paused;
                 elapsed += isPaused ? 0f : Time.unscaledDeltaTime;
-                if (isHost && elapsed >= Seconds)
+                var isLastCall = TeamDecision.IsLastCall(current.Voters.Length, current.Yes.Length, current.No.Length);
+                lastCallAt = !isLastCall ? -1f : lastCallAt < 0f ? elapsed : lastCallAt;
+                var ends = isLastCall ? Mathf.Min(Seconds, lastCallAt + LastCallSeconds) : Seconds;
+                if (isHost && elapsed >= ends)
                 {
                     Publish(current, timeUp: true);
                     break;
@@ -379,12 +464,12 @@ namespace TeamBonk.Helpers
                 playingFor = IsPlaying() ? playingFor + Time.unscaledDeltaTime : 0f;
 
                 // The second click of a double click on a window that is gone is no answer.
-                TakesRightClick = canAnswer && !isPaused && elapsed > DeafSeconds && playingFor >= DeafSeconds && ModConfig.VoteWithMouse.Value;
-                if (canAnswer && !isPaused && elapsed > DeafSeconds)
+                var canPress = canAnswer && !isPaused && elapsed > DeafSeconds && playingFor >= DeafSeconds;
+                var byMouse = ModConfig.VoteWithMouse.Value;
+                TakesRightClick = canPress && byMouse;
+                if (canPress && !byMouse && Input.GetKeyDown(ModConfig.VoteNoKey.Value))
                 {
-                    answer = ModConfig.VoteWithMouse.Value
-                        ? TakesRightClick && Input.GetKeyDown(KeyCode.Mouse0) ? true : null
-                        : Input.GetKeyDown(ModConfig.VoteYesKey.Value) ? true : Input.GetKeyDown(ModConfig.VoteNoKey.Value) ? false : null;
+                    answer = false;
                 }
 
                 // The right button also aims. Only a click that began and ended with the question open is a no.
@@ -407,21 +492,29 @@ namespace TeamBonk.Helpers
 
                 // Both this frame and the last: a chest that was just opened is gone already, but the press was for the chest.
                 var isFree = !isPaused && UsesInteract && IsButtonFree();
-                if (!canAnswer || !isFree || !wasFree)
+                var yesKey = byMouse ? KeyCode.Mouse0 : ModConfig.VoteYesKey.Value;
+                if (!canPress || (isTapNo && (!isFree || !wasFree)))
                 {
                     heldFor = -1f;
+                    isTapNo = false;
                 }
                 else if (heldFor < 0f)
                 {
-                    heldFor = elapsed > DeafSeconds && MyInputManager.GetButtonDown(MyInputManager.Interact) ? 0f : -1f;
+                    isTapNo = isFree && wasFree && MyInputManager.GetButtonDown(MyInputManager.Interact);
+                    heldFor = isTapNo || Input.GetKeyDown(yesKey) ? 0f : -1f;
                 }
                 else
                 {
                     heldFor += Time.unscaledDeltaTime;
-                    var isHeld = MyInputManager.GetButton(MyInputManager.Interact);
-                    if (!isHeld || heldFor >= HoldSeconds)
+                    if (heldFor >= HoldSeconds)
                     {
-                        answer = !isHeld;
+                        answer ??= true;
+                    }
+                    else if (!(isTapNo ? MyInputManager.GetButton(MyInputManager.Interact) : Input.GetKey(yesKey)))
+                    {
+                        answer ??= isTapNo ? false : null;
+                        heldFor = -1f;
+                        isTapNo = false;
                     }
                 }
 
@@ -437,8 +530,7 @@ namespace TeamBonk.Helpers
                 wasFree = isFree;
                 if (current != null && outcome == null)
                 {
-                    // The first moments of a press may still become a tap.
-                    panel.Refresh(current, canAnswer, 1f - (elapsed / Seconds), (heldFor - 0.15f) / (HoldSeconds - 0.15f), !isPaused);
+                    panel.Refresh(current, canAnswer, (ends - elapsed) / Seconds, heldFor / HoldSeconds, !isPaused);
                 }
 
                 yield return null;

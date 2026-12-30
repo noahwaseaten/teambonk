@@ -105,9 +105,9 @@ namespace TeamBonk.Configuration
                 "Shows the team what you are looking at. Mouse2 is the middle mouse button. On a controller it is the interact button, " +
                 "with nothing in reach."
             );
-            VoteWithMouse = config.Bind("Keys", "VoteWithMouse", true, "Left click is yes and a quick right click is no in a team vote; holding right click aims. Off: the two keys below. Also in the game's settings.");
-            VoteYesKey = config.Bind("Keys", "VoteYes", KeyCode.F1, "Yes in a team vote, with VoteWithMouse off. On a controller: tap the interact button.");
-            VoteNoKey = config.Bind("Keys", "VoteNo", KeyCode.F2, "No in a team vote, with VoteWithMouse off. On a controller: hold the interact button.");
+            VoteWithMouse = config.Bind("Keys", "VoteWithMouse", true, "Holding left click is yes and a quick right click is no in a team vote; holding right click aims. Off: the two keys below. Also in the game's settings.");
+            VoteYesKey = config.Bind("Keys", "VoteYes", KeyCode.F1, "Yes in a team vote when held, with VoteWithMouse off. On a controller: hold the interact button.");
+            VoteNoKey = config.Bind("Keys", "VoteNo", KeyCode.F2, "No in a team vote, with VoteWithMouse off. On a controller: tap the interact button.");
             SteamOnly = config.Bind(
                 "Network",
                 "SteamOnly",
@@ -470,8 +470,8 @@ namespace TeamBonk.Configuration
                 "Lobby",
                 "ShrineDuoBoost",
                 false,
-                "Duo Shrines: a charge shrine fills twice as fast with two players standing in it. A third player adds nothing, " +
-                "so charging apart is never slower than staying together. " +
+                "Duo Shrines: a charge shrine fills faster with every player standing in it: twice as fast with two, three times " +
+                "with three, and so on. " +
                 "Only the host's setting counts: it applies to everyone in the session."
             );
             EndlessRun = config.Bind(

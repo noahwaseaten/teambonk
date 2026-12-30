@@ -44,7 +44,8 @@ public class ReviveChargeTests
         Assert.Equal(Never, SecondsToFill(0));
         Assert.InRange(SecondsToFill(0, digEvery: 0.22f), 15f, 22f);
         Assert.InRange(SecondsToFill(1), 5f, 7f);
-        Assert.True(SecondsToFill(2) < SecondsToFill(1));
+        Assert.Equal(SecondsToFill(1) / 2f, SecondsToFill(2), 1);
+        Assert.Equal(SecondsToFill(1) / 4f, SecondsToFill(4), 1);
     }
 
     [Fact]
@@ -88,7 +89,7 @@ public class ReviveChargeTests
     [Fact]
     public void A_swarm_does_not_make_it_instant_but_a_boss_does()
     {
-        Assert.True(SecondsToFill(5, killsPerSecond: 500) > 1.5f);
+        Assert.True(SecondsToFill(1, killsPerSecond: 500) > SecondsToFill(1) / 2f);
 
         var charge = new ReviveCharge();
         charge.Kill(boss: true);

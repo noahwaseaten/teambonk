@@ -88,8 +88,9 @@ The [guide](docs/GUIDE.md) explains votes, reviving, breaks, reconnecting and al
 - Level-ups, chests and shrines stop the game for everyone until the last one has picked. If somebody takes too long, the game
   picks for them. The host can turn that off with **Never pause**, and then you pick whenever you like
 - Chests cost the same for all of you and have the same rarity for all of you. Which item you get is random
-- Two players can charge a shrine, pylon or boss lamp twice as fast (the **Duo shrines** option)
-- A Beacon heals the whole team
+- Charge shrines offer all of you the same, so a golden one is legendary for the whole team
+- Shrines, pylons and boss lamps charge faster with every player in them (the **Duo shrines** option)
+- A Beacon heals the whole team, and so does a campfire
 - What one of you has unlocked can show up for everyone during the run
 - 12 team quests, for example charging shrines side by side or winning without a weapon in common
 - The parts of the map that a teammate uncovers
@@ -119,8 +120,8 @@ their own luck in chests. If you go down, a teammate standing in the ring gets y
 
 <img src="docs/images/vote.jpg" alt="A vote: summon the boss, yes or no" align="right" width="360"/>
 
-The team votes before somebody leaves the stage, summons the boss, opens a crypt or uses a cursed or greed shrine. You vote with
-left or right click while you keep playing. If two of you ask for something, the second vote comes after the first.
+The team votes before somebody leaves the stage, summons the boss, opens a crypt or uses a cursed or greed shrine. The
+card shows what it is and what a yes does. Hold left click for yes or press right click for no, and keep playing meanwhile. If two of you ask for something, the second vote comes after the first.
 
 <br clear="right"/>
 
@@ -129,7 +130,7 @@ left or right click while you keep playing. If two of you ask for something, the
 <img src="docs/images/revive.jpg" alt="A teammate standing in the orange ring around a grave, which is 42% full" align="right" width="440"/>
 
 When you go down you leave a grave with a ring around it, and the ghost of your character next to it grows while the ring fills. Tap
-jump to dig yourself out. It goes a lot faster when a teammate stands in the ring, and every enemy killed in there helps. Medkits and
+left click to dig yourself out. It goes a lot faster with teammates in the ring, and every enemy killed in there helps. Medkits and
 some charge shrines speed it up as well.
 
 If everybody is down, you have 10 seconds for one of you to dig out. That works twice in a run.
@@ -167,14 +168,15 @@ The pictures are from test sessions, some of them on older versions, so a few me
 
 | Key | What it does |
 | --- | --- |
-| Left click, quick right click | Vote yes or no (<kbd>F1</kbd> and <kbd>F2</kbd> if you turn mouse voting off in the settings) |
+| Hold left click, quick right click | Vote yes or no (<kbd>F1</kbd> and <kbd>F2</kbd> if you turn mouse voting off in the settings) |
 | <kbd>Right mouse</kbd> | Aim, with any weapon: tap for on and off, or hold. Your weapons go for the enemy in the yellow frame |
 | <kbd>Middle mouse</kbd> | Point at something |
-| <kbd>Jump</kbd> | Dig, while you're down |
+| <kbd>Left click</kbd> | Dig, while you're down |
+| <kbd>Q</kbd> <kbd>E</kbd> | Switch between teammates, while you're down |
 | <kbd>Tab</kbd> | Open the map, also while you wait for someone's choice |
 
-You can change the vote and pointing keys in `BepInEx\config\TeamBonk.cfg`. On a controller the interact button does both: tap for
-yes, hold for no, and with nothing in reach it points.
+You can change the vote and pointing keys in `BepInEx\config\TeamBonk.cfg`. On a controller the interact button does both: hold for
+yes, tap for no, and with nothing in reach it points.
 
 ## FAQ
 

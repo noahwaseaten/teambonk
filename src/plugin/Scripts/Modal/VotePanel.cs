@@ -26,16 +26,19 @@ namespace TeamBonk.Scripts.Modal
     {
         private const int Slots = 6;
         private const float Width = 320f;
-        private const float Height = 112f;
+        private const float Height = 176f;
         /// <summary>Drawn in the sizes below, then enlarged as a whole.</summary>
         private const float Scale = 1.4f;
         private const float Margin = 14f;
         private const float BarWidth = Width - (2f * Margin);
         private const float BarHeight = 5f;
-        private const float KeyRow = 63f;
+        private const float PictureSize = 62f;
+        private const float TextLeft = Margin + PictureSize + 12f;
+        private const float FaceRow = 84f;
+        private const float FaceSize = 28f;
+        private const float KeyRow = 126f;
         private const float KeySize = 26f;
-        private const float FaceSize = 22f;
-        private const float FacesWidth = 118f;
+        private const float BarRow = 160f;
         private const float BelowMinimap = 430f;
         internal const float SlideSeconds = 0.3f;
         internal const float ResultSeconds = 1.2f;
@@ -86,20 +89,23 @@ namespace TeamBonk.Scripts.Modal
                 emptyCard.transform.SetParent(null, false);
                 UnityEngine.Object.DontDestroyOnLoad(emptyCard);
 
-                kit.Portrait(window, Margin, 12f, 46f);
-                Label(window, "Name", 68f, 12f, Width - 68f - Margin, 20f, MenuKit.Yellow);
-                Label(window, "Question", 68f, 34f, Width - 68f - Margin, 22f, Color.white);
-                Label(window, "Prompt", Margin, KeyRow + 1f, 170f, 20f, Color.white);
+                kit.Portrait(window, Margin, 12f, PictureSize);
+                Label(window, "Name", TextLeft, 5f, Width - TextLeft - Margin, 16f, Color.white);
+                Label(window, "Question", TextLeft, 25f, Width - TextLeft - Margin, 24f, MenuKit.Yellow);
+                Label(window, "Effect", TextLeft, 48f, Width - TextLeft - Margin, 16f, Color.white, 30f);
+                Label(window, "Distance", Width - Margin - 60f, FaceRow + 2f, 60f, 17f, Color.white);
+                window.Find("Distance").GetComponent<TextMeshProUGUI>().alignment = TextAlignmentOptions.Right;
+                Label(window, "Prompt", Margin, KeyRow + 1f, BarWidth, 20f, Color.white);
 
                 for (var i = 0; i < Slots; i++)
                 {
-                    var face = MenuKit.Box(window, "Voter" + i, 0f, KeyRow, FaceSize, FaceSize, Undecided);
-                    MenuKit.Box(face, "Answer", 0f, FaceSize, FaceSize, 3f, Color.clear);
+                    var face = MenuKit.Box(window, "Voter" + i, Margin + (i * (FaceSize + 6f)), FaceRow, FaceSize, FaceSize, Undecided);
+                    MenuKit.Box(face, "Answer", 0f, FaceSize + 1f, FaceSize, 4f, Color.clear);
                 }
 
-                MenuKit.Box(window, "TimeBack", Margin, 94f, BarWidth, BarHeight, Color.black);
-                MenuKit.Box(window, "Time", Margin, 94f, BarWidth, BarHeight, MenuKit.Blue);
-                MenuKit.Box(window, "Hold", Margin, 94f, 0f, BarHeight, MenuKit.Red);
+                MenuKit.Box(window, "TimeBack", Margin, BarRow, BarWidth, BarHeight, Color.black);
+                MenuKit.Box(window, "Time", Margin, BarRow, BarWidth, BarHeight, MenuKit.Blue);
+                MenuKit.Box(window, "Hold", Margin, BarRow, 0f, BarHeight, MenuKit.Green);
 
                 var strip = kit.Card(window, "Strip", 12f, Height, StripWidth, StripHeight);
                 MenuKit.Box(strip, "Face", 4f, 4f, 20f, 20f, Color.white);
@@ -114,12 +120,12 @@ namespace TeamBonk.Scripts.Modal
                 UnityEngine.Object.DontDestroyOnLoad(root);
                 template = root;
 
-                void Label(Transform parent, string name, float x, float y, float width, float size, Color color)
+                void Label(Transform parent, string name, float x, float y, float width, float size, Color color, float height = 24f)
                 {
-                    var label = kit.Label(parent, "", x, y, width, 24f, size, color, TextAlignmentOptions.Left);
+                    var label = kit.Label(parent, "", x, y, width, height, size, color, TextAlignmentOptions.Left);
                     label.gameObject.name = name;
                     label.richText = false; // players choose their names
-                    label.enableWordWrapping = false;
+                    label.enableWordWrapping = height > 24f;
                     label.enableAutoSizing = true;
                     label.fontSizeMin = 13f;
                     label.fontSizeMax = size;
@@ -218,10 +224,19 @@ namespace TeamBonk.Scripts.Modal
             {
                 panel = UnityEngine.Object.Instantiate(template, UiManager.Instance.encounterWindows.transform, false);
                 body = panel.transform.Find("Body");
-                Text("Name").text = NameOf(vote.AskedBy);
+                Text("Name").text = $"{NameOf(vote.AskedBy)} asks";
                 Text("Question").text = TeamVote.Question(vote.Topic);
+                Text("Question").color = TeamVote.IsRisky(vote.Topic) ? MenuKit.Red : MenuKit.Yellow;
+                var thing = TeamVote.Find(vote);
+                Text("Effect").text = TeamVote.Effect(vote.Topic, thing);
 
                 ShowFace("Portrait/Icon", vote.AskedBy);
+                var (picture, colour) = TeamVote.IconOf(thing);
+                if (picture != null)
+                {
+                    var icon = Part("Portrait/Icon").GetComponent<RawImage>();
+                    (icon.texture, icon.color) = (picture, colour);
+                }
 
                 ShowVoters(vote);
                 Text("Name").color = PlayerColours.Of(vote.AskedBy);
@@ -301,7 +316,7 @@ namespace TeamBonk.Scripts.Modal
 
         private static bool UsesMouse => ModConfig.VoteWithMouse.Value && !MyInputManager.IsUsingController();
 
-        /// <summary>The player's own keys; on a controller a tap and a hold of the interact button.</summary>
+        /// <summary>The player's own keys; on a controller both are the interact button.</summary>
         private static (string Yes, string No) KeyNames()
         {
             if (!MyInputManager.IsUsingController())
@@ -310,19 +325,20 @@ namespace TeamBonk.Scripts.Modal
             }
 
             var map = MyInputManager.GetPlayer().controllers.maps.GetFirstElementMapWithAction(ControllerType.Joystick, MyInputManager.Interact, true);
-            return (map == null ? "Interact" : map.elementIdentifierName, "Hold");
+            var button = map == null ? "Interact" : map.elementIdentifierName;
+            return (button, button);
         }
 
         private void AddKeys()
         {
             var (yes, no) = KeyNames();
             var row = MenuKit.Box(body, "Keys", Margin, KeyRow, 1f, KeySize, Color.clear);
-            var x = AddKey(row, 0f, yes, "Yes", MenuKit.Green, isLeft: true);
-            AddKey(row, x + (UsesMouse ? 18f : 12f), no, "No", MenuKit.Red, isLeft: false);
+            AddKey(row, 0f, yes, "Hold: yes", MenuKit.Green, isLeft: true);
+            AddKey(row, BarWidth * 0.55f, no, MyInputManager.IsUsingController() ? "Tap: no" : "No", MenuKit.Red, isLeft: false);
         }
 
-        /// <summary>A key cap, or the mouse with that button lit, and what it does. Returns where it ends.</summary>
-        private float AddKey(Transform row, float x, string key, string meaning, Color color, bool isLeft)
+        /// <summary>A key cap, or the mouse with that button lit, and what it does.</summary>
+        private void AddKey(Transform row, float x, string key, string meaning, Color color, bool isLeft)
         {
             var font = Text("Prompt").font;
             var width = KeySize * 11f / 13f;
@@ -336,13 +352,11 @@ namespace TeamBonk.Scripts.Modal
             }
 
             x += width + 6f;
-            var label = MenuKit.Label(font, row, meaning, x, 0f, 60f, KeySize, 20f, color, TextAlignmentOptions.Left);
-            label.enableWordWrapping = false;
-            return x + label.GetPreferredValues(meaning).x;
+            MenuKit.Label(font, row, meaning, x, 0f, 110f, KeySize, 20f, color, TextAlignmentOptions.Left).enableWordWrapping = false;
         }
 
         /// <param name="timeLeft">1 to 0</param>
-        /// <param name="hold">0 to 1: how far the button has been held towards a no</param>
+        /// <param name="hold">0 to 1: how far the button has been held towards a yes</param>
         /// <param name="visible">Not on top of a reward window</param>
         internal void Refresh(VoteState vote, bool canAnswer, float timeLeft, float hold, bool visible)
         {
@@ -351,7 +365,7 @@ namespace TeamBonk.Scripts.Modal
                 var (yes, no) = KeyNames();
                 if (visible)
                 {
-                    ShowText($"{NameOf(vote.AskedBy)}: {TeamVote.Question(vote.Topic)}", canAnswer ? $"{yes}: yes, {no}: no" : $"{vote.Yes.Length} yes, {vote.No.Length} no");
+                    ShowText($"{NameOf(vote.AskedBy)}: {TeamVote.Question(vote.Topic)}", canAnswer ? $"Hold {yes}: yes, {no}: no" : $"{vote.Yes.Length} yes, {vote.No.Length} no");
                 }
                 else
                 {
@@ -368,7 +382,7 @@ namespace TeamBonk.Scripts.Modal
                 ShowVotes(vote);
                 ShowNext(vote);
                 ShowDistance(vote);
-                Text("Prompt").text = canAnswer ? "" : "Waiting...";
+                Text("Prompt").text = canAnswer ? "" : WaitingFor(vote);
                 Part("Keys").gameObject.SetActive(canAnswer);
                 Bar("Time", timeLeft);
                 Bar("Hold", hold);
@@ -379,6 +393,12 @@ namespace TeamBonk.Scripts.Modal
             }
         }
 
+        private static string WaitingFor(VoteState vote)
+        {
+            var silent = vote.Voters.Where(v => !vote.Yes.Contains(v) && !vote.No.Contains(v)).ToArray();
+            return silent.Length == 1 ? $"Waiting for {NameOf(silent[0])}" : $"Waiting for {silent.Length} players";
+        }
+
         private void ShowDistance(VoteState vote)
         {
             var at = GameManager.Instance.player.transform.position;
@@ -386,7 +406,7 @@ namespace TeamBonk.Scripts.Modal
             if (metres != shownMetres)
             {
                 shownMetres = metres;
-                Text("Question").text = $"{TeamVote.Question(vote.Topic)}  {metres} m";
+                Text("Distance").text = $"{metres} m";
             }
         }
 
@@ -459,9 +479,6 @@ namespace TeamBonk.Scripts.Modal
                 face.gameObject.SetActive(i < vote.Voters.Length);
                 if (i < vote.Voters.Length)
                 {
-                    // Side by side, and overlapping like cards in a hand when there are many.
-                    var step = Mathf.Min(FaceSize + 4f, (FacesWidth - FaceSize) / Mathf.Max(1, vote.Voters.Length - 1));
-                    face.GetComponent<RectTransform>().anchoredPosition = new Vector2(Width - Margin - FaceSize - (i * step), -KeyRow);
                     ShowFace("Voter" + i, vote.Voters[i]);
                 }
             }

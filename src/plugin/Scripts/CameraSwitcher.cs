@@ -331,11 +331,11 @@ namespace TeamBonk.Scripts
             }
         }
 
-        /// <summary>The game's own movement axis, so it follows rebinding and works on a controller; and the mouse buttons.</summary>
+        /// <summary>Q and E, and on a controller the stick that moves.</summary>
         private void ReadSwitching()
         {
-            var axis = MyInputManager.GetAxis(MyInputManager.MoveHorizontal);
-            var direction = axis > 0.5f || Input.GetKey(KeyCode.Mouse1) ? 1 : axis < -0.5f || Input.GetKey(KeyCode.Mouse0) ? -1 : 0;
+            var axis = MyInputManager.IsUsingController() ? MyInputManager.GetAxis(MyInputManager.MoveHorizontal) : 0f;
+            var direction = axis > 0.5f || Input.GetKey(KeyCode.E) ? 1 : axis < -0.5f || Input.GetKey(KeyCode.Q) ? -1 : 0;
             if (direction != 0 && heldDirection == 0)
             {
                 Step(direction);

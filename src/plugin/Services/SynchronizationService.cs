@@ -1344,7 +1344,6 @@ namespace TeamBonk.Services
                 }
 
                 pendingRescaledHp[scaled.Id] = scaled.Hp;
-                Plugin.Log.LogInfo($"[boss] client got max-HP rescale for id {scaled.Id} ({scaled.Hp:F0}) before its spawn; held.");
                 return;
             }
 
@@ -2545,6 +2544,10 @@ namespace TeamBonk.Services
 
             pickupManagerService.RemoveSpawnedPickupById(pickupId);
             DynamicData.For(instance).Data.Clear();
+            if (Patches.PickupPatches.IsForTeam(instance.ePickup))
+            {
+                ShowPowerup(instance, null);
+            }
 
             IGameNetworkMessage message = new PickupApplied
             {
@@ -2560,6 +2563,56 @@ namespace TeamBonk.Services
             else
             {
                 udpClientService.SendToHost(message, NetDelivery.ReliableOrdered);
+            }
+        }
+
+        /// <summary>Shows it on that teammate, or on all of them, and on the host, which fires everybody's weapons, enrages those too.</summary>
+        private void ShowPowerup(Pickup pickup, uint? only)
+        {
+            var effects = EffectManager.Instance;
+            var effect = pickup.ePickup switch
+            {
+                EPickup.Rage => effects.ragePickup,
+                EPickup.Shield => effects.shieldPickup,
+                EPickup.Haste => effects.hastePickup,
+                _ => null, // Stonks shows on the picker's own screen only
+            };
+
+            foreach (var player in playerManagerService.GetAllPlayersAlive().Where(p => playerManagerService.IsRemoteConnectionId(p.ConnectionId) && (only ?? p.ConnectionId) == p.ConnectionId).ToArray())
+            {
+                var netPlayer = playerManagerService.GetNetPlayerByNetplayId(player.ConnectionId);
+                if (netPlayer == null || netPlayer.Model == null)
+                {
+                    continue;
+                }
+
+                playerManagerService.AddGetNetplayerPositionRequest(player.ConnectionId);
+                try
+                {
+                    if (IsServerMode() == true && pickup.ePickup == EPickup.Rage)
+                    {
+                        netPlayer.Inventory?.statusEffects.OnPickupTriggered(pickup);
+                    }
+
+                    if (effect != null)
+                    {
+                        var copy = GameObject.Instantiate(effect).GetComponent<StatusEffectPickup>();
+                        copy.useFeetPosition = false;
+                        copy.Set();
+                        if (pickup.ePickup == EPickup.Shield)
+                        {
+                            copy.transform.position += Vector3.up * Plugin.PLAYER_FEET_OFFSET_Y;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError($"Error applying pickup {pickup.ePickup} for player {player.ConnectionId}: {ex}");
+                }
+                finally
+                {
+                    playerManagerService.UnqueueNetplayerPositionRequest();
+                }
             }
         }
 
@@ -2579,6 +2632,31 @@ namespace TeamBonk.Services
                     pickup.ApplyPickup();
                 }
             }
+            else if (Patches.PickupPatches.IsForTeam(pickup.ePickup))
+            {
+                var me = GameManager.Instance?.player;
+                if (me != null && !me.IsDead())
+                {
+                    using (Plugin.SuppressOutbound())
+                    {
+                        Patches.PickupPatches.IsGivenByTeam = true;
+                        try
+                        {
+                            pickup.ApplyPickup();
+                        }
+                        finally
+                        {
+                            Patches.PickupPatches.IsGivenByTeam = false;
+                        }
+                    }
+                }
+
+                ShowPowerup(pickup, null);
+#if DEBUG
+                var effects = me == null ? "nobody" : string.Join(" ", Enum.GetValues<EStatusEffect>().Where(e => me.inventory.statusEffects.statusEffects.ContainsKey(e)));
+                logger.LogInfo($"[powerup] {pickup.ePickup} from {applied.OwnerId} for the team; this player has: {effects}.");
+#endif
+            }
             //else if (pickup.ePickup == EPickup.Xp && IsSharedExperienceEnabled()) //Apply xp pickup for all clients if shared xp enabled
             //{
             //    Plugin.CAN_SEND_MESSAGES = false;
@@ -2587,42 +2665,19 @@ namespace TeamBonk.Services
 
             //    logger.LogInfo($"received Current player XP : {MyPlayer.Instance.inventory.playerXp.GetXpInt()} , Pending XP : {MyPlayer.Instance.inventory.pendingXp}");
             //}
+            else if (pickup.ePickup is EPickup.Rage or EPickup.Haste or EPickup.Shield)
+            {
+                ShowPowerup(pickup, applied.OwnerId);
+            }
             else
             {
-                var isServer = IsServerMode() ?? false;
                 var netPlayer = playerManagerService.GetNetPlayerByNetplayId(applied.OwnerId);
 
                 playerManagerService.AddGetNetplayerPositionRequest(applied.OwnerId);
                 try
                 {
-                    if (isServer && pickup.ePickup == EPickup.Rage) //Apply rage on server since projectiles are spawned server side
-                    {
-                        netPlayer?.Inventory?.statusEffects.OnPickupTriggered(pickup);
-                    }
-
                     switch (pickup.ePickup)
                     {
-                        case EPickup.Rage:
-                            var rage = EffectManager.Instance.ragePickup;
-                            var copiedPickup = GameObject.Instantiate(rage).GetComponent<StatusEffectPickup>();
-                            copiedPickup.useFeetPosition = false;
-                            copiedPickup.Set();
-                            break;
-                        case EPickup.Shield:
-                            var shield = EffectManager.Instance.shieldPickup;
-                            var copiedShieldPickup = GameObject.Instantiate(shield).GetComponent<StatusEffectPickup>();
-                            copiedShieldPickup.useFeetPosition = false;
-                            copiedShieldPickup.Set();
-                            var y = copiedShieldPickup.transform.position.y;
-                            y += Plugin.PLAYER_FEET_OFFSET_Y;
-                            copiedShieldPickup.transform.position = new Vector3(copiedShieldPickup.transform.position.x, y, copiedShieldPickup.transform.position.z);
-                            break;
-                        case EPickup.Haste:
-                            var haste = EffectManager.Instance.hastePickup;
-                            var copiedHastePickup = GameObject.Instantiate(haste).GetComponent<StatusEffectPickup>();
-                            copiedHastePickup.useFeetPosition = false;
-                            copiedHastePickup.Set();
-                            break;
                         case EPickup.Nuke when netPlayer != null && netPlayer.Model != null:
                             var nuke = EffectManager.Instance.nukePickup;
                             var explosion = GameObject.Instantiate(nuke).GetComponent<Explosion>();
@@ -3347,7 +3402,7 @@ namespace TeamBonk.Services
             if (interactableObj == null)
             {
                 logger.LogWarning(
-                    $"[interactable] {used.OwnerId}'s interaction with object {used.NetplayId} ({used.Action}) "
+                    $"[interactable] {used.OwnerId}'s interaction with {spawnedObjectManagerService.NameOf(used.NetplayId)} {used.NetplayId} ({used.Action}) "
                     + $"has no match here ({spawnedObjectManagerService.GetAllSpawnedObjects().Count()} registered); skipped.");
                 return;
             }
@@ -3584,7 +3639,8 @@ namespace TeamBonk.Services
                             break;
                         }
 
-                        logger.LogWarning("Interactable type for Interact action not recognized.");
+                        // Something only for whoever took it, like a quest's banana.
+                        logger.LogInfo($"[interactable] {used.OwnerId} used {interactableObj.name}; nothing to do here.");
 
                         break;
                 }
@@ -3728,7 +3784,7 @@ namespace TeamBonk.Services
             {
                 ShrineNetplayId = shrineNetplayId,
                 ChargerCount = (byte)Math.Min(count, byte.MaxValue),
-                SpeedMultiplier = count >= Tunables.SHRINE_DUO_MAX_CHARGERS ? Tunables.SHRINE_DUO_CHARGE_SPEED : 1f,
+                SpeedMultiplier = Math.Max(1, count), // three players are as fast as three shrines apart
             };
 
             udpClientService.SendToAllClients(message, NetDelivery.ReliableOrdered);

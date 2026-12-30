@@ -309,6 +309,14 @@ namespace TeamBonk.Scripts.Bot
             sceneFalls++;
             sceneAt = -1f;
             Plugin.Log.LogInfo($"[bot] scene: falls, {sceneFalls}.");
+            var shot = $"down-{(IsAutoHost ? "host" : "guest")}-{sceneFalls}";
+            CoroutineRunner.Instance.Run(Shoot());
+            System.Collections.IEnumerator Shoot()
+            {
+                yield return new WaitForSecondsRealtime(3f);
+                OwnShot.Take(shot);
+            }
+
             var health = me.inventory.playerHealth;
             health.shield = 0f;
             health.hp = 0;

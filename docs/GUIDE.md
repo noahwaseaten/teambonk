@@ -48,6 +48,7 @@ ends for everyone.
 | What | Who decides | Does the game stop? |
 | --- | --- | --- |
 | Level-up, chest, reward shrine | Everyone, for their own build | Yes, until everyone has picked (30 seconds at most). No with Never pause on |
+| Stonks, Rage, Shield, Haste, Magnet, Time Freeze | The whole team, whoever picks it up | No |
 | Next stage, boss, cursed shrine, greed shrine, crypts | The team votes | No |
 | Shop, microwave | Only you | No, but nothing can hurt you in there |
 
@@ -59,7 +60,8 @@ doesn't pick something at random. `ChoiceGuardSeconds` in the config file change
 Late in a run levels come very fast. There are always some seconds of fighting between two level-up stops, 5 at first and up to 20
 later, and whatever comes in meanwhile is chosen in one go.
 
-If you're down, you pick while the others pick, and nobody has to wait for you. You can also open a reward later with your interact button.
+If you're down, you pick while the others pick, and nobody has to wait for you. You can also open a reward later with jump
+(on a controller with the interact button).
 Whatever is left when you get up stops the game for everyone until you've picked it.
 
 ### Never pause
@@ -75,12 +77,15 @@ Without Shared XP it always works like this.
 
 ## Votes
 
-Left click is yes, a quick right click is no. Holding right click aims and doesn't vote. "Vote with" in the game's settings switches to
-<kbd>F1</kbd> and <kbd>F2</kbd>. On a controller, tap the interact button for yes and hold it for no. Using the same shrine, altar or
-portal yourself counts as a yes.
+The card shows the icon of the thing, what a yes does, how far away it is and who has answered. Hold left click for yes, or tap right
+click for no. Holding right click aims and doesn't vote. "Vote with" in the game's settings switches to <kbd>F1</kbd> and
+<kbd>F2</kbd>. On a controller, hold the interact button for yes and tap it for no. Using the same shrine, altar or portal yourself
+counts as a yes.
 
 - More than half have to agree. With two players, one no is enough to stop it.
-- Not answering blocks nobody. After 10 seconds it happens, unless there are as many against it as for it.
+- When most have said yes, the others get 4 more seconds to answer.
+- Not answering blocks nobody. After 10 seconds it happens, unless there are as many against it as for it. With four or more players,
+  at least two have to say yes.
 - After a no, the same player can ask for that thing again 15 seconds later.
 - If someone asks for something while a vote is open, it waits in line, and a strip under the notice shows what's next.
 
@@ -91,15 +96,15 @@ On a controller the button still means the chest or pot next to you, so take a s
 Your grave has a ring around it that works like a charge shrine: the circle fills, and when it's full you're back. The ring is 10 metres
 from the middle to the edge at the start of a run and 14 after a quarter of an hour.
 
-- **You dig:** tap jump. Alone it takes about 18 seconds. Holding it works too, but slower.
-- **Your team helps:** a teammate standing in the ring needs about 6 seconds, and more of them are faster. They can keep fighting.
+- **You dig:** tap left click, or jump on a controller. Alone it takes about 18 seconds. Holding it works too, but slower.
+- **Your team helps:** a teammate standing in the ring needs about 6 seconds, two need 3 and three need 2. They can keep fighting.
 - **Kills count:** every enemy killed in the ring adds 2%, and a boss fills it at once.
 - **Revive Speed:** some charge shrines offer it (10% to 50%, depending on rarity), and every Medkit adds 10%. It makes you faster
   at pulling others out and at digging yourself out, up to twice as fast.
 
 You come back with full health. Enemies around you freeze for 3 seconds and nothing can hurt you for 5.
 
-While you're down you watch your teammates, and left and right click switch between them.
+While you're down you watch your teammates, and <kbd>Q</kbd> and <kbd>E</kbd> switch between them.
 
 When everybody is down you get a last stand: 10 seconds in which digging is much faster. If one of you gets out, the run goes on.
 The second one is 9 seconds, and after that there are none left. Revive Speed doesn't count here.
@@ -153,7 +158,8 @@ sees it in the lobby. With it on:
 - Same start, Duo shrines, Endless and Item trading are off. The host's choices come back when it's off again
 - Only a teammate in the ring can get you out of a grave. You can't dig, and kills, Medkits and charge shrines don't speed it up
 - There's no last stand. When everybody is down, the run is over
-- Chest items have a different rarity for each of you
+- Chest items and charge shrines have a different rarity for each of you
+- Stonks, Rage, Shield and Haste only work for whoever picks them up, and a campfire only for its owner
 - Unlocks aren't shared, and team quests don't count
 - An attack stops at the game's own limit of 80 shots
 

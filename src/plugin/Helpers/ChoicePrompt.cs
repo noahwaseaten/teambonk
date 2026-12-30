@@ -24,6 +24,9 @@ namespace TeamBonk.Helpers
         private static float poppedAt = -10f;
         private static bool wasFree;
 
+        /// <summary>What opens them. Who is down has other uses for E and the mouse, and nothing to jump for.</summary>
+        internal static string ActionFor(bool isDown) => isDown && !MyInputManager.IsUsingController() ? MyInputManager.Jump : MyInputManager.Interact;
+
         /// <summary>The interact button is taken.</summary>
         internal static bool IsShown { get; private set; }
 
@@ -39,7 +42,7 @@ namespace TeamBonk.Helpers
 
             // Both this frame and the last, as in TeamVote: the press that opened a chest was for the chest.
             var isFree = IsShown && !(TeamVote.UsesInteract && TeamVote.IsOpen) && (isDown || TeamVote.IsButtonFree());
-            var isPressed = isFree && wasFree && MyInputManager.GetButtonDown(MyInputManager.Interact);
+            var isPressed = isFree && wasFree && MyInputManager.GetButtonDown(ActionFor(isDown));
 #if DEBUG
             isPressed |= isFree && Configuration.ModConfig.BotMode.Value && Time.unscaledTime > poppedAt + (isDown ? 1f : TestSeconds);
 #endif

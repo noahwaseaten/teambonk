@@ -131,7 +131,10 @@ namespace TeamBonk.Services
             // A boss is there for the whole fight, so whoever is down when it appears counts too. The crowd is lighter while somebody is
             // missing, which leaves the others room to get them up.
             var count = isBoss ? playerManagerService.GetAllPlayers().Count() : PlayersCount;
-            var playerScaling = 1f + (System.Math.Max(0, count - 1) * perPlayer);
+            // Every cursed shrine adds one more of the stage's boss and of each miniboss.
+            var game = GameManager.Instance;
+            var together = (enemyFlag & (EEnemyFlag.StageBoss | EEnemyFlag.SummonerMiniboss)) != 0 && game != null ? 1 + game.bossCurses : 1;
+            var playerScaling = TeamScaling.Health(count, perPlayer, together);
 
             return playerScaling * GetEndlessHealth(isBoss);
         }

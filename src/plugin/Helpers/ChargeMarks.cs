@@ -7,10 +7,11 @@ using UnityEngine.UI;
 
 namespace TeamBonk.Helpers
 {
-    /// <summary>Two players charge the same thing: the game's own circle over it turns green and has the speed in it.</summary>
+    /// <summary>Several players charge the same thing: the game's own circle over it turns green and has the speed in it.</summary>
     internal static class DuoMark
     {
-        private static readonly HashSet<int> wanted = [];
+        /// <summary>And how fast.</summary>
+        private static readonly Dictionary<int, float> wanted = [];
         private static readonly HashSet<int> running = [];
 
         internal static void Set(Image circle, float speed)
@@ -27,23 +28,29 @@ namespace TeamBonk.Helpers
                 return;
             }
 
-            wanted.Add(id);
+            wanted[id] = speed;
             if (running.Add(id))
             {
-                CoroutineRunner.Instance.Run(Run(circle, id, $"x{speed:0.#}"));
+                CoroutineRunner.Instance.Run(Run(circle, id));
             }
         }
 
-        private static IEnumerator Run(Image circle, int id, string text)
+        private static IEnumerator Run(Image circle, int id)
         {
             var size = circle.rectTransform.rect.height;
             var plain = circle.color;
             var label = WorldMark.Text(circle.transform, 0f, size * 0.45f);
-            label.text = text;
             label.color = MenuKit.Green;
             circle.color = MenuKit.Green;
-            for (var t = 0f; circle != null && label != null && wanted.Contains(id); t += Time.deltaTime)
+            var shown = 0f;
+            for (var t = 0f; circle != null && label != null && wanted.TryGetValue(id, out var speed); t += Time.deltaTime)
             {
+                if (speed != shown)
+                {
+                    label.text = $"x{speed:0.#}";
+                    (shown, t) = (speed, 0f); // pops again for everyone who joins
+                }
+
                 // The circle turns towards the camera, which for a text can mean its back.
                 if (GameManager.Instance is { } game && game != null && game.playerCamera != null)
                 {

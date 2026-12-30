@@ -15,6 +15,9 @@ namespace TeamBonk.Services
     {
         public uint AddSpawnedObject(GameObject obj);
         public GameObject GetSpawnedObject(uint value);
+
+        /// <summary>For the log, also of what is gone.</summary>
+        public string NameOf(uint id);
         public void SetSpawnedObject(uint id, GameObject spawned);
         public uint? GetByReference(GameObject obj);
         public T GetSpecific<T>() where T : MonoBehaviour;
@@ -36,6 +39,7 @@ namespace TeamBonk.Services
     internal class SpawnedObjectManagerService : ISpawnedObjectManagerService
     {
         private readonly ConcurrentDictionary<uint, GameObject> spawnedObjects = [];
+        private readonly ConcurrentDictionary<uint, string> names = [];
         private readonly ConcurrentDictionary<EEnemy, Material> extraEnemyMaterial = [];
         private readonly Dictionary<uint, (TumbleWeedModel Model, float At)> sentTumbleWeeds = [];
         private ConcurrentQueue<EItemRarity> shadyGuyRarityRequest = [];
@@ -63,6 +67,7 @@ namespace TeamBonk.Services
                 return 0;
             }
 
+            names[newId] = obj.name;
             if (obj.GetComponent<InteractableTumbleWeed>() != null)
             {
                 tumbleWeeds[newId] = obj;
@@ -78,6 +83,8 @@ namespace TeamBonk.Services
             {
                 Plugin.Log.LogWarning($"Attempted to add an object that already exists. ObjectId: {id}");
             }
+
+            names[id] = spawned.name;
 
             //Check for InteractableCharacterFight to save material
             var interactableFight = spawned.GetComponentInChildren<InteractableCharacterFight>();
@@ -112,6 +119,8 @@ namespace TeamBonk.Services
             return null;
         }
 
+        public string NameOf(uint id) => names.TryGetValue(id, out var name) ? name : "an unknown object";
+
         public uint? GetByReference(GameObject obj)
         {
             // By address: Unity's own comparison asks the engine about each of them.
@@ -143,6 +152,7 @@ namespace TeamBonk.Services
             sentTumbleWeeds.Clear();
             //spawnedObjects.Values.ToList().ForEach(Object.Destroy);
             spawnedObjects.Clear();
+            names.Clear();
             tumbleWeeds.Clear();
 
             // OB-35: the interpolator outlives the scene; ids restart, so stale entries would alias.

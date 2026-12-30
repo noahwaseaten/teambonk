@@ -64,6 +64,8 @@ its character.
 - **Same start** (`Patches/SameStart.cs`, `SharedRoll`): on the first stage level-ups, Moai and shrines are rolled from the session's seed
   and the number of the reward, so nothing needs to be sent. New weapons and tomes come from one queue for the team; whoever cannot take
   one gets the next.
+- Charge shrines are the same roll on every stage, with the average luck of the team. Whether one is golden comes from the seed and
+  where it stands.
 - Chests share their rarity on every stage, rolled from the same seed with the average luck of the team. Which item of that rarity it is,
   each game rolls for itself.
 - Choosing has a time limit (30 seconds by default). When it runs out the first offer is taken, so nobody loses a reward and
