@@ -161,6 +161,8 @@ claim it once it's on again. Your progress is in `BepInEx\config\TeamBonk.quests
 
 ## Past runs
 
+The end screen shows everyone's damage and kills. Point at a player, or press <kbd>Q</kbd> and <kbd>E</kbd> (left stick on a controller), to see all their numbers, the damage of each weapon, and their weapons, tomes and items.
+
 **Past Runs** on the Multiplayer screen shows your last 10 runs and everyone's numbers. They are in `BepInEx\config\TeamBonk.runs.json` on
 your PC. Delete the file to clear the list.
 

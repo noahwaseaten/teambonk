@@ -152,7 +152,7 @@ do that while you're down, too.
 
 <img src="docs/images/end-screen.jpg" alt="The end screen with the team table" align="right" width="440"/>
 
-The end screen shows damage, boss damage, kills, crits, biggest hit and revives for every player. Your last 10 runs are under
+The end screen shows damage and kills for every player, and boss damage, crits, biggest hit and revives when you point at one. Your last 10 runs are under
 **Past Runs** on the Multiplayer screen, and all of you are back in the same lobby.
 
 <br clear="right"/>

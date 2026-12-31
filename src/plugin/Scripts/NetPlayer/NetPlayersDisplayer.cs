@@ -21,8 +21,12 @@ namespace TeamBonk.Scripts.NetPlayer
         private const float MAX_CARD_SPACING = 15f;
         private const float MIN_CARD_SPACING = 5f;
         private const float LEFT_MARGIN = 10f;
-        private const float START_Y_OFFSET = -15f;
+        private const float START_Y_OFFSET = 60f; // from the middle of the screen, below the quests
         private const float AVAILABLE_HEIGHT = 500f;
+        private const int SLIM_FROM = 4; // teammates, so five players
+        private const float SLIM_SCALE = 0.8f;
+        private const float HELP_SCALE = 1f;
+        private const float GROW_SPEED = 1.5f;
 
         private void Awake()
         {
@@ -37,15 +41,43 @@ namespace TeamBonk.Scripts.NetPlayer
         {
             var windows = UiManager.Instance == null ? null : UiManager.Instance.encounterWindows;
             var hide = windows != null && windows.encounterInProgress;
-            if (hide == isHidden)
+            if (hide != isHidden)
             {
-                return;
+                isHidden = hide;
+                foreach (var card in playerCards)
+                {
+                    card.SetHidden(hide);
+                }
             }
 
-            isHidden = hide;
+            if (!hide && playerCards.Count >= SLIM_FROM)
+            {
+                GrowForHelp();
+            }
+        }
+
+        /// <summary>Among five small cards, the one that matters grows and the others make room.</summary>
+        private void GrowForHelp()
+        {
+            var moved = false;
             foreach (var card in playerCards)
             {
-                card.SetHidden(hide);
+                if (card.GetRectTransform() == null)
+                {
+                    continue; // gone with the stage
+                }
+
+                var wanted = card.NeedsHelp ? HELP_SCALE : SLIM_SCALE;
+                if (card.Scale != wanted)
+                {
+                    card.SetScale(Mathf.MoveTowards(card.Scale, wanted, Time.unscaledDeltaTime * GROW_SPEED));
+                    moved = true;
+                }
+            }
+
+            if (moved)
+            {
+                PlaceAllCards();
             }
         }
 
@@ -102,7 +134,7 @@ namespace TeamBonk.Scripts.NetPlayer
             {
                 rectTransform.anchorMin = new Vector2(0, 0.5f);
                 rectTransform.anchorMax = new Vector2(0, 0.5f);
-                rectTransform.pivot = new Vector2(0, 0.5f);
+                rectTransform.pivot = new Vector2(0, 1f); // they grow downwards
 
                 float yOffset = CalculateYOffset(playerCards.Count, cardHeight);
                 rectTransform.anchoredPosition = new Vector2(LEFT_MARGIN, yOffset);
@@ -218,19 +250,44 @@ namespace TeamBonk.Scripts.NetPlayer
             if (playerCards.Count == 0) return;
 
             float cardHeight = CalculateCardHeight(playerCards.Count);
+            var isSlim = playerCards.Count >= SLIM_FROM;
+            foreach (var card in playerCards)
+            {
+                card.SetSlim(isSlim);
+                if (isSlim)
+                {
+                    card.SetScale(card.NeedsHelp ? HELP_SCALE : SLIM_SCALE);
+                }
+                else
+                {
+                    card.Resize(cardHeight);
+                }
+            }
 
+            PlaceAllCards();
+        }
+
+        private void PlaceAllCards()
+        {
             for (int i = 0; i < playerCards.Count; i++)
             {
-                playerCards[i].Resize(cardHeight);
-
                 var cardRect = playerCards[i].GetRectTransform();
                 if (cardRect != null)
                 {
-                    float yOffset = CalculateYOffset(i, cardHeight);
+                    float yOffset = CalculateYOffset(i, 0f);
                     cardRect.anchoredPosition = new Vector2(LEFT_MARGIN, yOffset);
                 }
             }
         }
+
+#if DEBUG
+        internal void TestVitals(uint player, int hp, int max)
+        {
+            var card = playerCards.First(c => c.Player.ConnectionId == player);
+            card.TestVitals = (hp, max);
+            card.SetInventory(GameManager.Instance.player.inventory);
+        }
+#endif
 
         private void OnDestroy()
         {

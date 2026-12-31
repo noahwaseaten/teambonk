@@ -18,7 +18,8 @@ namespace TeamBonk.Scripts.Modal
     internal static class TeamSummary
     {
         private const float RowWidth = 506f;
-        private const float RowHeight = 130f;
+        private const float RowHeight = 108f; // six rows fit without scrolling
+        private const float PictureWidth = 82f;
 
         private static Transform list;
         private static TextMeshProUGUI title;
@@ -27,6 +28,7 @@ namespace TeamBonk.Scripts.Modal
 
         // The game's own pieces: the border of a damage row, and the framed character of the summary.
         private static TMP_FontAsset font;
+        internal static TMP_FontAsset Font => font;
         private static Image frame;
         private static RectTransform portrait;
         private static string pictureName = "";
@@ -66,6 +68,13 @@ namespace TeamBonk.Scripts.Modal
             var damage = windows.gameObject.RuntimeGetComponentsInChildren<GameOverDamageSourcesUi>(true).FirstOrDefault();
             frame = damage == null ? null
                 : damage.damageSourcePrefab.RuntimeGetComponentsInChildren<Image>(true).FirstOrDefault(i => i.sprite != null);
+            var summary = screen.t_stats.transform;
+            while (summary != null && summary.parent != windows)
+            {
+                summary = summary.parent;
+            }
+
+            TeamDetails.Begin(summary == null ? null : summary.GetComponent<RectTransform>());
             Refresh();
         }
 
@@ -84,6 +93,7 @@ namespace TeamBonk.Scripts.Modal
             }
 
             rows.Clear();
+            TeamDetails.Reset();
             title.text = "Team & Quests"; // the game adds finished quests below, one by one
 
             var ranking = TeamStats.Ranking;
@@ -140,10 +150,11 @@ namespace TeamBonk.Scripts.Modal
                 : "";
         }
 
+        /// <summary>Damage, kills and what this player stood out for. <see cref="TeamDetails"/> has the rest.</summary>
         private static void Row(TeamStats.Line line, double share, double length, string honour)
         {
             const float width = RowWidth;
-            const float left = 118f;
+            const float left = 106f;
             const float barWidth = width - left - 14f;
             var stats = line.Stats;
             var colour = PlayerColours.Of(stats.PlayerId);
@@ -164,21 +175,18 @@ namespace TeamBonk.Scripts.Modal
                 background.raycastTarget = false;
             }
 
-            Portrait(row, OtherMods.Character((ECharacter)line.Character), Skins.Icon((ECharacter)line.Character));
+            Portrait(row, line, 12f, -11f, PictureWidth);
 
-            Label(row, line.IsMe ? $"{line.Name} (you)" : line.Name, left, 8f, 240f, 28f, 24f, colour);
-            Label(row, honour, width - 184f, 11f, 170f, 26f, 19f, MenuKit.Orange, TextAlignmentOptions.TopRight);
+            Label(row, line.IsMe ? $"{line.Name} (you)" : line.Name, left, 6f, barWidth, 30f, 26f, colour, TextAlignmentOptions.Left);
 
-            MenuKit.Box(row, "Bar", left, 38f, barWidth, 24f, Color.black);
-            MenuKit.Box(row, "Damage", left, 38f, (float)(barWidth * length), 24f, colour * new Color(0.55f, 0.55f, 0.55f)); // darker: white numbers stand on it
-            Label(row, $"{stats.Damage:N0} damage", left + 8f, 38f, 260f, 24f, 18f, Color.white, TextAlignmentOptions.Left);
-            Label(row, $"{share:P0}", left, 38f, barWidth - 8f, 24f, 18f, Color.white, TextAlignmentOptions.Right);
+            MenuKit.Box(row, "Bar", left, 38f, barWidth, 26f, Color.black);
+            MenuKit.Box(row, "Damage", left, 38f, (float)(barWidth * length), 26f, colour * new Color(0.55f, 0.55f, 0.55f)); // darker: white numbers stand on it
+            Label(row, $"{stats.Damage:N0} damage", left + 8f, 38f, 290f, 26f, 21f, Color.white, TextAlignmentOptions.Left);
+            Label(row, $"{share:P0}", left, 38f, barWidth - 8f, 26f, 21f, Color.white, TextAlignmentOptions.Right);
 
-            var cells = Cells(stats);
-            for (var i = 0; i < cells.Length; i++)
-            {
-                Label(row, $"{cells[i].Name} <color=#F0FF00>{cells[i].Value}</color>", left + (i % 3 * 125f), 66f + (i / 3 * 20f), 122f, 22f, 17f, Color.white);
-            }
+            Label(row, $"Kills <color=#F0FF00>{stats.Kills:N0}</color>", left, 68f, 190f, 30f, 24f, Color.white, TextAlignmentOptions.Left);
+            Label(row, honour, left + 194f, 68f, barWidth - 194f, 30f, 24f, MenuKit.Orange, TextAlignmentOptions.Right);
+            TeamDetails.Add(row, line);
         }
 
         /// <summary>Everything beside the damage, also for the list of past runs.</summary>
@@ -199,8 +207,9 @@ namespace TeamBonk.Scripts.Modal
         };
 
         /// <summary>A copy of the framed picture with the name plate from the middle window.</summary>
-        private static void Portrait(Transform row, CharacterData data, Texture icon)
+        internal static void Portrait(Transform row, TeamStats.Line line, float x, float y, float width)
         {
+            var data = OtherMods.Character((ECharacter)line.Character);
             if (portrait == null || data == null)
             {
                 return;
@@ -208,13 +217,13 @@ namespace TeamBonk.Scripts.Modal
 
             var copy = UnityEngine.Object.Instantiate(portrait.gameObject, row, false).GetComponent<RectTransform>();
             copy.anchorMin = copy.anchorMax = copy.pivot = new Vector2(0f, 1f);
-            copy.anchoredPosition = new Vector2(10f, -14f);
-            copy.localScale = Vector3.one * (100f / Mathf.Max(1f, portrait.rect.width));
+            copy.anchoredPosition = new Vector2(x, y);
+            copy.localScale = Vector3.one * (width / Mathf.Max(1f, portrait.rect.width));
             var picture = copy.gameObject.RuntimeGetComponentsInChildren<RawImage>(true).FirstOrDefault(i => i.name == pictureName);
             var plate = copy.gameObject.RuntimeGetComponentsInChildren<TextMeshProUGUI>(true).FirstOrDefault();
             if (picture != null)
             {
-                picture.texture = icon;
+                picture.texture = Skins.Icon((ECharacter)line.Character);
             }
 
             if (plate != null)
@@ -223,7 +232,7 @@ namespace TeamBonk.Scripts.Modal
             }
         }
 
-        private static TextMeshProUGUI Label(Transform parent, string text, float x, float y, float width, float height, float size, Color color,
+        internal static TextMeshProUGUI Label(Transform parent, string text, float x, float y, float width, float height, float size, Color color,
             TextAlignmentOptions align = TextAlignmentOptions.TopLeft)
         {
             var label = MenuKit.Label(font, parent, text, x, y, width, height, size, color, align);
@@ -235,8 +244,12 @@ namespace TeamBonk.Scripts.Modal
             return label;
         }
 
+        internal static Texture IconOf(string source) =>
+            OtherMods.TryWeapon(source, out var weapon) && DataManager.Instance.weapons.ContainsKey(weapon) ? DataManager.Instance.GetWeapon(weapon)?.GetIcon()
+            : OtherMods.TryItem(source, out var item) && DataManager.Instance.itemData.ContainsKey(item) ? DataManager.Instance.GetItem(item)?.GetIcon() : null;
+
         /// <summary>As this player's game calls it; effects such as burning have no name of their own.</summary>
-        private static string NameOf(string source)
+        internal static string NameOf(string source)
         {
             if (OtherMods.TryWeapon(source, out var weapon) && DataManager.Instance.weapons.ContainsKey(weapon) && DataManager.Instance.GetWeapon(weapon) is { } weaponData)
             {

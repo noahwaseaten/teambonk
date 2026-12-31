@@ -10,6 +10,8 @@ Everyone in the lobby should update.
 - A guest's Echo Shard drops extra XP
 - A Time Freeze ends at the same moment for everyone
 - The descriptions of these items say what they do for the team
+- The end screen is easier to read with a big team. Point at a player to see everything about their run: all their numbers, the damage of each weapon and their whole build
+- With 5 or 6 players the teammate cards take up less room and still show weapons and tomes. A card grows when that teammate is down or low on health
 
 ## 2.8.1
 

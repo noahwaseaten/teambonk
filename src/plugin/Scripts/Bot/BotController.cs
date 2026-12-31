@@ -247,7 +247,7 @@ namespace TeamBonk.Scripts.Bot
                 BotRewards.TickMapTour();
             }
 
-            if (!synchronizationService.HasRunEnded() || Time.unscaledTime < nextEndPress)
+            if (!synchronizationService.HasRunEnded() || Time.unscaledTime < nextEndPress || crowdSceneRuns)
             {
                 return;
             }
@@ -488,6 +488,7 @@ namespace TeamBonk.Scripts.Bot
             if (synchronizationService.HasNetplaySessionStarted())
             {
                 TickPauseMenuTest();
+                TickCrowdScene();
                 TickBannerTour(); // before the check below: alone, this menu is what pauses the game
             }
 

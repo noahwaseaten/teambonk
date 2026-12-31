@@ -83,29 +83,8 @@ namespace TeamBonk.Scripts.Modal
                 }
 
                 var colour = PlayerColours.Of(player.ConnectionId);
-                var gear = new List<(UnlockableBase, string)>();
-                foreach (var weapon in inventory.weaponInventory.weapons.Keys)
-                {
-                    gear.Add((DataManager.Instance.GetWeapon(weapon), $"{inventory.weaponInventory.weapons[weapon].level}"));
-                }
-
-                foreach (var tome in inventory.tomeInventory.tomeLevels.Keys)
-                {
-                    gear.Add((DataManager.Instance.GetTome(tome), $"{inventory.tomeInventory.tomeLevels[tome]}"));
-                }
-
-                var items = new List<(ItemData Item, int Amount)>();
-                foreach (var item in inventory.itemInventory.items.Keys)
-                {
-                    var data = DataManager.Instance.GetItem(item);
-                    if (data != null)
-                    {
-                        items.Add((data, inventory.itemInventory.items[item].amount));
-                    }
-                }
-
-                // The rarest first, of those the most collected: that is what the build is about.
-                items = [.. items.OrderByDescending(i => i.Item.rarity).ThenByDescending(i => i.Amount)];
+                var gear = Gear(inventory);
+                var items = Items(inventory);
                 var shown = items.Take(items.Count > MostItems ? MostItems - 1 : MostItems).ToList();
                 var itemRows = (Math.Min(items.Count, MostItems) + ItemsPerRow - 1) / ItemsPerRow;
                 var height = GearTop + GearSize + (itemRows * ItemRow) + Margin;
@@ -180,6 +159,39 @@ namespace TeamBonk.Scripts.Modal
             static (float X, float Y) Slot(int i) => (Margin + (i % ItemsPerRow * (ItemSize + 1f)), GearTop + GearSize + 6f + (i / ItemsPerRow * ItemRow));
         }
 
+        /// <summary>Weapons, then tomes.</summary>
+        internal static List<(UnlockableBase Thing, string Level)> Gear(PlayerInventory inventory)
+        {
+            var gear = new List<(UnlockableBase, string)>();
+            foreach (var weapon in inventory.weaponInventory.weapons.Keys)
+            {
+                gear.Add((DataManager.Instance.GetWeapon(weapon), $"{inventory.weaponInventory.weapons[weapon].level}"));
+            }
+
+            foreach (var tome in inventory.tomeInventory.tomeLevels.Keys)
+            {
+                gear.Add((DataManager.Instance.GetTome(tome), $"{inventory.tomeInventory.tomeLevels[tome]}"));
+            }
+
+            return gear;
+        }
+
+        /// <summary>The rarest first, of those the most collected: that is what the build is about.</summary>
+        internal static List<(ItemData Item, int Amount)> Items(PlayerInventory inventory)
+        {
+            var items = new List<(ItemData Item, int Amount)>();
+            foreach (var item in inventory.itemInventory.items.Keys)
+            {
+                var data = DataManager.Instance.GetItem(item);
+                if (data != null)
+                {
+                    items.Add((data, inventory.itemInventory.items[item].amount));
+                }
+            }
+
+            return [.. items.OrderByDescending(i => i.Item.rarity).ThenByDescending(i => i.Amount)];
+        }
+
         /// <summary>The game's own tooltip, as on the player's own items.</summary>
         private static void Explain(Graphic part, string text)
         {
@@ -187,7 +199,7 @@ namespace TeamBonk.Scripts.Modal
             part.gameObject.AddComponent<ToolTipObject>().text = text;
         }
 
-        private static void Icon(Transform row, UnlockableBase thing, float x, float y, float size, string number, TMP_FontAsset font)
+        internal static void Icon(Transform row, UnlockableBase thing, float x, float y, float size, string number, TMP_FontAsset font)
         {
             var texture = thing == null ? null : thing.GetIcon();
             if (texture == null)

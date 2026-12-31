@@ -4,6 +4,7 @@ using System.Linq;
 using Assets.Scripts.Saves___Serialization.Progression.Stats;
 using MemoryPack;
 using Microsoft.Extensions.DependencyInjection;
+using TeamBonk.Common.Messages;
 using TeamBonk.Common.Messages.GameNetworkMessages;
 using TeamBonk.Common.Net;
 using TeamBonk.Services;
@@ -23,6 +24,7 @@ namespace TeamBonk.Helpers
         private const float SendSeconds = 3f;
 
         private static readonly Dictionary<uint, Line> lines = [];
+        private static readonly Dictionary<uint, PlayerDamage> damageLists = [];
         private static float nextSend;
 
         /// <summary>The local player's coffin count, and how many they opened for others.</summary>
@@ -56,11 +58,16 @@ namespace TeamBonk.Helpers
             }
         }
 
-        internal static IReadOnlyList<Line> Ranking => lines.Values.OrderByDescending(l => l.Stats.Damage).ThenBy(l => l.Stats.PlayerId).ToList();
+        internal static IReadOnlyList<Line> Ranking =>
+#if DEBUG
+            Scripts.Bot.BotController.IsCrowdScene && IsOver ? PastRuns.TestSix() :
+#endif
+            lines.Values.OrderByDescending(l => l.Stats.Damage).ThenBy(l => l.Stats.PlayerId).ToList();
 
         internal static void Reset()
         {
             lines.Clear();
+            damageLists.Clear();
             Downs = Revives = SharedShrines = PointedChests = 0;
             IsOver = false;
             bossDamage = biggestHit = 0d;
@@ -120,14 +127,62 @@ namespace TeamBonk.Helpers
             stats.Kills *= QuestBook.IsTest ? 1000 : 1;
 #endif
             Receive(stats);
+            SendToTeam(stats);
+        }
+
+        /// <summary>Once, for the end screen.</summary>
+        internal static void SendDamage()
+        {
+            var me = Plugin.Services.GetRequiredService<IPlayerManagerService>().GetLocalPlayer();
+            if (me == null || RunStats.damageSources == null)
+            {
+                return;
+            }
+
+            var sources = new List<(string Name, double Damage, int Level)>();
+            foreach (var entry in RunStats.damageSources)
+            {
+                if (entry.Value != null)
+                {
+                    sources.Add((entry.Key, entry.Value.damage, entry.Value.GetLevel()));
+                }
+            }
+
+            sources = sources.OrderByDescending(s => s.Damage).Take(PlayerDamage.Most).ToList();
+            var message = new PlayerDamage
+            {
+                PlayerId = me.ConnectionId,
+                Sources = sources.Select(s => s.Name).ToArray(),
+                Damage = sources.Select(s => s.Damage).ToArray(),
+                Levels = sources.Select(s => s.Level).ToArray(),
+            };
+            Receive(message);
+            SendToTeam(message);
+        }
+
+        internal static void Receive(PlayerDamage message)
+        {
+            // Not into the next run: somebody may still reach their end screen while we are back in the lobby.
+            if (GameManager.Instance != null)
+            {
+                message.Clean();
+                damageLists[message.PlayerId] = message;
+                Scripts.Modal.TeamDetails.Hide(); // drawn again in the next frame, with the list
+            }
+        }
+
+        internal static PlayerDamage DamageOf(uint player) => damageLists.GetValueOrDefault(player);
+
+        private static void SendToTeam(IGameNetworkMessage message)
+        {
             var transport = Plugin.Services.GetRequiredService<INetTransport>();
             if (transport.IsHost() == true)
             {
-                transport.SendToAllClients(stats, NetDelivery.ReliableOrdered);
+                transport.SendToAllClients(message, NetDelivery.ReliableOrdered);
             }
             else
             {
-                transport.SendToHost(stats, NetDelivery.ReliableOrdered);
+                transport.SendToHost(message, NetDelivery.ReliableOrdered);
             }
         }
 

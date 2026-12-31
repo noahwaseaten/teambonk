@@ -16,7 +16,7 @@ namespace TeamBonk.Scripts.NetPlayer
         private readonly RectTransform fill;
         private readonly RawImage fillImage;
         private readonly TextMeshProUGUI text;
-        private readonly Vector2 place;
+        private Vector2 place;
         private readonly float width;
         private readonly float height;
 
@@ -40,6 +40,8 @@ namespace TeamBonk.Scripts.NetPlayer
                 text = WorldMark.Text(root, 0f, height * 0.72f);
             }
         }
+
+        internal void MoveTo(float x, float y) => root.anchoredPosition = place = new Vector2(x, -y);
 
         internal void SetShown(bool isShown) => root.gameObject.SetActive(isShown);
 

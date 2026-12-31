@@ -30,6 +30,7 @@ namespace TeamBonk.Patches
                 Helpers.TeamStats.IsOver = true;
                 Helpers.TeamStats.Send();
                 Scripts.Modal.TeamSummary.Show(__instance);
+                Helpers.TeamStats.SendDamage(); // last: without it only the list in a player's details is missing
             }
             catch (System.Exception ex)
             {

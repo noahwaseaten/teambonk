@@ -57,6 +57,9 @@ namespace TeamBonk.Services
                 case PlayerRunStats runStats:
                     TeamStats.Receive(runStats);
                     break;
+                case PlayerDamage damage:
+                    TeamStats.Receive(damage);
+                    break;
                 case StateDigest stateDigest:
                     EventManager.OnStateDigest(stateDigest);
                     break;
@@ -338,6 +341,10 @@ namespace TeamBonk.Services
                 case PlayerRunStats runStats:
                     TeamStats.Receive(runStats);
                     Transport.SendToAllClientsExcept(runStats.PlayerId, runStats);
+                    break;
+                case PlayerDamage damage:
+                    TeamStats.Receive(damage);
+                    Transport.SendToAllClientsExcept(damage.PlayerId, damage);
                     break;
                 // OB-1. Applied here and relayed on, so a third peer learns this player's stats too.
                 case PlayerStatsChanged playerStatsChanged:

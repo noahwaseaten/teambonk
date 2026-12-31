@@ -68,15 +68,20 @@ namespace TeamBonk.Helpers
         }
 
 #if DEBUG
-        internal static void TestFill()
+        internal static List<TeamStats.Line> TestSix()
         {
             TeamStats.Line Line(string name, uint id, uint character, double damage, int kills, int downs) => new(name, character, id == 0, new()
             {
                 PlayerId = id, Damage = damage, Kills = kills, Elites = kills / 40, Bosses = 7, BossDamage = damage / 5, BiggestHit = damage / 300, Crits = kills / 2,
                 Revives = (int)id, Downs = downs, BestSource = id == 0 ? "Revolver" : "Aura", BestDamage = damage / 2,
             });
-            var two = new List<TeamStats.Line> { Line("Theo", 1, 3, 4_812_400, 6_204, 1), Line("Noa", 0, 2, 3_120_900, 5_377, 2) };
-            var six = two.Concat(new[] { Line("Mia", 2, 1, 2_904_000, 4_100, 0), Line("A very long name", 3, 4, 1_800_000, 3_000, 4), Line("Sam", 4, 5, 950_000, 2_000, 1), Line("Jo", 5, 6, 400_000, 900, 3) }).ToList();
+            return [Line("Theo", 1, 3, 4_812_400, 6_204, 1), Line("Noa", 0, 2, 3_120_900, 5_377, 2), Line("Mia", 2, 1, 2_904_000, 4_100, 0), Line("A very long name", 3, 4, 1_800_000, 3_000, 4), Line("Sam", 4, 5, 950_000, 2_000, 1), Line("Jo", 5, 6, 400_000, 900, 3)];
+        }
+
+        internal static void TestFill()
+        {
+            var six = TestSix();
+            var two = six.Take(2).ToList();
             var now = DateTime.Now;
             runs =
             [
