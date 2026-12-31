@@ -221,7 +221,11 @@ namespace TeamBonk.Scripts.NetPlayer
                 Plugin.Instance.SavePlayerInventoryActions();
                 try
                 {
-                    inventory = new PlayerInventory(characterData);
+                    // In a run that has begun, their first weapon would be announced as one of this player's.
+                    using (Plugin.SuppressOutbound())
+                    {
+                        inventory = new PlayerInventory(characterData);
+                    }
                 }
                 finally
                 {
@@ -251,7 +255,10 @@ namespace TeamBonk.Scripts.NetPlayer
 
             playerRenderer.rendererObject.SetActive(false);
 
-            Rigidbody = this.gameObject.AddComponent<Rigidbody>();
+            if (Rigidbody == null) // there already when a player's looks have changed
+            {
+                Rigidbody = this.gameObject.AddComponent<Rigidbody>();
+            }
 
             var playerRigidbody = GameManager.Instance.player.GetComponent<Rigidbody>();
             Rigidbody.mass = playerRigidbody.mass;

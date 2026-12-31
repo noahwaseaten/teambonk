@@ -267,6 +267,18 @@ namespace TeamBonk.Services
                 case CloseEncounterStamped closeEncounterStamped:
                     EventManager.OnCloseEncounterStamped(closeEncounterStamped);
                     break;
+                case RunResumed runResumed:
+                    RunReturn.OnReceived(runResumed);
+                    break;
+                case PlayAgainVotes playAgainVotes:
+                    Rematch.OnReceived(playAgainVotes);
+                    break;
+                case CaughtUp caughtUp:
+                    RunReturn.OnReceived(caughtUp);
+                    break;
+                case PlayerBack playerBack:
+                    RunReturn.OnReceived(playerBack);
+                    break;
                 case ReadinessRoundStarted readinessRoundStarted:
                     EventManager.OnReadinessRoundStarted(readinessRoundStarted);
                     break;
@@ -294,6 +306,12 @@ namespace TeamBonk.Services
         {
             switch (message)
             {
+                case PlayAgain playAgain:
+                    Rematch.OnReceived(playAgain);
+                    break;
+                case BackInRun backInRun:
+                    RunReturn.OnReceived(backInRun);
+                    break;
                 case LobbyReadyChanged lobbyReadyChanged:
                     EventManager.OnLobbyReadyChanged(lobbyReadyChanged);
                     break;

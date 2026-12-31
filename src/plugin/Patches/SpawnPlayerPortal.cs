@@ -43,9 +43,9 @@ namespace TeamBonk.Patches
 
             Banner.Show(Loading, new Banner.Message
             {
-                Title = "Almost there!",
+                Title = RunReturn.IsReturning ? "Welcome back!" : "Almost there!",
                 Colour = Scripts.Modal.MenuKit.Yellow,
-                Detail = "Waiting for your team to load",
+                Detail = RunReturn.IsReturning ? "Getting back to your team" : "Waiting for your team to load",
                 Players = playerManagerService.GetAllPlayersExceptLocal().Select(p => p.ConnectionId).ToArray(),
             });
 

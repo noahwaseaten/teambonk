@@ -239,6 +239,11 @@ namespace TeamBonk.Scripts.Modal
         private System.Collections.IEnumerator SayLater()
         {
             yield return new WaitForSecondsRealtime(4f);
+            if (menu == null || menu.menuCamera == null || display == null)
+            {
+                yield break; // a run has begun
+            }
+
             Say("after 4 s");
             if (System.Environment.GetEnvironmentVariable("TB_NOBODY") == "1")
             {

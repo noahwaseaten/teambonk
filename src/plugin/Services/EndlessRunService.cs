@@ -29,6 +29,12 @@ namespace TeamBonk.Services
         /// <summary>False when this redirected to the other load method.</summary>
         bool OnStageLoadRequested(bool finalStageRequested);
 
+        /// <summary>Host: where the route goes after this room.</summary>
+        EndlessRoom NextRoom { get; }
+
+        /// <summary>Guest: back in a run that has come this far already.</summary>
+        void Resume(int transitions, EndlessRoom room, EndlessRoom next, int loops);
+
         /// <summary>The scene's first crypt is only passed through on the way to a later Graveyard room.</summary>
         bool IsPassingFirstCrypt { get; }
 
@@ -104,6 +110,16 @@ namespace TeamBonk.Services
             {
                 PlanAndSend(1);
             }
+        }
+
+        public EndlessRoom NextRoom => planned.TryGetValue(transitions + 1, out var room) ? room : EndlessRooms.After(current);
+
+        public void Resume(int transitions, EndlessRoom room, EndlessRoom next, int loops)
+        {
+            this.transitions = transitions;
+            current = room;
+            CompletedLoops = loops;
+            received[transitions + 1] = next;
         }
 
         public bool OnStageLoadRequested(bool finalStageRequested)

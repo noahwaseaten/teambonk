@@ -27,6 +27,8 @@ namespace TeamBonk.Services
         /// <summary>A friend on Steam who has a lobby open.</summary>
         void JoinFriend(ulong friend);
 
+        void JoinAgain(string invite);
+
         /// <summary>Set until the player closes the window about it, or tries something else.</summary>
         SessionProblem Problem { get; }
 

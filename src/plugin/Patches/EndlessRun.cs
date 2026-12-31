@@ -35,7 +35,14 @@ namespace TeamBonk.Patches
         [HarmonyPrefix]
         [HarmonyPatch(nameof(MapController.LoadNextStage))]
         public static bool LoadNextStage_Prefix()
-            => !InEndless || endlessRunService.OnStageLoadRequested(finalStageRequested: false);
+        {
+            if (startingRun)
+            {
+                Helpers.RunReturn.BeforeFirstStage();
+            }
+
+            return !InEndless || endlessRunService.OnStageLoadRequested(finalStageRequested: false);
+        }
 
         [HarmonyPrefix]
         [HarmonyPatch(nameof(MapController.LoadFinalStage))]
@@ -280,7 +287,11 @@ namespace TeamBonk.Patches
         [HarmonyPatch(typeof(MapController), nameof(MapController.IsFirstStage))]
         public static void IsFirstStage_Postfix(ref bool __result)
         {
-            if (continuingRun)
+            if (Helpers.RunReturn.IsLoading)
+            {
+                __result = true; // to this game it is: nothing of a run has been set up yet
+            }
+            else if (continuingRun)
             {
                 __result = false;
             }

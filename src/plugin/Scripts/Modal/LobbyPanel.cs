@@ -589,6 +589,15 @@ namespace TeamBonk.Scripts.Modal
             }
 
             wasInLobby = inLobby;
+            if (inLobby && Rematch.Tick(lobby))
+            {
+                return; // the run starts, and this window is gone
+            }
+
+            if (inLobby && RunReturn.HasToWait)
+            {
+                Notice("You're back in when your team reaches the next stage");
+            }
 
             var next = CurrentView();
             if (next != view)
@@ -602,7 +611,7 @@ namespace TeamBonk.Scripts.Modal
 
             // The main menu behind us takes the selection a moment after it has opened.
             var selected = ButtonManager.selectedButton2;
-            if (selected == null || !selected.transform.IsChildOf(root.transform))
+            if (selected == null || !selected.gameObject.activeInHierarchy || !selected.transform.IsChildOf(root.transform))
             {
                 Focus();
             }
@@ -627,7 +636,7 @@ namespace TeamBonk.Scripts.Modal
             {
                 View.Home => hostButton,
                 View.Entry => MyInputManager.IsUsingController() ? addButton : confirmButton,
-                View.Lobby => lobby.IsLocalPlayerHost && !lobby.AreGuestsReady ? characterButton : lobby.IsLocalPlayerHost ? mapButton : readyButton,
+                View.Lobby => lobby.IsLocalPlayerHost && !lobby.AreGuestsReady ? characterButton : lobby.IsLocalPlayerHost ? mapButton : RunReturn.HasToWait ? characterButton : readyButton,
                 _ => buttons.FirstOrDefault(b => b.gameObject.activeInHierarchy),
             };
             if (focus != null)

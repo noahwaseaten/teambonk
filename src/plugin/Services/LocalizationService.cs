@@ -22,6 +22,8 @@ namespace TeamBonk.Services
             { ("TeamBonk", "PlayerLinkLost_Description"), "{0} lost connection. Holding their place..." },
             { ("TeamBonk", "PlayerLinkBack"), "Reconnected" },
             { ("TeamBonk", "PlayerLinkBack_Description"), "{0} is back" },
+            { ("TeamBonk", "BackInRun"), "Back in the run" },
+            { ("TeamBonk", "BackInRun_Description"), "You have your build again" },
             { ("TeamBonk", "Reconnecting"), "Connection lost" },
             { ("TeamBonk", "Reconnecting_Description"), "Trying to get back to the host..." },
             { ("TeamBonk", "Reconnected"), "Reconnected" },

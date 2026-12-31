@@ -33,6 +33,11 @@ namespace TeamBonk.Services
                 Scripts.Modal.LobbyPanel.Tell(joined ? $"{name} joined with different mods" : $"{name} can't join yet: different mods");
             Session.Received += OnReceived;
             Session.PeerJoined += OnPeerJoined;
+            Session.PeerReturned += (id, name) =>
+            {
+                selectedCharacter.Add(id); // known from before
+                Helpers.RunReturn.OnReturned(id, name);
+            };
             Session.PeerLeft += OnPeerLeft;
             Session.PeerSuspended += OnPeerSuspended;
             Session.Welcomed += OnWelcomed;
@@ -247,6 +252,10 @@ namespace TeamBonk.Services
         private void OnPeerLeft(uint id, string reason)
         {
             selectedCharacter.Remove(id);
+            if (!Helpers.RunReturn.OnLeft(id))
+            {
+                return;
+            }
 
             var message = new PlayerDisconnected { ConnectionId = id };
             SendToAllClients(message, NetDelivery.ReliableOrdered);
@@ -431,13 +440,24 @@ namespace TeamBonk.Services
             $"{Session.LinkKind(connectionId)}, rtt {Session.RttMs(connectionId)} ms, {Session.UnackedCount(connectionId)} unconfirmed";
 
         public void SendToAllClients<T>(T data, NetDelivery delivery) where T : IGameNetworkMessage =>
-            Broadcast(MemoryPackSerializer.Serialize<IGameNetworkMessage>(data), delivery, data.GetType().Name, except: null);
+            Broadcast(Noted(data), delivery, data.GetType().Name, except: null);
+
+        /// <summary>Whoever comes back into the run later has to hear of it too.</summary>
+        private byte[] Noted<T>(T data) where T : IGameNetworkMessage
+        {
+            if (Session.IsHost)
+            {
+                Helpers.RunReturn.Note(data);
+            }
+
+            return MemoryPackSerializer.Serialize<IGameNetworkMessage>(data);
+        }
 
         public void SendToAllClients(byte[] data, NetDelivery delivery, string messageTypeName = null) =>
             Broadcast(data, delivery, messageTypeName ?? "(pre-serialized)", except: null);
 
         public void SendToAllClientsExcept<T>(uint excludedConnectionId, T data) where T : IGameNetworkMessage =>
-            Broadcast(MemoryPackSerializer.Serialize<IGameNetworkMessage>(data), NetDelivery.ReliableOrdered, data.GetType().Name, excludedConnectionId);
+            Broadcast(Noted(data), NetDelivery.ReliableOrdered, data.GetType().Name, excludedConnectionId);
 
         public void SendToClient<T>(uint connectionId, T data) where T : IGameNetworkMessage
         {
@@ -454,6 +474,7 @@ namespace TeamBonk.Services
                 return;
             }
 
+            Helpers.OwnRunFile.Note(data);
             Send(SessionTransport.HostId, MemoryPackSerializer.Serialize<IGameNetworkMessage>(data), delivery ?? NetDelivery.ReliableOrdered, data.GetType().Name);
         }
 
@@ -466,7 +487,7 @@ namespace TeamBonk.Services
 
             foreach (var id in Session.PeerIds)
             {
-                if (id != except)
+                if (id != except && !Helpers.RunReturn.IsWaiting(id))
                 {
                     Send(id, bytes, delivery, name);
                 }

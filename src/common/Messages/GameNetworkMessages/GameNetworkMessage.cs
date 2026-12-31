@@ -110,6 +110,12 @@ namespace TeamBonk.Common.Messages
     [MemoryPackUnion(108, typeof(BonkPressed))]
     [MemoryPackUnion(109, typeof(BonkState))]
     [MemoryPackUnion(110, typeof(RunEvent))]
+    [MemoryPackUnion(111, typeof(RunResumed))]
+    [MemoryPackUnion(112, typeof(BackInRun))]
+    [MemoryPackUnion(113, typeof(CaughtUp))]
+    [MemoryPackUnion(114, typeof(PlayerBack))]
+    [MemoryPackUnion(115, typeof(PlayAgain))]
+    [MemoryPackUnion(116, typeof(PlayAgainVotes))]
     public partial interface IGameNetworkMessage
     {
 

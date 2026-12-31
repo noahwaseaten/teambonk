@@ -318,6 +318,15 @@ namespace TeamBonk.Scripts.Modal
             return MakeCustom(copy, onClick);
         }
 
+        /// <summary>A second button beside one of the game's, with a text of its own.</summary>
+        internal static CustomButton CopyWithLabel(GameObject original, string name, Action onClick)
+        {
+            var button = Copy(original, name, onClick, out var holder);
+            button.transform.SetParent(original.transform.parent, false);
+            UnityEngine.Object.Destroy(holder);
+            return button;
+        }
+
         /// <summary>Blue for the main button of a screen and for everything that is on, grey for the rest. Darker under the pointer.</summary>
         internal void SetBlue(CustomButton button, bool isBlue)
         {
@@ -371,7 +380,8 @@ namespace TeamBonk.Scripts.Modal
         }
 
         /// <summary>Decompiled: <c>ButtonTextWrapper.Refresh</c> sizes the button from the label's sizeDelta, which TMP never widens.</summary>
-        internal static void SetLabel(CustomButton button, string label)
+        /// <param name="height">Of the label, to match a button of the game beside this one.</param>
+        internal static void SetLabel(CustomButton button, string label, float height = 0f)
         {
             var wrapper = button.gameObject.GetComponent<ButtonTextWrapper>();
             if (wrapper == null || wrapper.t_text.text == label)
@@ -380,7 +390,7 @@ namespace TeamBonk.Scripts.Modal
             }
 
             wrapper.t_text.text = label;
-            wrapper.t_text.rectTransform.sizeDelta = new Vector2(wrapper.t_text.GetPreferredValues(label).x, wrapper.t_text.fontSize + 12f);
+            wrapper.t_text.rectTransform.sizeDelta = new Vector2(wrapper.t_text.GetPreferredValues(label).x, height > 0f ? height : wrapper.t_text.fontSize + 12f);
             wrapper.t_text.ForceMeshUpdate(false, false);
             LayoutRebuilder.ForceRebuildLayoutImmediate(wrapper.t_text.rectTransform);
             wrapper.Refresh();

@@ -112,6 +112,7 @@ namespace TeamBonk.Scripts.Bot
         {
             QuestCounts.Tick();
             TickSwarmLog();
+            TickLeave();
             if (!ModConfig.BotMode.Value)
             {
                 return;
@@ -230,11 +231,27 @@ namespace TeamBonk.Scripts.Bot
             }
         }
 
+        /// <summary>TB_LEAVE=60: the guest leaves by the menu after so many seconds of the run, and comes back in the same game.</summary>
+        private static bool left;
+
+        private void TickLeave()
+        {
+            if (!left && !IsAutoHost && synchronizationService.HasNetplaySessionStarted()
+                && float.TryParse(System.Environment.GetEnvironmentVariable("TB_LEAVE"), out var at) && Assets.Scripts.Utility.MyTime.runTimer > at)
+            {
+                left = true;
+                Plugin.Log.LogInfo("[return] Leaving by the menu.");
+                Plugin.GoToMainMenu();
+            }
+        }
+
         private static bool shrineFailed;
 
         private float nextEndPress;
 
         /// <summary>Clicks through the game's own end screens, back to the menu.</summary>
+        private bool rematchSeen, rematchPressed;
+
         private void TickRunEnd()
         {
             if (BotRewards.IsMapTour && IsAutoHost && synchronizationService.HasNetplaySessionStarted())
@@ -244,6 +261,31 @@ namespace TeamBonk.Scripts.Bot
 
             if (!synchronizationService.HasRunEnded() || Time.unscaledTime < nextEndPress || crowdSceneRuns)
             {
+                return;
+            }
+
+            // TB_REMATCH=1: the guest wants to play again at once, the host a little later.
+            if (System.Environment.GetEnvironmentVariable("TB_REMATCH") == "1" && Helpers.Rematch.TestPress != null)
+            {
+                nextEndPress = Time.unscaledTime + (IsAutoHost ? 12f : 5f);
+                if (!rematchPressed && rematchSeen)
+                {
+                    rematchPressed = true;
+                    Helpers.Rematch.TestPress();
+                    nextEndPress = Time.unscaledTime + 60f;
+                }
+                else if (!rematchSeen)
+                {
+                    rematchSeen = true;
+                }
+
+                CoroutineRunner.Instance.Run(ShootSoon());
+                System.Collections.IEnumerator ShootSoon()
+                {
+                    yield return new WaitForSecondsRealtime(2f);
+                    OwnShot.Take($"again-{(IsAutoHost ? "host" : "guest")}-{(rematchPressed ? "pressed" : "before")}");
+                }
+
                 return;
             }
 
@@ -339,7 +381,9 @@ namespace TeamBonk.Scripts.Bot
                 return;
             }
 
-            var code = Helpers.BotRoomCodeFile.ReadFresh(System.TimeSpan.FromMinutes(10));
+            // Started again after a "crash".
+            var code = left || System.Environment.GetEnvironmentVariable("TB_REJOIN") == "1" ? Helpers.OwnRunFile.Read()?.Invite
+                : Helpers.BotRoomCodeFile.ReadFresh(System.TimeSpan.FromMinutes(10));
             if (code == null)
             {
                 return;
@@ -350,7 +394,7 @@ namespace TeamBonk.Scripts.Bot
             joinStartTime = Time.unscaledTime;
             Plugin.Log.LogInfo($"[bot] joining {code}.");
             playTogether.OnClick();
-            netplaySessionService.Join(code);
+            netplaySessionService.JoinAgain(code);
         }
 
         /// <summary>Gives up on a join that has not reached the lobby, so the bot can try again.</summary>

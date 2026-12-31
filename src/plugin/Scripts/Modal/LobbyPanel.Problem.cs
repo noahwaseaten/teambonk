@@ -61,6 +61,12 @@ namespace TeamBonk.Scripts.Modal
             }
 
             shownProblem = problem;
+            if (wantsBack && !problem.CanTryAgain)
+            {
+                OwnRunFile.Delete(); // there is no way back
+            }
+
+            wantsBack = false;
             Text(problemTitle, problem.Title);
             Text(problemText, problem.Text);
             if (problemMods != null)

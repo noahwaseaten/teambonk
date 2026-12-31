@@ -75,8 +75,15 @@ namespace TeamBonk.Services
 
         public bool HasNetplaySessionStarted();
 
+        /// <summary>A guest who was in this run before; see <see cref="Helpers.RunReturn"/>.</summary>
+        public void ResumeRun(RunStarted run);
+
+        /// <summary>A teammate stands on the map again.</summary>
+        public void ShowReturned(uint playerId);
+
         /// <summary>The whole team lost or won, as opposed to somebody leaving a run that goes on.</summary>
         public bool HasRunEnded();
+        public bool IsInLobby { get; }
         public bool HasNetplaySessionInitialized();
 
         /// <summary>OB-9. Host only. Replicates an enemy's HP after a post-spawn rescale.</summary>
@@ -367,6 +374,12 @@ namespace TeamBonk.Services
             if (IsServerMode() ?? false)
             {
                 return readinessService.AreAllParticipantsReady() && udpClientService.HasAllPeersConnected();
+            }
+
+            // The team is in the middle of this stage and waits for nobody. But the map has to stand.
+            if (RunReturn.IsReturning)
+            {
+                return EnemyManager.Instance?.summonerController?.timeline != null;
             }
 
             // Defect C: replicated IsReady can be last round's, so a client also needs the host's ack for this round.
@@ -769,38 +782,41 @@ namespace TeamBonk.Services
             PickupManager.Instance.xpList.maxObjects = 10000; //Increase max Xp pickup since on netplay, there are more enemies
             PickupManager.Instance.goldList.maxObjects = 10000; //Increase max Gold pickup since on netplay, there are more enemies
 
-            var allNetPlayers = playerManagerService.GetAllPlayersExceptLocal();
-            var minimapCamera = GameManager.Instance.player.minimapCamera.GetComponent<MinimapCamera>();
-            foreach (var netPlayer in allNetPlayers)
+            foreach (var netPlayer in playerManagerService.GetAllPlayersExceptLocal())
             {
-                Plugin.Instance.NetPlayersDisplayer.AddPlayer(netPlayer);
-                var spawnedPlayer = playerManagerService.EnsureNetPlayerSpawned(netPlayer.ConnectionId);
-                var playerColor = PlayerColours.Of(netPlayer.ConnectionId);
-
-                // Both null checks are load-bearing: a throw here kills StartGame and WaitForLobbyReady.
-                if (spawnedPlayer == null)
-                {
-                    logger.LogWarning(
-                        $"[netplayer] {netPlayer.ConnectionId} is in the roster but has no avatar, so "
-                        + "it gets no minimap arrow. EnsureNetPlayerSpawned refused to build one - "
-                        + "look for its reason above this line.");
-                    continue;
-                }
-
-                if (spawnedPlayer.Model == null)
-                {
-                    logger.LogWarning(
-                        $"[netplayer] {netPlayer.ConnectionId} has an avatar but no model, so it gets "
-                        + "no minimap arrow and will be invisible. Initialize did not build one.");
-                    continue;
-                }
-
-                minimapCamera.AddArrow(spawnedPlayer.Model.transform, playerColor);
+                ShowTeammate(netPlayer);
             }
 
             gameBalanceService.Initialize();
 
             Plugin.Instance.PreventDeath();
+        }
+
+        /// <summary>Card, avatar and the arrow on the map.</summary>
+        private void ShowTeammate(Player netPlayer)
+        {
+            Plugin.Instance.NetPlayersDisplayer.AddPlayer(netPlayer);
+            var spawnedPlayer = playerManagerService.EnsureNetPlayerSpawned(netPlayer.ConnectionId);
+
+            // Both null checks are needed: a throw here kills StartGame and WaitForLobbyReady.
+            if (spawnedPlayer == null)
+            {
+                logger.LogWarning(
+                    $"[netplayer] {netPlayer.ConnectionId} is in the roster but has no avatar, so "
+                    + "it gets no minimap arrow. EnsureNetPlayerSpawned refused to build one - "
+                    + "look for its reason above this line.");
+                return;
+            }
+
+            if (spawnedPlayer.Model == null)
+            {
+                logger.LogWarning(
+                    $"[netplayer] {netPlayer.ConnectionId} has an avatar but no model, so it gets "
+                    + "no minimap arrow and will be invisible. Initialize did not build one.");
+                return;
+            }
+
+            GameManager.Instance.player.minimapCamera.GetComponent<MinimapCamera>().AddArrow(spawnedPlayer.Model.transform, PlayerColours.Of(netPlayer.ConnectionId));
         }
 
         private void SendSpawnedObject(uint netplayId, GameObject obj)
@@ -923,12 +939,22 @@ namespace TeamBonk.Services
                         pendingEnemySpawnRoutine = CoroutineRunner.Instance.Run(PendingEnemySpawnRoutine());
 
                         EnemyManager.Instance.summonerController.timeline.events.Clear(); //Remove all timelines events from client, will be handled by server
+                        if (RunReturn.IsReturning)
+                        {
+                            RunReturn.OnMapLoaded();
+                        }
                     }
+                    else
+                    {
+                        RunReturn.OnStageStarted();
+                    }
+
                     break;
                 case GameEvent.PortalOpened:
                     currentState = State.LoadingNextLevel;
 
                     QuestBook.OnStageLeft();
+                    RunReturn.OnStageLeft();
                     TeamVote.Stop();
                     BigBonk.StopCall();
                     TeammateLook.Reset();
@@ -952,10 +978,14 @@ namespace TeamBonk.Services
                     break;
                 case GameEvent.FinalPortalOpened:
                     currentState = State.Endgame;
+                    OwnRunFile.Delete();
+                    RunReturn.OnRunOver();
                     QuestBook.OnStageLeft();
                     break;
                 case GameEvent.GameOver:
                     currentState = State.GameOver;
+                    OwnRunFile.Delete();
+                    RunReturn.OnRunOver();
                     Plugin.Instance.RestoreDeath(true);
                     break;
                 default:
@@ -998,6 +1028,7 @@ namespace TeamBonk.Services
             cryptUpdateAttempts.Clear();
 
             while (toSpawns.TryTake(out _)) { }
+            usedTooEarly.Clear();
             spawnAttempts.Clear();
             requestedShrineCompletions.Clear();
             Patches.Enemies.EnemyPatch.EnemiesDistanceThrottler.ClearAll();
@@ -1010,6 +1041,8 @@ namespace TeamBonk.Services
         {
             switch (gameEvent)
             {
+                case GameEvent.Ready when RunReturn.IsReturning:
+                    break;
                 case GameEvent.Ready:
                     CoroutineRunner.Instance.Stop(readyRetryRoutine);
 
@@ -1207,6 +1240,13 @@ namespace TeamBonk.Services
                         toSpawns.Add(item);
                     }
 
+                    var early = usedTooEarly.ToArray();
+                    usedTooEarly.Clear();
+                    foreach (var used in early)
+                    {
+                        OnReceivedInteractableUsed(used);
+                    }
+
                     var canUpdate = toUpdate.Count > 0;
                     var unupdatedYet = new List<SpawnedObjectInCrypt>();
                     Dictionary<(int, int, int), GameObject> inCrypt = null;
@@ -1261,6 +1301,8 @@ namespace TeamBonk.Services
         {
             return currentState == State.Started;
         }
+
+        public bool IsInLobby => currentState == State.None;
 
         public bool HasRunEnded() => currentState is State.GameOver or State.Endgame;
 
@@ -3338,6 +3380,8 @@ namespace TeamBonk.Services
             windows.AddEncounter(encounter);
         }
 
+        private readonly List<InteractableUsed> usedTooEarly = [];
+
         private void OnReceivedInteractableUsed(InteractableUsed used)
         {
             // SE-11 / OB-12: drop our own echo (the relay's exclude filter can be empty); it would replay the interaction.
@@ -3421,6 +3465,13 @@ namespace TeamBonk.Services
             var interactableObj = cryptExitId != 0 && used.NetplayId == cryptExitId && RsgController.Instance?.rsgEnd != null
                 ? RsgController.Instance.rsgEnd.gameObject
                 : spawnedObjectManagerService.GetSpawnedObject(used.NetplayId);
+
+            // It stands in the queue still, for whoever loaded slowly or came back into the run.
+            if (interactableObj == null && toSpawns.Any(s => s.Id == used.NetplayId))
+            {
+                usedTooEarly.Add(used);
+                return;
+            }
 
             // Skip, don't join the barrier: a pot or crypt exit opens no window on the sender, which never reports.
             if (interactableObj == null)
@@ -5004,6 +5055,9 @@ namespace TeamBonk.Services
             var isHost = IsServerMode() ?? false;
             if (isHost)
             {
+                Rematch.Remember(runConfig);
+                OwnRunFile.Delete();
+
                 // First, on the same ReliableOrdered channel, so settings land before the run begins.
                 lobbySettingsService.BroadcastToClients();
                 udpClientService.SendToAllClients(message, NetDelivery.ReliableOrdered);
@@ -5014,6 +5068,7 @@ namespace TeamBonk.Services
         }
         private void OnReceivedRunStarted(RunStarted started)
         {
+            RunReturn.OnRunStarting(started);
             var mapData = (Assets.Scripts._Data.MapsAndStages.EMap)started.MapData;
             var stageDataName = started.StageData;
 
@@ -5050,6 +5105,29 @@ namespace TeamBonk.Services
 
             MapController.StartNewMap(runConfig);
             endlessRunService.BeginRun(isHost: false, runConfig);
+            RunReturn.AfterRunStart();
+        }
+
+        public void ResumeRun(RunStarted run)
+        {
+            if (currentState != State.None)
+            {
+                TransitionToState(GameEvent.PortalOpened); // it had loaded a stage that the team has left since
+            }
+
+            OnReceivedRunStarted(run);
+        }
+
+        public void ShowReturned(uint playerId)
+        {
+            var player = playerManagerService.GetPlayer(playerId);
+            if (player == null || currentState != State.Started)
+            {
+                return; // the next stage shows everybody
+            }
+
+            ShowTeammate(player);
+            Plugin.StartNotification(("TeamBonk", "PlayerLinkBack"), ("TeamBonk", "PlayerLinkBack_Description"), [player.Name]);
         }
 
         private void OnReceivedPlayerDisconnected(PlayerDisconnected disconnected)
@@ -5070,6 +5148,7 @@ namespace TeamBonk.Services
             encounterService.Forget(disconnected.ConnectionId);
             TeamBreak.Forget(disconnected.ConnectionId);
             ReleaseIfEveryoneChose();
+            Rematch.OnLeft(disconnected.ConnectionId);
 
             var isHost = IsServerMode() ?? false;
             var canRetarget = isHost && GameManager.Instance != null && GameManager.Instance.player != null;
@@ -5469,7 +5548,10 @@ namespace TeamBonk.Services
                 netPlayer.AddItem(item);
             }
 
-            Plugin.Instance.NetPlayersDisplayer.ShowFind(added.OwnerId, item);
+            if (!RunReturn.IsJustBack(added.OwnerId))
+            {
+                Plugin.Instance.NetPlayersDisplayer.ShowFind(added.OwnerId, item);
+            }
         }
 
         public void OnItemRemoved(EItem item)

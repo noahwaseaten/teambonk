@@ -219,7 +219,7 @@ namespace TeamBonk.Patches
         {
             var player = GameManager.Instance.player;
             var isDown = player.IsDead();
-            if (windows.rewardQueue.Count == 0 || Afk.IsOn || (TeamBreak.IsOn && !IsCatchingUp)
+            if (windows.rewardQueue.Count == 0 || RunReturn.IsReturning || Afk.IsOn || (TeamBreak.IsOn && !IsCatchingUp)
                 || (isDown ? IsOver() : !player.playerInput.CanInput() || IsBreathing()))
             {
                 return false;
@@ -752,6 +752,40 @@ namespace TeamBonk.Patches
             {
                 ShowWaiting();
             }
+        }
+
+        /// <summary>Everything that is there to pick, on this player's own time.</summary>
+        internal static void OweEverything()
+        {
+            owed = UiManager.Instance.encounterWindows.rewardQueue.Count;
+            isOnOwnTime = true;
+        }
+
+        /// <summary>The whole team is choosing.</summary>
+        internal static bool IsInRound => encounterService.IsUnderWay || (UiManager.Instance.encounterWindows.encounterInProgress && encounterService.IsSharedRound);
+
+        /// <summary>What this player has yet to choose, with the window that is open. Not the shops, those stay where they are.</summary>
+        internal static System.Collections.Generic.List<int> Pending()
+        {
+            var windows = UiManager.Instance.encounterWindows;
+            var pending = new System.Collections.Generic.List<int>();
+            if (windows.encounterInProgress && !isShop && !(encounterService.IsSharedRound && encounterService.IsWaiting))
+            {
+                pending.Add((int)open);
+            }
+
+            var queue = windows.rewardQueue;
+            for (int i = 0, count = queue.Count; i < count; i++)
+            {
+                var reward = queue.Dequeue();
+                queue.Enqueue(reward);
+                if (reward is not (EEncounter.ShadyGuy or EEncounter.Microwave))
+                {
+                    pending.Add((int)reward);
+                }
+            }
+
+            return pending;
         }
 
         /// <summary>A reward that holds up nobody.</summary>

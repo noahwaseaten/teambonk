@@ -4,6 +4,8 @@
 
 Everyone in the lobby should update.
 
+- New: you can go back into a run. If your game crashed or you left, press Back to the Run in the multiplayer menu. You join your team where they are now and still have your weapons, tomes, items and level
+- New: Play Again on the end screen. Once everyone has pressed it, the same map starts again
 - New: `/afk`. Press <kbd>/</kbd> in a run, type afk and press Enter, and the team stops waiting for you. Your picks are kept until you're back, and any key brings you back
 - The final swarm can't be survived forever any more by getting each other up in turns. Enemies hit harder over time and with every revive, and each revive of the same player takes longer and protects them for less time: 5 seconds, then 4, then 3. Enemies no longer freeze when someone gets up
 - In the final swarm the game stops less often for level-ups
@@ -17,6 +19,7 @@ Everyone in the lobby should update.
 - Picking up a Time Freeze or Magnet shows its text once
 - The Team tab in Quests shows right away when there's something to claim
 - Keys you press in another window, like when you type to somebody, no longer do anything in the game
+- Fixed the death screen, which could be missing in singleplayer after you left a co-op run early
 - Fixed a black figure staying in the lobby after you look at a character you haven't unlocked
 - The green icon on the minimap goes away for everyone when somebody starts a challenge shrine
 - The Team Bonk is a lot stronger. It reaches further, fills up faster, does more damage to elites and bosses, and freezes what survives for 3 seconds. Everyone who joins gets full health and Rage, and if you were down you're back up

@@ -28,7 +28,7 @@ namespace TeamBonk.Helpers
             SpawnTestEnemiesOnce();
 
             var spec = ModConfig.TestItems?.Value ?? "";
-            if (granted || (string.IsNullOrWhiteSpace(spec) && string.IsNullOrWhiteSpace(ModConfig.TestWeapons?.Value)))
+            if (granted || Environment.GetEnvironmentVariable("TB_REJOIN") == "1" || (string.IsNullOrWhiteSpace(spec) && string.IsNullOrWhiteSpace(ModConfig.TestWeapons?.Value)))
             {
                 return;
             }

@@ -79,6 +79,11 @@ namespace TeamBonk.Scripts.Modal
             }
 
             TeamDetails.Begin(summary == null ? null : summary.GetComponent<RectTransform>());
+            if (summary != null)
+            {
+                Rematch.AddButton(summary);
+            }
+
             Refresh();
         }
 

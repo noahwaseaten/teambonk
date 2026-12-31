@@ -238,7 +238,7 @@ namespace TeamBonk.Scripts.Modal
 
             Show(mapButton, isHost);
             Enable(mapButton, lobby.AreGuestsReady);
-            Show(readyButton, !isHost);
+            Show(readyButton, !isHost && !RunReturn.HasToWait);
             MenuKit.SetLabel(readyButton, lobby.IsLocalPlayerReady ? "Not Ready" : "Ready");
 
             var waitingFor = members.Where(m => !m.IsHost && !m.IsReady).Select(m => m.Name).ToList();
@@ -348,6 +348,7 @@ namespace TeamBonk.Scripts.Modal
 
         private void ToggleReady()
         {
+            Rematch.Stop();
             lobby.ToggleLocalReady();
             Refresh();
         }

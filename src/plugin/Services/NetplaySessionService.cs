@@ -48,6 +48,7 @@ namespace TeamBonk.Services
             }
 
             attempt = () => Join(target);
+            Helpers.RunReturn.LastInvite = target.Trim();
             Begin(Role.Client, "Joining...");
             isStarting = true;
             transport.Join(target.Trim());
@@ -57,8 +58,24 @@ namespace TeamBonk.Services
         public void JoinFriend(ulong friend)
         {
             attempt = () => JoinFriend(friend);
+            Helpers.RunReturn.LastInvite = SteamPrefix + friend;
             Begin(Role.Client, $"Joining {SteamFriends.Instance.NameOf(friend)}...".Replace(" ...", "..."));
             transport.JoinFriend(friend);
+        }
+
+        private const string SteamPrefix = "steam:";
+
+        /// <summary>The same way as the last time, to a run that this player dropped out of.</summary>
+        public void JoinAgain(string invite)
+        {
+            if (invite.StartsWith(SteamPrefix) && ulong.TryParse(invite[SteamPrefix.Length..], out var friend))
+            {
+                JoinFriend(friend);
+            }
+            else
+            {
+                Join(invite);
+            }
         }
 
         public void TryAgain(bool withOtherMods)

@@ -31,6 +31,20 @@ namespace TeamBonk.Helpers
             }
         }
 
+        /// <summary>What this player had chosen themselves before the crash: the game may not have got round to saving it.</summary>
+        internal static void ChooseAgain(ECharacter character, string name)
+        {
+            var saved = SaveManager.Instance.config.preferences.characterSkins;
+            for (var i = 0; saved != null && Find(character, name) != null && i < DataManager.Instance.GetSkins(character).Count; i++)
+            {
+                if (DataManager.Instance.GetSkin(character, i)?.name == name)
+                {
+                    saved[character] = i;
+                    return;
+                }
+            }
+        }
+
         internal static SkinData Find(ECharacter character, string name)
         {
             if (string.IsNullOrEmpty(name) || !DataManager.Instance.skinData.ContainsKey(character))

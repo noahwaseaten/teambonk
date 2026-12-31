@@ -10,6 +10,9 @@ namespace TeamBonk.Services
     {
         bool NoProjectileCap { get; }
 
+        /// <summary>As the host has set them.</summary>
+        LobbySettings Current { get; }
+
         /// <summary>None of the mod's own ideas in this run.</summary>
         bool OriginalGame { get; }
 
@@ -45,6 +48,8 @@ namespace TeamBonk.Services
         private readonly INetTransport transport;
         private readonly IPlayerManagerService playerManagerService;
         private readonly ManualLogSource logger;
+
+        public LobbySettings Current => current;
 
         private LobbySettings current = new();
 

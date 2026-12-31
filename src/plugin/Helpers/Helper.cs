@@ -19,6 +19,14 @@ namespace TeamBonk.Helpers
                 ? System.Runtime.InteropServices.Marshal.ReadIntPtr(thing.NativePointer(), EnginePointerOffset) == System.IntPtr.Zero
                 : thing == null);
 
+        /// <summary>For an object that may be no Unity object at all, such as the target of a delegate.</summary>
+        internal static bool IsDestroyed(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase thing) =>
+            thing != null && EnginePointerOffset > 0
+            && Il2CppInterop.Runtime.IL2CPP.il2cpp_class_is_subclass_of(
+                Il2CppInterop.Runtime.IL2CPP.il2cpp_object_get_class(thing.Pointer),
+                Il2CppInterop.Runtime.Il2CppClassPointerStore<UnityEngine.Object>.NativeClassPtr, false)
+            && System.Runtime.InteropServices.Marshal.ReadIntPtr(thing.Pointer, EnginePointerOffset) == System.IntPtr.Zero;
+
         /// <summary>The compile-time Unity libraries do not know the interop base class, hence the casts.</summary>
         internal static System.IntPtr NativePointer(this UnityEngine.Object thing) =>
             ((Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)(object)thing).Pointer;

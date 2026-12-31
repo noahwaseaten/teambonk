@@ -22,6 +22,7 @@ shared XP and gold, revives and its own lobby, and it looks like it came with th
 - **Original game:** one switch in the lobby turns TeamBonk's extras off, for plain Megabonk co-op
 - **Works with other mods:** play as characters and with weapons and items from other mods, as long as everyone has them
 - **Reconnecting:** if you lose the connection, your place is kept for two minutes and you rejoin by yourself
+- **Back into the run:** if your game crashes, join your team again and keep your build
 - **Votes:** the team decides on summoning the boss, leaving the stage, crypts, and cursed or greed shrines. The game goes on while you vote
 - **Pings and shared map:** mark enemies, chests and shrines for your team, and see what they uncover
 - **Aiming with any weapon:** pick the enemy your weapons go for. Works in singleplayer too

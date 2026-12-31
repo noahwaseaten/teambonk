@@ -40,7 +40,8 @@ the host picks the map, and **Confirm** starts the run. The host can remove some
 come back to that lobby. During a run the same X is on the teammates in the host's pause menu. Unlocks, Quests and Shop open from here too, and what you buy counts for the
 next run.
 
-After a run you're all back in the same lobby. Leaving through the pause menu leaves the session, and if the host leaves, the run
+After a run you're all back in the same lobby. For the same map again, press **Play Again** on the end screen: once everyone has pressed it,
+the next run starts. Leaving through the pause menu leaves the session, and if the host leaves, the run
 ends for everyone.
 
 ## What stops the game
@@ -177,6 +178,14 @@ votes or the Team Bonk, and your card says AFK. Your rewards wait for you, and a
 
 If your connection drops, the game keeps your place for two minutes and reconnects by itself. Nothing can hurt you meanwhile. If
 everyone else has left for good you can finish the run alone, and pausing then really pauses.
+
+## Going back into a run
+
+If your game crashed or you left, open Multiplayer and press **Back to the Run**. You load the stage your team is on and appear next to one of
+them, with your weapons, tomes, items and level. If the team leveled up without you, those picks are waiting for you. Nobody has to stop for it.
+
+When the team is at a big boss, you come in on the stage after it. The button is there for three hours or until the run is over, and it doesn't work for
+players the host removed. Your build is saved on your own PC in `BepInEx\config\TeamBonk.ownrun.bin`.
 
 ## Giving items away
 

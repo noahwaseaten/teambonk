@@ -115,6 +115,12 @@ namespace TeamBonk.Scripts
                     }
 
                     Time.maximumDeltaTime = inRun ? 0.1f : gameMaximumDeltaTime;
+#if DEBUG
+                    if (inRun && float.TryParse(System.Environment.GetEnvironmentVariable("TB_STEPS"), out var steps))
+                    {
+                        Time.maximumDeltaTime = 0.02f * steps;
+                    }
+#endif
                 }
 
                 // Also without a session: joining and the LAN search run through here.
@@ -165,6 +171,7 @@ namespace TeamBonk.Scripts
                     Helpers.CampfireHeal.Tick();
                     Helpers.ShieldBubble.Tick();
                     Helpers.BigBonk.Tick();
+                    Helpers.RunReturn.Tick();
                     projectileManagerService ??= Plugin.Services.GetService<IProjectileManagerService>();
                     farAwayAccumulator += Time.unscaledDeltaTime;
                     if (Due(ref farAwayAccumulator, FarAwaySeconds))
@@ -280,6 +287,7 @@ namespace TeamBonk.Scripts
             Helpers.ProjectileSizeDiagnostics.Reset();
             Helpers.ItemVisualSync.Reset();
             Helpers.TeamStats.Reset();
+            Helpers.RunReturn.Reset();
             Helpers.BigBonk.Reset();
             Patches.RunEvents.Reset();
             Helpers.ItemGifts.Reset();

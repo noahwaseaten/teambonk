@@ -356,6 +356,14 @@ namespace TeamBonk
             PlayerHealth.A_Died = restored;
             originalDiedAction = null;
             hasPreventedDeath = false;
+            try
+            {
+                PlayerHealth.A_Died = restored = WithoutDestroyed(restored);
+            }
+            catch (Exception ex)
+            {
+                Log.LogWarning($"Could not look through the game's death handlers: {ex}");
+            }
 
             if (!invokeDeathEvent)
             {
@@ -368,7 +376,6 @@ namespace TeamBonk
                 return;
             }
 
-            // The game's death sequence throws an NRE at Animator.set_speed every session (undiagnosed); contained here.
             try
             {
                 GameManager.Instance.player.playerRenderer.gameObject.SetActive(true);
@@ -399,6 +406,29 @@ namespace TeamBonk
                     Log.LogWarning($"The game's death handler threw while being restored (invokeDeathEvent): {inner}");
                 }
             }
+        }
+
+        /// <summary>What was destroyed while the list was held (all of a stage, after leaving by the menu) could not take itself off it. The game stops at
+        /// the first handler that throws, so the next run alone would have no death screen.</summary>
+        private static Il2CppSystem.Action WithoutDestroyed(Il2CppSystem.Action subscribers)
+        {
+            Il2CppSystem.Delegate left = subscribers;
+            var destroyed = 0;
+            foreach (var one in subscribers?.GetInvocationList() ?? new Il2CppSystem.Delegate[0])
+            {
+                if (one != null && UnityNull.IsDestroyed(one.Target))
+                {
+                    left = Il2CppSystem.Delegate.Remove(left, one);
+                    destroyed++;
+                }
+            }
+
+            if (destroyed > 0)
+            {
+                Log.LogInfo($"[death] {destroyed} handler(s) of things that are gone.");
+            }
+
+            return left?.TryCast<Il2CppSystem.Action>();
         }
 
         /// <summary>No <c>GameManager.OnDied</c> fallback: it could run the death animation twice.</summary>

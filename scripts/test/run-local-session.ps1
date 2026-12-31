@@ -232,9 +232,23 @@ try {
     }
 
     # 5. Let it play.
-    $end = (Get-Date).AddMinutes($Minutes)
+    $start = Get-Date
+    $crashes = 0
+    $end = $start.AddMinutes($Minutes)
     Write-Host "Session running until $($end.ToString('HH:mm:ss'))."
     while ((Get-Date) -lt $end) {
+        # TB_CRASH=<seconds,seconds...>: the last copy is killed then, and started again.
+        $crash = @("$env:TB_CRASH" -split ',' | Where-Object { $_ })[$crashes]
+        if ($crash -and (Get-Date) -gt $start.AddSeconds([double]$crash)) {
+            $crashes++
+            Write-Host "Killing the last copy ($crashes)."
+            Stop-Process -Id $processes[-1].Id -Force
+            Start-Sleep 5
+            $copy = @(Get-Copies)[-1]
+            Copy-Item (Join-Path $copy.Path "BepInEx\LogOutput.log") (Join-Path $OutDir "$($copy.Name).before$crashes.log")
+            $env:TB_REJOIN = "1"
+            $processes[-1] = Start-Process (Join-Path $copy.Path "Megabonk.exe") -ArgumentList "$windowArgs -logFile `"$(Join-Path (Resolve-Path $OutDir) "$($copy.Name).Player$crashes.log")`"" -WorkingDirectory $copy.Path -PassThru
+        }
         if ($processes[0].HasExited -or -not ($processes | Select-Object -Skip 1 | Where-Object { -not $_.HasExited })) { Write-Warning "The host or every guest exited early."; break }
         if ($CaptureEvery -gt 0) {
             & (Join-Path $PSScriptRoot "capture-game-windows.ps1") -OutDir (Join-Path $OutDir "captures") -HostPath "$HostPath\" | Out-Null

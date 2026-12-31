@@ -156,7 +156,20 @@ namespace TeamBonk.Common.Net
 
         public int MaxPlayers { get; set; } = 6;
         /// <summary>Host: set once the run starts. Only returning players are let in afterwards.</summary>
-        public bool Locked { get; set; }
+        public bool Locked
+        {
+            get => locked;
+            set
+            {
+                locked = value;
+                gone.Clear();
+            }
+        }
+
+        private bool locked;
+
+        /// <summary>Host: who was in this run and is not any more. They can come back to it, under the same id.</summary>
+        private readonly List<Remote> gone = new();
         /// <summary>Never use a direct or punched link (tests, or players who want to hide their address).</summary>
         public bool RelayOnly { get; set; }
 
@@ -399,6 +412,8 @@ namespace TeamBonk.Common.Net
         public event Action<uint, ArraySegment<byte>>? Received;
         /// <summary>Host only.</summary>
         public event Action<uint, string>? PeerJoined;
+        /// <summary>Host: somebody who was in this run before, with the id they had then. Nobody has heard of them yet, and they of nothing.</summary>
+        public event Action<uint, string>? PeerReturned;
         /// <summary>Host only: gone for good. Id, reason.</summary>
         public event Action<uint, string>? PeerLeft;
         /// <summary>Host: a player's link dropped (true) or came back (false).</summary>
@@ -1364,6 +1379,7 @@ namespace TeamBonk.Common.Net
                 w.Put(ModList.Fingerprint(Mods, content: true));
                 w.Put(ModList.Fingerprint(Mods, content: false));
                 w.Put(AcceptsOtherMods);
+                w.Put(true); // can come back to a run that goes on; TeamBonk 3.0 and before end here
             });
         }
 
@@ -1404,7 +1420,17 @@ namespace TeamBonk.Common.Net
                 return;
             }
 
-            if (!MayKnock(link, key))
+            var sameContent = reader.GetULong() == ModList.Fingerprint(Mods, content: true);
+            var sameMods = reader.GetULong() == ModList.Fingerprint(Mods, content: false);
+            var accepts = reader.GetBool();
+            var canReturn = reader.AvailableBytes > 0 && reader.GetBool();
+
+            // Their game crashed in the middle of the run. The address does not count: a whole household can share it.
+            var wasHere = Locked && canReturn
+                ? gone.Concat(remotes.Values.Where(r => r.Link == null)).FirstOrDefault(r => WhoIs(link, device).Any(w => !IPAddress.TryParse(w, out _) && r.KnownAs.Contains(w)))
+                : null;
+
+            if (wasHere == null && !MayKnock(link, key))
             {
                 CountRefusal(link);
                 Refuse(link, "That invite is from an earlier lobby. Ask the host for the new code.");
@@ -1415,9 +1441,15 @@ namespace TeamBonk.Common.Net
             if (link.Friend != 0 && idByLink.Keys.FirstOrDefault(l => l.Friend == link.Friend) is { Friend: not 0 } earlier && remotes.TryGetValue(idByLink[earlier], out var ghost))
             {
                 Drop(ghost, "started over");
+                wasHere ??= Locked && canReturn ? ghost : null;
             }
 
-            if (Locked)
+            if (wasHere != null)
+            {
+                Drop(wasHere, "started over"); // does nothing when they were gone already
+            }
+
+            if (Locked && wasHere == null)
             {
                 Refuse(link, "That run has already started. Ask the host to come back to the lobby.");
                 return;
@@ -1429,9 +1461,6 @@ namespace TeamBonk.Common.Net
                 return;
             }
 
-            var sameContent = reader.GetULong() == ModList.Fingerprint(Mods, content: true);
-            var sameMods = reader.GetULong() == ModList.Fingerprint(Mods, content: false);
-            var accepts = reader.GetBool();
             if (!sameContent || (!sameMods && !accepts))
             {
                 Refuse(link, "Your mods are different from the host's.", w => ModList.Write(w, Mods));
@@ -1441,7 +1470,7 @@ namespace TeamBonk.Common.Net
 
             var remote = new Remote
             {
-                Id = nextId++,
+                Id = wasHere?.Id ?? nextId++,
                 Account = link.Friend,
                 Name = UniqueName(name),
                 Token = BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)) | 1,
@@ -1451,8 +1480,17 @@ namespace TeamBonk.Common.Net
             remotes[remote.Id] = remote;
             idByLink[link] = remote.Id;
             SendWelcome(remote, link, resumed: false);
-            log($"{remote.Name} joined as {remote.Id} ({LinkKind(remote.Id)})");
-            PeerJoined?.Invoke(remote.Id, remote.Name);
+            log($"{remote.Name} {(wasHere == null ? "joined" : "is back in the run")} as {remote.Id} ({LinkKind(remote.Id)})");
+            if (wasHere == null)
+            {
+                PeerJoined?.Invoke(remote.Id, remote.Name);
+            }
+            else
+            {
+                gone.RemoveAll(r => r.Id == remote.Id);
+                PeerReturned?.Invoke(remote.Id, remote.Name);
+            }
+
             if (!sameMods)
             {
                 CameWithOtherMods?.Invoke(remote.Name, true);
@@ -1653,6 +1691,11 @@ namespace TeamBonk.Common.Net
             {
                 idByLink.Remove(link);
                 awaitingHello[link] = Now;
+            }
+
+            if (Locked)
+            {
+                gone.Add(remote);
             }
 
             log($"{remote.Name} is gone: {reason}");

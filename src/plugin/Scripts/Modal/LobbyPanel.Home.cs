@@ -71,6 +71,8 @@ namespace TeamBonk.Scripts.Modal
             yield return "title";
 
             var middle = MenuKit.Pinned(screen, "Buttons", 0.5f, 0.5f, 0f, 170f, 520f, 420f, Color.clear);
+            homeButtons = middle;
+            backToRunButton = Add(kit.Button(middle, "BackToRunButton", "Back to the Run", 260f, -105f, BackToRun, primary: true, fontSize: 42f, width: 420f));
             hostButton = Add(kit.Button(middle, "HostButton", "Host Game", 260f, 0f, () => session.Host(), primary: true, fontSize: 42f, width: 420f));
             Add(kit.Button(middle, "JoinButton", "Join With Code", 260f, 105f, () => OpenEntry(Entry.Join, ""), fontSize: 42f, width: 420f));
             Add(kit.Button(middle, "BackButton", "Back", 260f, 210f, Leave, fontSize: 32f, width: 240f));
@@ -119,6 +121,21 @@ namespace TeamBonk.Scripts.Modal
             updateButton = Add(kit.Button(note, "UpdateButton", "Update", 380f, 15f, UpdateCheck.Press, fontSize: 24f, width: 150f));
         }
 
+        private RectTransform homeButtons;
+        private CustomButton backToRunButton;
+        private bool wantsBack;
+
+        /// <summary>For whoever dropped out of one: the game crashed, or the connection was gone.</summary>
+        private void BackToRun()
+        {
+            var saved = OwnRunFile.Read();
+            if (saved != null)
+            {
+                wantsBack = true;
+                session.JoinAgain(saved.Invite);
+            }
+        }
+
         [HideFromIl2Cpp]
         private static void Wordmark(Transform screen)
         {
@@ -160,6 +177,11 @@ namespace TeamBonk.Scripts.Modal
             var (update, press) = UpdateCheck.Note();
             Text(updateLabel, update);
             MenuKit.SetLabel(updateButton, press);
+
+            var canGoBack = OwnRunFile.Exists;
+            Show(backToRunButton, canGoBack);
+            kit.SetBlue(hostButton, !canGoBack);
+            homeButtons.anchoredPosition = new Vector2(0f, canGoBack ? 95f : 170f);
 
             Text(homeStatus, notice);
             Active(homeStatusBox, homeStatus.text.Length > 0);

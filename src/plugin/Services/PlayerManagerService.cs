@@ -302,7 +302,8 @@ namespace TeamBonk.Services
                 var pickupManagerService = Plugin.Services.GetRequiredService<IPickupManagerService>();
 
                 // May be null; the sweep then matches destroyed targets instead.
-                var departingTransform = GetNetPlayerByNetplayId(connectionId)?.Model?.transform;
+                var model = GetNetPlayerByNetplayId(connectionId)?.Model;
+                var departingTransform = model == null ? null : model.transform;
                 var stopped = pickupManagerService.StopFollowingDepartedPlayer(connectionId, departingTransform);
                 if (stopped > 0)
                 {

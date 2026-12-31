@@ -39,7 +39,7 @@ namespace TeamBonk.Patches
 
             if (newWindow.name == "Menu" && !Scripts.Modal.LobbyPanel.Reopening)
             {
-                var keepLobby = synchronizationService.HasRunEnded() && udpClientService.HasAllPeersConnected();
+                var keepLobby = (synchronizationService.HasRunEnded() || Helpers.RunReturn.GoesToLobby) && udpClientService.HasAllPeersConnected();
                 EnemyPatch.EnemiesDistanceThrottler.ClearAll();
                 Plugin.Instance.NetworkHandler.ResetNetworking(keepLobby);
                 Plugin.Instance.NetPlayersDisplayer.ResetCards();

@@ -106,9 +106,26 @@ namespace TeamBonk.Helpers
                 return;
             }
 
+            var stats = Mine();
+            stats.PlayerId = me.ConnectionId;
+#if DEBUG
+            stats.Kills *= QuestBook.IsTest ? 1000 : 1;
+#endif
+            Receive(stats);
+            SendToTeam(stats);
+        }
+
+        /// <summary>After a crash, from what was saved here.</summary>
+        internal static void Restore(PlayerRunStats before, double damageTaken)
+        {
+            (Downs, Revives, SharedShrines, PointedChests) = (before.Downs, before.Revives, before.SharedShrines, before.PointedChests);
+            (bossDamage, biggestHit, DamageTaken) = (before.BossDamage, before.BiggestHit, damageTaken);
+        }
+
+        internal static PlayerRunStats Mine()
+        {
             var stats = new PlayerRunStats
             {
-                PlayerId = me.ConnectionId,
                 Kills = RunStats.GetStat(EMyStat.kills),
                 Elites = RunStats.GetStat(EMyStat.eliteKills),
                 Bosses = RunStats.GetStat(EMyStat.minibossKills) + RunStats.GetStat(EMyStat.bossKills),
@@ -136,11 +153,7 @@ namespace TeamBonk.Helpers
                 }
             }
 
-#if DEBUG
-            stats.Kills *= QuestBook.IsTest ? 1000 : 1;
-#endif
-            Receive(stats);
-            SendToTeam(stats);
+            return stats;
         }
 
         internal static void SendDamage()
