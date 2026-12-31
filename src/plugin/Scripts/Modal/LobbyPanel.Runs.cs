@@ -15,13 +15,17 @@ namespace TeamBonk.Scripts.Modal
     internal partial class LobbyPanel
     {
         private const float RunsListWidth = 360f;
-        private const float RunRowWidth = 1040f;
+        private const float RunsGap = 26f;
+        private const float RunLeft = 30f + RunsListWidth + RunsGap;
+        private const float DetailsLeft = RunLeft + TeamSummary.RowWidth + RunsGap;
+        private const float RunsWidth = DetailsLeft + TeamDetails.Width + 30f;
 
         private CustomButton runsButton;
         private Transform runsBody;
-        private GameObject runsContent;
+        private GameObject runsContent, runDetails;
+        private readonly List<CustomButton> runPlayers = [];
 
-        private void BuildRuns() => runsBody = kit.Window(Dimmed(View.Runs), "Past Runs", 0f, 0f, 1500f, 940f, () => SetView(View.Home), out _);
+        private void BuildRuns() => runsBody = kit.Window(Dimmed(View.Runs), "Past Runs", 0f, 0f, RunsWidth, 940f, () => SetView(View.Home), out _);
 
         private void OpenRuns()
         {
@@ -58,43 +62,52 @@ namespace TeamBonk.Scripts.Modal
             }
 
             var run = runs[index];
-            var right = MenuKit.Box(content, "Run", 30f + RunsListWidth + 35f, 24f, RunRowWidth, 830f, Color.clear);
-            kit.Label(right, $"{NameOf(run)}  <color=#FFFFFF>{(int)run.Seconds / 60}:{(int)run.Seconds % 60:00}</color>", 4f, 0f, 700f, 44f, 34f, MenuKit.Yellow, TextAlignmentOptions.Left);
-            kit.Label(right, run.Won ? "Won" : run.Stage > 0 ? "" : "Lost", 700f, 0f, RunRowWidth - 704f, 44f, 30f, run.Won ? MenuKit.Green : MenuKit.Soft, TextAlignmentOptions.Right);
+            kit.Label(content, $"{NameOf(run)}  <color=#FFFFFF>{(int)run.Seconds / 60}:{(int)run.Seconds % 60:00}</color>", RunLeft + 4f, 24f, 800f, 44f, 34f, MenuKit.Yellow, TextAlignmentOptions.Left);
+            kit.Label(content, run.Won ? "Won" : run.Stage > 0 ? "" : "Lost", DetailsLeft, 24f, TeamDetails.Width - 4f, 44f, 30f, run.Won ? MenuKit.Green : MenuKit.Soft, TextAlignmentOptions.Right);
 
+            TeamSummary.UseFont(mainMenu.btnPlay.GetComponentInChildren<TextMeshProUGUI>().font);
+            runPlayers.Clear();
             var colours = run.Team.Select(l => l.Stats.PlayerId).OrderBy(id => id).ToList();
             var total = Math.Max(1d, run.Team.Sum(l => l.Stats.Damage));
             var most = Math.Max(1d, run.Team.Max(l => l.Stats.Damage));
             for (var i = 0; i < run.Team.Count; i++)
             {
-                var line = run.Team[i];
-                PlayerRow(right, 56f + (i * 128f), line, PlayerColours.At(colours.IndexOf(line.Stats.PlayerId)), line.Stats.Damage / total, line.Stats.Damage / most, TeamSummary.Title(run.Team, line));
+                var (slot, line) = (i, run.Team[i]);
+                var row = kit.Tile(content, $"Player{i}", RunLeft, 86f + (i * (TeamSummary.RowHeight + 8f)), TeamSummary.RowWidth, TeamSummary.RowHeight, () => ShowPlayer(run, slot), false);
+                TeamSummary.FillRow(row.transform, line, line.Stats.Damage / total, line.Stats.Damage / most, TeamSummary.Title(run.Team, line), PlayerColours.At(colours.IndexOf(line.Stats.PlayerId)));
+                row.Hovered = isOn => // as on the end screen
+                {
+                    if (isOn)
+                    {
+                        ShowPlayer(run, slot);
+                    }
+                };
+                runPlayers.Add(row);
             }
+
+            ShowPlayer(run, 0);
         }
 
+        /// <summary>The one the mouse was on last stays.</summary>
         [HideFromIl2Cpp]
-        private void PlayerRow(Transform parent, float y, TeamStats.Line line, Color colour, double share, double length, string honour)
+        private void ShowPlayer(PastRuns.Run run, int index)
         {
-            const float left = 122f;
-            const float barWidth = RunRowWidth - left - 20f;
-            var card = kit.Card(parent, "Player", 0f, y, RunRowWidth, 120f);
-            kit.Portrait(card, 14f, 14f, 92f).texture = Skins.Icon((ECharacter)line.Character);
-            var name = kit.Label(card, line.Name, left, 8f, 500f, 32f, 27f, colour, TextAlignmentOptions.Left);
-            name.richText = false; // players choose their names
-            OneLine(name);
-            kit.Label(card, honour, RunRowWidth - 320f, 8f, 300f, 32f, 23f, MenuKit.Orange, TextAlignmentOptions.Right);
-
-            MenuKit.Box(card, "Bar", left, 42f, barWidth, 24f, Color.black);
-            MenuKit.Box(card, "Damage", left, 42f, (float)(barWidth * length), 24f, colour * new Color(0.55f, 0.55f, 0.55f)); // darker: white numbers stand on it
-            kit.Label(card, $"{line.Stats.Damage:N0} damage", left + 10f, 42f, 400f, 24f, 20f, Color.white, TextAlignmentOptions.Left);
-            kit.Label(card, $"{share:P0}", left, 42f, barWidth - 10f, 24f, 20f, Color.white, TextAlignmentOptions.Right);
-
-            var cells = TeamSummary.Cells(line.Stats);
-            for (var i = 0; i < cells.Length; i++)
+            if (runDetails != null)
             {
-                var cell = kit.Label(card, $"{cells[i].Name} <color=#F0FF00>{cells[i].Value}</color>", left + (i % 5 * 180f), 70f + (i / 5 * 22f), 176f, 22f, 19f, Color.white, TextAlignmentOptions.Left);
-                ShrinkToFit(cell, 13f);
+                runDetails.SetActive(false);
+                Destroy(runDetails);
             }
+
+            for (var i = 0; i < runPlayers.Count; i++)
+            {
+                kit.SetBlue(runPlayers[i], i == index);
+            }
+
+            var line = run.Team[index];
+            var place = run.Team.Select(l => l.Stats.PlayerId).OrderBy(id => id).ToList().IndexOf(line.Stats.PlayerId);
+            var root = MenuKit.Box(runsContent.transform, "Details", DetailsLeft, 86f, TeamDetails.Width, TeamDetails.Height, Color.clear);
+            runDetails = root.gameObject;
+            TeamDetails.Fill(root, line, run.Team, run.Builds?.GetValueOrDefault(line.Stats.PlayerId), PlayerColours.At(place));
         }
 
         [HideFromIl2Cpp]

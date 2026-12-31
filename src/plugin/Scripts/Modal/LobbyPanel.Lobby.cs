@@ -496,7 +496,7 @@ namespace TeamBonk.Scripts.Modal
             Func<bool?> extra = () => ModConfig.OriginalGame.Value ? false : null; // the host's own choice comes back with the switch
             return
             [
-                new("Original game", "No digging, last stands, team quests or shared unlocks, and none of these:", Item(EItem.Bonker),
+                new("Original game", "No Team Bonk, digging, last stands, team quests or shared unlocks, and none of these:", Item(EItem.Bonker),
                     ModConfig.OriginalGame, () => host.OriginalGame),
                 new("Shared XP", "Everyone gets the same XP and gold and levels up together.", Tome(ETome.Xp),
                     ModConfig.EnabledSharedExperience, () => Plugin.Instance.Mode.EnabledSharedExperience ?? true),
@@ -512,6 +512,7 @@ namespace TeamBonk.Scripts.Modal
                     ModConfig.ItemTrading, () => host.ItemTrading, extra),
                 new("Save progress", "Keep the quests and silver that you earn in team runs.", Tome(ETome.Silver), ModConfig.SaveProgress),
                 new("Fade teammates", "Your teammates' attacks are fainter, so you can tell yours apart.", Item(EItem.Ghost), ModConfig.FadeTeammateAttacks),
+                new("Team quests", "Extra quests for playing together, in the Quests screen. They pay silver.", Item(EItem.GoldenRing), ModConfig.TeamQuests),
             ];
         }
 

@@ -1,0 +1,537 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Assets.Scripts.Actors.Enemies;
+using Assets.Scripts.Inventory__Items__Pickups.Items;
+using Assets.Scripts.Managers;
+using Assets.Scripts.Objects.Pooling;
+using Assets.Scripts.Utility;
+using Microsoft.Extensions.DependencyInjection;
+using TeamBonk.Common;
+using TeamBonk.Common.Messages;
+using TeamBonk.Common.Messages.GameNetworkMessages;
+using TeamBonk.Configuration;
+using TeamBonk.Extensions;
+using TeamBonk.Scripts.Interactables;
+using TeamBonk.Scripts.Modal;
+using TeamBonk.Services;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TeamBonk.Helpers
+{
+    /// <summary>
+    /// The Team Bonk: everybody's kills fill one circle. When it is full one of the team starts it, the others have four seconds to join,
+    /// also those who are down, and then a hammer comes down on each of them. The game goes on meanwhile. The host counts and hits; every
+    /// machine shows it. The numbers are in <see cref="BonkMeter"/>.
+    /// </summary>
+    internal static class BigBonk
+    {
+        /// <summary>In the damage list of the end screen.</summary>
+        internal const string Source = "Team Bonk";
+
+        private const string BannerId = "bonk";
+        private const float CircleSize = 92f;
+        private const float HoldSeconds = 0.5f;
+        private const float WindUpSeconds = 0.3f;
+        private const float SlamSeconds = 0.1f;
+        private const float RestSeconds = 0.35f;
+        private const float WaveMetresPerSecond = 45f;
+        private const int MostHitsPerFrame = 20;
+
+        private static readonly IPlayerManagerService players = Plugin.Services.GetService<IPlayerManagerService>();
+        private static readonly ISynchronizationService session = Plugin.Services.GetService<ISynchronizationService>();
+        private static readonly ILobbySettingsService lobbySettings = Plugin.Services.GetService<ILobbySettingsService>();
+        private static readonly IPlayerStatsSyncService stats = Plugin.Services.GetService<IPlayerStatsSyncService>();
+        private static readonly IEnemyManagerService enemies = Plugin.Services.GetService<IEnemyManagerService>();
+        private static readonly INetTransport transport = Plugin.Services.GetService<INetTransport>();
+
+        private static readonly BonkMeter meter = new();
+        private static BonkState call;
+        private static bool isHitting, wasReady, hasExplained;
+        private static float heldFor = -1f;
+
+        private static RectTransform circle;
+        private static Image ring;
+        private static RectTransform cap;
+        private static TextMeshProUGUI key;
+        private static float findCircleAt;
+
+        /// <summary>For the team quests.</summary>
+        internal static int Landed { get; private set; }
+        internal static bool HadEveryone { get; private set; }
+
+        /// <summary>In steps, because every change is sent.</summary>
+        internal static float OwnCharge => IsHost ? Mathf.Floor(meter.Charge * 50f) / 50f : 0f;
+
+        private static bool IsHost => session.IsServerMode() == true;
+        private static bool IsOn => session.HasNetplaySessionStarted() && !players.IsAlone && !lobbySettings.OriginalGame;
+        private static uint Me => players.GetLocalPlayer().ConnectionId;
+
+        private static float Charge => IsHost ? meter.Charge
+            : players.GetAllPlayersExceptLocal().Select(p => stats.GetRemoteStat(p.ConnectionId, PlayerStatsSyncService.BonkKey) ?? 0f).DefaultIfEmpty(0f).Max();
+
+        internal static Texture Icon => DataManager.Instance.GetItem(EItem.Bonker).GetIcon();
+
+        /// <summary>Host only.</summary>
+        internal static void OnKill(Enemy enemy)
+        {
+            if (!isHitting && call == null)
+            {
+                meter.OnKill(enemy.IsElite() || enemy.IsBoss());
+            }
+        }
+
+        /// <summary>Every frame of a run.</summary>
+        internal static void Tick()
+        {
+            if (!IsOn || GameManager.Instance == null || GameManager.Instance.player == null)
+            {
+                Hide();
+                return;
+            }
+
+            if (IsHost && !MyTime.paused)
+            {
+                TickHost();
+            }
+
+            if (call != null && !MyTime.paused)
+            {
+                call.SecondsLeft -= IsHost ? 0f : Time.unscaledDeltaTime;
+                if (call.SecondsLeft < -3f) // the host went silent
+                {
+                    StopCall();
+                }
+                else
+                {
+                    ShowCall();
+                }
+            }
+
+            var isReady = Charge >= 1f && call == null && !isHitting;
+            if (isReady && !wasReady)
+            {
+                MenuKit.PlaySelectSfx();
+                Explain();
+            }
+
+            wasReady = isReady;
+            var canPress = call == null ? isReady : !call.Joined.Contains(Me);
+            ShowCircle(isReady);
+            if (canPress && IsPressed())
+            {
+                MenuKit.PlaySelectSfx();
+                var press = new BonkPressed { OwnerId = Me };
+                if (IsHost)
+                {
+                    OnPressed(press);
+                }
+                else
+                {
+                    transport.SendToHost(press, NetDelivery.ReliableOrdered);
+                }
+            }
+        }
+
+        private static void TickHost()
+        {
+            var was = meter.IsReady;
+            meter.Tick(Time.deltaTime, players.GetAllPlayers().Count());
+            if (meter.IsReady && !was)
+            {
+                stats.SendIfChanged(); // for all at once
+            }
+
+            if (call == null)
+            {
+                return;
+            }
+
+            call.SecondsLeft -= Time.unscaledDeltaTime;
+            call.HasEveryone = Here().All(call.Joined.Contains);
+            if (call.SecondsLeft <= 0f || call.HasEveryone)
+            {
+                Land();
+            }
+        }
+
+        /// <summary>Everybody whose link works. Who is down can still swing.</summary>
+        private static IEnumerable<uint> Here() => players.GetAllPlayers().Select(p => p.ConnectionId).Where(id => !transport.IsSuspended(id));
+
+        /// <summary>Host only.</summary>
+        internal static void OnPressed(BonkPressed press)
+        {
+            if (!IsOn || isHitting || players.GetPlayer(press.OwnerId) == null || (call == null ? !meter.IsReady : call.Joined.Contains(press.OwnerId)))
+            {
+                return;
+            }
+
+            call ??= new BonkState { SecondsLeft = BonkMeter.CallSeconds };
+            call.Joined = [.. call.Joined, press.OwnerId];
+            transport.SendToAllClients(call, NetDelivery.ReliableOrdered);
+            Plugin.Log.LogInfo($"[bonk] {press.OwnerId} {(call.Joined.Length == 1 ? "starts it" : "joins")}.");
+        }
+
+        private static void Land()
+        {
+            var landing = call;
+            var places = landing.Joined.Select(id => (Id: id, At: PlaceOf(id))).Where(p => p.At != null).ToList();
+            meter.Empty();
+            landing.Joined = places.Select(p => p.Id).ToArray();
+            landing.Places = places.Select(p => p.At.Value.ToNumericsVector3()).ToArray();
+            if (places.Count == 0) // all of them left in these four seconds
+            {
+                landing.SecondsLeft = -10f; // the others give up too
+            }
+
+            transport.SendToAllClients(landing, NetDelivery.ReliableOrdered);
+            stats.SendIfChanged();
+            OnState(landing);
+        }
+
+        /// <summary>Whoever is down strikes at their grave.</summary>
+        private static Vector3? PlaceOf(uint id)
+        {
+            var grave = InteractableReviver.Of(id);
+            var body = grave != null ? grave.transform : players.IsLocalConnectionId(id) ? GameManager.Instance.player.transform : players.GetNetPlayerByNetplayId(id)?.Model?.transform;
+            return body == null ? null : body.position;
+        }
+
+        /// <summary>On every machine.</summary>
+        internal static void OnState(BonkState state)
+        {
+            if (GameManager.Instance == null || state.Joined == null)
+            {
+                return;
+            }
+
+            if (state.Places is not { Length: > 0 } || state.Places.Length != state.Joined.Length)
+            {
+                call = state;
+                return;
+            }
+
+            StopCall();
+            Landed++;
+            HadEveryone |= state.HasEveryone;
+            CoroutineRunner.Instance.Run(Strike(state));
+        }
+
+        private static IEnumerator Strike(BonkState state)
+        {
+            isHitting = true;
+            var places = state.Places.Select(p => p.ToUnityVector3()).ToArray();
+            var hammers = places.Select(at => new Hammer(at)).ToList();
+            try
+            {
+                for (var t = 0f; t < WindUpSeconds + SlamSeconds; t += MyTime.paused ? 0f : Time.unscaledDeltaTime)
+                {
+                    hammers.ForEach(h => h.Tick(t));
+                    yield return null;
+                }
+
+                var radius = BonkMeter.Radius(places.Length);
+                foreach (var at in places)
+                {
+                    Bang(at, radius);
+                }
+
+                if (IsHost && session.HasNetplaySessionStarted())
+                {
+                    CoroutineRunner.Instance.Run(Hit(state.Joined, places, radius));
+                }
+
+                for (var t = 0f; t < RestSeconds; t += Time.unscaledDeltaTime)
+                {
+                    hammers.ForEach(h => h.Tick(WindUpSeconds + SlamSeconds + t));
+                    yield return null;
+                }
+            }
+            finally
+            {
+                hammers.ForEach(h => h.Remove());
+                isHitting = false;
+            }
+        }
+
+        /// <summary>The game's own bonk, and its explosion for the wave and the shaking camera.</summary>
+        private static void Bang(Vector3 at, float radius)
+        {
+            try
+            {
+                var wave = UnityEngine.Object.Instantiate(EffectManager.Instance.lanternExplosion, at, Quaternion.identity);
+                wave.GetComponent<LanternExplosion>()?.SetRadius(radius);
+                wave.SetActive(true);
+                UnityEngine.Object.Destroy(wave, 5f);
+                var bonk = UnityEngine.Object.Instantiate(PoolManager.Instance.bonkFx, at + Vector3.up, Quaternion.identity);
+                bonk.transform.localScale *= 3f;
+                bonk.SetActive(true);
+                UnityEngine.Object.Destroy(bonk, 5f);
+                EffectManager.Instance.PopupText("BONK!", MyColorUtility.bonkColor, at + (Vector3.up * 4f), 14);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning($"[bonk] no effect: {ex}"); // the hit matters more
+            }
+        }
+
+        /// <summary>Host only: outwards like the wave, and not all in one frame.</summary>
+        private static IEnumerator Hit(uint[] who, Vector3[] places, float radius)
+        {
+            var targets = new List<(uint Id, float Metres, uint By)>();
+            foreach (var (id, enemy) in enemies.GetAllRegisteredEnemies())
+            {
+                if (enemy == null || enemy.IsDead())
+                {
+                    continue;
+                }
+
+                var at = enemy.transform.position;
+                var nearest = Enumerable.Range(0, places.Length).OrderBy(i => (places[i] - at).sqrMagnitude).First();
+                var metres = Vector3.Distance(places[nearest], at);
+                if (metres <= radius)
+                {
+                    targets.Add((id, metres, who[nearest]));
+                }
+            }
+
+            targets.Sort((a, b) => a.Metres.CompareTo(b.Metres));
+            var (next, reached) = (0, 0f);
+            while (next < targets.Count && session.HasNetplaySessionStarted())
+            {
+                if (!MyTime.paused) // nothing takes damage then
+                {
+                    reached += WaveMetresPerSecond * Time.deltaTime;
+                    for (var n = 0; n < MostHitsPerFrame && next < targets.Count && targets[next].Metres <= reached; n++, next++)
+                    {
+                        var (id, _, by) = targets[next];
+                        var enemy = enemies.GetEnemyById(id);
+                        if (enemy != null && !enemy.IsDead())
+                        {
+                            var (isElite, isBoss) = (enemy.IsElite(), (enemy.enemyFlag & EEnemyFlag.AnyBoss) != 0);
+                            isHitting = true; // what it kills does not fill the next one
+                            session.HitEnemy(id, by, Source, (enemy.maxHp * BonkMeter.Share(places.Length, isElite, isBoss)) + 1f, isElite || isBoss);
+                            isHitting = false;
+                        }
+                    }
+                }
+
+                yield return null;
+            }
+
+            Plugin.Log.LogInfo($"[bonk] {places.Length} joined: {next} enemies hit within {radius:F0} m.");
+        }
+
+        private static bool IsPressed()
+        {
+#if DEBUG
+            if (TestPress)
+            {
+                TestPress = false;
+                return true;
+            }
+#endif
+            if (Input.GetKeyDown(ModConfig.TeamBonkKey.Value) && (TeamVote.IsPlaying() || Ping.IsWatching()))
+            {
+                return true;
+            }
+
+            // A controller has no button to spare: the interact button, held with nothing in reach.
+            var isFree = TeamVote.UsesInteract && !TeamVote.IsOpen && !ChoicePrompt.IsShown && (TeamVote.IsButtonFree() || Ping.IsWatching());
+            if (!isFree || !MyInputManager.GetButton(MyInputManager.Interact))
+            {
+                heldFor = isFree ? 0f : -1f; // the press that opened a chest is none for this
+                return false;
+            }
+
+            if (heldFor < 0f)
+            {
+                return false;
+            }
+
+            var before = heldFor;
+            heldFor += Time.unscaledDeltaTime;
+            return before < HoldSeconds && heldFor >= HoldSeconds;
+        }
+
+        private static string KeyName => MyInputManager.IsUsingController() ? $"Hold {MenuKit.ButtonName(MyInputManager.Interact, "A")}" : ModConfig.TeamBonkKey.Value.ToString();
+
+        /// <summary>Once per run. After that the circle says enough.</summary>
+        private static void Explain()
+        {
+            if (!hasExplained)
+            {
+                hasExplained = true;
+                Banner.ShowNews(new Banner.Message
+                {
+                    Title = "Team Bonk is ready", Colour = MenuKit.Yellow, Picture = Icon, Key = KeyName, Detail = "Start it, then the others can join",
+                }, 5f);
+            }
+        }
+
+        private static void ShowCall()
+        {
+            var everyone = Here().OrderBy(id => id).ToArray();
+            var hasJoined = call.Joined.Contains(Me);
+            Banner.Show(BannerId, new Banner.Message
+            {
+                Title = "Team Bonk!",
+                Colour = MenuKit.Yellow,
+                Key = hasJoined ? null : KeyName,
+                Detail = hasJoined ? $"{call.Joined.Length} of {everyone.Length} joined" : "Join in",
+                Players = everyone,
+                Dimmed = everyone.Where(id => !call.Joined.Contains(id)).ToArray(),
+                TimeLeft = call.SecondsLeft / BonkMeter.CallSeconds,
+                At = Banner.Place.Low,
+            });
+        }
+
+        // ---------------------------------------------------------------- the circle in the corner
+
+        private static void ShowCircle(bool isReady)
+        {
+            if (circle == null && !MakeCircle())
+            {
+                return;
+            }
+
+            circle.gameObject.SetActive(true);
+            var share = call != null ? 1f : isHitting ? 0f : Charge;
+            ring.fillAmount = Mathf.MoveTowards(ring.fillAmount, share, Time.unscaledDeltaTime * (share < ring.fillAmount ? 4f : 0.5f));
+            ring.color = isReady || call != null ? MenuKit.Yellow : Color.white;
+            circle.localScale = Vector3.one * (isReady ? 1.08f + (0.06f * Mathf.Sin(Time.unscaledTime * 5f)) : 1f);
+            cap.gameObject.SetActive(isReady);
+            if (isReady && key.text != KeyName)
+            {
+                var width = MenuKit.SetKey(cap, key, KeyName, 26f);
+                cap.anchoredPosition = new Vector2(-width / 2f, -(CircleSize / 2f) + 4f);
+            }
+        }
+
+        private static bool MakeCircle()
+        {
+            if (Time.unscaledTime < findCircleAt || UiManager.Instance == null)
+            {
+                return false;
+            }
+
+            findCircleAt = Time.unscaledTime + 2f; // the search goes through the whole map
+            ShrineParts.Find();
+            circle = new GameObject("TeamBonkBonk").AddComponent<RectTransform>();
+            circle.SetParent(UiManager.Instance.encounterWindows.transform.parent, false);
+            circle.SetAsFirstSibling(); // under windows
+            circle.anchorMin = circle.anchorMax = new Vector2(1f, 0f);
+            circle.anchoredPosition = new Vector2(-85f, 95f);
+            ring = ShrineParts.AddCircle(circle, CircleSize);
+            if (ring == null)
+            {
+                UnityEngine.Object.Destroy(circle.gameObject);
+                circle = null;
+                return false;
+            }
+
+            var size = CircleSize * 0.6f;
+            var picture = MenuKit.Box(circle, "Picture", 0f, 0f, size, size, Color.white);
+            picture.anchorMin = picture.anchorMax = picture.pivot = new Vector2(0.5f, 0.5f);
+            picture.anchoredPosition = Vector2.zero;
+            picture.GetComponent<RawImage>().texture = Icon;
+            cap = MenuKit.KeyCap(TMP_Settings.defaultFontAsset, circle, 0f, 0f, 26f, out key);
+            cap.anchorMin = cap.anchorMax = new Vector2(0.5f, 0.5f);
+            return true;
+        }
+
+        /// <summary>The run is over, or nobody else is left.</summary>
+        internal static void Hide()
+        {
+            StopCall();
+            if (circle != null)
+            {
+                circle.gameObject.SetActive(false);
+            }
+        }
+
+        /// <summary>The next stage: what has been collected stays.</summary>
+        internal static void StopCall()
+        {
+            call = null;
+            Banner.Clear(BannerId);
+        }
+
+        /// <summary>The next run.</summary>
+        internal static void Reset()
+        {
+            Hide();
+            meter.Empty();
+            Landed = 0;
+            HadEveryone = isHitting = wasReady = hasExplained = false;
+        }
+
+#if DEBUG
+        internal static bool TestPress;
+
+        internal static bool TestIsReady => IsOn && Charge >= 1f && call == null && !isHitting;
+
+        internal static void TestFill() => meter.Fill();
+#endif
+
+        /// <summary>The picture of the game's Big Bonk, swung over a player: back first, then down, and it stays there for a moment.</summary>
+        private sealed class Hammer
+        {
+            private const float Metres = 6f;
+            private const float RaisedDegrees = 75f;
+            private const float DownDegrees = -65f;
+
+            private readonly Vector3 target;
+            private readonly RectTransform rect;
+            private readonly RawImage picture;
+
+            internal Hammer(Vector3 at)
+            {
+                target = at + Vector3.up;
+                rect = MenuKit.Box(UiManager.Instance.encounterWindows.transform.parent, "TeamBonkHammer", 0f, 0f, 100f, 100f, Color.white);
+                rect.SetAsFirstSibling();
+                rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+                rect.pivot = Vector2.zero; // the end of the handle: the picture has it at the bottom left
+                picture = rect.GetComponent<RawImage>();
+                picture.texture = Icon;
+                Tick(0f);
+            }
+
+            internal void Tick(float t)
+            {
+                if (rect == null)
+                {
+                    return; // the stage ended
+                }
+
+                var camera = GameManager.Instance.playerCamera.camera;
+                var screen = camera.WorldToScreenPoint(target);
+                picture.enabled = screen.z > 0.5f;
+                var pixels = Metres * camera.pixelHeight / (2f * Mathf.Max(3f, screen.z) * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad / 2f));
+                var back = Mathf.Clamp01(t / WindUpSeconds);
+                var down = Mathf.Clamp01((t - WindUpSeconds) / SlamSeconds);
+                var degrees = Mathf.Lerp(Mathf.Lerp(20f, RaisedDegrees, 1f - ((1f - back) * (1f - back))), DownDegrees, down * down);
+                rect.localRotation = Quaternion.Euler(0f, 0f, degrees);
+
+                // So that the head, a little inside the top right corner, ends up on the target.
+                var arm = pixels * 1.1f;
+                var end = (45f + DownDegrees) * Mathf.Deg2Rad;
+                rect.position = new Vector3(screen.x - (arm * Mathf.Cos(end)), screen.y - (arm * Mathf.Sin(end)), 0f);
+                var rest = Mathf.Clamp01((t - WindUpSeconds - SlamSeconds) / RestSeconds);
+                rect.localScale = Vector3.one * (pixels / 100f / rect.parent.lossyScale.y * Mathf.Lerp(0.4f, 1f, back * 3f));
+                picture.color = new Color(1f, 1f, 1f, 1f - Mathf.Clamp01((rest - 0.5f) * 2f));
+            }
+
+            internal void Remove()
+            {
+                if (rect != null)
+                {
+                    UnityEngine.Object.Destroy(rect.gameObject);
+                }
+            }
+        }
+    }
+}

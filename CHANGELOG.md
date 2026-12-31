@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.0.0
+
+Everyone in the lobby should update.
+
+- New: the Team Bonk. Everyone's kills fill one circle, and when it's full one of you starts it with F. The others have 4 seconds to join, also while they're down. Then a giant hammer comes down on each of you, and it hits harder with every player who joins
+- Past Runs looks like the end screen now. Pick a player to see the damage of each weapon and their whole build
+- Aiming with any weapon works in singleplayer too
+- Team quests are optional now and off by default. You can turn them on in the lobby's options, and your progress is still there
+- 7 more team quests
+
 ## 2.9.1
 
 Everyone in the lobby should update.

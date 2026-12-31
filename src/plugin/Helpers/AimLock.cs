@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Assets.Scripts.Actors.Enemies;
+using Assets.Scripts.Managers;
 using Assets.Scripts.Utility;
 using Microsoft.Extensions.DependencyInjection;
 using TeamBonk.Common;
@@ -14,7 +15,7 @@ namespace TeamBonk.Helpers
 {
     /// <summary>
     /// The game's aim button, for every weapon. In the game it does nothing without a Shotgun or a Sniper Rifle, and only those two follow
-    /// it. Here the enemy in the crosshair is marked with the menu's own corners, and what this player fires goes there.
+    /// it. Here the enemy in the crosshair is marked with the menu's own corners, and what this player fires goes there. Alone too.
     /// </summary>
     internal static class AimLock
     {
@@ -51,9 +52,12 @@ namespace TeamBonk.Helpers
         private static readonly IEnemyManagerService Enemies = Plugin.Services.GetRequiredService<IEnemyManagerService>();
         private static readonly IPlayerManagerService Players = Plugin.Services.GetRequiredService<IPlayerManagerService>();
 
-        private static bool IsOriginal => Plugin.Services.GetRequiredService<ILobbySettingsService>().OriginalGame;
+        private static bool IsAlone => Plugin.Services.GetRequiredService<ISynchronizationService>().IsServerMode() == null;
 
-        /// <summary>Every frame of a run.</summary>
+        /// <summary>Alone there is no host to ask, and the last one's answer does not count.</summary>
+        private static bool IsOriginal => IsAlone ? ModConfig.OriginalGame.Value : Plugin.Services.GetRequiredService<ILobbySettingsService>().OriginalGame;
+
+        /// <summary>Every frame of a run, also without a team.</summary>
         internal static void Tick()
         {
             var player = GameManager.Instance.player;
@@ -143,7 +147,7 @@ namespace TeamBonk.Helpers
             var middle = GameManager.Instance.playerCamera.camera.transform.forward;
             Enemy best = null;
             var (bestId, bestAngle) = (0u, PickDegrees);
-            foreach (var (id, enemy) in Enemies.GetAllRegisteredEnemies())
+            foreach (var (id, enemy) in Everything())
             {
                 if (enemy == null || enemy.IsDead())
                 {
@@ -185,6 +189,25 @@ namespace TeamBonk.Helpers
 
             // The crosshair is above the middle of the screen, and a boss is big enough to be looked at with either.
             float Angle(Enemy enemy) => IsBig(enemy) ? Mathf.Min(AngleTo(enemy, from, forward), AngleTo(enemy, from, middle)) : AngleTo(enemy, from, forward);
+        }
+
+        /// <summary>With a team by its number for each, alone by the game's.</summary>
+        private static IEnumerable<(uint, Enemy)> Everything()
+        {
+            if (!IsAlone)
+            {
+                foreach (var enemy in Enemies.GetAllRegisteredEnemies())
+                {
+                    yield return (enemy.Key, enemy.Value);
+                }
+
+                yield break;
+            }
+
+            foreach (var enemy in EnemyManager.Instance.enemies)
+            {
+                yield return (enemy.Key, enemy.Value);
+            }
         }
 
         private static bool IsBig(Enemy enemy) => enemy.IsBoss() || enemy.IsStageBoss() || enemy.IsFinalBoss();

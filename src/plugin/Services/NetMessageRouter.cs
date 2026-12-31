@@ -237,6 +237,9 @@ namespace TeamBonk.Services
                 case TimeSlowed timeSlowed:
                     Patches.TeamItems.OnTimeSlowed(timeSlowed);
                     break;
+                case BonkState bonkState:
+                    BigBonk.OnState(bonkState);
+                    break;
                 case PlayerBusy playerBusy:
                     TeamBreak.OnBusy(playerBusy);
                     break;
@@ -450,6 +453,9 @@ namespace TeamBonk.Services
                 case TimeSlowed timeSlowed:
                     Patches.TeamItems.OnTimeSlowed(timeSlowed);
                     Transport.SendToAllClientsExcept(timeSlowed.OwnerId, timeSlowed);
+                    break;
+                case BonkPressed bonkPressed:
+                    BigBonk.OnPressed(bonkPressed);
                     break;
                 case GraveDug graveDug:
                     Scripts.Interactables.InteractableReviver.OnDug(graveDug.OwnerId);

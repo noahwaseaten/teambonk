@@ -107,6 +107,10 @@ namespace TeamBonk.Scripts
                         gameMaximumDeltaTime = Time.maximumDeltaTime;
                         Helpers.PlayerColours.StartRun();
                     }
+                    else
+                    {
+                        Helpers.BigBonk.Hide();
+                    }
 
                     Time.maximumDeltaTime = inRun ? 0.1f : gameMaximumDeltaTime;
                 }
@@ -114,9 +118,13 @@ namespace TeamBonk.Scripts
                 // Also without a session: joining and the LAN search run through here.
                 transport.Session.Poll();
 
-                if (!hasSession) return;
-
                 if (GameManager.Instance == null || GameManager.Instance.player == null || GameManager.Instance.player.inventory == null) return;
+
+                if (!hasSession)
+                {
+                    Helpers.AimLock.Tick();
+                    return;
+                }
 
                 Services.AllocationDiagnostics.Sample(ModConfig.LogAllocationRate.Value);
 
@@ -154,6 +162,7 @@ namespace TeamBonk.Scripts
                     Helpers.AimLock.Tick();
                     Helpers.CampfireHeal.Tick();
                     Helpers.ShieldBubble.Tick();
+                    Helpers.BigBonk.Tick();
                     projectileManagerService ??= Plugin.Services.GetService<IProjectileManagerService>();
                     farAwayAccumulator += Time.unscaledDeltaTime;
                     if (Due(ref farAwayAccumulator, FarAwaySeconds))
@@ -269,6 +278,7 @@ namespace TeamBonk.Scripts
             Helpers.ProjectileSizeDiagnostics.Reset();
             Helpers.ItemVisualSync.Reset();
             Helpers.TeamStats.Reset();
+            Helpers.BigBonk.Reset();
             Helpers.ItemGifts.Reset();
             Helpers.Peaks.Reset();
             Interactables.InteractableReviver.ResetRun();

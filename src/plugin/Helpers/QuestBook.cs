@@ -45,10 +45,13 @@ namespace TeamBonk.Helpers
         /// <summary>Without it the player's save stays as it is, silver included. The quest waits.</summary>
         internal static bool PaysSilver => ModConfig.SaveProgress.Value;
 
+        /// <summary>Everyone's own choice. What has been done stays in the file.</summary>
+        internal static bool IsOn => ModConfig.TeamQuests.Value;
+
         internal static int ProgressOf(TeamQuest quest) => Progress.ProgressOf(quest);
         internal static bool IsDone(TeamQuest quest) => Progress.IsDone(quest);
         internal static bool CanClaim(TeamQuest quest) => PaysSilver && Progress.CanClaim(quest);
-        internal static bool HasUnclaimed => TeamQuests.All.Any(CanClaim);
+        internal static bool HasUnclaimed => IsOn && TeamQuests.All.Any(CanClaim);
 
         internal static Texture IconOf(TeamQuest quest) => DataManager.Instance.GetItem(ItemOf(quest)).GetIcon();
 
@@ -65,6 +68,13 @@ namespace TeamBonk.Helpers
             "wins" => EItem.GoldenRing,
             "clean-win" => EItem.GoldenShield,
             "tier-3" => EItem.DemonicSoul,
+            "full-bonk" => EItem.Bonker,
+            "elites" => EItem.SoulHarvester,
+            "bonks" => EItem.Anvil,
+            "tier-2" => EItem.DemonicBlood,
+            "big-team" => EItem.BeefyRing,
+            "many-kills" => EItem.BloodyCleaver,
+            "many-wins" => EItem.WizardsHat,
             _ => EItem.GymSauce,
         };
 
@@ -153,7 +163,7 @@ namespace TeamBonk.Helpers
             {
                 // Kept for the end screen: the host's settings are gone before it is, and the whole run would count at once.
                 isOriginal |= Plugin.Services.GetRequiredService<ILobbySettingsService>().OriginalGame;
-                if (isOriginal)
+                if (isOriginal || !IsOn)
                 {
                     return;
                 }
@@ -176,6 +186,8 @@ namespace TeamBonk.Helpers
                     HasCleanStage = hasCleanStage,
                     FirstBossSeconds = firstBossSeconds,
                     HasCommonWeapon = won && HaveCommonWeapon(team),
+                    Bonks = BigBonk.Landed,
+                    HasFullBonk = BigBonk.HadEveryone,
                 }, out var hasChanged);
                 isUnsaved |= hasChanged;
                 foreach (var quest in done)

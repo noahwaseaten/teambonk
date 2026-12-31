@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Scripts.Saves___Serialization.Progression.Achievements;
@@ -21,6 +22,7 @@ namespace TeamBonk.Patches
     {
         private static MyButtonTabsQuest tab;
         private static bool isOpen;
+        private static float normalSpacing;
         private static readonly List<GameObject> rows = [];
         private static readonly Dictionary<int, TeamQuest> quests = [];
         private const string StandIn = "TeamBonk ";
@@ -44,13 +46,58 @@ namespace TeamBonk.Patches
                 var name = tab.transform.Find("Text (TMP)").GetComponent<TextMeshProUGUI>();
                 UnityEngine.Object.DestroyImmediate(name.GetComponent<LocalizeStringEvent>());
                 name.text = "Team";
-                // Nine tabs are a little too wide for the window, and each has 30 empty pixels at both ends.
-                __instance.tabNavigation.GetComponent<HorizontalLayoutGroup>().spacing = -6f;
+                normalSpacing = __instance.tabNavigation.GetComponent<HorizontalLayoutGroup>().spacing;
                 ShowTab();
+                CoroutineRunner.Instance.Run(SettleNextFrame(__instance));
             }
             catch (Exception ex)
             {
                 Plugin.Log.LogWarning($"[quests] No team tab: {ex}");
+            }
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(QuestsWindowNew.OnEnable))]
+        public static void OnEnable_Postfix(QuestsWindowNew __instance) => Settle(__instance);
+
+        /// <summary>The navigation has to know the tab first, also when it is off: it can be switched on later.</summary>
+        private static IEnumerator SettleNextFrame(QuestsWindowNew window)
+        {
+            tab.transform.localScale = Vector3.zero;
+            yield return null;
+            Settle(window);
+        }
+
+        private static void Settle(QuestsWindowNew window)
+        {
+            var navigation = window == null ? null : window.tabNavigation;
+            if (tab == null || navigation == null || navigation.buttons == null)
+            {
+                return;
+            }
+
+            try
+            {
+                var isOn = QuestBook.IsOn;
+                var buttons = navigation.buttons.Where(b => b != tab).ToList();
+                if (isOn)
+                {
+                    buttons.Add(tab); // always the last, so the others keep their numbers
+                }
+
+                navigation.buttons = buttons.ToArray();
+                tab.transform.localScale = Vector3.one;
+                tab.gameObject.SetActive(isOn);
+                // Nine tabs are a little too wide for the window, and each has 30 empty pixels at both ends.
+                navigation.GetComponent<HorizontalLayoutGroup>().spacing = isOn ? -6f : normalSpacing;
+                if (!isOn && isOpen)
+                {
+                    navigation.ButtonPressed(0, true);
+                }
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning($"[quests] The team tab stays as it is: {ex}");
             }
         }
 

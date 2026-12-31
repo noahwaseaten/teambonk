@@ -15,6 +15,7 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<float> TeammateAttackOpacity { get; private set; }
         public static ConfigEntry<bool> CheckForUpdates { get; private set; }
         public static ConfigEntry<KeyCode> PingKey { get; private set; }
+        public static ConfigEntry<KeyCode> TeamBonkKey { get; private set; }
         public static ConfigEntry<bool> VoteWithMouse { get; private set; }
         public static ConfigEntry<KeyCode> VoteYesKey { get; private set; }
         public static ConfigEntry<KeyCode> VoteNoKey { get; private set; }
@@ -26,6 +27,7 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<bool> RelayOnly { get; private set; }
         public static ConfigEntry<int> ChoiceSeconds { get; private set; }
         public static ConfigEntry<bool> SaveProgress { get; private set; }
+        public static ConfigEntry<bool> TeamQuests { get; private set; }
         public static ConfigEntry<bool> EnabledSharedExperience { get; private set; }
         public static ConfigEntry<bool> ShareUnlocks { get; private set; }
         public static ConfigEntry<bool> SameStart { get; private set; }
@@ -105,6 +107,7 @@ namespace TeamBonk.Configuration
                 "Shows the team what you are looking at. Mouse2 is the middle mouse button. On a controller it is the interact button, " +
                 "with nothing in reach."
             );
+            TeamBonkKey = config.Bind("Keys", "TeamBonk", KeyCode.F, "Starts the Team Bonk when it is ready, or joins it. On a controller: hold the interact button, with nothing in reach.");
             VoteWithMouse = config.Bind("Keys", "VoteWithMouse", true, "Hold left click to pick the left choice of a team vote, press right click for the right one. Holding right click still aims. Off: the two keys below. Also in the game's settings.");
             VoteYesKey = config.Bind("Keys", "VoteYes", KeyCode.F1, "Hold for the left choice of a team vote, with VoteWithMouse off. On a controller: hold the interact button.");
             VoteNoKey = config.Bind("Keys", "VoteNo", KeyCode.F2, "The right choice of a team vote, with VoteWithMouse off. On a controller: tap the interact button.");
@@ -403,6 +406,12 @@ namespace TeamBonk.Configuration
                 "SaveProgress",
                 true,
                 "Keep the quests, silver, unlocks and statistics you earn in team runs. Off: after a team run your save is as it was before it."
+            );
+            TeamQuests = config.Bind(
+                "Gameplay",
+                "TeamQuests",
+                false,
+                "Extra quests for playing together, in a tab of their own in the Quests screen. Only for you. What you have done stays when you turn it off."
             );
             EnabledSharedExperience = config.Bind(
                 "Gameplay",

@@ -123,13 +123,30 @@ While you're down you watch your teammates, and <kbd>Q</kbd> and <kbd>E</kbd> sw
 When everybody is down you get a last stand: 10 seconds in which digging is much faster. If one of you gets out, the run goes on.
 The second one is 9 seconds, and after that there are none left. Revive Speed doesn't count here.
 
+## Team Bonk
+
+The circle in the bottom right corner fills up with everyone's kills. Elites and bosses count for five. It takes about three minutes at
+first, and never less than 100 seconds.
+
+When it's full, press <kbd>F</kbd>, or hold the interact button on a controller with nothing in reach. The others have 4 seconds to press
+it too, also while they're down. Then a hammer comes down on everyone who joined, or on their grave, and hits all enemies around it:
+
+| Joined | Radius | Normal enemies | Elites | Bosses |
+| --- | --- | --- | --- | --- |
+| 1 | 16 m | 60% of their health | 15% | 2% |
+| 2 | 20 m | all of it | 30% | 4% |
+| 3 | 24 m | all of it | 45% | 6% |
+| 4 or more | 28 m | all of it | 60% | 8% |
+
+Enemies are hit once, also where two circles overlap. What it kills doesn't count for the next one. The end screen lists it with your damage.
+
 ## Aiming
 
 Tap the game's aim button, right click by default, to turn aiming on or off, or hold it to aim for as long as you hold it. A crosshair
 shows up, and the enemy closest to it gets a yellow frame. Everything you fire that can reach that enemy goes there. Look at another
 enemy to switch. If you look at a boss, the boss gets the frame, even when others run past in front of it.
 
-With **Original game** on, aiming works like in the normal game, so you need a Sniper or a Shotgun.
+This also works when you play alone. With **Original game** on, aiming works like in the normal game, so you need a Sniper or a Shotgun.
 
 ## Pointing at things
 
@@ -153,8 +170,8 @@ your items and they get it. Each of you can do that once per stage, as long as y
 
 ## Team quests
 
-The **Team** tab in the Quests screen has 12 quests that count when at least two of you play. Everyone has their own progress, and what the
-team does together counts for all of you. "In one run" quests keep your best run, the others add up.
+Turn on **Team quests** in the lobby's options to get a **Team** tab with 19 quests in your Quests screen. It's only for you, and your
+progress stays when you turn it off. The quests count when at least two of you play. What the team does together counts for everyone who has them on. "In one run" quests keep your best run, the others add up.
 
 Each pays 1 to 8 silver. If you turned off **Save progress** in the lobby's options, a finished quest stays finished and you can
 claim it once it's on again. Your progress is in `BepInEx\config\TeamBonk.quests.json`.
@@ -163,7 +180,7 @@ claim it once it's on again. Your progress is in `BepInEx\config\TeamBonk.quests
 
 The end screen shows everyone's damage and kills. Point at a player, or press <kbd>Q</kbd> and <kbd>E</kbd> (left stick on a controller), to see all their numbers, the damage of each weapon, and their weapons, tomes and items.
 
-**Past Runs** on the Multiplayer screen shows your last 10 runs and everyone's numbers. They are in `BepInEx\config\TeamBonk.runs.json` on
+**Past Runs** on the Multiplayer screen shows your last 10 runs in the same way. Runs from before 3.0 only have the numbers. They are in `BepInEx\config\TeamBonk.runs.json` on
 your PC. Delete the file to clear the list.
 
 ## Original game
@@ -176,6 +193,7 @@ sees it in the lobby. With it on:
 - There's no last stand. When everybody is down, the run is over
 - Chest items and charge shrines have a different rarity for each of you
 - Stonks, Rage, Shield and Haste only work for whoever picks them up, and a campfire only for its owner
+- There's no Team Bonk
 - Unlocks aren't shared, and team quests don't count
 - An attack stops at the game's own limit of 80 shots
 
@@ -184,7 +202,7 @@ their own switches and work with it too.
 
 ## Settings
 
-The lobby has an **Options** window. The rules of the run are up to the host, "Fade teammates' attacks" and "Save progress" are
+The lobby has an **Options** window. The rules of the run are up to the host, "Fade teammates' attacks", "Save progress" and "Team quests" are
 everyone's own. Fading is also at the top of the game's own settings and can be switched during a run. The rest is in `BepInEx\config\TeamBonk.cfg`, which is made the first time you start the game.
 
 | Setting | Default | What it does |
@@ -198,6 +216,8 @@ everyone's own. Fading is also at the top of the game's own settings and can be 
 | `Lobby/OriginalGame` | off | Megabonk without what TeamBonk adds, see above |
 | `Lobby/InstantChests` | off | Chests give everyone their item without a window or a freeze |
 | `Gameplay/SaveProgress` | on | "Save progress": keep the quests, silver, unlocks and statistics you earn in co-op. Off: your save goes back to how it was before the run |
+| `Gameplay/TeamQuests` | off | 19 extra quests for playing together, only for you |
+| `Keys/TeamBonk` | F | Starts the Team Bonk or joins it |
 | `Network/SteamOnly` | on with Steam | Play through Steam's relays only. The settings below only matter while it's off. Also in the game's Settings |
 | `Network/ServerAddress` | empty | Server for room codes |
 | `Network/InviteServers` | Google, Cloudflare | STUN servers for invite codes. Empty: no invite codes |

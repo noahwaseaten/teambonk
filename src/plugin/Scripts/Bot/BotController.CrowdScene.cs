@@ -16,10 +16,10 @@ namespace TeamBonk.Scripts.Bot
 
         private void TickCrowdScene()
         {
-            if (IsCrowdScene && !IsAutoHost && !crowdSceneStarted)
+            if (IsCrowdScene && !crowdSceneStarted)
             {
                 crowdSceneStarted = crowdSceneRuns = true;
-                CoroutineRunner.Instance.Run(CrowdScene());
+                CoroutineRunner.Instance.Run(IsAutoHost ? BonkScene() : CrowdScene());
             }
         }
 
@@ -28,7 +28,7 @@ namespace TeamBonk.Scripts.Bot
         {
             static WaitForSecondsRealtime Wait(float seconds) => new(seconds);
 
-            yield return Wait(12f);
+            yield return BonkScene();
             var cards = Plugin.Instance.NetPlayersDisplayer;
             var real = playerManagerService.GetAllPlayersExceptLocal().First();
             string[] names = ["Theo", "A very long name", "Mia", "Sam"];

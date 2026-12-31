@@ -17,8 +17,8 @@ namespace TeamBonk.Scripts.Modal
     /// <summary>The team's results on the end screen: the first rows of the list that shows finished quests, which follow below.</summary>
     internal static class TeamSummary
     {
-        private const float RowWidth = 506f;
-        private const float RowHeight = 108f; // six rows fit without scrolling
+        internal const float RowWidth = 506f;
+        internal const float RowHeight = 108f; // six rows fit without scrolling
         private const float PictureWidth = 82f;
 
         private static Transform list;
@@ -29,6 +29,10 @@ namespace TeamBonk.Scripts.Modal
         // The game's own pieces: the border of a damage row, and the framed character of the summary.
         private static TMP_FontAsset font;
         internal static TMP_FontAsset Font => font;
+
+        /// <summary>For the list of past runs, where there is no end screen to take one from.</summary>
+        internal static void UseFont(TMP_FontAsset ofMenu) => font = ofMenu;
+
         private static Image frame;
         private static RectTransform portrait;
         private static string pictureName = "";
@@ -150,18 +154,12 @@ namespace TeamBonk.Scripts.Modal
                 : "";
         }
 
-        /// <summary>Damage, kills and what this player stood out for. <see cref="TeamDetails"/> has the rest.</summary>
         private static void Row(TeamStats.Line line, double share, double length, string honour)
         {
-            const float width = RowWidth;
-            const float left = 106f;
-            const float barWidth = width - left - 14f;
-            var stats = line.Stats;
-            var colour = PlayerColours.Of(stats.PlayerId);
-            var row = MenuKit.Box(list, "Player", 0f, 0f, width, RowHeight, Color.clear);
+            var row = MenuKit.Box(list, "Player", 0f, 0f, RowWidth, RowHeight, Color.clear);
             var size = row.gameObject.AddComponent<LayoutElement>();
             size.minHeight = size.preferredHeight = RowHeight;
-            size.minWidth = size.preferredWidth = width;
+            size.minWidth = size.preferredWidth = RowWidth;
             row.SetSiblingIndex(rows.Count);
             rows.Add(row.gameObject);
 
@@ -175,9 +173,19 @@ namespace TeamBonk.Scripts.Modal
                 background.raycastTarget = false;
             }
 
+            FillRow(row, line, share, length, honour, PlayerColours.Of(line.Stats.PlayerId));
+            TeamDetails.Add(row, line);
+        }
+
+        /// <summary>Damage, kills and what this player stood out for. <see cref="TeamDetails"/> has the rest.</summary>
+        internal static void FillRow(Transform row, TeamStats.Line line, double share, double length, string honour, Color colour)
+        {
+            const float left = 106f;
+            const float barWidth = RowWidth - left - 14f;
+            var stats = line.Stats;
             Portrait(row, line, 12f, -11f, PictureWidth);
 
-            Label(row, line.IsMe ? $"{line.Name} (you)" : line.Name, left, 6f, barWidth, 30f, 26f, colour, TextAlignmentOptions.Left);
+            Label(row, NameOf(line), left, 6f, barWidth, 30f, 26f, colour, TextAlignmentOptions.Left);
 
             MenuKit.Box(row, "Bar", left, 38f, barWidth, 26f, Color.black);
             MenuKit.Box(row, "Damage", left, 38f, (float)(barWidth * length), 26f, colour * new Color(0.55f, 0.55f, 0.55f)); // darker: white numbers stand on it
@@ -186,10 +194,11 @@ namespace TeamBonk.Scripts.Modal
 
             Label(row, $"Kills <color=#F0FF00>{stats.Kills:N0}</color>", left, 68f, 190f, 30f, 24f, Color.white, TextAlignmentOptions.Left);
             Label(row, honour, left + 194f, 68f, barWidth - 194f, 30f, 24f, MenuKit.Orange, TextAlignmentOptions.Right);
-            TeamDetails.Add(row, line);
         }
 
-        /// <summary>Everything beside the damage, also for the list of past runs.</summary>
+        internal static string NameOf(TeamStats.Line line) => line.IsMe ? $"{line.Name} (you)" : line.Name;
+
+        /// <summary>Everything beside the damage.</summary>
         internal static (string Name, string Value)[] Cells(PlayerRunStats stats) =>
         [
             ("Kills", $"{stats.Kills:N0}"), ("Elites", $"{stats.Elites:N0}"), ("Bosses", $"{stats.Bosses:N0}"),
@@ -210,8 +219,16 @@ namespace TeamBonk.Scripts.Modal
         internal static void Portrait(Transform row, TeamStats.Line line, float x, float y, float width)
         {
             var data = OtherMods.Character((ECharacter)line.Character);
-            if (portrait == null || data == null)
+            if (data == null)
             {
+                return;
+            }
+
+            if (portrait == null) // in the lobby
+            {
+                var face = MenuKit.Box(row, "Face", x, -y, width, width, Color.white);
+                face.GetComponent<RawImage>().texture = Skins.Icon((ECharacter)line.Character);
+                VotePanel.AddPortraitFrame(face);
                 return;
             }
 
@@ -244,8 +261,8 @@ namespace TeamBonk.Scripts.Modal
             return label;
         }
 
-        internal static Texture IconOf(string source) =>
-            OtherMods.TryWeapon(source, out var weapon) && DataManager.Instance.weapons.ContainsKey(weapon) ? DataManager.Instance.GetWeapon(weapon)?.GetIcon()
+        internal static Texture IconOf(string source) => source == BigBonk.Source ? BigBonk.Icon
+            : OtherMods.TryWeapon(source, out var weapon) && DataManager.Instance.weapons.ContainsKey(weapon) ? DataManager.Instance.GetWeapon(weapon)?.GetIcon()
             : OtherMods.TryItem(source, out var item) && DataManager.Instance.itemData.ContainsKey(item) ? DataManager.Instance.GetItem(item)?.GetIcon() : null;
 
         /// <summary>As this player's game calls it; effects such as burning have no name of their own.</summary>

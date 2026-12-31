@@ -104,6 +104,9 @@ namespace TeamBonk.Services
         public void OnEnemyExploder(Enemy enemy);
         public void OnEnemyDamaged(Enemy instance, DamageContainer damageContainer);
 
+        /// <summary>Host: a hit of the mod's own, in a player's name.</summary>
+        public void HitEnemy(uint enemyId, uint attackerId, string source, float damage, bool showsBonk);
+
         /// <summary>Host: sends the enemy hits summed since the last call. Once per enemy tick.</summary>
         public void FlushEnemyDamage();
         public void OnSpawnedEnemySpecialAttack(Enemy enemy, EnemySpecialAttack attack);
@@ -418,6 +421,7 @@ namespace TeamBonk.Services
             Patches.PlayerHealthPatches.IsLocalPlayerDown = false;
             EncounterWindowPatches.Reset();
             TeamVote.Stop();
+            BigBonk.StopCall();
             TeammateLook.Reset();
             Patches.ConstantAttacks.AimSync.Reset();
 
@@ -922,6 +926,7 @@ namespace TeamBonk.Services
 
                     QuestBook.OnStageLeft();
                     TeamVote.Stop();
+                    BigBonk.StopCall();
                     TeammateLook.Reset();
                     EncounterWindowPatches.BeforeNextLevel();
 
@@ -2205,6 +2210,9 @@ namespace TeamBonk.Services
                 damaged.DamageIsCrit);
         }
 
+        public void HitEnemy(uint enemyId, uint attackerId, string source, float damage, bool showsBonk) =>
+            ApplyReceivedEnemyDamage(enemyId, attackerId, source, damage, (int)(showsBonk ? EDamageEffect.Bonk : EDamageEffect.None), 0, 0f, 0, 0, 0f, false);
+
         private void ApplyReceivedEnemyDamage(
             uint enemyId,
             uint attackerId,
@@ -2281,6 +2289,7 @@ namespace TeamBonk.Services
             }
 
             enemyManagerService.RemoveEnemyById(enemySpawned.Key);
+            BigBonk.OnKill(enemy);
 
             var procCoefficient = dc != null ? dc.procCoefficient : 0f;
 

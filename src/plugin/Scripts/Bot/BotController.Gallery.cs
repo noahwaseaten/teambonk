@@ -26,10 +26,10 @@ namespace TeamBonk.Scripts.Bot
             if (!galleryStarted && WindowManager.activeWindow != null && WindowManager.activeWindow.name == "Menu" && Plugin.Instance.PlayTogetherButton != null)
             {
                 galleryStarted = true;
-                CoroutineRunner.Instance.Run(gallery == "press" ? PressButtons() : ShowGallery());
+                CoroutineRunner.Instance.Run(gallery == "press" ? PressButtons() : gallery == "solo" ? SoloScene() : ShowGallery());
             }
 
-            if (gallery != "press" && Rewired.ReInput.isReady)
+            if (gallery is not ("press" or "solo") && Rewired.ReInput.isReady)
             {
                 // The window may take the focus, and whoever sits at the computer goes on typing.
                 Rewired.ReInput.players.GetPlayer(0).controllers.maps.SetAllMapsEnabled(false);
@@ -115,6 +115,13 @@ namespace TeamBonk.Scripts.Bot
                 for (var i = 0; i < all.Count; i++) dead += all[i] == null ? 1 : 0;
                 Plugin.Log.LogInfo($"[settings] dead buttons: {dead} of {all.Count}");
                 while (File.Exists(note)) yield return null;
+                Configuration.ModConfig.TeamQuests.Value = false;
+                Plugin.Instance.GetMainMenu().GoToQuests();
+                yield return Wait(1f);
+                Shot("quests-off");
+                while (File.Exists(note)) yield return null;
+                Plugin.Instance.GetMainMenu().GoToMenu();
+                Configuration.ModConfig.TeamQuests.Value = true;
                 Configuration.ModConfig.SaveProgress.Value = true; // gallery.sh puts the settings back
                 QuestBook.TestFill();
                 Plugin.Instance.GetMainMenu().GoToQuests();

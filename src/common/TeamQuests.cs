@@ -26,6 +26,12 @@ namespace TeamBonk.Common
         public float FirstBossSeconds { get; set; }
 
         public bool HasCommonWeapon { get; set; }
+
+        /// <summary>Team Bonks in this run.</summary>
+        public int Bonks { get; set; }
+
+        /// <summary>One of them with everybody in it.</summary>
+        public bool HasFullBonk { get; set; }
     }
 
     /// <param name="Id">In the player's file. Never change one.</param>
@@ -40,15 +46,22 @@ namespace TeamBonk.Common
         {
             new("shrines", "Charge 3 shrines side by side in one run", 1, 3, false, r => r.Team.Max(p => p.SharedShrines)),
             new("pointed-chests", "Open 10 chests that a teammate pointed at", 1, 10, true, r => r.Team.Sum(p => p.PointedChests)),
+            new("full-bonk", "Land a Team Bonk with everyone in it", 1, 1, false, r => r.HasFullBonk ? 1 : 0),
             new("clean-stage", "Finish a stage without anybody going down", 2, 1, false, r => r.HasCleanStage || IsCleanWin(r) ? 1 : 0),
             new("fast-boss", "Defeat the first boss within 6 minutes", 2, 1, false, r => r.FirstBossSeconds is > 0f and <= 360f ? 1 : 0),
             new("bosses", "Defeat 15 bosses and minibosses together in one run", 2, 15, false, r => r.Team.Sum(p => (double)p.Bosses)),
             new("kills", "Kill 5,000 enemies together in one run", 2, 5_000, false, r => r.Team.Sum(p => (double)p.Kills)),
+            new("elites", "Kill 400 elites together in one run", 2, 400, false, r => r.Team.Sum(p => (double)p.Elites)),
+            new("bonks", "Land 25 Team Bonks", 2, 25, true, r => r.Bonks),
             new("even", "Win a run with less than 10% damage between you", 4, 1, false, r => r.Won && AreEven(r.Team) ? 1 : 0),
             new("own-weapons", "Win a run without a weapon in common", 4, 1, false, r => r.Won && !r.HasCommonWeapon ? 1 : 0),
             new("wins", "Win 5 runs together", 4, 5, true, r => r.Won ? 1 : 0),
+            new("tier-2", "Win a run on tier 2 together", 4, 1, false, r => r.Won && r.Tier >= 2 ? 1 : 0),
+            new("big-team", "Win a run with four or more of you", 4, 1, false, r => r.Won && r.Team.Count >= 4 ? 1 : 0),
+            new("many-kills", "Kill 20,000 enemies together in one run", 4, 20_000, false, r => r.Team.Sum(p => (double)p.Kills)),
             new("clean-win", "Win a run without anybody going down", 4, 1, false, r => IsCleanWin(r) ? 1 : 0),
             new("tier-3", "Win a run on tier 3 together", 8, 1, false, r => r.Won && r.Tier >= 3 ? 1 : 0),
+            new("many-wins", "Win 25 runs together", 8, 25, true, r => r.Won ? 1 : 0),
             new("endless", "Reach stage 8 in Endless together", 8, 8, false, r => r.EndlessStage),
         };
 

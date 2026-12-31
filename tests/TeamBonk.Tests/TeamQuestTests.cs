@@ -37,6 +37,7 @@ namespace TeamBonk.Tests
             Assert.Empty(log.Update(Run(kills: 2_499), out var changed));
             Assert.True(changed);
             Assert.Equal("kills", Assert.Single(log.Update(Run(kills: 2_500), out _)).Id);
+            Assert.Empty(log.Update(Run(kills: 9_000), out _));
             Assert.Empty(log.Update(Run(kills: 9_000), out changed));
             Assert.False(changed);
         }

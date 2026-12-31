@@ -74,6 +74,7 @@ namespace TeamBonk.Services
             ReviveSpeedKey,
             RankKey,
             ProtectedKey,
+            BonkKey,
         ];
 
         /// <summary>
@@ -97,6 +98,9 @@ namespace TeamBonk.Services
 
         /// <summary>1 while nothing can hurt the player: see <see cref="Helpers.ShieldBubble"/>.</summary>
         internal const int ProtectedKey = 1004;
+
+        /// <summary>From the host, how full the Team Bonk is: see <see cref="Helpers.BigBonk"/>. 0 from everybody else.</summary>
+        internal const int BonkKey = 1005;
 
         /// <summary>Set while this player's own figures are read, before the team shares them.</summary>
         internal static bool ReadingOwn { get; private set; }
@@ -257,6 +261,10 @@ namespace TeamBonk.Services
                 else if (stat == ProtectedKey)
                 {
                     value = Helpers.Protection.IsShown ? 1f : 0f;
+                }
+                else if (stat == BonkKey)
+                {
+                    value = Helpers.BigBonk.OwnCharge;
                 }
                 else
                 {

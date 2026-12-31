@@ -93,10 +93,11 @@ The [guide](docs/GUIDE.md) explains votes, reviving, breaks, reconnecting and al
 - A Beacon heals the whole team, and so does a campfire
 - Key, Wrench, Pumpkin, Old Mask, Za Warudo and Speed Boi work for all of you, whoever has them
 - What one of you has unlocked can show up for everyone during the run
-- 12 team quests, for example charging shrines side by side or winning without a weapon in common
+- The Team Bonk. Your kills fill one circle together, and when it's full one of you starts it. The others have 4 seconds to join, then a
+  hammer comes down on each of you. It hits harder with every player who joins
 - The parts of the map that a teammate uncovers
 
-<img src="docs/images/team-quests.jpg" alt="The Team tab in the Quests screen, with twelve quests and their silver"/>
+<img src="docs/images/team-quests.jpg" alt="The Team tab in the Quests screen, with quests and their silver"/>
 
 ### What's your own
 
@@ -107,7 +108,8 @@ The [guide](docs/GUIDE.md) explains votes, reviving, breaks, reconnecting and al
 - Your skin, weapons, auras and projectiles, and everyone sees them. If it's too much, you can fade your teammates' attacks
 - Your picks, also while you're down. You don't have to wait until you're back
 
-With **Item trading** on, you can give a teammate one item per stage from the pause menu.
+With **Item trading** on, you can give a teammate one item per stage from the pause menu. **Team quests** adds 19 quests for playing
+together to your Quests screen.
 
 <br clear="right"/>
 
@@ -153,7 +155,7 @@ do that while you're down, too.
 <img src="docs/images/end-screen.jpg" alt="The end screen with the team table" align="right" width="440"/>
 
 The end screen shows damage and kills for every player, and boss damage, crits, biggest hit and revives when you point at one. Your last 10 runs are under
-**Past Runs** on the Multiplayer screen, and all of you are back in the same lobby.
+**Past Runs** on the Multiplayer screen with the same details, and all of you are back in the same lobby.
 
 <br clear="right"/>
 
@@ -171,14 +173,15 @@ The pictures are from test sessions, some of them on older versions, so a few me
 | Key | What it does |
 | --- | --- |
 | Hold left click, quick right click | Pick the left or right choice in a vote (<kbd>F1</kbd> and <kbd>F2</kbd> if you turn mouse voting off in the settings) |
-| <kbd>Right mouse</kbd> | Aim, with any weapon: tap for on and off, or hold. Your weapons go for the enemy in the yellow frame |
+| <kbd>Right mouse</kbd> | Aim, with any weapon: tap for on and off, or hold. Your weapons go for the enemy in the yellow frame. Also works when you play alone |
+| <kbd>F</kbd> | Start the Team Bonk, or join it |
 | <kbd>Middle mouse</kbd> | Point at something |
 | <kbd>Left click</kbd> | Dig, while you're down |
 | <kbd>Q</kbd> <kbd>E</kbd> | Switch between teammates, while you're down |
 | <kbd>Tab</kbd> | Open the map, also while you wait for someone's choice |
 
-You can change the vote and pointing keys in `BepInEx\config\TeamBonk.cfg`. On a controller the interact button does both: hold for
-the left choice, tap for the right one, and with nothing in reach it points.
+You can change the vote, pointing and Team Bonk keys in `BepInEx\config\TeamBonk.cfg`. On a controller the interact button does all of
+them: hold for the left choice in a vote, tap for the right one. With nothing in reach a tap points, and holding it is for the Team Bonk.
 
 ## FAQ
 

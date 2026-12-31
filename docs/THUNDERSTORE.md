@@ -15,6 +15,7 @@ shared XP and gold, revives and its own lobby, and it looks like it came with th
 - **Full world sync:** the same map, enemies, bosses, chests, shrines, crypts and portals for everyone
 - **Combat sync:** you see your teammates' weapons, projectiles, auras and skins
 - **Shared XP and gold:** you level up together, and everyone picks for their own build
+- **Team Bonk:** your kills fill one circle together. When it's full one of you starts it, the others join in, and a giant hammer comes down on each of you
 - **Revives and spectating:** watch your friends while you're down, until one of them gets you out
 - **Pausing is up to you:** the game stops while everyone picks, or never stops and you pick whenever you like
 - **Normal runs and Endless:** play either one with the whole team
@@ -23,8 +24,9 @@ shared XP and gold, revives and its own lobby, and it looks like it came with th
 - **Reconnecting:** if you lose the connection, your place is kept for two minutes and you rejoin by yourself
 - **Votes:** the team decides on summoning the boss, leaving the stage, crypts, and cursed or greed shrines. The game goes on while you vote
 - **Pings and shared map:** mark enemies, chests and shrines for your team, and see what they uncover
-- **Team quests:** 12 of them, like charging shrines side by side or winning without a weapon in common. They pay silver
-- **Team end screen:** everyone's damage, kills, crits and revives, and a list of your last 10 runs
+- **Aiming with any weapon:** pick the enemy your weapons go for. Works in singleplayer too
+- **Team end screen:** everyone's damage, kills and full build, and the same for your last 10 runs
+- **Team quests:** 19 extra quests for playing together. They pay silver, and you turn them on in the lobby's options
 - **Item trading:** give a friend one item per stage. The host can turn it on in the lobby
 
 ![The end screen with the numbers of both players](https://raw.githubusercontent.com/noahwaseaten/teambonk/main/docs/images/end-screen.jpg)
@@ -78,6 +80,7 @@ the same network or with an IP code. Those codes contain your IP address, so onl
 | --- | --- |
 | Hold <kbd>Left click</kbd>, tap <kbd>Right click</kbd> | Pick the left or right choice in a vote |
 | <kbd>Right click</kbd> | Aim, with any weapon: tap for on and off, or hold. Your weapons go for the enemy in the yellow frame |
+| <kbd>F</kbd> | Start the Team Bonk, or join it |
 | <kbd>Middle click</kbd> | Ping |
 | <kbd>Left click</kbd> | Dig, while you're down |
 | <kbd>Q</kbd> <kbd>E</kbd> | Switch between teammates, while you're down |

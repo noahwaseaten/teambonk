@@ -119,7 +119,7 @@ namespace TeamBonk.Helpers
         }
 
         /// <summary>Down, and looking through a teammate's eyes: they can still be a lookout.</summary>
-        private static bool IsWatching() => !MyTime.paused && GameManager.Instance.player.IsDead()
+        internal static bool IsWatching() => !MyTime.paused && GameManager.Instance.player.IsDead()
             && !UiManager.Instance.encounterWindows.encounterInProgress && !UiManager.Instance.pause.IsPaused();
 
         private static (Vector3 Position, uint EnemyId)? Target()

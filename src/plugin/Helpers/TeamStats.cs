@@ -167,6 +167,7 @@ namespace TeamBonk.Helpers
             {
                 message.Clean();
                 damageLists[message.PlayerId] = message;
+                PastRuns.Save(Ranking);
                 Scripts.Modal.TeamDetails.Hide(); // drawn again in the next frame, with the list
             }
         }
