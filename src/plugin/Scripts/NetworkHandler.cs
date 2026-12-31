@@ -153,6 +153,7 @@ namespace TeamBonk.Scripts
                     Helpers.StoppedSounds.Tick();
                     Helpers.AimLock.Tick();
                     Helpers.CampfireHeal.Tick();
+                    Helpers.ShieldBubble.Tick();
                     projectileManagerService ??= Plugin.Services.GetService<IProjectileManagerService>();
                     farAwayAccumulator += Time.unscaledDeltaTime;
                     if (Due(ref farAwayAccumulator, FarAwaySeconds))
@@ -304,12 +305,14 @@ namespace TeamBonk.Scripts
             // Encounter-UI statics hold destroyed components from the finished session.
             Patches.ChestWindowUiPatches.Reset();
             Helpers.Protection.Stop();
+            Helpers.ShieldBubble.Reset();
             Patches.Projectiles.ProjectileBasePatches.ClearOpacityCache();
             Helpers.EncounterInputGrace.Reset();
             Services.AllocationDiagnostics.Reset();
             Services.BandwidthDiagnostics.Reset();
             Services.EncounterPauseDiagnostics.Reset();
 
+            playerManagerService?.RememberLooks(keepLobby);
             if (!keepLobby)
             {
                 Plugin.Instance.Mode = new();

@@ -396,6 +396,7 @@ namespace TeamBonk.Services
             player.Character = selected.Character;
             player.Skin = selected.Skin;
             player.Unlocks = selected.Unlocks;
+            player.IsStillInRun = false;
             playerManagerService.UpdatePlayer(player);
 
             SendToAllClientsExcept(selected.ConnectionId, selected);

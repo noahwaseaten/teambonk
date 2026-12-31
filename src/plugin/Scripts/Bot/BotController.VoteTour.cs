@@ -6,6 +6,7 @@ using Assets.Scripts.Actors.Player;
 using Assets.Scripts.Inventory__Items__Pickups.Pickups;
 using Assets.Scripts.Utility;
 using TeamBonk.Common.Messages;
+using TeamBonk.Configuration;
 using TeamBonk.Helpers;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -119,6 +120,13 @@ namespace TeamBonk.Scripts.Bot
                 OwnShot.Take($"card{topic}");
                 yield return new WaitForSecondsRealtime(1.3f);
                 OwnShot.Take($"card{topic}-hold");
+                while (TeamVote.IsOpen)
+                {
+                    yield return null;
+                }
+
+                yield return new WaitForSecondsRealtime(0.6f);
+                OwnShot.Take($"card{topic}-result");
             }
 
             while (TeamVote.IsOpen || !TeamVote.IsPlaying())
@@ -132,7 +140,12 @@ namespace TeamBonk.Scripts.Bot
             var panel = new Modal.VotePanel(six);
             for (var t = 0f; t < 3f; t += Time.unscaledDeltaTime)
             {
-                panel.Refresh(six, t < 1.5f, 0.7f, t < 1f ? 0f : 0.6f, true);
+                panel.Refresh(six, t < 1.5f, t < 1.5f, 0.7f, t < 1f ? 0f : 0.6f, true);
+                if (t > 1.5f)
+                {
+                    six.Yes = [teammate, 91, mine];
+                }
+
                 if (t is > 1.2f and < 1.4f || t > 2.6f)
                 {
                     OwnShot.Take(t < 2f ? "six" : "six-waiting");
@@ -143,6 +156,34 @@ namespace TeamBonk.Scripts.Bot
             }
 
             panel.Close();
+            foreach (var topic in new byte[] { 1, 2, 3, 7, 8 })
+            {
+                var state = new VoteState { VoteId = 201, Topic = topic, AskedBy = teammate, Voters = [teammate, mine, 92], Yes = [teammate], No = [] };
+                ModConfig.VoteWithMouse.Value = topic != 8;
+                var card = new Modal.VotePanel(state);
+                ModConfig.VoteWithMouse.Value = true;
+                for (var t = 0f; t < 1.2f; t += Time.unscaledDeltaTime)
+                {
+                    card.Refresh(state, true, true, 0.8f, 0f, true);
+                    yield return null;
+                }
+
+                OwnShot.Take($"kind{topic}");
+                yield return null;
+                if (topic == 8)
+                {
+                    state.No = [mine, 92];
+                    card.Finish(state, false);
+                    yield return new WaitForSecondsRealtime(0.8f);
+                    OwnShot.Take("kind9-no");
+                    yield return new WaitForSecondsRealtime(1.5f);
+                }
+                else
+                {
+                    card.Close();
+                }
+            }
+
             foreach (var kind in new[] { EPickup.Stonks, EPickup.Rage, EPickup.Haste, EPickup.Shield })
             {
                 PickupManager.Instance.SpawnPickup(kind, me.transform.position, 1, false);

@@ -252,6 +252,12 @@ namespace TeamBonk.Scripts.Bot
                 return;
             }
 
+            if (lastStandScene && !IsAutoHost && nextEndPress == 0f)
+            {
+                nextEndPress = Time.unscaledTime + 45f; // the host waits in the lobby meanwhile
+                return;
+            }
+
             nextEndPress = Time.unscaledTime + 4f;
             var selected = ButtonManager.selectedButton2;
             MyButton press = selected != null && selected.gameObject.activeInHierarchy ? selected : null;

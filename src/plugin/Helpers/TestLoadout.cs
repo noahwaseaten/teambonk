@@ -151,8 +151,10 @@ namespace TeamBonk.Helpers
                 return;
             }
 
-            foreach (var name in spec.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            foreach (var entry in spec.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
+                var name = entry.Split('*')[0];
+                var level = entry.Contains('*') && int.TryParse(entry.Split('*')[1], out var wanted) ? wanted : 1;
                 if (!Enum.TryParse(name, true, out EWeapon weapon)
                     || DataManager.Instance == null
                     || !DataManager.Instance.weapons.TryGetValue(weapon, out var data))
@@ -161,13 +163,17 @@ namespace TeamBonk.Helpers
                     continue;
                 }
 
-                if (weapons.weapons.ContainsKey(weapon))
+                if (!weapons.weapons.ContainsKey(weapon))
                 {
-                    continue;
+                    weapons.AddWeapon(data, new Il2CppSystem.Collections.Generic.List<Assets.Scripts.Inventory__Items__Pickups.Stats.StatModifier>());
                 }
 
-                weapons.AddWeapon(data, new Il2CppSystem.Collections.Generic.List<Assets.Scripts.Inventory__Items__Pickups.Stats.StatModifier>());
-                Plugin.Log.LogInfo($"[test] granted weapon {weapon}.");
+                for (var i = 1; i < level; i++)
+                {
+                    weapons.AddWeapon(data, data.GetUpgradeOffer(default));
+                }
+
+                Plugin.Log.LogInfo($"[test] granted weapon {weapon}, level {level}.");
             }
         }
     }

@@ -2057,6 +2057,7 @@ namespace TeamBonk.Services
 
             player.Character = character.Character;
             player.Skin = character.Skin;
+            player.IsStillInRun = false;
             playerManagerService.UpdatePlayer(player);
         }
 

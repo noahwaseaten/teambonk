@@ -81,6 +81,9 @@ namespace TeamBonk.Services
         public void Disconnect(uint connectionId);
         public void Reset();
 
+        /// <summary>After a run: who is not back in the lobby yet still stands there as what they played.</summary>
+        public void RememberLooks(bool isSameLobby);
+
         public bool IsLocalConnectionId(uint ownerId);
         public bool IsRemoteConnectionId(uint value);
         void SetSeed(int seed);
@@ -100,6 +103,7 @@ namespace TeamBonk.Services
         private readonly List<Player> alivePlayersBuffer = new(8);
         private readonly ManualLogSource logger;
         private ConcurrentDictionary<uint, NetPlayer> spawnedPlayers = [];
+        private readonly Dictionary<uint, Player> looks = [];
         private uint localConnectionId = 0;
         private bool isLocalPlayerSet = false;
 
@@ -238,6 +242,20 @@ namespace TeamBonk.Services
                 IsHost = isHost,
                 Name = isSelf ? SteamFriends.Instance.OwnName : name
             };
+
+            if (!isSelf && looks.Remove(connectionId, out var before) && before.Name == player.Name)
+            {
+                (player.Character, player.Skin, player.IsStillInRun) = (before.Character, before.Skin, !isHost);
+                logger.LogInfo($"[lobby] {connectionId} has yet to come back from the run.");
+#if DEBUG
+                Helpers.CoroutineRunner.Instance.Run(Shoot());
+                static System.Collections.IEnumerator Shoot()
+                {
+                    yield return new WaitForSecondsRealtime(12f);
+                    Scripts.Bot.OwnShot.Take($"lobby-{System.IO.Path.GetFileName(BepInEx.Paths.GameRootPath)}");
+                }
+#endif
+            }
 
             if (!players.TryAdd(connectionId, player))
             {
@@ -883,6 +901,15 @@ namespace TeamBonk.Services
             }
 
             Plugin.Instance.NetPlayersDisplayer.RemovePlayer(connectionId);
+        }
+
+        public void RememberLooks(bool isSameLobby)
+        {
+            looks.Clear();
+            foreach (var (id, player) in isSameLobby ? players.ToArray() : [])
+            {
+                looks[id] = player;
+            }
         }
 
         public void Reset()

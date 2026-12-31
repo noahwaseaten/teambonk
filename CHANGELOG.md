@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.8.1
+
+- Votes show two choices now, like "2 bosses" or "1 boss", in place of yes and no. Hold left click for the left one, press right click for the right one
+- Everyone's face moves to the choice they picked, and your own choice stays lit
+- A shield bubble shows who can't be hurt right now, for example after a revive or while they are in a shop. Your own flickers just before it ends
+- After a run, players who are still on the end screen keep their character in the lobby, and their card says where they are
+
 ## 2.8.0
 
 Everyone in the lobby should update.

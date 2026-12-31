@@ -118,10 +118,11 @@ their own luck in chests. If you go down, a teammate standing in the ring gets y
 
 ### Votes
 
-<img src="docs/images/vote.jpg" alt="A vote: summon the boss, yes or no" align="right" width="360"/>
+<img src="docs/images/vote.jpg" alt="A vote at a cursed shrine: 2 bosses or 1 boss" align="right" width="360"/>
 
 The team votes before somebody leaves the stage, summons the boss, opens a crypt or uses a cursed or greed shrine. The
-card shows what it is and what a yes does. Hold left click for yes or press right click for no, and keep playing meanwhile. If two of you ask for something, the second vote comes after the first.
+card shows two choices, like "2 bosses" or "1 boss". Hold left click for the left one or press right click for the right one, and keep playing
+meanwhile. Everyone's face moves to what they picked. If two of you ask for something, the second vote comes after the first.
 
 <br clear="right"/>
 
@@ -168,7 +169,7 @@ The pictures are from test sessions, some of them on older versions, so a few me
 
 | Key | What it does |
 | --- | --- |
-| Hold left click, quick right click | Vote yes or no (<kbd>F1</kbd> and <kbd>F2</kbd> if you turn mouse voting off in the settings) |
+| Hold left click, quick right click | Pick the left or right choice in a vote (<kbd>F1</kbd> and <kbd>F2</kbd> if you turn mouse voting off in the settings) |
 | <kbd>Right mouse</kbd> | Aim, with any weapon: tap for on and off, or hold. Your weapons go for the enemy in the yellow frame |
 | <kbd>Middle mouse</kbd> | Point at something |
 | <kbd>Left click</kbd> | Dig, while you're down |
@@ -176,7 +177,7 @@ The pictures are from test sessions, some of them on older versions, so a few me
 | <kbd>Tab</kbd> | Open the map, also while you wait for someone's choice |
 
 You can change the vote and pointing keys in `BepInEx\config\TeamBonk.cfg`. On a controller the interact button does both: hold for
-yes, tap for no, and with nothing in reach it points.
+the left choice, tap for the right one, and with nothing in reach it points.
 
 ## FAQ
 

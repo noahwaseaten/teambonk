@@ -77,17 +77,17 @@ Without Shared XP it always works like this.
 
 ## Votes
 
-The card shows the icon of the thing, what a yes does, how far away it is and who has answered. Hold left click for yes, or tap right
-click for no. Holding right click aims and doesn't vote. "Vote with" in the game's settings switches to <kbd>F1</kbd> and
-<kbd>F2</kbd>. On a controller, hold the interact button for yes and tap it for no. Using the same shrine, altar or portal yourself
-counts as a yes.
+The card has two choices, like "2 bosses" and "1 boss" for a cursed shrine. Hold left click for the left one or tap right click for the
+right one. Your face moves to the choice you picked, so everyone sees who wants what. Holding right click aims and doesn't vote. "Vote
+with" in the game's settings switches to <kbd>F1</kbd> and <kbd>F2</kbd>. On a controller, hold the interact button for the left choice
+and tap it for the right one. Using the same shrine or portal yourself counts as the left choice.
 
-- More than half have to agree. With two players, one no is enough to stop it.
-- When most have said yes, the others get 4 more seconds to answer.
-- Not answering blocks nobody. After 10 seconds it happens, unless there are as many against it as for it. With four or more players,
-  at least two have to say yes.
-- After a no, the same player can ask for that thing again 15 seconds later.
-- If someone asks for something while a vote is open, it waits in line, and a strip under the notice shows what's next.
+- More than half have to pick the left choice. With two players, one pick for the right choice is enough to stop it.
+- When most have picked it, the others get 4 more seconds to answer.
+- Not answering blocks nobody. After 10 seconds the left choice wins, unless as many are against it as for it. With four or more players,
+  at least two have to pick it.
+- If the team picks the right choice, the same player can ask for that thing again 15 seconds later.
+- If someone asks for something while a vote is open, it waits in line, and a strip under the card shows what's next.
 
 On a controller the button still means the chest or pot next to you, so take a step away from it to vote.
 
@@ -103,6 +103,7 @@ from the middle to the edge at the start of a run and 14 after a quarter of an h
   at pulling others out and at digging yourself out, up to twice as fast.
 
 You come back with full health. Enemies around you freeze for 3 seconds and nothing can hurt you for 5.
+A shield bubble around a player shows that they can't be hurt, and the whole team sees it.
 
 While you're down you watch your teammates, and <kbd>Q</kbd> and <kbd>E</kbd> switch between them.
 

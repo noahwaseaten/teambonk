@@ -74,7 +74,8 @@ namespace TeamBonk.Patches.Inventories
             }
 
 #if DEBUG
-            Plugin.Log.LogInfo($"[gold] {amount:+#;-#;0} -> {__instance.goldInt}{(Plugin.CAN_SEND_MESSAGES ? "" : " (applied from the network)")}");
+            if (Configuration.ModConfig.TestSpawnEnemies.Value == 0) // thousands of lines cost a measurement more than the game does
+                Plugin.Log.LogInfo($"[gold] {amount:+#;-#;0} -> {__instance.goldInt}{(Plugin.CAN_SEND_MESSAGES ? "" : " (applied from the network)")}");
 #endif
 
             var gained = __instance.goldInt - __state;

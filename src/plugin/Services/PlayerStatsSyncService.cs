@@ -66,6 +66,7 @@ namespace TeamBonk.Services
             ChestPriceKey,
             ReviveSpeedKey,
             RankKey,
+            ProtectedKey,
         ];
 
         /// <summary>OB-38: <c>MyPlayer.baseDamage</c>, a raw field not an EStat, under a key no EStat uses.</summary>
@@ -79,6 +80,9 @@ namespace TeamBonk.Services
 
         /// <summary>The rank of the player's character, from their own save.</summary>
         internal const int RankKey = 1003;
+
+        /// <summary>1 while nothing can hurt the player: see <see cref="Helpers.ShieldBubble"/>.</summary>
+        internal const int ProtectedKey = 1004;
 
         /// <summary>Set while this player's own figures are read, before the team shares them.</summary>
         internal static bool ReadingOwn { get; private set; }
@@ -217,6 +221,10 @@ namespace TeamBonk.Services
                     }
 
                     value = OwnRank();
+                }
+                else if (stat == ProtectedKey)
+                {
+                    value = Helpers.Protection.IsShown ? 1f : 0f;
                 }
                 else
                 {

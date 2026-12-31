@@ -22,6 +22,11 @@ namespace TeamBonk.Helpers
 
         internal static bool IsActive { get; private set; }
 
+        /// <summary>Long enough for others to see, too.</summary>
+        internal static bool IsShown { get; private set; }
+
+        internal static float SecondsLeft => secondsLeft;
+
         private static float secondsLeft;
         private static bool isForWindow;
 
@@ -52,7 +57,7 @@ namespace TeamBonk.Helpers
         {
             CoroutineRunner.Instance.Stop(routine);
             routine = null;
-            IsActive = false;
+            IsActive = IsShown = false;
             Show(null);
         }
 
@@ -63,7 +68,7 @@ namespace TeamBonk.Helpers
             var lastHealth = 0f;
 #endif
 
-            var show = seconds >= WorthShowingSeconds;
+            var show = IsShown = seconds >= WorthShowingSeconds;
             Show(null);
 
             for (secondsLeft = seconds; secondsLeft > 0f; secondsLeft -= MyTime.paused ? 0f : Time.deltaTime)
@@ -87,7 +92,7 @@ namespace TeamBonk.Helpers
 #endif
             }
 
-            IsActive = false;
+            IsActive = IsShown = false;
             Show(windowOpen ? "Enemies can hurt you again" : null);
 
             // With a window open the routine still counts as running, so that closing it takes the warning away.

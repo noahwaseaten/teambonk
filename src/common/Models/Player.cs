@@ -30,5 +30,9 @@ namespace TeamBonk.Common.Models
         [MemoryPackIgnore]
         public Messages.GameNetworkMessages.UnlockSet Unlocks = new();
 
+        /// <summary>The lobby is open again, and they have yet to come back to it from the end screen.</summary>
+        [MemoryPackIgnore]
+        public bool IsStillInRun;
+
     }
 }

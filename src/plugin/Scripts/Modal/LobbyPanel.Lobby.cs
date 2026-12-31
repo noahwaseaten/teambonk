@@ -271,6 +271,7 @@ namespace TeamBonk.Scripts.Modal
             var (status, color) = suspended ? ("Reconnecting...", MenuKit.Orange)
                 : member.IsHost ? (member.IsReady ? "Choosing the map" : "Host", MenuKit.Yellow)
                 : member.IsReady ? ("Ready", MenuKit.Green)
+                : member.IsStillInRun ? ("On the end screen", MenuKit.Soft)
                 : ("Not ready", MenuKit.Soft);
 
             // The connection is only worth a word when it is a slow one.

@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace TeamBonk.Services
 {
-    public readonly struct LobbyMemberView(uint connectionId, string name, bool isHost, bool isLocal, bool isReady, uint character, string skin)
+    public readonly struct LobbyMemberView(uint connectionId, string name, bool isHost, bool isLocal, bool isReady, uint character, string skin, bool isStillInRun = false)
     {
         public uint ConnectionId { get; } = connectionId;
         public string Name { get; } = name;
@@ -16,6 +16,9 @@ namespace TeamBonk.Services
         public bool IsReady { get; } = isReady;
         public uint Character { get; } = character;
         public string Skin { get; } = skin;
+
+        /// <summary>See <see cref="Common.Models.Player.IsStillInRun"/>.</summary>
+        public bool IsStillInRun { get; } = isStillInRun;
     }
 
     /// <summary>Lets the membership source (roster or Steam lobby) change without touching the panel.</summary>
@@ -119,7 +122,7 @@ namespace TeamBonk.Services
             return playerManagerService.GetAllPlayers()
                 .OrderByDescending(p => p.IsHost)
                 .ThenBy(p => p.ConnectionId)
-                .Select(p => new LobbyMemberView(p.ConnectionId, p.Name, p.IsHost, p.ConnectionId == localId, IsReady(p.ConnectionId), p.Character, p.Skin))
+                .Select(p => new LobbyMemberView(p.ConnectionId, p.Name, p.IsHost, p.ConnectionId == localId, IsReady(p.ConnectionId), p.Character, p.Skin, p.IsStillInRun))
 #if DEBUG
                 .Concat(Enumerable.Range(0, TestFriends).Select(i => new LobbyMemberView(100u + (uint)i, new[] { "Theo", "Mia", "A very long name", "Sam", "Jo" }[i],
                     false, false, i != 1, new uint[] { 4, 1, 7, 12, 20 }[i], "")))

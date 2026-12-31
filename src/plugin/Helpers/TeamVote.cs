@@ -18,8 +18,8 @@ namespace TeamBonk.Helpers
     /// <summary>
     /// Builds are everyone's own and are never voted on. What changes the run for the whole team and cannot be taken back is:
     /// leaving the stage, summoning the boss, and the shrines that make the run harder. The fight goes on meanwhile: a notice asks, and
-    /// two keys of their own answer it. A yes has to be held for a moment, because people said yes without reading; a no is a tap. On a
-    /// controller the interact button does both. Who is too busy to answer does not block the others. The host
+    /// shows what happens either way: left click picks the left one, right click the right one. The left one has to be held for a moment,
+    /// because people agreed without reading. On a controller the interact button does both. Who is too busy to answer does not block the others. The host
     /// counts; whoever asked then does it on their own machine, as if nobody had been asked. Every shrine is a vote of its own. What is
     /// asked while a vote is open waits in line (<see cref="VoteLine"/>), and the notice says what comes next.
     /// </summary>
@@ -189,33 +189,33 @@ namespace TeamBonk.Helpers
             return greed != null && !greed.done ? Topic.Greed : Topic.None;
         }
 
-        internal static string Question(byte topic) => (Topic)topic switch
+        private static bool IsEndless => Plugin.Services.GetRequiredService<IEndlessRunService>().Active;
+
+        /// <summary>What it is about.</summary>
+        internal static string Title(byte topic) => (Topic)topic switch
         {
-            Topic.Leave => "Leave this stage?",
-            Topic.FinalArena => Plugin.Services.GetRequiredService<IEndlessRunService>().Active ? "Go on to the next stage?" : "Go to the final boss?",
-            Topic.Finish => Plugin.Services.GetRequiredService<IEndlessRunService>().Active ? "Go on to the next stage?" : "Take the last portal?",
-            Topic.Boss => "Summon the boss?",
-            Topic.Curse => "Use a cursed shrine?",
-            Topic.KeyDoor => "Open the crypt?",
-            Topic.WayOut => "Take the way out?",
-            _ => "Use a greed shrine?",
+            Topic.Leave => "Portal",
+            Topic.FinalArena or Topic.Finish => IsEndless ? "Portal" : "Last portal",
+            Topic.Boss => "Boss portal",
+            Topic.Curse => "Cursed shrine",
+            Topic.KeyDoor or Topic.WayOut => "Crypt",
+            _ => "Greed shrine",
         };
 
-        /// <summary>It makes the run harder.</summary>
-        internal static bool IsRisky(byte topic) => (Topic)topic is Topic.Boss or Topic.Curse or Topic.Greed;
-
-        /// <summary>What a yes does, for those who do not know the thing.</summary>
-        internal static string Effect(byte topic, BaseInteractable thing)
+        /// <summary>What happens either way. Never "yes" and "no": people answered those without reading what for.</summary>
+        internal static (string Yes, string No) Choices(byte topic, BaseInteractable thing)
         {
             var bosses = 1 + (GameManager.Instance == null ? 0 : GameManager.Instance.bossCurses);
             return (Topic)topic switch
             {
-                Topic.Boss => bosses == 1 ? "The boss of this stage comes" : $"{bosses} bosses come at once",
-                Topic.Curse => $"One more boss: {bosses + 1} instead of {bosses}, minibosses too",
-                Topic.Greed => $"{Difficulty(thing)}, until the end of the run",
-                Topic.KeyDoor => "Everyone goes in, against the clock",
-                Topic.WayOut => "Everyone leaves the crypt",
-                _ => "Everyone goes, and there is no way back",
+                Topic.Boss => (bosses == 1 ? "Boss fight" : $"{bosses} bosses", "Not yet"),
+                Topic.Curse => ($"{bosses + 1} bosses", bosses == 1 ? "1 boss" : $"{bosses} bosses"),
+                Topic.Greed => (Difficulty(thing), "Leave it"),
+                Topic.KeyDoor => ("Go in", "Not now"),
+                Topic.WayOut => ("Leave", "Stay"),
+                Topic.FinalArena when !IsEndless => ("Final boss", "Stay here"),
+                Topic.Finish when !IsEndless => ("End the run", "Stay here"),
+                _ => ("Next stage", "Stay here"),
             };
         }
 
@@ -223,12 +223,12 @@ namespace TeamBonk.Helpers
         internal static bool Is(BaseInteractable thing, byte topic) => TopicOf(thing) == (Topic)topic;
 #endif
 
-        /// <summary>In the game's own words and numbers, "5% Difficulty", but without the colours.</summary>
+        /// <summary>The game's own "5% Difficulty" without the colours, and short enough for the tile.</summary>
         private static string Difficulty(BaseInteractable thing)
         {
             var greed = thing == null ? null : thing.GetComponentInChildren<InteractableShrineGreed>();
             var words = greed == null || greed.statEffect == null ? null : greed.statEffect.GetShortDescription();
-            return string.IsNullOrEmpty(words) ? "More difficulty" : "+" + System.Text.RegularExpressions.Regex.Replace(words, "<[^>]*>", "").Trim().TrimStart('+');
+            return string.IsNullOrEmpty(words) ? "Harder" : "+" + System.Text.RegularExpressions.Regex.Replace(words, "<[^>]*>", "").Trim().TrimStart('+').Replace("Difficulty", "harder");
         }
 
         /// <summary>The thing on this machine, or null.</summary>
@@ -276,19 +276,6 @@ namespace TeamBonk.Helpers
             var material = drawn == null ? null : drawn.sharedMaterial;
             return material == null ? (null, Color.white) : (material.mainTexture, material.HasProperty("_Color") ? material.color : Color.white);
         }
-
-        /// <summary>For the line under the notice.</summary>
-        internal static string Short(byte topic) => (Topic)topic switch
-        {
-            Topic.Leave => "Leave stage",
-            Topic.FinalArena => Plugin.Services.GetRequiredService<IEndlessRunService>().Active ? "Next stage" : "Final boss",
-            Topic.Finish => Plugin.Services.GetRequiredService<IEndlessRunService>().Active ? "Next stage" : "Last portal",
-            Topic.Boss => "Boss",
-            Topic.Curse => "Cursed shrine",
-            Topic.KeyDoor => "Open crypt",
-            Topic.WayOut => "Way out",
-            _ => "Greed shrine",
-        };
 
         /// <summary>After these there is nothing left on this stage to vote about.</summary>
         private static bool EndsStage(byte topic) => (Topic)topic is Topic.Leave or Topic.FinalArena or Topic.Finish or Topic.KeyDoor or Topic.WayOut;
@@ -530,7 +517,7 @@ namespace TeamBonk.Helpers
                 wasFree = isFree;
                 if (current != null && outcome == null)
                 {
-                    panel.Refresh(current, canAnswer, (ends - elapsed) / Seconds, heldFor / HoldSeconds, !isPaused);
+                    panel.Refresh(current, canAnswer, canPress, (ends - elapsed) / Seconds, heldFor / HoldSeconds, !isPaused);
                 }
 
                 yield return null;

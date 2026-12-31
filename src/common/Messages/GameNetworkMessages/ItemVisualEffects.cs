@@ -12,7 +12,15 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
     {
         /// <summary>For the host's relay.</summary>
         public uint SenderId { get; set; }
-        uint IFromPlayer.Sender { set => SenderId = value; }
+        uint IFromPlayer.Sender
+        {
+            set
+            {
+                SenderId = value;
+                Entries = Entries?.FindAll(e => e != null) ?? new();
+                Entries.ForEach(e => e.Owner = value);
+            }
+        }
 
         /// <summary>Indexed by <see cref="ItemVisualEntry.Source"/>.</summary>
         public List<string> Sources { get; set; } = new();
