@@ -167,7 +167,11 @@ namespace TeamBonk.Helpers
             {
                 message.Clean();
                 damageLists[message.PlayerId] = message;
-                PastRuns.Save(Ranking);
+                if (IsOver) // the end screen saves it too: this is for lists that come after it, and never for one that comes in the next run
+                {
+                    PastRuns.Save(Ranking);
+                }
+
                 Scripts.Modal.TeamDetails.Hide(); // drawn again in the next frame, with the list
             }
         }
