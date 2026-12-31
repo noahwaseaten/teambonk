@@ -105,7 +105,11 @@ namespace TeamBonk.Services
         public void OnEnemyDamaged(Enemy instance, DamageContainer damageContainer);
 
         /// <summary>Host: a hit of the mod's own, in a player's name.</summary>
-        public void HitEnemy(uint enemyId, uint attackerId, string source, float damage, bool showsBonk);
+        /// <summary>With the game's bonk effect on it.</summary>
+        public void HitEnemy(uint enemyId, uint attackerId, string source, float damage, float knockback);
+
+        /// <summary>A Rage for these players, as if they had picked one up. On every machine.</summary>
+        public void Enrage(uint[] who);
 
         /// <summary>Host: sends the enemy hits summed since the last call. Once per enemy tick.</summary>
         public void FlushEnemyDamage();
@@ -2210,8 +2214,8 @@ namespace TeamBonk.Services
                 damaged.DamageIsCrit);
         }
 
-        public void HitEnemy(uint enemyId, uint attackerId, string source, float damage, bool showsBonk) =>
-            ApplyReceivedEnemyDamage(enemyId, attackerId, source, damage, (int)(showsBonk ? EDamageEffect.Bonk : EDamageEffect.None), 0, 0f, 0, 0, 0f, false);
+        public void HitEnemy(uint enemyId, uint attackerId, string source, float damage, float knockback) =>
+            ApplyReceivedEnemyDamage(enemyId, attackerId, source, damage, (int)EDamageEffect.Bonk, 0, 0f, 0, 0, knockback, false);
 
         private void ApplyReceivedEnemyDamage(
             uint enemyId,
@@ -2556,7 +2560,7 @@ namespace TeamBonk.Services
             DynamicData.For(instance).Data.Clear();
             if (Patches.PickupPatches.IsForTeam(instance.ePickup))
             {
-                ShowPowerup(instance, null);
+                ShowPowerup(instance.ePickup, null);
             }
 
             IGameNetworkMessage message = new PickupApplied
@@ -2576,11 +2580,27 @@ namespace TeamBonk.Services
             }
         }
 
+        public void Enrage(uint[] who)
+        {
+            foreach (var id in who)
+            {
+                if (playerManagerService.IsRemoteConnectionId(id))
+                {
+                    ShowPowerup(EPickup.Rage, id);
+                }
+                else if (GameManager.Instance?.player is { } me && !me.IsDead())
+                {
+                    me.inventory.statusEffects.OnPickupTriggered(EPickup.Rage);
+                    GameObject.Instantiate(EffectManager.Instance.ragePickup).GetComponent<StatusEffectPickup>().Set();
+                }
+            }
+        }
+
         /// <summary>Shows it on that teammate, or on all of them, and on the host, which fires everybody's weapons, enrages those too.</summary>
-        private void ShowPowerup(Pickup pickup, uint? only)
+        private void ShowPowerup(EPickup pickup, uint? only)
         {
             var effects = EffectManager.Instance;
-            var effect = pickup.ePickup switch
+            var effect = pickup switch
             {
                 EPickup.Rage => effects.ragePickup,
                 EPickup.Shield => effects.shieldPickup,
@@ -2599,7 +2619,7 @@ namespace TeamBonk.Services
                 playerManagerService.AddGetNetplayerPositionRequest(player.ConnectionId);
                 try
                 {
-                    if (IsServerMode() == true && pickup.ePickup == EPickup.Rage)
+                    if (IsServerMode() == true && pickup == EPickup.Rage)
                     {
                         netPlayer.Inventory?.statusEffects.OnPickupTriggered(pickup);
                     }
@@ -2609,7 +2629,7 @@ namespace TeamBonk.Services
                         var copy = GameObject.Instantiate(effect).GetComponent<StatusEffectPickup>();
                         copy.useFeetPosition = false;
                         copy.Set();
-                        if (pickup.ePickup == EPickup.Shield)
+                        if (pickup == EPickup.Shield)
                         {
                             copy.transform.position += Vector3.up * Plugin.PLAYER_FEET_OFFSET_Y;
                         }
@@ -2617,7 +2637,7 @@ namespace TeamBonk.Services
                 }
                 catch (Exception ex)
                 {
-                    logger.LogError($"Error applying pickup {pickup.ePickup} for player {player.ConnectionId}: {ex}");
+                    logger.LogError($"Error applying pickup {pickup} for player {player.ConnectionId}: {ex}");
                 }
                 finally
                 {
@@ -2635,17 +2655,10 @@ namespace TeamBonk.Services
                 return;
             }
 
-            if (pickup.ePickup == EPickup.Time || pickup.ePickup == EPickup.Magnet) //Apply for all clients
-            {
-                using (Plugin.SuppressOutbound())
-                {
-                    pickup.ApplyPickup();
-                }
-            }
-            else if (Patches.PickupPatches.IsForTeam(pickup.ePickup))
+            if (Patches.PickupPatches.IsForTeam(pickup.ePickup))
             {
                 var me = GameManager.Instance?.player;
-                if (me != null && !me.IsDead())
+                if (me != null && (!me.IsDead() || Patches.PickupPatches.IsForAll(pickup.ePickup)))
                 {
                     using (Plugin.SuppressOutbound())
                     {
@@ -2661,7 +2674,7 @@ namespace TeamBonk.Services
                     }
                 }
 
-                ShowPowerup(pickup, null);
+                ShowPowerup(pickup.ePickup, null);
 #if DEBUG
                 var effects = me == null ? "nobody" : string.Join(" ", Enum.GetValues<EStatusEffect>().Where(e => me.inventory.statusEffects.statusEffects.ContainsKey(e)));
                 logger.LogInfo($"[powerup] {pickup.ePickup} from {applied.OwnerId} for the team; this player has: {effects}.");
@@ -2677,7 +2690,7 @@ namespace TeamBonk.Services
             //}
             else if (pickup.ePickup is EPickup.Rage or EPickup.Haste or EPickup.Shield)
             {
-                ShowPowerup(pickup, applied.OwnerId);
+                ShowPowerup(pickup.ePickup, applied.OwnerId);
             }
             else
             {
@@ -3484,9 +3497,7 @@ namespace TeamBonk.Services
                             }
                             else
                             {
-                                shrineChallenge.done = true;
-                                shrineChallenge.fx.SetActive(true);
-                                GameObject.Destroy(shrineChallenge.alertIcon);
+                                Patches.Interactables.InteractableShrineChallengePatches.ShowDone(shrineChallenge);
                             }
 
                             break;
@@ -5055,6 +5066,11 @@ namespace TeamBonk.Services
             RemoveCharger(disconnected.ConnectionId);
             InteractableReviver.RemoveOf(disconnected.ConnectionId);
 
+            // They may have been in the middle of choosing, and nobody else would ever say that this is over.
+            encounterService.Forget(disconnected.ConnectionId);
+            TeamBreak.Forget(disconnected.ConnectionId);
+            ReleaseIfEveryoneChose();
+
             var isHost = IsServerMode() ?? false;
             var canRetarget = isHost && GameManager.Instance != null && GameManager.Instance.player != null;
 
@@ -5089,16 +5105,25 @@ namespace TeamBonk.Services
         /// <summary>Host only: the player everybody was waiting for has left or lost their link.</summary>
         private void ReleaseIfEveryoneChose()
         {
-            if ((IsServerMode() ?? false) && IsSharedExperienceEnabled() && encounterService.IsWaiting && encounterService.IsClosable())
+            if (IsServerMode() != true || !IsSharedExperienceEnabled() || !encounterService.IsUnderWay
+                || GameManager.Instance == null || GameManager.Instance.player == null)
+            {
+                return;
+            }
+
+            if (encounterService.IsClosable())
             {
                 ReleaseBarrier();
             }
+            else
+            {
+                encounterService.AnnounceWaiting(); // for one less
+            }
         }
 
-        /// <summary>Host: release a closable encounter, then retarget enemies off the departed player.</summary>
+        /// <summary>Host: retarget enemies off the departed player.</summary>
         private void RetargetAfterDisconnect(uint disconnectedConnectionId)
         {
-            ReleaseIfEveryoneChose();
             MoveEnemiesOff(disconnectedConnectionId);
         }
 
@@ -5735,7 +5760,7 @@ namespace TeamBonk.Services
                 }
 
                 logger.LogInfo($"[revive] OB-49: respawned the local player at {position.Value}.");
-                Protection.Start(ReviveProtectionSeconds);
+                Protection.Start(ReviveProtectionSeconds); // less in the final swarm
             }
 
             Patches.PlayerHealthPatches.IsLocalPlayerDown = false;
@@ -6048,7 +6073,7 @@ namespace TeamBonk.Services
                 // Forced so the re-entrant RewardFinished_Prefix closes the window instead of reporting again.
                 encounterService.Close();
 
-                encounterWindows.RewardFinished();
+                EncounterWindowPatches.CloseWindow(encounterWindows); // what still waits in line opens when this player may choose it
 
                 // OB-21: the force flag must not outlive this release.
                 encounterService.Unclose();

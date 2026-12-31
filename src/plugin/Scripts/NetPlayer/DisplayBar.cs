@@ -15,6 +15,7 @@ namespace TeamBonk.Scripts.NetPlayer
         private readonly RectTransform root;
         private readonly RectTransform fill;
         private readonly RawImage fillImage;
+        private readonly RectTransform over;
         private readonly TextMeshProUGUI text;
         private Vector2 place;
         private readonly float width;
@@ -35,6 +36,7 @@ namespace TeamBonk.Scripts.NetPlayer
             this.height = height - (2f * Edge);
             fill = MenuKit.Box(root, "Fill", Edge, Edge, this.width, this.height, Color.white);
             fillImage = fill.GetComponent<RawImage>();
+            over = MenuKit.Box(root, "Over", Edge, Edge, 0f, this.height, Color.clear);
             if (hasText)
             {
                 text = WorldMark.Text(root, 0f, height * 0.72f);
@@ -44,6 +46,16 @@ namespace TeamBonk.Scripts.NetPlayer
         internal void MoveTo(float x, float y) => root.anchoredPosition = place = new Vector2(x, -y);
 
         internal void SetShown(bool isShown) => root.gameObject.SetActive(isShown);
+
+        /// <summary>More than full: over the bar, from the left again, like the player's own.</summary>
+        internal void SetOver(float share, Color colour)
+        {
+            overShown = Mathf.Lerp(overShown, Mathf.Clamp01(share), Time.unscaledDeltaTime * Speed);
+            over.sizeDelta = new Vector2(width * overShown, height);
+            over.GetComponent<RawImage>().color = overShown > 0.005f ? colour : Color.clear;
+        }
+
+        private float overShown;
 
         /// <param name="max">Below 0: <paramref name="current"/> is a percentage.</param>
         internal void Set(float share, int current, int max, Color newColour, bool atOnce = false)

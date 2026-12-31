@@ -44,13 +44,16 @@ namespace TeamBonk.Helpers
             var isFree = IsShown && !(TeamVote.UsesInteract && TeamVote.IsOpen) && (isDown || TeamVote.IsButtonFree());
             var isPressed = isFree && wasFree && MyInputManager.GetButtonDown(ActionFor(isDown));
 #if DEBUG
-            isPressed |= isFree && Configuration.ModConfig.BotMode.Value && Time.unscaledTime > poppedAt + (isDown ? 1f : TestSeconds);
+            isPressed |= isFree && Configuration.ModConfig.BotMode.Value && Configuration.ModConfig.PlayerName.Value != SlowBot && Time.unscaledTime > poppedAt + (isDown ? 1f : TestSeconds);
 #endif
             wasFree = isFree;
             return isPressed;
         }
 
 #if DEBUG
+        /// <summary>The third test copy, when it should leave while the others wait for it.</summary>
+        internal static readonly string SlowBot = System.Environment.GetEnvironmentVariable("TB_SLOWBOT");
+
         /// <summary>TB_PICKAFTER=seconds: how long a bot leaves its rewards.</summary>
         private static readonly float TestSeconds = float.TryParse(System.Environment.GetEnvironmentVariable("TB_PICKAFTER"), out var seconds) ? seconds : 3f;
 #endif

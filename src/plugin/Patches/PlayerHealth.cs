@@ -2,6 +2,7 @@ using Assets.Scripts.Inventory__Items__Pickups;
 using HarmonyLib;
 using TeamBonk.Services;
 using Microsoft.Extensions.DependencyInjection;
+using UnityEngine;
 
 namespace TeamBonk.Patches
 {
@@ -27,10 +28,17 @@ namespace TeamBonk.Patches
 
         [HarmonyPrefix]
         [HarmonyPatch(nameof(PlayerHealth.Damage))]
-        public static bool Damage_Prefix(PlayerHealth __instance)
+        public static bool Damage_Prefix(PlayerHealth __instance, out float __state)
         {
-            if (!Helpers.Protection.IsActive || playerManagerService.IsRemotePlayerHealth(__instance))
+            __state = float.NaN;
+            if (playerManagerService.IsRemotePlayerHealth(__instance))
             {
+                return true;
+            }
+
+            if (!Helpers.Protection.IsActive)
+            {
+                __state = AllOf(__instance);
                 return true;
             }
 
@@ -40,6 +48,19 @@ namespace TeamBonk.Patches
             }
 
             return false;
+        }
+
+        private static float AllOf(PlayerHealth health) => Mathf.Max(0f, health.hp) + Mathf.Max(0f, health.shield) + Mathf.Max(0f, health.overheal);
+
+        /// <summary>For the end screen: what it cost them, after armour and with the shield.</summary>
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(PlayerHealth.Damage))]
+        public static void Damage_Postfix(PlayerHealth __instance, float __state)
+        {
+            if (!float.IsNaN(__state))
+            {
+                Helpers.TeamStats.DamageTaken += Mathf.Max(0f, __state - AllOf(__instance));
+            }
         }
 
         /// <summary>From the local player's death until they are revived.</summary>

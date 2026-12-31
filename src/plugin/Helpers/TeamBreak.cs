@@ -31,7 +31,22 @@ namespace TeamBonk.Helpers
 
         internal static Busy Of(uint player) => busy.GetValueOrDefault(player);
 
-        internal static void OnBusy(PlayerBusy message) => busy[message.OwnerId] = message.With;
+        /// <summary>At no key, or gone /afk: nobody waits for them and nobody asks them.</summary>
+        internal static bool IsAway(uint player) => Of(player) == Busy.Away;
+
+        internal static void OnBusy(PlayerBusy message)
+        {
+            busy[message.OwnerId] = message.With;
+            busySince[message.OwnerId] = Time.unscaledTime;
+        }
+
+        internal static void Forget(uint player) => busy.Remove(player);
+
+        private static readonly Dictionary<uint, float> busySince = [];
+
+        /// <summary>Their own game gives up well before that. This is for one that no longer says anything.</summary>
+        private static bool IsStuck(uint player) => Time.unscaledTime > busySince.GetValueOrDefault(player)
+            + Plugin.Services.GetRequiredService<ILobbySettingsService>().ChoiceSeconds + 30f;
 
         /// <summary>Every frame of a run.</summary>
         internal static void Tick()
@@ -59,7 +74,8 @@ namespace TeamBonk.Helpers
             }
 
             var inWindow = ui.encounterWindows.encounterInProgress;
-            var now = Patches.EncounterWindowPatches.IsCatchingUp ? Busy.Choosing
+            var now = Afk.IsOn ? Busy.Away
+                : Patches.EncounterWindowPatches.IsCatchingUp ? Busy.Choosing
                 : ui.pause.IsPaused() && ui.pause.current != ui.pause.map ? Busy.Menu // two looks at the map are no break
                 : inWindow && Plugin.Services.GetRequiredService<IEncounterService>().IsPersonal ? Patches.EncounterWindowPatches.IsPicking ? Busy.Picking : Busy.Shop
                 : Patches.EncounterWindowPatches.IsAway ? Busy.Away
@@ -77,9 +93,9 @@ namespace TeamBonk.Helpers
             var transport = Plugin.Services.GetRequiredService<INetTransport>();
             var isHost = Plugin.Services.GetRequiredService<ISynchronizationService>().IsServerMode() == true;
             var team = players.GetAllPlayers().Select(p => p.ConnectionId).Where(id => id == me.ConnectionId || !transport.IsSuspended(id)).ToList();
-            var inMenu = team.Count(id => Of(id) == Busy.Menu);
-            var choosing = team.Where(id => Of(id) == Busy.Choosing).ToList();
-            if (inMenu == team.Count || choosing.Count > 0)
+            var isNobodyThere = team.All(id => Of(id) is Busy.Menu or Busy.Away);
+            var choosing = team.Where(id => Of(id) == Busy.Choosing && !IsStuck(id)).ToList();
+            if (isNobodyThere || choosing.Count > 0)
             {
                 IsOn = true; // first: without shared XP only this lets a pause through
                 if (!MyTime.paused)
@@ -91,7 +107,7 @@ namespace TeamBonk.Helpers
                 {
                     reason = choosing.Count;
                     since = Time.unscaledTime;
-                    Plugin.Log.LogInfo($"[break] {System.DateTime.Now:HH:mm:ss} " + (reason == 0 ? "The whole team is in the menu: the game stands still."
+                    Plugin.Log.LogInfo($"[break] {System.DateTime.Now:HH:mm:ss} " + (reason == 0 ? "The whole team is in the menu or away: the game stands still."
                         : $"{string.Join(", ", choosing)} chooses what came while they were down: the game stands still."));
                 }
             }
@@ -118,7 +134,7 @@ namespace TeamBonk.Helpers
                     Colour = IsOn ? Scripts.Modal.MenuKit.Green : Scripts.Modal.MenuKit.Orange,
                     Detail = IsOn ? "The game goes on when somebody resumes" : "Pauses once everyone is in the menu",
                     Players = [.. team],
-                    Dimmed = team.Where(id => Of(id) != Busy.Menu).ToArray(),
+                    Dimmed = team.Where(id => Of(id) is not (Busy.Menu or Busy.Away)).ToArray(),
                     At = Banner.Place.Bottom,
                 });
         }
@@ -152,6 +168,7 @@ namespace TeamBonk.Helpers
         internal static void Reset()
         {
             Patches.LookAround.Reset();
+            Afk.Reset();
             busy.Clear();
             mine = Busy.No;
             IsOn = false;

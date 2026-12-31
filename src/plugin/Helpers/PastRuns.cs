@@ -52,24 +52,42 @@ namespace TeamBonk.Helpers
             var known = current?.Builds?.GetValueOrDefault(line.Stats.PlayerId);
             var inventory = line.IsMe ? GameManager.Instance?.player?.inventory
                 : Plugin.Services.GetRequiredService<IPlayerManagerService>().FindPlayerInventory(line.Stats.PlayerId);
-            var things = known?.Things ?? [];
-            if (inventory != null)
+            var things = inventory != null ? ThingsOf(inventory) : known is { Things.Count: > 0 } ? known.Things : left.GetValueOrDefault(line.Stats.PlayerId) ?? [];
+            return new Build(things, TeamStats.DamageOf(line.Stats.PlayerId) ?? known?.Damage);
+        }
+
+        /// <summary>What players who left had with them. Their inventories are gone.</summary>
+        private static readonly Dictionary<uint, List<Thing>> left = [];
+
+        internal static void Remember(uint player, PlayerInventory inventory)
+        {
+            try
             {
-                things = [];
-                foreach (var weapon in inventory.weaponInventory.weapons.Keys)
-                {
-                    things.Add(new(Kind.Weapon, (int)weapon, inventory.weaponInventory.weapons[weapon].level));
-                }
+                left[player] = ThingsOf(inventory);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning($"[runs] No build of {player}: {ex.Message}"); // the rest of their leaving matters more
+            }
+        }
 
-                foreach (var tome in inventory.tomeInventory.tomeLevels.Keys)
-                {
-                    things.Add(new(Kind.Tome, (int)tome, inventory.tomeInventory.tomeLevels[tome]));
-                }
+        internal static void Forget() => left.Clear();
 
-                things.AddRange(Scripts.Modal.TeamBuilds.Items(inventory).Select(i => new Thing(Kind.Item, (int)i.Item.eItem, i.Amount)));
+        private static List<Thing> ThingsOf(PlayerInventory inventory)
+        {
+            List<Thing> things = [];
+            foreach (var weapon in inventory.weaponInventory.weapons.Keys)
+            {
+                things.Add(new(Kind.Weapon, (int)weapon, inventory.weaponInventory.weapons[weapon].level));
             }
 
-            return new Build(things, TeamStats.DamageOf(line.Stats.PlayerId) ?? known?.Damage);
+            foreach (var tome in inventory.tomeInventory.tomeLevels.Keys)
+            {
+                things.Add(new(Kind.Tome, (int)tome, inventory.tomeInventory.tomeLevels[tome]));
+            }
+
+            things.AddRange(Scripts.Modal.TeamBuilds.Items(inventory).Select(i => new Thing(Kind.Item, (int)i.Item.eItem, i.Amount)));
+            return things;
         }
 
         /// <summary>Null if this game does not have it, for example because a mod is gone.</summary>
@@ -129,7 +147,7 @@ namespace TeamBonk.Helpers
             TeamStats.Line Line(string name, uint id, uint character, double damage, int kills, int downs) => new(name, character, id == 0, new()
             {
                 PlayerId = id, Damage = damage, Kills = kills, Elites = kills / 40, Bosses = 7, BossDamage = damage / 5, BiggestHit = damage / 300, Crits = kills / 2,
-                Revives = (int)id, Downs = downs, BestSource = id == 0 ? "Revolver" : "Aura", BestDamage = damage / 2,
+                Revives = (int)id, Downs = downs, BestSource = id == 0 ? "Revolver" : "Aura", BestDamage = damage / 2, DamageTaken = damage / 900,
             });
             return [Line("Theo", 1, 3, 4_812_400, 6_204, 1), Line("Noa", 0, 2, 3_120_900, 5_377, 2), Line("Mia", 2, 1, 2_904_000, 4_100, 0), Line("A very long name", 3, 4, 1_800_000, 3_000, 4), Line("Sam", 4, 5, 950_000, 2_000, 1), Line("Jo", 5, 6, 400_000, 900, 3)];
         }

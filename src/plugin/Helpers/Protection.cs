@@ -34,7 +34,7 @@ namespace TeamBonk.Helpers
         /// <param name="windowOpen">Says so when it ends, because the player is still reading a window.</param>
         /// <param name="full">What a full bar stands for, if there can be more than this.</param>
         public static void Start(float seconds, bool windowOpen = false, float full = 0f) =>
-            Restart(Mathf.Max(seconds, routine == null ? 0f : secondsLeft), windowOpen, full);
+            Restart(Mathf.Max(FinalSwarm.Limit(seconds), routine == null ? 0f : secondsLeft), windowOpen, FinalSwarm.Limit(full));
 
         /// <summary>The window closed: a short moment more, and no text left behind.</summary>
         public static void WindowClosed(float seconds)

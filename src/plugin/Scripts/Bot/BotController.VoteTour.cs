@@ -140,7 +140,7 @@ namespace TeamBonk.Scripts.Bot
             var panel = new Modal.VotePanel(six);
             for (var t = 0f; t < 3f; t += Time.unscaledDeltaTime)
             {
-                panel.Refresh(six, t < 1.5f, t < 1.5f, 0.7f, t < 1f ? 0f : 0.6f, true);
+                panel.Refresh(six, t < 1.5f, t < 1.5f, 0.7f, t < 1f ? 0f : 0.6f, true, true);
                 if (t > 1.5f)
                 {
                     six.Yes = [teammate, 91, mine];
@@ -164,7 +164,7 @@ namespace TeamBonk.Scripts.Bot
                 ModConfig.VoteWithMouse.Value = true;
                 for (var t = 0f; t < 1.2f; t += Time.unscaledDeltaTime)
                 {
-                    card.Refresh(state, true, true, 0.8f, 0f, true);
+                    card.Refresh(state, true, true, 0.8f, 0f, false, true);
                     yield return null;
                 }
 
@@ -200,9 +200,9 @@ namespace TeamBonk.Scripts.Bot
             // Before the question: seconds held. While it is open: seconds held. Then what must come out.
             (string Name, float Before, bool HoldsInto, float Press, bool Answers, bool AimsAfter)[] cases =
             [
-                ("a hold aims and is no answer", 0f, false, 1.2f, false, false),
-                ("a click is a no", 0f, false, 0.12f, true, false),
-                ("a click while aiming is a no, aiming stays", 0.12f, false, 0.12f, true, true),
+                ("a hold is a no and does not aim", 0f, false, 1.2f, true, false),
+                ("a click turns aiming on and is no answer", 0f, false, 0.12f, false, true),
+                ("a hold while aiming is a no, aiming stays", 0.12f, false, 1.2f, true, true),
                 ("a hold from before the question ends with the button", 0f, true, 0f, false, false),
             ];
 
@@ -252,7 +252,7 @@ namespace TeamBonk.Scripts.Bot
 
                 yield return new WaitForSecondsRealtime(c.HoldsInto ? 2.5f : 0.7f);
                 var answered = !TeamVote.TakesRightClick;
-                var isRight = wasOpen && answered == c.Answers && input.aiming == c.AimsAfter && (c.Press > 1f || c.HoldsInto || c.AimsAfter ? during : !during);
+                var isRight = wasOpen && answered == c.Answers && input.aiming == c.AimsAfter && (c.HoldsInto || c.Before > 0f ? during : !during);
                 Plugin.Log.LogInfo($"[votetour] {(isRight ? "RIGHT" : "WRONG")} {c.Name}: open {wasOpen}, aiming during {during}, after {input.aiming}, answered {answered}, paused {MyTime.paused}.");
             }
 

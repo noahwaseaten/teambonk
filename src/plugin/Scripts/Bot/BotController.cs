@@ -110,6 +110,8 @@ namespace TeamBonk.Scripts.Bot
 
         public void Update()
         {
+            QuestCounts.Tick();
+            TickSwarmLog();
             if (!ModConfig.BotMode.Value)
             {
                 return;
@@ -122,13 +124,6 @@ namespace TeamBonk.Scripts.Bot
                 // An unfocused player may pause.
                 Application.runInBackground = true;
                 Plugin.Log.LogInfo($"[bot] BotMode on{(IsAutoHost ? " as auto-host" : "")}: runInBackground, muted, 30 FPS cap.");
-            }
-
-            // Keys pressed in other programs reached the copies: the person at this computer saw their menus move.
-            if (Rewired.ReInput.isReady && !Rewired.ReInput.configuration.ignoreInputWhenAppNotInFocus)
-            {
-                Rewired.ReInput.configuration.ignoreInputWhenAppNotInFocus = true;
-                Plugin.Log.LogInfo("[bot] ignores keys while another window is in front.");
             }
 
             // Every frame: the game applies its own settings again on every scene.
@@ -1027,6 +1022,11 @@ namespace TeamBonk.Scripts.Bot
 
         private void TickRewarding()
         {
+            if (Configuration.ModConfig.PlayerName.Value == ChoicePrompt.SlowBot)
+            {
+                return;
+            }
+
             var window = BotRewards.ActiveWindow();
             if (window == null)
             {

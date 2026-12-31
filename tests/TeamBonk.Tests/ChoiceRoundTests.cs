@@ -51,6 +51,17 @@ public class ChoiceRoundTests
     }
 
     [Fact]
+    public void Nobody_is_waited_for_before_somebody_is_done()
+    {
+        var host = Host();
+        Assert.False(host.IsUnderWay);
+        host.Report(1);
+        Assert.True(host.IsUnderWay);
+        host.Clear();
+        Assert.False(host.IsUnderWay);
+    }
+
+    [Fact]
     public void A_late_report_does_not_count_for_the_next_round()
     {
         var host = Host();

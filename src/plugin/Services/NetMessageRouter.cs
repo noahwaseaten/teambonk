@@ -237,6 +237,9 @@ namespace TeamBonk.Services
                 case TimeSlowed timeSlowed:
                     Patches.TeamItems.OnTimeSlowed(timeSlowed);
                     break;
+                case RunEvent runEvent:
+                    Patches.RunEvents.OnReceived(runEvent);
+                    break;
                 case BonkState bonkState:
                     BigBonk.OnState(bonkState);
                     break;

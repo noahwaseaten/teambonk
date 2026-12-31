@@ -359,6 +359,11 @@ namespace TeamBonk.Services
                     return;
                 }
 
+                if (message is PlayerDisconnected gone)
+                {
+                    lostLinks.Remove(gone.ConnectionId); // whoever gets their number next is there
+                }
+
                 if (message is PlayerLinkChanged linkChanged && !Session.IsHost)
                 {
                     OnPlayerLinkChanged(linkChanged);

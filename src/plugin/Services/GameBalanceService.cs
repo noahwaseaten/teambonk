@@ -16,7 +16,7 @@ namespace TeamBonk.Services
         /// <summary>From 1; 0 outside Endless.</summary>
         public int EndlessStage { get; }
 
-        /// <summary>1 outside Endless.</summary>
+        /// <summary>1 outside Endless and the final swarm.</summary>
         public float GetEnemyDamageMultiplier();
         public float GetFreeChestSpawnRateMultiplier();
         public int GetPickupXpValue();
@@ -82,7 +82,7 @@ namespace TeamBonk.Services
 
         private float GetEndlessHealth(bool boss) => EndlessScaling.Health(EndlessStage, GameStage, boss, EndlessRooms.IsBoss(endlessRunService.CurrentRoom));
 
-        public float GetEnemyDamageMultiplier() => EndlessScaling.Damage(EndlessStage, GameStage);
+        public float GetEnemyDamageMultiplier() => EndlessScaling.Damage(EndlessStage, GameStage) * FinalSwarm.Damage;
 
         public int GetMaxEnemiesSpawnable()
         {
@@ -134,9 +134,10 @@ namespace TeamBonk.Services
             // Every cursed shrine adds one more of the stage's boss and of each miniboss.
             var game = GameManager.Instance;
             var together = (enemyFlag & (EEnemyFlag.StageBoss | EEnemyFlag.SummonerMiniboss)) != 0 && game != null ? 1 + game.bossCurses : 1;
-            var playerScaling = TeamScaling.Health(count, perPlayer, together);
+            // The game gives these far more than any other boss of the stage, and they run: four players took minutes, with 2.3 times that.
+            var playerScaling = Patches.Enemies.ObjectBossSpawns.IsCharacterFight ? 1f : TeamScaling.Health(count, perPlayer, together);
 
-            return playerScaling * GetEndlessHealth(isBoss);
+            return playerScaling * GetEndlessHealth(isBoss) * FinalSwarm.Health;
         }
 
         public float GetFreeChestSpawnRateMultiplier()

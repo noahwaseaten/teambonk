@@ -108,9 +108,9 @@ namespace TeamBonk.Configuration
                 "with nothing in reach."
             );
             TeamBonkKey = config.Bind("Keys", "TeamBonk", KeyCode.F, "Starts the Team Bonk when it is ready, or joins it. On a controller: hold the interact button, with nothing in reach.");
-            VoteWithMouse = config.Bind("Keys", "VoteWithMouse", true, "Hold left click to pick the left choice of a team vote, press right click for the right one. Holding right click still aims. Off: the two keys below. Also in the game's settings.");
+            VoteWithMouse = config.Bind("Keys", "VoteWithMouse", true, "Hold left click to pick the left choice of a team vote, or right click for the right one. A quick right click still turns aiming on or off. Off: the two keys below. Also in the game's settings.");
             VoteYesKey = config.Bind("Keys", "VoteYes", KeyCode.F1, "Hold for the left choice of a team vote, with VoteWithMouse off. On a controller: hold the interact button.");
-            VoteNoKey = config.Bind("Keys", "VoteNo", KeyCode.F2, "The right choice of a team vote, with VoteWithMouse off. On a controller: tap the interact button.");
+            VoteNoKey = config.Bind("Keys", "VoteNo", KeyCode.F2, "Hold for the right choice of a team vote, with VoteWithMouse off. On a controller: tap the interact button.");
             SteamOnly = config.Bind(
                 "Network",
                 "SteamOnly",

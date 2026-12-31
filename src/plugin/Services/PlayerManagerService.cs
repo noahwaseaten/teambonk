@@ -892,6 +892,7 @@ namespace TeamBonk.Services
                 // The NetPlayer skips this while the inventory is kept (NetPlayer.Destroy).
                 try
                 {
+                    Helpers.PastRuns.Remember(connectionId, inventory);
                     inventory.Cleanup();
                 }
                 catch (Exception ex)

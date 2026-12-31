@@ -52,6 +52,10 @@ namespace TeamBonk.Patches
                 toggledAt = now; // the two may come a frame apart
                 wantsMap = !wasOpen;
             }
+            else if (canToggle && wantsMap && wasOpen && (MyInputManager.GetButtonUp(MyInputManager.MapOverlay) || UnityEngine.Input.GetKeyUp(UnityEngine.KeyCode.Tab)))
+            {
+                toggledAt = now; // after a long press the game closes its map with the release; a short one leaves it open, so this does too
+            }
 
             // The game may do something of its own with the same press, such as going from the map to the menu's first page.
             if (canToggle && now < toggledAt + 0.3f && (pause.IsPaused() != wantsMap || (wantsMap && pause.current != pause.map)))

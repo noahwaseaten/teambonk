@@ -4,6 +4,19 @@ using Xunit;
 public class TeamScalingTests
 {
     [Theory]
+    [InlineData(30f, 0, 1f)]
+    [InlineData(60f, 2, 1.3f)]
+    [InlineData(360f, 0, 2f)]
+    [InlineData(360f, 10, 3.5f)]
+    [InlineData(9000f, 50, 6f)]
+    [InlineData(float.NaN, 0, 1f)]
+    public void The_final_swarm_gets_harder_with_time_and_with_every_revive(float seconds, int revives, float damage)
+    {
+        Assert.Equal(damage, TeamScaling.SwarmDamage(seconds, revives), 2);
+        Assert.Equal(1f + ((damage - 1f) / 2f), TeamScaling.SwarmHealth(seconds, revives), 2);
+    }
+
+    [Theory]
     [InlineData(0, 1, 1f)]
     [InlineData(1, 6, 1f)]
     [InlineData(2, 1, 1.75f)]

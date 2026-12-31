@@ -30,6 +30,10 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
         /// <summary>The run is over for this player, and these numbers are the last.</summary>
         public bool IsFinal { get; set; }
 
+        /// <summary>Comes another way, because versions before 3.1 do not know it.</summary>
+        [MemoryPackIgnore]
+        public double DamageTaken { get; set; }
+
         /// <summary>For what comes from another computer: it is shown, compared and written to a file.</summary>
         public void Clean()
         {
@@ -39,6 +43,7 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
             BossDamage = Number(BossDamage);
             BiggestHit = Number(BiggestHit);
             BestDamage = Number(BestDamage);
+            DamageTaken = Number(DamageTaken);
             Kills = Count(Kills);
             Elites = Count(Elites);
             Bosses = Count(Bosses);

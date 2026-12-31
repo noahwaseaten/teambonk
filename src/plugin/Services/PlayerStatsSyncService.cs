@@ -75,6 +75,8 @@ namespace TeamBonk.Services
             RankKey,
             ProtectedKey,
             BonkKey,
+            OverhealKey,
+            DamageTakenKey,
         ];
 
         /// <summary>
@@ -101,6 +103,16 @@ namespace TeamBonk.Services
 
         /// <summary>From the host, how full the Team Bonk is: see <see cref="Helpers.BigBonk"/>. 0 from everybody else.</summary>
         internal const int BonkKey = 1005;
+
+        /// <summary>Health above the maximum, as a share of it.</summary>
+        internal const int OverhealKey = 1006;
+
+        /// <summary>In this run, for the end screen.</summary>
+        internal const int DamageTakenKey = 1007;
+
+        /// <summary>It changes with every hit, and every change is sent.</summary>
+        private const float DamageTakenSeconds = 5f;
+        private float damageTakenAt;
 
         /// <summary>Set while this player's own figures are read, before the team shares them.</summary>
         internal static bool ReadingOwn { get; private set; }
@@ -266,6 +278,21 @@ namespace TeamBonk.Services
                 {
                     value = Helpers.BigBonk.OwnCharge;
                 }
+                else if (stat == OverhealKey)
+                {
+                    var health = Assets.Scripts.Actors.Player.MyPlayer.Instance?.inventory?.playerHealth;
+                    value = health == null || health.hp <= 0 ? 0f : (float)Math.Ceiling(health.overheal / Math.Max(1, health.maxHp) * 20f) / 20f; // in steps, because it runs out by itself
+                }
+                else if (stat == DamageTakenKey)
+                {
+                    if (!Helpers.TeamStats.IsOver && UnityEngine.Time.unscaledTime < damageTakenAt + DamageTakenSeconds)
+                    {
+                        continue;
+                    }
+
+                    damageTakenAt = UnityEngine.Time.unscaledTime;
+                    value = (float)Helpers.TeamStats.DamageTaken;
+                }
                 else
                 {
                     value = PlayerStats.GetStat((EStat)stat);
@@ -314,7 +341,7 @@ namespace TeamBonk.Services
             {
                 chestPriceFrame = -1;
                 Plugin.Log.LogInfo($"[chest-price] {message.OwnerId} alone would pay {price}, this player {lastSent.GetValueOrDefault(ChestPriceKey)}.");
-                RefreshShownPrice();
+                // Shown with the next SendIfChanged. Here this player may still be without stats: the first price comes while the stage loads.
             }
 
             // Constant attacks that cache stats (Chunkers, Aegis) refresh only in OnStatUpdate, never called on a remote avatar.

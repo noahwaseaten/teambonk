@@ -89,6 +89,8 @@ namespace TeamBonk.Scripts
         {
             try
             {
+                Helpers.WindowFocus.Tick();
+
                 // Applied after the level has loaded; LiteNetLib keeps the link itself alive on its own thread.
                 if (hasSession && synchronizationService.IsLoadingNextLevel()) return;
 
@@ -279,6 +281,7 @@ namespace TeamBonk.Scripts
             Helpers.ItemVisualSync.Reset();
             Helpers.TeamStats.Reset();
             Helpers.BigBonk.Reset();
+            Patches.RunEvents.Reset();
             Helpers.ItemGifts.Reset();
             Helpers.Peaks.Reset();
             Interactables.InteractableReviver.ResetRun();

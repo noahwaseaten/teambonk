@@ -190,6 +190,11 @@ namespace TeamBonk.Patches.Enemies
     {
         internal static string Source { get; private set; }
 
+        private const string CharacterFight = "a challenge character";
+
+        /// <summary>A bush or a bandit from its statue is being made right now.</summary>
+        internal static bool IsCharacterFight => Source == CharacterFight;
+
         private static void Enter(string source, out string previous)
         {
             previous = Source;
@@ -211,7 +216,7 @@ namespace TeamBonk.Patches.Enemies
         public static void DesertGrave_Finalizer(string __state) => Exit(__state);
 
         [HarmonyPrefix, HarmonyPatch(typeof(InteractableCharacterFight), "SpawnEnemy")]
-        public static void CharacterFight_Prefix(out string __state) => Enter("a challenge character", out __state);
+        public static void CharacterFight_Prefix(out string __state) => Enter(CharacterFight, out __state);
 
         [HarmonyFinalizer, HarmonyPatch(typeof(InteractableCharacterFight), "SpawnEnemy")]
         public static void CharacterFight_Finalizer(string __state) => Exit(__state);

@@ -25,11 +25,17 @@ namespace TeamBonk.Common
         /// <summary>A shrine takes 5 seconds; twice as fast is a grave in 3.</summary>
         public const float MaxSpeed = 2f;
 
+        /// <summary>In the final swarm each further revive of the same player takes one time longer.</summary>
+        public static int SwarmEffort(int timesBack) => 1 + Math.Clamp(timesBack, 0, 9);
+
         private float saved;
         private float sinceDig = DigSecondsLimit;
 
         public float Progress { get; private set; }
         public bool IsFull => Progress >= 1f;
+
+        /// <summary>How many times longer than usual it takes. Not in a last stand, which has to stay possible.</summary>
+        public float Effort { get; set; } = 1f;
 
         /// <summary>False when it came too soon after the last one.</summary>
         /// <param name="speed">Does not count in a last stand, which can be won without.</param>
@@ -41,16 +47,16 @@ namespace TeamBonk.Common
             }
 
             sinceDig = 0f;
-            Progress = Math.Min(1f, Progress + (PerDig * (isLastStand ? LastStandPower : speed)));
+            Progress = Math.Min(1f, Progress + (PerDig * (isLastStand ? LastStandPower : speed / Effort)));
             return true;
         }
 
-        /// <summary>A boss killed in the ring fills it at once.</summary>
+        /// <summary>A boss killed in the ring fills it at once, if it does not take longer than usual.</summary>
         public void Kill(bool boss)
         {
             if (boss)
             {
-                Progress = 1f;
+                Progress = Math.Min(1f, Progress + (1f / Effort));
                 return;
             }
 
@@ -64,7 +70,7 @@ namespace TeamBonk.Common
             var fromKills = Math.Min(saved, KillsPerSecondLimit * seconds);
             saved -= fromKills;
             var fromHelpers = Math.Max(0, helpers) * speed / HelperSeconds;
-            Progress = Math.Min(1f, Progress + fromKills + (seconds * fromHelpers));
+            Progress = Math.Min(1f, Progress + ((fromKills + (seconds * fromHelpers)) / Effort));
         }
 
         /// <summary>The longer the run, the faster everybody is, and the harder it gets to stay in a small ring.</summary>

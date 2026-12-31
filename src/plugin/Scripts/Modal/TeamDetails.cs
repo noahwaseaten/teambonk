@@ -29,7 +29,7 @@ namespace TeamBonk.Scripts.Modal
         private const float ItemSize = 43f;
         private const int ItemsPerRow = 14;
 
-        private static readonly Color Back = new Color32(0x1E, 0x24, 0x21, 0xFF); // as the window behind it
+        private static readonly Color Back = new Color32(0x28, 0x30, 0x29, 0xFF); // measured: on the screen it is the colour of the window behind it
         private static readonly List<(ToolTipObject Row, TeamStats.Line Line)> rows = [];
 
         private static RectTransform window;
@@ -123,7 +123,9 @@ namespace TeamBonk.Scripts.Modal
         {
             var root = MenuKit.Box(window, "TeamBonkDetails", Left, Top, Width, Height, Back);
             panel = root.gameObject;
-            Fill(root, line, TeamStats.Ranking, PastRuns.BuildOf(line), PlayerColours.Of(line.Stats.PlayerId));
+            var build = PastRuns.BuildOf(line);
+            Plugin.Log.LogInfo($"[summary] Details of {line.Stats.PlayerId}: {TeamStats.DamageOf(line.Stats.PlayerId)?.Sources?.Length ?? 0} damage source(s), build {build != null}.");
+            Fill(root, line, rows.Select(r => r.Line).ToList(), build, PlayerColours.Of(line.Stats.PlayerId));
         }
 
         /// <param name="build">Null for old runs.</param>
@@ -140,10 +142,11 @@ namespace TeamBonk.Scripts.Modal
 
             var y = 136f;
             var cells = TeamSummary.Cells(stats).Where(c => c.Name != "Best").ToArray();
-            const float cell = Width / 4f;
+            const int perRow = 5;
+            const float cell = Width / perRow;
             for (var i = 0; i < cells.Length; i++)
             {
-                var (cellX, cellY) = (i % 4 * cell, y + (i / 4 * 54f));
+                var (cellX, cellY) = (i % perRow * cell, y + (i / perRow * 54f));
                 Text(root, cells[i].Value, cellX, cellY, cell - 8f, 30f, 27f, MenuKit.Yellow, TextAlignmentOptions.Left);
                 Text(root, cells[i].Name, cellX, cellY + 27f, cell - 8f, 22f, 18f, Color.white, TextAlignmentOptions.Left);
             }
@@ -155,7 +158,7 @@ namespace TeamBonk.Scripts.Modal
 
         private static float Damage(RectTransform root, float y, Common.Messages.GameNetworkMessages.PlayerRunStats stats, Common.Messages.GameNetworkMessages.PlayerDamage sent, Color dark)
         {
-            // Somebody who left before the end never sent the list.
+            // Nobody sent the list before 3.0.
             var list = sent != null
                 ? sent.Sources.Select((source, i) => (Source: source, Damage: sent.Damage[i], Level: sent.Levels[i])).ToList()
                 : stats.BestDamage > 0d ? [(stats.BestSource, stats.BestDamage, 0)] : [];

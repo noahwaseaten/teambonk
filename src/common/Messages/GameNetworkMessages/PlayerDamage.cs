@@ -2,7 +2,7 @@ using MemoryPack;
 
 namespace TeamBonk.Common.Messages.GameNetworkMessages
 {
-    /// <summary>What one player did their damage with, the most first. Sent once, when the run is over.</summary>
+    /// <summary>What one player did their damage with, the most first. Sent every few seconds and when the run is over.</summary>
     [MemoryPackable]
     public partial class PlayerDamage : IGameNetworkMessage, IFromPlayer
     {

@@ -26,10 +26,10 @@ namespace TeamBonk.Scripts.Bot
             if (!galleryStarted && WindowManager.activeWindow != null && WindowManager.activeWindow.name == "Menu" && Plugin.Instance.PlayTogetherButton != null)
             {
                 galleryStarted = true;
-                CoroutineRunner.Instance.Run(gallery == "press" ? PressButtons() : gallery == "solo" ? SoloScene() : ShowGallery());
+                CoroutineRunner.Instance.Run(gallery == "press" ? PressButtons() : gallery == "solo" ? SoloScene() : gallery == "locked" ? LockedScene() : ShowGallery());
             }
 
-            if (gallery is not ("press" or "solo") && Rewired.ReInput.isReady)
+            if (gallery is not ("press" or "solo" or "locked") && Rewired.ReInput.isReady)
             {
                 // The window may take the focus, and whoever sits at the computer goes on typing.
                 Rewired.ReInput.players.GetPlayer(0).controllers.maps.SetAllMapsEnabled(false);
@@ -82,6 +82,51 @@ namespace TeamBonk.Scripts.Bot
 
             Plugin.Log.LogInfo("[gallery] done");
             Application.Quit();
+        }
+
+        /// <summary>TB_GALLERY=locked: looks at a character that is not unlocked, leaves with the X, and says who stands on the stage.</summary>
+        private IEnumerator LockedScene()
+        {
+            yield return new WaitForSecondsRealtime(3f);
+            var menu = Plugin.Instance.GetMainMenu();
+            Plugin.Instance.PlayTogetherButton.OnClick();
+            yield return new WaitForSecondsRealtime(3f);
+            LobbyPanel.Current.TestPress("HostButton");
+            yield return new WaitForSecondsRealtime(3f);
+            CharacterMenu.selectedCharacter = ECharacter.Fox; // these saves remember one that is locked
+            Say("in the lobby");
+            LobbyPanel.Current.TestPress("CharacterButton");
+            yield return new WaitForSecondsRealtime(1.5f);
+            var characters = menu.tabCharacters.GetComponentInChildren<CharacterMenu>(true);
+            foreach (var button in characters.characterButtons)
+            {
+                if (!button.canUseCharacter)
+                {
+                    Plugin.Log.LogInfo($"[locked] clicks {button.characterData.eCharacter}.");
+                    button.StartHover();
+                    button.OnClick();
+                    break;
+                }
+            }
+
+            yield return new WaitForSecondsRealtime(1f);
+            Say("looking at a locked one");
+            OwnShot.Take("locked-0-looking");
+            yield return new WaitForSecondsRealtime(1f);
+            menu.GoToMenu();
+            yield return new WaitForSecondsRealtime(2f);
+            Say("back in the lobby");
+            OwnShot.Take("locked-1-back");
+            yield return new WaitForSecondsRealtime(2f);
+            Plugin.Log.LogInfo("[gallery] done");
+            Application.Quit();
+
+            static void Say(string when)
+            {
+                var shown = UnityEngine.Object.FindObjectOfType<CharacterDisplay>();
+                Plugin.Log.LogInfo($"[locked] {when}: selected {CharacterMenu.selectedCharacter}, on the stage {shown.currentCharacter?.eCharacter}, "
+                    + $"material {shown.playerRenderer.renderer?.sharedMaterial?.name}.");
+            }
         }
 
         /// <summary>A picture taken by the game itself, in place of the note that asks for one.</summary>

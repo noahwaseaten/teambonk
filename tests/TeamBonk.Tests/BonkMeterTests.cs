@@ -31,7 +31,7 @@ namespace TeamBonk.Tests
         [InlineData(2, 5.2f)] // kills per second in runs that were really played
         [InlineData(3, 6.4f)]
         [InlineData(4, 9.2f)]
-        public void ARealRunFillsItInAboutThreeMinutes(int players, float killsPerSecond) => Assert.InRange(Fill(players, killsPerSecond), 140f, 200f);
+        public void ARealRunFillsItInAboutTwoMinutes(int players, float killsPerSecond) => Assert.InRange(Fill(players, killsPerSecond), 105f, 150f);
 
         [Theory]
         [InlineData(2)]
@@ -56,7 +56,7 @@ namespace TeamBonk.Tests
         }
 
         [Fact]
-        public void MorePlayersHitHarderButBossesKeepNearlyAll()
+        public void MorePlayersHitHarderButBossesKeepMost()
         {
             for (var joined = 1; joined < 4; joined++)
             {
@@ -65,9 +65,9 @@ namespace TeamBonk.Tests
                 Assert.True(BonkMeter.Share(joined + 1, true, false) > BonkMeter.Share(joined, true, false));
             }
 
-            Assert.Equal(1f, BonkMeter.Share(2, false, false));
-            Assert.InRange(BonkMeter.Share(6, false, true), 0.079f, 0.081f);
-            Assert.True(BonkMeter.Share(6, true, true) < 0.1f); // a boss that is an elite too is a boss
+            Assert.Equal(1f, BonkMeter.Share(1, false, false));
+            Assert.InRange(BonkMeter.Share(6, false, true), 0.159f, 0.161f);
+            Assert.True(BonkMeter.Share(6, true, true) < 0.2f); // a boss that is an elite too is a boss
         }
 
         [Fact]

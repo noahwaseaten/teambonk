@@ -15,10 +15,10 @@ namespace TeamBonk.Helpers
     /// </summary>
     internal static class WeaponHitSparks
     {
-        /// <summary>Entries per message: about 10 B each, so one batch stays under the MTU.</summary>
-        private const int MAX_ENTRIES = 120;
+        /// <summary>Entries per message: about 12 B each, so one batch fits into one packet and may get lost.</summary>
+        private const int MAX_ENTRIES = 60;
         /// <summary>Per tick. Nobody can tell more sparks apart, and in a huge volley they took the line from everything else.</summary>
-        private const int MAX_MESSAGES = 3;
+        private const int MAX_MESSAGES = 1;
         private static int sentThisTick;
 
         private static readonly INetTransport transport = Plugin.Services.GetService<INetTransport>();
@@ -104,7 +104,7 @@ namespace TeamBonk.Helpers
                 return;
             }
 
-            transport.SendToAllClients(pending, NetDelivery.ReliableUnordered);
+            transport.SendToAllClients(pending, NetDelivery.Unreliable); // sent again, late sparks would only hold up the enemies
             pending.Clear();
             sentThisTick++;
         }

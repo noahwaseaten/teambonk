@@ -21,6 +21,9 @@ namespace TeamBonk.Common.Net
 
         public void Report(uint player) => done.Add(player);
 
+        /// <summary>Somebody is done, so somebody waits.</summary>
+        public bool IsUnderWay => done.Count > 0;
+
         public void Clear()
         {
             done.Clear();

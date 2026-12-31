@@ -358,7 +358,7 @@ namespace TeamBonk.Scripts.Modal
         {
             var (yesKey, noKey) = KeyNames();
             AddKey(Part("Yes"), yesKey, "Hold", isLeft: true);
-            AddKey(Part("No"), noKey, "Tap", isLeft: false);
+            AddKey(Part("No"), noKey, MyInputManager.IsUsingController() ? "Tap" : "Hold", isLeft: false);
         }
 
         /// <summary>The mouse with that button lit, or a key cap, and what to do with it.</summary>
@@ -401,7 +401,7 @@ namespace TeamBonk.Scripts.Modal
         /// <param name="canPress">The buttons count now: not in the first second</param>
         /// <param name="hold">0 to 1: how far the button has been held</param>
         /// <param name="visible">Not on top of a reward window</param>
-        internal void Refresh(VoteState vote, bool canAnswer, bool canPress, float timeLeft, float hold, bool visible)
+        internal void Refresh(VoteState vote, bool canAnswer, bool canPress, float timeLeft, float hold, bool isForNo, bool visible)
         {
             if (panel == null)
             {
@@ -409,7 +409,7 @@ namespace TeamBonk.Scripts.Modal
                 if (visible)
                 {
                     (yes, no) = TeamVote.Choices(vote.Topic, null);
-                    ShowText($"{NameOf(vote.AskedBy)}: {TeamVote.Title(vote.Topic)}", canAnswer ? $"Hold {yesKey}: {yes}   {noKey}: {no}" : $"{yes}: {vote.Yes.Length}   {no}: {vote.No.Length}");
+                    ShowText($"{NameOf(vote.AskedBy)}: {TeamVote.Title(vote.Topic)}", canAnswer ? $"Hold {yesKey}: {yes}   {(MyInputManager.IsUsingController() ? "Tap" : "Hold")} {noKey}: {no}" : $"{yes}: {vote.Yes.Length}   {no}: {vote.No.Length}");
                 }
                 else
                 {
@@ -430,8 +430,8 @@ namespace TeamBonk.Scripts.Modal
                 ShowKeys(canPress);
                 Bar(timeLeft);
                 var me = Plugin.Services.GetRequiredService<IPlayerManagerService>().GetLocalPlayer().ConnectionId;
-                Light("Yes", ref yesTile, vote.Yes.Contains(me), hold);
-                Light("No", ref noTile, vote.No.Contains(me), 0f);
+                Light("Yes", ref yesTile, vote.Yes.Contains(me), isForNo ? 0f : hold);
+                Light("No", ref noTile, vote.No.Contains(me), isForNo ? hold : 0f);
             }
             catch (Exception ex)
             {

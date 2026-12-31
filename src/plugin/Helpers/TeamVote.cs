@@ -18,8 +18,8 @@ namespace TeamBonk.Helpers
     /// <summary>
     /// Builds are everyone's own and are never voted on. What changes the run for the whole team and cannot be taken back is:
     /// leaving the stage, summoning the boss, and the shrines that make the run harder. The fight goes on meanwhile: a notice asks, and
-    /// shows what happens either way: left click picks the left one, right click the right one. The left one has to be held for a moment,
-    /// because people agreed without reading. On a controller the interact button does both. Who is too busy to answer does not block the others. The host
+    /// shows what happens either way: left click picks the left one, right click the right one. Both have to be held for a moment,
+    /// because people answered without reading. On a controller the interact button does both. Who is too busy to answer does not block the others. The host
     /// counts; whoever asked then does it on their own machine, as if nobody had been asked. Every shrine is a vote of its own. What is
     /// asked while a vote is open waits in line (<see cref="VoteLine"/>), and the notice says what comes next.
     /// </summary>
@@ -71,8 +71,13 @@ namespace TeamBonk.Helpers
 
         internal static VoteState Current => current;
 
-        /// <summary>A click of the right mouse button is a no right now. Holding it still aims, see <see cref="AimLock"/>.</summary>
+        /// <summary>Holding the right mouse button is a no right now, and doesn't aim, see <see cref="AimLock"/>.</summary>
         internal static bool TakesRightClick { get; private set; }
+
+        private static bool isRightForVote;
+
+        /// <summary>From a press that began with the question open until the button is let go, also when the vote is over by then.</summary>
+        internal static bool OwnsRightHold => isRightForVote &= IsRightHeld();
 
         internal static bool IsRightHeld() => Input.GetKey(KeyCode.Mouse1) || Input.GetKeyDown(KeyCode.Mouse1) // a click can be over within one frame
 #if DEBUG
@@ -283,9 +288,9 @@ namespace TeamBonk.Helpers
         private static bool CanAnswer(uint player) => outcome == null && current.Voters.Contains(player)
             && !current.Yes.Contains(player) && !current.No.Contains(player);
 
-        /// <summary>Everyone alive whose link works.</summary>
+        /// <summary>Everyone alive and at their keyboard whose link works.</summary>
         private static uint[] Voters() =>
-            Players.GetAllPlayersAlive().Select(p => p.ConnectionId).Where(id => !Transport.IsSuspended(id)).ToArray();
+            Players.GetAllPlayersAlive().Select(p => p.ConnectionId).Where(id => !Transport.IsSuspended(id) && !TeamBreak.IsAway(id)).ToArray();
 
         private static void Send(VoteCast cast)
         {
@@ -408,11 +413,12 @@ namespace TeamBonk.Helpers
             var elapsed = 0f;
             var heldFor = -1f;
             var isTapNo = false;
+            var isHeldNo = false;
             var wasFree = false;
             var playingFor = 0f;
             var hasAnswered = false;
             var lastCallAt = -1f;
-            var (wasRight, rightSince) = (IsRightHeld(), -1f);
+            var wasNoHeld = true; // held since before the question, it is no answer
             var panel = new VotePanel(current);
 
             while (current != null && current.VoteId == id && outcome == null)
@@ -454,28 +460,10 @@ namespace TeamBonk.Helpers
                 var canPress = canAnswer && !isPaused && elapsed > DeafSeconds && playingFor >= DeafSeconds;
                 var byMouse = ModConfig.VoteWithMouse.Value;
                 TakesRightClick = canPress && byMouse;
-                if (canPress && !byMouse && Input.GetKeyDown(ModConfig.VoteNoKey.Value))
-                {
-                    answer = false;
-                }
-
-                // The right button also aims. Only a click that began and ended with the question open is a no.
-                var isRight = IsRightHeld();
-                if (!TakesRightClick)
-                {
-                    rightSince = -1f;
-                }
-                else if (isRight && !wasRight)
-                {
-                    rightSince = Time.unscaledTime;
-                }
-                else if (!isRight && rightSince >= 0f)
-                {
-                    answer ??= Time.unscaledTime - rightSince < AimLock.HoldSeconds ? false : null;
-                    rightSince = -1f;
-                }
-
-                wasRight = isRight;
+                var isNoHeld = byMouse ? IsRightHeld() : Input.GetKey(ModConfig.VoteNoKey.Value);
+                var isNoPressed = canPress && isNoHeld && !wasNoHeld;
+                wasNoHeld = isNoHeld;
+                isRightForVote |= isNoPressed && byMouse;
 
                 // Both this frame and the last: a chest that was just opened is gone already, but the press was for the chest.
                 var isFree = !isPaused && UsesInteract && IsButtonFree();
@@ -488,18 +476,24 @@ namespace TeamBonk.Helpers
                 else if (heldFor < 0f)
                 {
                     isTapNo = isFree && wasFree && MyInputManager.GetButtonDown(MyInputManager.Interact);
-                    heldFor = isTapNo || Input.GetKeyDown(yesKey) ? 0f : -1f;
+                    isHeldNo = !isTapNo && isNoPressed;
+                    heldFor = isTapNo || isHeldNo || Input.GetKeyDown(yesKey) ? 0f : -1f;
                 }
                 else
                 {
                     heldFor += Time.unscaledDeltaTime;
                     if (heldFor >= HoldSeconds)
                     {
-                        answer ??= true;
+                        answer = !isHeldNo;
                     }
-                    else if (!(isTapNo ? MyInputManager.GetButton(MyInputManager.Interact) : Input.GetKey(yesKey)))
+                    else if (!(isTapNo ? MyInputManager.GetButton(MyInputManager.Interact) : isHeldNo ? isNoHeld : Input.GetKey(yesKey)))
                     {
-                        answer ??= isTapNo ? false : null;
+                        answer = isTapNo ? false : null;
+                        if (isHeldNo && byMouse && heldFor < AimLock.HoldSeconds)
+                        {
+                            AimLock.Tap();
+                        }
+
                         heldFor = -1f;
                         isTapNo = false;
                     }
@@ -517,7 +511,7 @@ namespace TeamBonk.Helpers
                 wasFree = isFree;
                 if (current != null && outcome == null)
                 {
-                    panel.Refresh(current, canAnswer, canPress, (ends - elapsed) / Seconds, heldFor / HoldSeconds, !isPaused);
+                    panel.Refresh(current, canAnswer, canPress, (ends - elapsed) / Seconds, heldFor / HoldSeconds, isHeldNo, !isPaused);
                 }
 
                 yield return null;
@@ -613,7 +607,7 @@ namespace TeamBonk.Helpers
         }
 
         /// <summary>Not in a menu or a window.</summary>
-        internal static bool IsPlaying() => !MyTime.paused && GameManager.Instance is { } game && game != null && game.player != null
+        internal static bool IsPlaying() => !MyTime.paused && !Afk.IsTyping && GameManager.Instance is { } game && game != null && game.player != null
             && game.player.playerInput.CanInput()
             && !UiManager.Instance.encounterWindows.encounterInProgress && !UiManager.Instance.pause.IsPaused();
 

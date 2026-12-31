@@ -46,6 +46,18 @@ namespace TeamBonk.Scripts.NetPlayer
         private static readonly Color ShieldBlue = new(0.25f, 0.85f, 1f);
         private static readonly Color Asleep = new(0.3f, 0.3f, 0.3f);
 
+        /// <summary>That of the player's own bar.</summary>
+        private static Color OverhealColour => overhealColour ??= FindOverhealColour();
+        private static Color? overhealColour;
+
+        private static Color FindOverhealColour()
+        {
+            var bar = Object.FindObjectOfType<HealthUI>(true)?.overhealBar;
+            var raw = bar == null ? null : bar.RuntimeGetComponentsInChildren<RawImage>(true).FirstOrDefault();
+            var image = bar == null ? null : bar.RuntimeGetComponentsInChildren<Image>(true).FirstOrDefault();
+            return raw != null ? raw.color : image != null ? image.color : new Color(1f, 0.85f, 0.2f);
+        }
+
         private RectTransform root;
         private RawImage face;
         private MaskableGraphic frame;
@@ -258,6 +270,11 @@ namespace TeamBonk.Scripts.NetPlayer
 #if DEBUG
             (hp, max) = TestVitals ?? (hp, max);
 #endif
+            var over = hp <= 0 ? 0f : Plugin.Services.GetRequiredService<IPlayerStatsSyncService>().GetRemoteStat(Player.ConnectionId, PlayerStatsSyncService.OverhealKey) ?? 0f;
+#if DEBUG
+            over = TestOver ?? over;
+#endif
+            health.SetOver(over, over > 0f ? OverhealColour : Color.clear);
             isLow = hp > 0 && hp < max * LowHealth;
             NeedsHelp = hp < max * (NeedsHelp ? SafeHealth : LowHealth);
             if (hp <= 0)
@@ -268,7 +285,7 @@ namespace TeamBonk.Scripts.NetPlayer
             }
             else
             {
-                health.Set((float)hp / Mathf.Max(1, max), hp, max, HealthRed, atOnce);
+                health.Set((float)hp / Mathf.Max(1, max), hp + Mathf.RoundToInt(over * max), max, HealthRed, atOnce);
                 if (lastHealth > 0 && hp != lastHealth)
                 {
                     var isHurt = hp < lastHealth;
@@ -312,7 +329,7 @@ namespace TeamBonk.Scripts.NetPlayer
                     Busy.Menu => ("In the menu", Color.white),
                     Busy.Shop => ("Shopping", Color.white),
                     Busy.Choosing or Busy.Picking => ("Choosing", Color.white),
-                    Busy.Away => ("Away", MenuKit.Orange),
+                    Busy.Away => ("AFK", MenuKit.Orange),
                     // Only worth the space when it explains why this teammate jerks about.
                     _ => latency >= BadLatency ? ("Lagging", latency < 2 * BadLatency ? MenuKit.Orange : Alarm) : ("", Color.white),
                 };
@@ -340,6 +357,7 @@ namespace TeamBonk.Scripts.NetPlayer
 
 #if DEBUG
         internal (int Hp, int Max)? TestVitals;
+        internal static float? TestOver;
 #endif
 
         internal RectTransform GetRectTransform() => root;

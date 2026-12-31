@@ -402,7 +402,10 @@ namespace TeamBonk.Scripts.Modal
         /// <summary>Left with the X: whatever was only looked at does not count, and leaves the stage again.</summary>
         private void RestoreCharacter()
         {
-            if (CharacterMenu.selectedCharacter == chosenCharacter)
+            // A locked character or skin is only shown, as a black figure, and never selected: what stands on the stage counts too.
+            var shown = FindObjectOfType<CharacterDisplay>();
+            var isShown = shown == null || shown.currentCharacter == null || (shown.currentCharacter.eCharacter == chosenCharacter && !shown.usingNonOwnedSkin);
+            if (CharacterMenu.selectedCharacter == chosenCharacter && isShown)
             {
                 return;
             }
@@ -413,6 +416,10 @@ namespace TeamBonk.Scripts.Modal
                 if (button.characterData.eCharacter == chosenCharacter)
                 {
                     menu.OnSelectCharacter(button);
+                    if (shown != null)
+                    {
+                        shown.OnCharacterSelected(button); // the menu alone does not change the figure
+                    }
                 }
             }
 

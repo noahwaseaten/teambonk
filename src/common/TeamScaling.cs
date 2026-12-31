@@ -13,5 +13,19 @@ namespace TeamBonk.Common
             var team = perPlayer * Math.Sqrt(Math.Max(0, players - 1));
             return (float)(1d + (team / Math.Sqrt(Math.Max(1, together))));
         }
+
+        /// <summary>
+        /// How much harder enemies hit in the final swarm. The first minute is the game's own; after that it goes up slowly by itself and
+        /// quickly with every revive, so a team that gets each other up in turns cannot do it forever, and one that stays up barely notices.
+        /// </summary>
+        /// <param name="revives">Of the whole team in this swarm.</param>
+        public static float SwarmDamage(float seconds, int revives)
+        {
+            var minutes = float.IsFinite(seconds) ? Math.Max(0f, seconds - 60f) / 60f : 0f;
+            return Math.Min(6f, 1f + (0.2f * minutes) + (0.15f * Math.Max(0, revives)));
+        }
+
+        /// <summary>Half of what the damage goes up by: they should not pile up.</summary>
+        public static float SwarmHealth(float seconds, int revives) => 1f + ((SwarmDamage(seconds, revives) - 1f) / 2f);
     }
 }

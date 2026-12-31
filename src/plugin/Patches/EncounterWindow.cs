@@ -47,14 +47,42 @@ namespace TeamBonk.Patches
             var hasWindow = windows.encounterInProgress && encounterService.IsPersonal && !isShop;
             var isNext = IsCatchingUp && !windows.encounterInProgress && owed > 0 && windows.rewardQueue.Count > 0;
             var now = Time.unscaledTime;
-            var isOn = (hasWindow || isNext) && !lobbySettingsService.NeverPause && !GameManager.Instance.player.IsDead();
+            var isOn = (hasWindow || isNext) && !isOnOwnTime && !lobbySettingsService.NeverPause && !GameManager.Instance.player.IsDead();
             if (isOn && !IsCatchingUp)
             {
                 catchUpStartedAt = now;
             }
 
-            // Whatever goes wrong with a window, it must not hold everybody forever.
-            IsCatchingUp = isOn && now < Mathf.Max(catchUpStartedAt, windowOpenedAt) + lobbySettingsService.ChoiceSeconds + 30f;
+            // Whatever goes wrong with a window, and however much there is to choose, it must not hold everybody forever.
+            isOnOwnTime |= isOn && now >= catchUpStartedAt + lobbySettingsService.ChoiceSeconds + 15f;
+            IsCatchingUp = isOn && !isOnOwnTime;
+        }
+
+        /// <summary>
+        /// The team no longer stops for what this player still has to choose: they were /afk or took too long, or it is the final swarm.
+        /// They open it themselves, like whoever is down.
+        /// </summary>
+        private static bool isOnOwnTime;
+
+        /// <summary>Leaves the window that is open, to go /afk. Its reward waits.</summary>
+        internal static void PutAway()
+        {
+            var windows = UiManager.Instance == null ? null : UiManager.Instance.encounterWindows;
+            if (windows == null || !windows.encounterInProgress)
+            {
+                return;
+            }
+
+            if (encounterService.IsPersonal)
+            {
+                LeavePersonalWindow();
+            }
+            else if (encounterService.IsSharedRound && !encounterService.IsWaiting)
+            {
+                CloseWindow(windows);
+                PutFirst(windows, open);
+                owed = windows.rewardQueue.Count;
+            }
         }
 
         /// <summary>They also reach whoever is down or busy, as something to choose.</summary>
@@ -99,6 +127,7 @@ namespace TeamBonk.Patches
         private const float BreatherSeconds = 5f;
         private const float BreatherSecondsPerLevel = 0.15f;
         private const float LongestBreatherSeconds = 20f;
+        private const float SwarmBreatherSeconds = 30f;
 
         /// <summary>
         /// Nobody at the keyboard: one round ran out of time without them. Until they touch something the team waits only a moment for
@@ -113,7 +142,7 @@ namespace TeamBonk.Patches
             // The game itself moves the cursor when a window opens or closes, which must not count.
             var mouse = Input.mousePosition;
             var hasMoved = mouse != mouseWas && UiManager.Instance.encounterWindows.encounterInProgress && Time.unscaledTime > windowOpenedAt + 1f;
-            if (IsAway && (Input.anyKey || hasMoved || MyInputManager.GetPlayer().GetAnyButton()
+            if (IsAway && (Afk.IsAnyKeyHeld() || hasMoved || MyInputManager.GetPlayer().GetAnyButton()
                 || Mathf.Abs(MyInputManager.GetAxis(MyInputManager.MoveHorizontal)) > 0.5f))
             {
                 IsAway = false;
@@ -150,7 +179,7 @@ namespace TeamBonk.Patches
         }
 
         private static void Breathe() => breatheUntil = Time.time
-            + Mathf.Min(BreatherSeconds + (BreatherSecondsPerLevel * GameManager.Instance.player.inventory.playerXp.level), LongestBreatherSeconds);
+            + (FinalSwarm.IsOn && !playerManagerService.IsAlone ? SwarmBreatherSeconds : Mathf.Min(BreatherSeconds + (BreatherSecondsPerLevel * GameManager.Instance.player.inventory.playerXp.level), LongestBreatherSeconds));
 
         private static bool IsTeamBreathing() => Time.time < breatheUntil && !playerManagerService.IsAlone && !lobbySettingsService.NeverPause;
 
@@ -159,10 +188,10 @@ namespace TeamBonk.Patches
             && (queue.Peek() == EEncounter.Levelup || (hasJustArrived && queue.Peek() is not (EEncounter.ShadyGuy or EEncounter.Microwave)));
 
         /// <summary>
-        /// Rewards that stop nobody are opened when their player wants them: all of them if the lobby never pauses, and those of whoever is
+        /// Rewards that stop nobody are opened when their player wants them: all of them if the lobby never pauses, <see cref="isOnOwnTime"/>, and those of whoever is
         /// down, with a grave to dig out of. Nothing can hurt them, so they choose while the team chooses, and nobody waits for them.
         /// </summary>
-        private static bool IsOnDemand(bool isDown) => (isDown || lobbySettingsService.NeverPause) && !playerManagerService.IsAlone;
+        private static bool IsOnDemand(bool isDown) => (isDown || isOnOwnTime || lobbySettingsService.NeverPause) && !playerManagerService.IsAlone;
 
         /// <summary>Asked for: the next one opens, and with <see cref="takesAll"/> the ones behind it too.</summary>
         private static bool isWanted, takesAll;
@@ -190,7 +219,7 @@ namespace TeamBonk.Patches
         {
             var player = GameManager.Instance.player;
             var isDown = player.IsDead();
-            if (windows.rewardQueue.Count == 0 || (TeamBreak.IsOn && !IsCatchingUp)
+            if (windows.rewardQueue.Count == 0 || Afk.IsOn || (TeamBreak.IsOn && !IsCatchingUp)
                 || (isDown ? IsOver() : !player.playerInput.CanInput() || IsBreathing()))
             {
                 return false;
@@ -212,7 +241,7 @@ namespace TeamBonk.Patches
         {
             breatheUntil = 0f;
             roundStartedAt = -1f;
-            IsAway = isWanted = takesAll = isShielded = false;
+            IsAway = isWanted = takesAll = isShielded = isOnOwnTime = false;
             shield = ShieldSeconds;
             shieldAt = Time.time;
             owed = 0;
@@ -329,7 +358,7 @@ namespace TeamBonk.Patches
             windows.rewardQueue = queue;
         }
 
-        private static void CloseWindow(EncounterWindows windows)
+        internal static void CloseWindow(EncounterWindows windows)
         {
             // With rewards waiting the game would open the next one.
             var waiting = windows.rewardQueue;
@@ -519,7 +548,7 @@ namespace TeamBonk.Patches
 
             // The fight goes on around a window only this player has, so it must not cost them their life. Not without end:
             // an open shop is no place to sit out a boss.
-            if (isShop)
+            if (isShop && !FinalSwarm.IsOn)
             {
                 Protection.Start(lobbySettingsService.ChoiceSeconds, windowOpen: true);
                 return;
@@ -548,6 +577,7 @@ namespace TeamBonk.Patches
             }
 
             NoticeReturn();
+            Afk.Tick();
             PauseUiPatches.TickMap();
             synchronizationService.ApplyHeldBack();
 
@@ -665,8 +695,17 @@ namespace TeamBonk.Patches
             if (lobbySettingsService.NeverPause)
             {
                 owed = 0;
+                isOnOwnTime = false;
                 return;
             }
+
+            if (FinalSwarm.IsOn && !isDead && !Afk.IsOn && !windows.encounterInProgress && waiting > owed && !IsTeamBreathing())
+            {
+                owed = 0; // the team stops anyway, so this player chooses the old ones along with the new one
+            }
+
+            isOnOwnTime = Afk.IsOn || (owed > 0 && FinalSwarm.IsOn)
+                || (isOnOwnTime && (owed > 0 || (windows.encounterInProgress && encounterService.IsPersonal)));
 
             if (encounterService.IsWaiting)
             {
@@ -680,7 +719,7 @@ namespace TeamBonk.Patches
                     breatheUntil = 0f; // the others have started already
                 }
 
-                var isBusy = isDead || owed > 0 || (windows.encounterInProgress && encounterService.IsPersonal);
+                var isBusy = isDead || Afk.IsOn || owed > 0 || (windows.encounterInProgress && encounterService.IsPersonal);
                 if (isBusy)
                 {
                     if ((isAwaited || waiting > owed || roundStartedAt >= 0f) && !IsTeamBreathing())
@@ -808,7 +847,7 @@ namespace TeamBonk.Patches
             }
 
             Banner.Clear();
-            Protection.WindowClosed(AfterPersonalWindowSeconds);
+            Protection.WindowClosed(FinalSwarm.IsOn ? 0.5f : AfterPersonalWindowSeconds);
             windowClosedAt = Time.unscaledTime;
             TakeInstantChests(__instance); // before the game looks whether there is another window to open
 

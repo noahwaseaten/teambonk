@@ -45,7 +45,7 @@ namespace TeamBonk.Helpers
         private static float nextLookAt, seenAt, markedAt;
         private static Enemy other;
         private static float otherSince, pressedAt;
-        private static bool wasAiming, wasChanged, isOn;
+        private static bool wasAiming, wasChanged, isOn, isHeldBack;
         private static int clickFrame = -10;
         private static Image corners;
 
@@ -249,6 +249,12 @@ namespace TeamBonk.Helpers
                 return;
             }
 
+            if (TeamVote.OwnsRightHold)
+            {
+                pressedAt = 0f;
+                return;
+            }
+
             if (MyInputManager.GetButton(MyInputManager.Aim))
             {
                 pressedAt = pressedAt > 0f || MyTime.paused ? pressedAt : Time.unscaledTime; // a click in a menu is not one
@@ -268,7 +274,7 @@ namespace TeamBonk.Helpers
             pressedAt = 0f;
         }
 
-        /// <summary>With votes on the mouse, a click for no is the aim button too, and must not turn aiming on or off. Held, it aims: <see cref="LetGo"/>.</summary>
+        /// <summary>With votes on the mouse, holding for no is the aim button too, and must not aim. A click does, once it is over: <see cref="Tap"/>.</summary>
         private static void KeepThroughVote(PlayerInput input)
         {
             if (input == null)
@@ -276,8 +282,9 @@ namespace TeamBonk.Helpers
                 return;
             }
 
-            if (TeamVote.TakesRightClick && TeamVote.IsRightHeld())
+            if (TeamVote.OwnsRightHold || (TeamVote.TakesRightClick && TeamVote.IsRightHeld()))
             {
+                isHeldBack &= clickFrame >= Time.frameCount - 1;
                 clickFrame = Time.frameCount;
             }
 
@@ -286,6 +293,7 @@ namespace TeamBonk.Helpers
             if (isChanged && isClick)
             {
                 input.aiming = wasAiming;
+                isHeldBack = true;
             }
             else if (!isChanged || wasChanged) // the game may hear of the button a frame earlier; with another aim button it never comes
             {
@@ -294,6 +302,19 @@ namespace TeamBonk.Helpers
             }
 
             wasChanged = isChanged;
+        }
+
+        /// <summary>The right button was let go too soon for a vote, so it was a click like any other.</summary>
+        internal static void Tap()
+        {
+            var input = GameManager.Instance.player.playerInput;
+            if (isHeldBack && input != null) // not with aiming on another button
+            {
+                input.aiming = wasAiming = !wasAiming;
+                clickFrame = -10;
+            }
+
+            isHeldBack = false;
         }
 
         private static void ShowCorners(bool isShown)

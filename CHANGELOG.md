@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.1.0
+
+Everyone in the lobby should update.
+
+- New: `/afk`. Press <kbd>/</kbd> in a run, type afk and press Enter, and the team stops waiting for you. Your picks are kept until you're back, and any key brings you back
+- The final swarm can't be survived forever any more by getting each other up in turns. Enemies hit harder over time and with every revive, each revive of the same player takes longer, enemies no longer freeze when someone gets up, and nobody is protected for more than 3 seconds
+- In the final swarm the game stops less often for level-ups
+- A lot of enemies at once put less load on the connection
+- Somebody who leaves in the middle of a choice no longer keeps the others waiting
+- If somebody has a lot to choose, the team waits for them once and then plays on. They pick the rest when they like
+- The end screen shows the weapon damage and items of every player, also to guests and for players who left early
+- New on the end screen: damage taken
+- Teammate cards show overheal
+- The map stays open while you wait for somebody, also when you hold Tab and let go
+- Picking up a Time Freeze or Magnet shows its text once
+- The Team tab in Quests shows right away when there's something to claim
+- Keys you press in another window, like when you type to somebody, no longer do anything in the game
+- Fixed a black figure staying in the lobby after you look at a character you haven't unlocked
+- The green icon on the minimap goes away for everyone when somebody starts a challenge shrine
+- The Team Bonk is a lot stronger. It reaches further, fills up faster, does more damage to elites and bosses, and freezes what survives for 3 seconds. Everyone who joins gets full health and Rage, and if you were down you're back up
+- The Team Bonk has a bigger hammer, a wider blast and a flash
+- In a vote you hold right click for the right choice, the same as left click for the left one. A quick right click still turns aiming on or off
+- The bandit and the bush have the same health as in singleplayer, however many of you there are
+- Challenge shrines and bosses count for the quests and unlocks of everyone in the lobby
+
 ## 3.0.0
 
 Everyone in the lobby should update.

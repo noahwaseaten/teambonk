@@ -709,6 +709,7 @@ namespace TeamBonk.Scripts.NetPlayer
                 ItemInventory.A_ItemRemoved = original;
             }
 
+            Plugin.Log.LogDebug($"[items] {connectionId} lost one {item} and has {inventory.itemInventory.GetAmount(item)} now.");
             if (item == EItem.Beacon)
             {
                 Patches.BeaconPatches.Refresh();

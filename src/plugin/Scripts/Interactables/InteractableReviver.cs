@@ -246,6 +246,7 @@ namespace TeamBonk.Scripts.Interactables
         /// <summary>At the start of every stage.</summary>
         internal static void StartStage()
         {
+            FinalSwarm.Reset();
             LastStandLeft = 0f;
             try
             {
@@ -261,6 +262,7 @@ namespace TeamBonk.Scripts.Interactables
         internal static void ResetRun()
         {
             lastStands = 0;
+            FinalSwarm.Reset();
             LastStandLeft = 0f;
             ReviveSpeed.Reset();
         }
@@ -421,6 +423,7 @@ namespace TeamBonk.Scripts.Interactables
             }
 
             var (helpers, speed) = CountHelpers();
+            charge.Effort = FinalSwarm.EffortFor(ownerId);
             charge.Tick(Time.deltaTime, helpers, speed);
             Show(Mathf.FloorToInt(charge.Progress * 100f), helpers);
 
@@ -520,7 +523,8 @@ namespace TeamBonk.Scripts.Interactables
             get
             {
                 var speed = Helpers > 0 ? CountHelpers().Speed : LastStandLeft > 0f ? 1f : ReviveSpeed.Of(ownerId);
-                return (Helpers > 1 ? $"  x{Helpers}" : "") + (speed > 1f ? $"  +{(speed - 1f) * 100f:F0}% speed" : "");
+                var effort = LastStandLeft > 0f ? 1 : FinalSwarm.EffortFor(ownerId);
+                return (Helpers > 1 ? $"  x{Helpers}" : "") + (speed > 1f ? $"  +{(speed - 1f) * 100f:F0}% speed" : "") + (effort > 1 ? $"  {effort}x slower" : "");
             }
         }
 
@@ -541,10 +545,20 @@ namespace TeamBonk.Scripts.Interactables
             Helpers = helpers;
         }
 
+        /// <summary>Host: the Team Bonk has them up at once.</summary>
+        internal static void BringBack(uint owner)
+        {
+            var grave = Of(owner);
+            if (grave != null && !grave.finished && !IsOriginal)
+            {
+                grave.Finish();
+            }
+        }
+
         private void Finish()
         {
             finished = true;
-            var frozen = FreezeNearbyEnemies(FreezeRadius, FreezeSeconds);
+            var frozen = FinalSwarm.IsOn ? 0 : FreezeNearbyEnemies(FreezeRadius, FreezeSeconds);
             Plugin.Log.LogInfo($"[revive] {ownerId} is back; {Helpers} helping, {frozen} enemies nearby frozen.");
             synchronizationService.OnRespawn(ownerId, transform.position + new Vector3(0, 2f, 0));
             Open(ownerId);
@@ -595,6 +609,7 @@ namespace TeamBonk.Scripts.Interactables
                 return;
             }
 
+            FinalSwarm.OnBack(owner);
             if (LastStandLeft > 0f && grave.playerManagerService.IsLocalConnectionId(owner))
             {
                 Banner.ShowNews(new Banner.Message

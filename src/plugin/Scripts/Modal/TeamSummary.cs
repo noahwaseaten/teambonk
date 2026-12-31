@@ -147,6 +147,7 @@ namespace TeamBonk.Scripts.Modal
             return Best(l => l.Stats.Damage) ? "Most damage"
                 : Best(l => l.Stats.BossDamage) ? "Boss hunter"
                 : Best(l => l.Stats.Revives) ? "Lifesaver"
+                : Best(l => l.Stats.DamageTaken) ? "Tank"
                 : Best(l => l.Stats.Kills) ? "Most kills"
                 : Best(l => l.Stats.BiggestHit) ? "Biggest hit"
                 : Best(l => l.Stats.Crits) ? "Most crits"
@@ -203,7 +204,7 @@ namespace TeamBonk.Scripts.Modal
         [
             ("Kills", $"{stats.Kills:N0}"), ("Elites", $"{stats.Elites:N0}"), ("Bosses", $"{stats.Bosses:N0}"),
             ("Boss dmg", Short(stats.BossDamage)), ("Top hit", Short(stats.BiggestHit)), ("Crits", Short(stats.Crits)),
-            ("Revives", $"{stats.Revives}"), ("Downs", $"{stats.Downs}"), ("Best", stats.BestDamage > 0d ? NameOf(stats.BestSource) : "-"),
+            ("Dmg taken", stats.DamageTaken > 0d ? Short(stats.DamageTaken) : "-"), ("Revives", $"{stats.Revives}"), ("Downs", $"{stats.Downs}"), ("Best", stats.BestDamage > 0d ? NameOf(stats.BestSource) : "-"),
         ];
 
         /// <summary>Late in a run numbers get long: 1,234 but 56.7k and 8.9M.</summary>
@@ -273,7 +274,8 @@ namespace TeamBonk.Scripts.Modal
                 return weaponData.GetName();
             }
 
-            return OtherMods.TryItem(source, out var item) && DataManager.Instance.itemData.ContainsKey(item) && DataManager.Instance.GetItem(item) is { } itemData ? itemData.GetName() : source;
+            return OtherMods.TryItem(source, out var item) && DataManager.Instance.itemData.ContainsKey(item) && DataManager.Instance.GetItem(item) is { } itemData ? itemData.GetName()
+                : source is "Unkown" or "Unknown" or "" ? "Other" : source; // the game's own spelling
         }
     }
 }

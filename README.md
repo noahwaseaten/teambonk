@@ -94,7 +94,7 @@ The [guide](docs/GUIDE.md) explains votes, reviving, breaks, reconnecting and al
 - Key, Wrench, Pumpkin, Old Mask, Za Warudo and Speed Boi work for all of you, whoever has them
 - What one of you has unlocked can show up for everyone during the run
 - The Team Bonk. Your kills fill one circle together, and when it's full one of you starts it. The others have 4 seconds to join, then a
-  hammer comes down on each of you. It hits harder with every player who joins
+  hammer comes down on each of you. It hits harder with every player who joins, gets you back up if you're down, and gives you full health and Rage
 - The parts of the map that a teammate uncovers
 
 <img src="docs/images/team-quests.jpg" alt="The Team tab in the Quests screen, with quests and their silver"/>
@@ -124,7 +124,7 @@ their own luck in chests. If you go down, a teammate standing in the ring gets y
 <img src="docs/images/vote.jpg" alt="A vote at a cursed shrine: 2 bosses or 1 boss" align="right" width="360"/>
 
 The team votes before somebody leaves the stage, summons the boss, opens a crypt or uses a cursed or greed shrine. The
-card shows two choices, like "2 bosses" or "1 boss". Hold left click for the left one or press right click for the right one, and keep playing
+card shows two choices, like "2 bosses" or "1 boss". Hold left click for the left one or right click for the right one, and keep playing
 meanwhile. Everyone's face moves to what they picked. If two of you ask for something, the second vote comes after the first.
 
 <br clear="right"/>
@@ -172,13 +172,14 @@ The pictures are from test sessions, some of them on older versions, so a few me
 
 | Key | What it does |
 | --- | --- |
-| Hold left click, quick right click | Pick the left or right choice in a vote (<kbd>F1</kbd> and <kbd>F2</kbd> if you turn mouse voting off in the settings) |
+| Hold left click, hold right click | Pick the left or right choice in a vote (<kbd>F1</kbd> and <kbd>F2</kbd> if you turn mouse voting off in the settings) |
 | <kbd>Right mouse</kbd> | Aim, with any weapon: tap for on and off, or hold. Your weapons go for the enemy in the yellow frame. Also works when you play alone |
 | <kbd>F</kbd> | Start the Team Bonk, or join it |
 | <kbd>Middle mouse</kbd> | Point at something |
 | <kbd>Left click</kbd> | Dig, while you're down |
 | <kbd>Q</kbd> <kbd>E</kbd> | Switch between teammates, while you're down |
 | <kbd>Tab</kbd> | Open the map, also while you wait for someone's choice |
+| <kbd>/</kbd> | Type `/afk` and press Enter, and the team stops waiting for you |
 
 You can change the vote, pointing and Team Bonk keys in `BepInEx\config\TeamBonk.cfg`. On a controller the interact button does all of
 them: hold for the left choice in a vote, tap for the right one. With nothing in reach a tap points, and holding it is for the Team Bonk.

@@ -2,7 +2,9 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using Assets.Scripts.Actors;
 using Assets.Scripts.Actors.Enemies;
+using Assets.Scripts.Game.Combat.EnemyDebuffs;
 using Assets.Scripts.Inventory__Items__Pickups.Items;
 using Assets.Scripts.Managers;
 using Assets.Scripts.Objects.Pooling;
@@ -24,8 +26,8 @@ namespace TeamBonk.Helpers
 {
     /// <summary>
     /// The Team Bonk: everybody's kills fill one circle. When it is full one of the team starts it, the others have four seconds to join,
-    /// also those who are down, and then a hammer comes down on each of them. The game goes on meanwhile. The host counts and hits; every
-    /// machine shows it. The numbers are in <see cref="BonkMeter"/>.
+    /// also those who are down, and then a hammer comes down on each of them. Who joined while down is back up, and everybody who joined
+    /// is healed and gets a Rage. The game goes on meanwhile. The host counts and hits; every machine shows it. The numbers are in <see cref="BonkMeter"/>.
     /// </summary>
     internal static class BigBonk
     {
@@ -35,10 +37,13 @@ namespace TeamBonk.Helpers
         private const string BannerId = "bonk";
         private const float CircleSize = 92f;
         private const float HoldSeconds = 0.5f;
-        private const float WindUpSeconds = 0.3f;
+        private const float WindUpSeconds = 0.45f;
         private const float SlamSeconds = 0.1f;
-        private const float RestSeconds = 0.35f;
-        private const float WaveMetresPerSecond = 45f;
+        private const float RestSeconds = 0.45f;
+        private const float WaveMetresPerSecond = 60f;
+        private const float FlashSeconds = 0.35f;
+        private const float Knockback = 25f;
+        private const float FreezeSeconds = 3f;
         private const int MostHitsPerFrame = 20;
 
         private static readonly IPlayerManagerService players = Plugin.Services.GetService<IPlayerManagerService>();
@@ -158,8 +163,8 @@ namespace TeamBonk.Helpers
             }
         }
 
-        /// <summary>Everybody whose link works. Who is down can still swing.</summary>
-        private static IEnumerable<uint> Here() => players.GetAllPlayers().Select(p => p.ConnectionId).Where(id => !transport.IsSuspended(id));
+        /// <summary>Everybody who could join. Who is down can still swing.</summary>
+        private static IEnumerable<uint> Here() => players.GetAllPlayers().Select(p => p.ConnectionId).Where(id => !transport.IsSuspended(id) && !TeamBreak.IsAway(id));
 
         /// <summary>Host only.</summary>
         internal static void OnPressed(BonkPressed press)
@@ -225,6 +230,8 @@ namespace TeamBonk.Helpers
             isHitting = true;
             var places = state.Places.Select(p => p.ToUnityVector3()).ToArray();
             var hammers = places.Select(at => new Hammer(at)).ToList();
+            RectTransform flash = null;
+            Plugin.Log.LogInfo($"[bonk] {places.Length} joined.");
             try
             {
                 for (var t = 0f; t < WindUpSeconds + SlamSeconds; t += MyTime.paused ? 0f : Time.unscaledDeltaTime)
@@ -236,38 +243,78 @@ namespace TeamBonk.Helpers
                 var radius = BonkMeter.Radius(places.Length);
                 foreach (var at in places)
                 {
-                    Bang(at, radius);
+                    Bang(at);
+                    CoroutineRunner.Instance.Run(Waves(at, radius));
                 }
 
                 if (IsHost && session.HasNetplaySessionStarted())
                 {
                     CoroutineRunner.Instance.Run(Hit(state.Joined, places, radius));
+                    foreach (var id in state.Joined)
+                    {
+                        InteractableReviver.BringBack(id);
+                    }
                 }
 
+                flash = MenuKit.Box(UiManager.Instance.encounterWindows.transform.parent, "TeamBonkFlash", 0f, 0f, 0f, 0f, Color.clear);
+                flash.SetAsFirstSibling();
+                (flash.anchorMin, flash.anchorMax, flash.sizeDelta, flash.anchoredPosition) = (Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                var light = flash.GetComponent<RawImage>();
                 for (var t = 0f; t < RestSeconds; t += Time.unscaledDeltaTime)
                 {
                     hammers.ForEach(h => h.Tick(WindUpSeconds + SlamSeconds + t));
+                    var left = 1f - Mathf.Clamp01(t / FlashSeconds);
+                    light.color = new Color(1f, 0.97f, 0.85f, 0.35f * left * left);
                     yield return null;
+                }
+
+                if (session.HasNetplaySessionStarted())
+                {
+                    session.Enrage(state.Joined); // now, so that those who were down are up again on every machine
+                    var me = GameManager.Instance.player;
+                    if (state.Joined.Any(players.IsLocalConnectionId) && !me.IsDead())
+                    {
+                        me.inventory.playerHealth.Heal(me.inventory.playerHealth.maxHp, false);
+                    }
                 }
             }
             finally
             {
+                if (flash != null)
+                {
+                    UnityEngine.Object.Destroy(flash.gameObject);
+                }
+
                 hammers.ForEach(h => h.Remove());
                 isHitting = false;
             }
         }
 
-        /// <summary>The game's own bonk, and its explosion for the wave and the shaking camera.</summary>
-        private static void Bang(Vector3 at, float radius)
+        /// <summary>The game's explosion, three times and each time wider. Each one shakes the camera.</summary>
+        private static IEnumerator Waves(Vector3 at, float radius)
+        {
+            foreach (var share in new[] { 0.4f, 0.7f, 1f })
+            {
+                if (GameManager.Instance == null || EffectManager.Instance == null)
+                {
+                    yield break; // the stage ended
+                }
+
+                var wave = UnityEngine.Object.Instantiate(EffectManager.Instance.lanternExplosion, at, Quaternion.identity);
+                wave.GetComponent<LanternExplosion>()?.SetRadius(radius * share);
+                wave.SetActive(true);
+                UnityEngine.Object.Destroy(wave, 5f);
+                yield return new WaitForSeconds(0.13f);
+            }
+        }
+
+        /// <summary>The game's own bonk.</summary>
+        private static void Bang(Vector3 at)
         {
             try
             {
-                var wave = UnityEngine.Object.Instantiate(EffectManager.Instance.lanternExplosion, at, Quaternion.identity);
-                wave.GetComponent<LanternExplosion>()?.SetRadius(radius);
-                wave.SetActive(true);
-                UnityEngine.Object.Destroy(wave, 5f);
                 var bonk = UnityEngine.Object.Instantiate(PoolManager.Instance.bonkFx, at + Vector3.up, Quaternion.identity);
-                bonk.transform.localScale *= 3f;
+                bonk.transform.localScale *= 5f;
                 bonk.SetActive(true);
                 UnityEngine.Object.Destroy(bonk, 5f);
                 EffectManager.Instance.PopupText("BONK!", MyColorUtility.bonkColor, at + (Vector3.up * 4f), 14);
@@ -313,7 +360,12 @@ namespace TeamBonk.Helpers
                         {
                             var (isElite, isBoss) = (enemy.IsElite(), (enemy.enemyFlag & EEnemyFlag.AnyBoss) != 0);
                             isHitting = true; // what it kills does not fill the next one
-                            session.HitEnemy(id, by, Source, (enemy.maxHp * BonkMeter.Share(places.Length, isElite, isBoss)) + 1f, isElite || isBoss);
+                            session.HitEnemy(id, by, Source, (enemy.maxHp * BonkMeter.Share(places.Length, isElite, isBoss)) + 1f, Knockback);
+                            if (!enemy.IsDead() && !enemy.IsFinalBoss()) // that one's fight runs on a clock of its own
+                            {
+                                enemy.AddDebuff(EDebuff.Freeze, new DamageContainer(0f, Source), FreezeSeconds);
+                            }
+
                             isHitting = false;
                         }
                     }
@@ -480,7 +532,7 @@ namespace TeamBonk.Helpers
         /// <summary>The picture of the game's Big Bonk, swung over a player: back first, then down, and it stays there for a moment.</summary>
         private sealed class Hammer
         {
-            private const float Metres = 6f;
+            private const float Metres = 10f;
             private const float RaisedDegrees = 75f;
             private const float DownDegrees = -65f;
 

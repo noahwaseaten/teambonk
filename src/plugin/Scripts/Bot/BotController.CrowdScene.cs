@@ -29,6 +29,24 @@ namespace TeamBonk.Scripts.Bot
             static WaitForSecondsRealtime Wait(float seconds) => new(seconds);
 
             yield return BonkScene();
+            var health = GameManager.Instance.player.inventory.playerHealth;
+            health.Heal(health.maxHp * 0.6f, true);
+            Plugin.Log.LogInfo($"[crowd] own overheal {(int)health.overheal} of {(int)health.maxOverheal}, max health {health.maxHp}");
+            NetPlayerCard.TestOver = 0.4f;
+            yield return Wait(1f);
+            OwnShot.Take("overheal");
+            yield return Wait(0.4f);
+            NetPlayerCard.TestOver = null;
+            Afk.Leave();
+            yield return Wait(1.5f);
+            OwnShot.Take("afk");
+            yield return Wait(0.4f);
+            Afk.Reset();
+            Afk.TestType();
+            yield return Wait(0.3f);
+            OwnShot.Take("afk-typing");
+            yield return Wait(0.4f);
+            Afk.Reset();
             var cards = Plugin.Instance.NetPlayersDisplayer;
             var real = playerManagerService.GetAllPlayersExceptLocal().First();
             string[] names = ["Theo", "A very long name", "Mia", "Sam"];
@@ -76,6 +94,10 @@ namespace TeamBonk.Scripts.Bot
             {
                 yield return Wait(0.5f);
                 screen = FindObjectOfType<DeathStatsUi>();
+                if (i == 12 && screen == null)
+                {
+                    FindObjectOfType<DeathScreen>()?.ShowStats(); // its Confirm button
+                }
             }
 
             yield return Wait(4f);
@@ -85,12 +107,21 @@ namespace TeamBonk.Scripts.Bot
             Plugin.Log.LogInfo($"[crowd] tooltip on a row: {row != null}, the game's window for it: {ToolTip.Instance != null}");
             if (row != null)
             {
-                row.hovering = true;
-                yield return Wait(1.5f);
+                for (var i = 0; i < 15; i++) // the rows are built anew with every new number of the others
+                {
+                    row = screen.transform.root.gameObject.RuntimeGetComponentsInChildren<ToolTipObject>(false).FirstOrDefault(t => t.name == "Player");
+                    row.hovering = true;
+                    yield return Wait(0.1f);
+                }
+
                 OwnShot.Take("end-hover");
                 yield return Wait(0.4f); // it is taken at the end of the frame
                 yield return Wait(1f);
-                row.hovering = false;
+                if (row != null)
+                {
+                    row.hovering = false;
+                }
+
                 yield return Wait(0.5f);
                 OwnShot.Take("end-hover-gone");
                 yield return Wait(0.4f); // it is taken at the end of the frame

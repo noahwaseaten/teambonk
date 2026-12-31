@@ -86,6 +86,7 @@ namespace TeamBonk.Patches
                 }
 
                 navigation.buttons = buttons.ToArray();
+                ShowTab(); // the window lives as long as the menu, and there was a run since
                 tab.transform.localScale = Vector3.one;
                 tab.gameObject.SetActive(isOn);
                 // Nine tabs are a little too wide for the window, and each has 30 empty pixels at both ends.
@@ -166,7 +167,9 @@ namespace TeamBonk.Patches
             tab.t_progress.text = $"{done}/{TeamQuests.All.Count}";
             tab.t_unlcaimed.text = $"{toClaim}";
             tab.unclaimedUi.SetActive(toClaim > 0);
-            tab.i_progressBar.transform.localScale = new Vector3((float)done / TeamQuests.All.Count, 1f, 1f);
+            var share = (float)done / TeamQuests.All.Count;
+            tab.i_progressBar.transform.localScale = new Vector3(share, 1f, 1f);
+            tab.i_progressBar.color = Color.HSVToRGB(share / 3f, 1f, 1f); // red to green, as on the game's own
         }
 
         private static void ShowRows(QuestsWindowNew window)

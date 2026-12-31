@@ -23,9 +23,12 @@ namespace TeamBonk.Helpers
 
         private const float SendSeconds = 3f;
 
+        /// <summary>Not only at the end: whoever is on their end screen first, or left early, would have no list to show.</summary>
+        private const float SendDamageSeconds = 6f;
+
         private static readonly Dictionary<uint, Line> lines = [];
         private static readonly Dictionary<uint, PlayerDamage> damageLists = [];
-        private static float nextSend;
+        private static float nextSend, nextSendDamage;
 
         /// <summary>The local player's coffin count, and how many they opened for others.</summary>
         internal static int Downs, Revives;
@@ -37,6 +40,9 @@ namespace TeamBonk.Helpers
         internal static bool IsOver;
 
         private static double bossDamage, biggestHit;
+
+        /// <summary>By the local player.</summary>
+        internal static double DamageTaken;
 
         /// <summary>Every hit of the local player, so it only looks at plain fields.</summary>
         internal static void OnHit(Assets.Scripts.Actors.Enemies.Enemy enemy, float damage)
@@ -70,8 +76,9 @@ namespace TeamBonk.Helpers
             damageLists.Clear();
             Downs = Revives = SharedShrines = PointedChests = 0;
             IsOver = false;
-            bossDamage = biggestHit = 0d;
-            nextSend = 0f;
+            bossDamage = biggestHit = DamageTaken = 0d;
+            nextSend = nextSendDamage = 0f;
+            PastRuns.Forget();
             QuestBook.Reset();
         }
 
@@ -82,6 +89,12 @@ namespace TeamBonk.Helpers
             {
                 nextSend = Time.unscaledTime + SendSeconds;
                 Send();
+            }
+
+            if (Time.unscaledTime >= nextSendDamage && !IsOver)
+            {
+                nextSendDamage = Time.unscaledTime + SendDamageSeconds;
+                SendDamage();
             }
         }
 
@@ -130,7 +143,6 @@ namespace TeamBonk.Helpers
             SendToTeam(stats);
         }
 
-        /// <summary>Once, for the end screen.</summary>
         internal static void SendDamage()
         {
             var me = Plugin.Services.GetRequiredService<IPlayerManagerService>().GetLocalPlayer();
@@ -206,12 +218,14 @@ namespace TeamBonk.Helpers
                 return;
             }
 
+            var isMe = players.IsLocalConnectionId(stats.PlayerId);
+            stats.DamageTaken = isMe ? DamageTaken : Plugin.Services.GetRequiredService<IPlayerStatsSyncService>().GetRemoteStat(stats.PlayerId, PlayerStatsSyncService.DamageTakenKey) ?? 0f;
             stats.Clean();
-            var isNews = !lines.TryGetValue(stats.PlayerId, out var last)
+            var isNews = !lines.TryGetValue(stats.PlayerId, out var last) || last.Stats.DamageTaken != stats.DamageTaken
                 || !MemoryPackSerializer.Serialize(last.Stats).AsSpan().SequenceEqual(MemoryPackSerializer.Serialize(stats));
-            lines[stats.PlayerId] = new Line(player.Name, player.Character, players.IsLocalConnectionId(stats.PlayerId), stats);
+            lines[stats.PlayerId] = new Line(player.Name, player.Character, isMe, stats);
             QuestBook.Update();
-            if (isNews) // it builds the whole list again and writes it to the file of past runs
+            if (isNews && IsOver) // it builds the whole list again and writes it to the file of past runs
             {
                 Scripts.Modal.TeamSummary.Refresh();
             }

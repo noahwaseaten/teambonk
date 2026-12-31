@@ -87,6 +87,26 @@ public class ReviveChargeTests
     }
 
     [Fact]
+    public void In_the_final_swarm_each_revive_of_a_player_takes_longer()
+    {
+        Assert.Equal(1, ReviveCharge.SwarmEffort(0));
+        Assert.Equal(4, ReviveCharge.SwarmEffort(3));
+        Assert.Equal(10, ReviveCharge.SwarmEffort(500));
+
+        var charge = new ReviveCharge { Effort = 4f };
+        charge.Kill(boss: true);
+        Assert.Equal(0.25f, charge.Progress, 3);
+        charge.Tick(ReviveCharge.HelperSeconds, 1);
+        Assert.Equal(0.5f, charge.Progress, 3);
+        charge.Dig(false);
+        Assert.Equal(0.5f + (ReviveCharge.PerDig / 4f), charge.Progress, 4);
+
+        var lastStand = new ReviveCharge { Effort = 4f };
+        lastStand.Dig(true);
+        Assert.Equal(ReviveCharge.PerDig * ReviveCharge.LastStandPower, lastStand.Progress, 4);
+    }
+
+    [Fact]
     public void A_swarm_does_not_make_it_instant_but_a_boss_does()
     {
         Assert.True(SecondsToFill(1, killsPerSecond: 500) > SecondsToFill(1) / 2f);

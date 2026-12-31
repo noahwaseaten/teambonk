@@ -23,6 +23,12 @@ namespace TeamBonk.Services
 
         void OnWaiting(RoundWaiting waiting);
 
+        /// <summary>Host only: somebody is done choosing, so the others are being waited for.</summary>
+        bool IsUnderWay { get; }
+
+        /// <summary>Has left: nobody waits for them any more.</summary>
+        void Forget(uint player);
+
         /// <summary>Empty while unknown.</summary>
         uint[] WaitingFor { get; }
 
@@ -97,6 +103,10 @@ namespace TeamBonk.Services
         }
 
         public uint[] WaitingFor { get; private set; } = [];
+
+        public bool IsUnderWay => round.IsUnderWay;
+
+        public void Forget(uint player) => WaitingFor = WaitingFor.Where(id => id != player).ToArray();
 
         public void AnnounceWaiting()
         {

@@ -18,8 +18,11 @@ namespace TeamBonk.Patches
         /// Whoever picks one of these up picks it up for the team, like the game's own freeze and magnet do here. They fall as often as
         /// for one player, so in a big team most would otherwise go without. Health stays with whoever took it.
         /// </summary>
-        internal static bool IsForTeam(EPickup pickup) => pickup is EPickup.Rage or EPickup.Haste or EPickup.Shield or EPickup.Stonks
-            && !Plugin.Services.GetRequiredService<ILobbySettingsService>().OriginalGame;
+        internal static bool IsForTeam(EPickup pickup) => IsForAll(pickup) || (pickup is EPickup.Rage or EPickup.Haste or EPickup.Shield or EPickup.Stonks
+            && !Plugin.Services.GetRequiredService<ILobbySettingsService>().OriginalGame);
+
+        /// <summary>One world, one freeze: these reach everybody in the original game too.</summary>
+        internal static bool IsForAll(EPickup pickup) => pickup is EPickup.Time or EPickup.Magnet;
 
         /// <summary>Set while a teammate's pickup is given to this player.</summary>
         internal static bool IsGivenByTeam;
@@ -35,7 +38,7 @@ namespace TeamBonk.Patches
             }
             __state = true;
 
-            if (__instance.ePickup == EPickup.Time || __instance.ePickup == EPickup.Magnet || IsGivenByTeam)
+            if (IsGivenByTeam)
             {
                 return true;
             }

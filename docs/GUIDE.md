@@ -90,8 +90,8 @@ Without Shared XP it always works like this.
 
 ## Votes
 
-The card has two choices, like "2 bosses" and "1 boss" for a cursed shrine. Hold left click for the left one or tap right click for the
-right one. Your face moves to the choice you picked, so everyone sees who wants what. Holding right click aims and doesn't vote. "Vote
+The card has two choices, like "2 bosses" and "1 boss" for a cursed shrine. Hold left click for the left one or right click for the
+right one. Your face moves to the choice you picked, so everyone sees who wants what. A quick right click still turns aiming on or off. "Vote
 with" in the game's settings switches to <kbd>F1</kbd> and <kbd>F2</kbd>. On a controller, hold the interact button for the left choice
 and tap it for the right one. Using the same shrine or portal yourself counts as the left choice.
 
@@ -123,20 +123,31 @@ While you're down you watch your teammates, and <kbd>Q</kbd> and <kbd>E</kbd> sw
 When everybody is down you get a last stand: 10 seconds in which digging is much faster. If one of you gets out, the run goes on.
 The second one is 9 seconds, and after that there are none left. Revive Speed doesn't count here.
 
+### In the final swarm
+
+The final swarm is there to end the run, so getting up gets harder in it:
+
+- Enemies don't freeze when somebody gets up, and nothing protects you for more than 3 seconds
+- Every time the same player gets up, the next time takes longer: twice as long, then three times and so on. A boss killed in the ring
+  fills only part of it. Digging in a last stand is as fast as ever
+- Every revive makes enemies hit 15% harder. After the first minute they also get 20% stronger per minute. New enemies get half of that as extra health
+- Level-ups stop the game every 30 seconds at most
+
 ## Team Bonk
 
-The circle in the bottom right corner fills up with everyone's kills. Elites and bosses count for five. It takes about three minutes at
-first, and never less than 100 seconds.
+The circle in the bottom right corner fills up with everyone's kills. Elites and bosses count for five. It takes about two minutes, and
+never less than 100 seconds.
 
 When it's full, press <kbd>F</kbd>, or hold the interact button on a controller with nothing in reach. The others have 4 seconds to press
-it too, also while they're down. Then a hammer comes down on everyone who joined, or on their grave, and hits all enemies around it:
+it too, also while they're down. Then a hammer comes down on everyone who joined, or on their grave, and hits all enemies around it.
+If you were down, you're back up. Everyone who joined gets full health and Rage, and enemies that survive are frozen for 3 seconds.
 
 | Joined | Radius | Normal enemies | Elites | Bosses |
 | --- | --- | --- | --- | --- |
-| 1 | 16 m | 60% of their health | 15% | 2% |
-| 2 | 20 m | all of it | 30% | 4% |
-| 3 | 24 m | all of it | 45% | 6% |
-| 4 or more | 28 m | all of it | 60% | 8% |
+| 1 | 25 m | all of their health | 25% | 4% |
+| 2 | 30 m | all of it | 50% | 8% |
+| 3 | 35 m | all of it | 75% | 12% |
+| 4 or more | 40 m | all of it | all of it | 16% |
 
 Enemies are hit once, also where two circles overlap. What it kills doesn't count for the next one. The end screen lists it with your damage.
 
@@ -159,6 +170,9 @@ is yellow. If you point at what a teammate just pointed at, your name is added t
 One player's pause menu doesn't stop the others. When everyone has it open, the game stands still until the first one closes it.
 
 If you let the time for a choice run out you count as away until you touch something, and the team only waits 6 seconds for you.
+
+If you have to leave your keyboard, press <kbd>/</kbd>, type `afk` and press Enter. The team then goes on without waiting for your choices,
+votes or the Team Bonk, and your card says AFK. Your rewards wait for you, and any key brings you back. You can still be hurt meanwhile.
 
 If your connection drops, the game keeps your place for two minutes and reconnects by itself. Nothing can hurt you meanwhile. If
 everyone else has left for good you can finish the run alone, and pausing then really pauses.
@@ -195,6 +209,7 @@ sees it in the lobby. With it on:
 - Stonks, Rage, Shield and Haste only work for whoever picks them up, and a campfire only for its owner
 - There's no Team Bonk
 - Unlocks aren't shared, and team quests don't count
+- In the final swarm enemies only get stronger with your revives, not over time
 - An attack stops at the game's own limit of 80 shots
 
 Enemies still get tougher with more players, and the team still votes on bosses, crypts and leaving. Shared XP, Never pause and Instant chests have

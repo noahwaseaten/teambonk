@@ -62,9 +62,7 @@ namespace TeamBonk.Patches
                 // OB-12: returning false below skips the game's only challenge-shrine counter.
                 InteractableCounterHelper.CountAsUsed(interactable.gameObject);
 
-                challengeShrine.done = true;
-                challengeShrine.fx.SetActive(true);
-                GameObject.Destroy(challengeShrine.alertIcon);
+                Interactables.InteractableShrineChallengePatches.ShowDone(challengeShrine);
                 return false;
             }
 
