@@ -25,6 +25,9 @@ namespace TeamBonk.Services
         /// <summary>OB-26: what everyone plays with.</summary>
         float GetTeamDifficulty(float localDifficulty);
 
+        /// <summary>For the stats in <see cref="PlayerStatsSyncService.TeamBest"/>.</summary>
+        float GetTeamBest(EStat stat, float own);
+
         /// <summary>For what the team rolls together. The mean, so that chests are as generous as before.</summary>
         float GetTeamLuck(float own);
 
@@ -62,12 +65,23 @@ namespace TeamBonk.Services
             (int)EStat.PoisonDamageMultiplier,    // 56
             (int)EStat.Thorns,                    // 3  -- OB-43, WeaponUtility.GetWeaponDamage
             (int)EStat.Luck,                      // 30 -- GetTeamLuck
+            (int)EStat.ChestIncreaseMultiplier,   // 33 -- TeamBest, and the next three
+            (int)EStat.EliteSpawnIncrease,        // 39
+            (int)EStat.PowerupBoostMultiplier,    // 40
+            (int)EStat.PowerupChance,             // 41
             BaseDamageKey,
             ChestPriceKey,
             ReviveSpeedKey,
             RankKey,
             ProtectedKey,
         ];
+
+        /// <summary>
+        /// What the host makes for everybody out of its own player's stats: elites, power-ups, chests. A guest's Old Mask did nothing.
+        /// How long a power-up lasts is here because the team shares them, and because a freeze has to end for all at once.
+        /// </summary>
+        internal static bool TeamBest(EStat stat) =>
+            stat is EStat.EliteSpawnIncrease or EStat.PowerupBoostMultiplier or EStat.PowerupChance or EStat.ChestIncreaseMultiplier;
 
         /// <summary>OB-38: <c>MyPlayer.baseDamage</c>, a raw field not an EStat, under a key no EStat uses.</summary>
         internal const int BaseDamageKey = 1000;
@@ -93,6 +107,7 @@ namespace TeamBonk.Services
 
         private readonly INetTransport transport;
         private readonly IPlayerManagerService playerManagerService;
+        private readonly ILobbySettingsService lobbySettingsService;
 
         private readonly Dictionary<int, float> lastSent = [];
         private readonly ConcurrentDictionary<uint, Dictionary<int, float>> remoteStats = [];
@@ -105,8 +120,10 @@ namespace TeamBonk.Services
 
         public PlayerStatsSyncService(
             INetTransport transport,
-            IPlayerManagerService playerManagerService)
+            IPlayerManagerService playerManagerService,
+            ILobbySettingsService lobbySettingsService)
         {
+            this.lobbySettingsService = lobbySettingsService;
             this.transport = transport;
             this.playerManagerService = playerManagerService;
         }
@@ -366,6 +383,21 @@ namespace TeamBonk.Services
             teamDifficulty = sum / count;
             LogTeamDifficultyIfChanged(local, count);
             return teamDifficulty;
+        }
+
+        public float GetTeamBest(EStat stat, float own)
+        {
+            if (stat == EStat.PowerupBoostMultiplier && lobbySettingsService.OriginalGame)
+            {
+                return own; // everyone's power-ups are their own there
+            }
+
+            foreach (var player in playerManagerService.GetAllPlayersExceptLocal())
+            {
+                own = Math.Max(own, Math.Min(GetRemoteStat(player.ConnectionId, (int)stat) ?? own, 100f));
+            }
+
+            return own;
         }
 
         public float GetTeamLuck(float own)

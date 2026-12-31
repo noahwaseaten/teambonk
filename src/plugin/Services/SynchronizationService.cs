@@ -3276,14 +3276,15 @@ namespace TeamBonk.Services
         /// <summary>A teammate opened a chest: this player gets their own item from it and pays what they can of the price.</summary>
         private void OpenChestForMe(InteractableChest chest, GameObject chestObject)
         {
+            var price = Patches.TeamItems.IsFree(chest) ? 0 : chest.GetPrice();
             if (GameManager.Instance.player.IsDead())
             {
                 AddChestWindow(chest.chestType);
-                if (chest.GetPrice() > 0)
+                if (price > 0)
                 {
                     // Pays like everyone else, or being down leaves this player with more gold than the team.
                     var own = GameManager.Instance.player.inventory;
-                    own.ChangeGold(-Math.Min(chest.GetPrice(), own.goldInt));
+                    own.ChangeGold(-Math.Min(price, own.goldInt));
                     Assets.Scripts.Inventory__Items__Pickups.GoldAndMoney.MoneyUtility.IncreaseChestPrice();
                 }
 
@@ -3292,7 +3293,7 @@ namespace TeamBonk.Services
             }
 
             var inventory = GameManager.Instance.player.inventory;
-            var missing = chest.GetPrice() - inventory.goldInt;
+            var missing = price - inventory.goldInt;
             if (missing > 0)
             {
                 AddExactGold(inventory, missing);

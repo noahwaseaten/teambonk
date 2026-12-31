@@ -8,6 +8,7 @@ namespace TeamBonk.Patches
 {
     /// <summary>
     /// OB-26: Difficulty is the team's mean for whoever asks: the enemies' health, speed, numbers and damage, and the stats screen.
+    /// The stats in <see cref="PlayerStatsSyncService.TeamBest"/> are those of whoever has the most.
     /// Hooked in <c>PlayerStatsNew.GetStat</c> (forwarded from VA 0x18042B6A0) to avoid a second trampoline.
     /// </summary>
     [HarmonyPatch(typeof(PlayerStatsNew))]
@@ -21,12 +22,14 @@ namespace TeamBonk.Patches
         public static void GetStat_Postfix(EStat stat, ref float __result)
         {
             // Cheapest check first: this runs on every stat read in the game.
-            if (stat != EStat.Difficulty || PlayerStatsSyncService.ReadingOwn || !synchronizationService.HasNetplaySessionStarted())
+            if (stat == EStat.Difficulty && !PlayerStatsSyncService.ReadingOwn && synchronizationService.HasNetplaySessionStarted())
             {
-                return;
+                __result = playerStatsSyncService.GetTeamDifficulty(__result);
             }
-
-            __result = playerStatsSyncService.GetTeamDifficulty(__result);
+            else if (PlayerStatsSyncService.TeamBest(stat) && !PlayerStatsSyncService.ReadingOwn && synchronizationService.HasNetplaySessionInitialized()) // chests: while it loads
+            {
+                __result = playerStatsSyncService.GetTeamBest(stat, __result);
+            }
         }
     }
 }

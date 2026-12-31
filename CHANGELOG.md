@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.9.0
+
+Everyone in the lobby should update.
+
+- Beacon, Pumpkin, Old Mask and Wrench now work for the whole team. Before, only the host's counted
+- A Key makes a chest free for everyone or for nobody, so your gold and chest prices stay the same
+- Za Warudo and Speed Boi stop or slow down time for the whole team
+- A guest's Echo Shard drops extra XP
+- A Time Freeze ends at the same moment for everyone
+- The descriptions of these items say what they do for the team
+
 ## 2.8.1
 
 - Votes show two choices now, like "2 bosses" or "1 boss", in place of yes and no. Hold left click for the left one, press right click for the right one

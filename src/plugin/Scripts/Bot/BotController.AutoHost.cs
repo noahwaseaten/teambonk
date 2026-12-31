@@ -341,7 +341,9 @@ namespace TeamBonk.Scripts.Bot
             if (stageStartTime < 0f)
             {
                 stageStartTime = Time.time;
-                Plugin.Log.LogInfo($"[bot] on stage {stagesAdvanced + 1}.");
+                Plugin.Log.LogInfo($"[bot] on stage {stagesAdvanced + 1}. Charge shrines {Helpers.Il2CppFindHelper.FindAll<ChargeShrine>().Count()}, "
+                    + $"pots {Helpers.Il2CppFindHelper.FindAll<Assets.Scripts.Inventory__Items__Pickups.Interactables.InteractablePot>().Count()}, "
+                    + $"chests {Helpers.Il2CppFindHelper.FindAll<Assets.Scripts.Inventory__Items__Pickups.Chests.InteractableChest>().Count()}, elites x{Assets.Scripts.Inventory.Stats.PlayerStats.GetStat(Assets.Scripts.Menu.Shop.EStat.EliteSpawnIncrease)}.");
             }
 
             var stageMinutes = ModConfig.AutoHostStageMinutes.Value;
@@ -523,6 +525,11 @@ namespace TeamBonk.Scripts.Bot
                     }
 
                     return false;
+                }
+
+                if (System.Environment.GetEnvironmentVariable("TB_SKIPBOSS") == "1")
+                {
+                    spawner.portal.SetActive(true);
                 }
 
                 if (!spawner.portal.activeSelf)

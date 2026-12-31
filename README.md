@@ -91,6 +91,7 @@ The [guide](docs/GUIDE.md) explains votes, reviving, breaks, reconnecting and al
 - Charge shrines offer all of you the same, so a golden one is legendary for the whole team
 - Shrines, pylons and boss lamps charge faster with every player in them (the **Duo shrines** option)
 - A Beacon heals the whole team, and so does a campfire
+- Key, Wrench, Pumpkin, Old Mask, Za Warudo and Speed Boi work for all of you, whoever has them
 - What one of you has unlocked can show up for everyone during the run
 - 12 team quests, for example charging shrines side by side or winning without a weapon in common
 - The parts of the map that a teammate uncovers

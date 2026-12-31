@@ -40,4 +40,16 @@ public class SharedRollTests
         for (var seed = 0; seed < 10_000; seed++) firsts[SharedRoll.Queue(seed, Enumerable.Range(0, 10))[0]]++;
         Assert.All(firsts, count => Assert.InRange(count, 850, 1150));
     }
+
+    [Fact]
+    public void A_fraction_is_the_same_for_everyone_and_evenly_spread()
+    {
+        var session = SharedRoll.Mix(12345, 2);
+        var rolls = Enumerable.Range(0, 10_000).Select(chest => SharedRoll.Fraction(session, chest)).ToList();
+
+        Assert.Equal(rolls[7], SharedRoll.Fraction(session, 7));
+        Assert.All(rolls, roll => Assert.InRange(roll, 0, 1));
+        Assert.InRange(rolls.Count(roll => roll < 0.1), 850, 1150);
+        Assert.InRange(rolls.Count(roll => roll < 0.5), 4700, 5300);
+    }
 }

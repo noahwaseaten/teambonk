@@ -134,6 +134,10 @@ namespace TeamBonk.Patches.Items
             }
         }
 
+        /// <summary>Host only; null elsewhere.</summary>
+        internal static uint? KillerOf(Enemy enemy) =>
+            InSession && IsHost && enemy != null && killers.TryGetValue(enemy.GetInstanceID(), out var killer) ? killer : null;
+
         /// <summary><see cref="RunOnHost"/> for a listener that fires after the kill's scope has closed.</summary>
         internal static bool RunOnHostForKill(uint? copyOwner, Enemy enemy, out uint? killer)
         {

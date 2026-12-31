@@ -5645,3 +5645,21 @@ shared shop, and anything at real packet loss.
 **Still open:** the general shape. Any interaction that opens a window on the sender, for an object
 already gone on a receiver, still leaves the sender waiting for the failsafe. The receiver skips
 without knowing a window opened. Shady Guy was the case that could repeat; others are not known.
+
+## OB-68 — Items that change something shared counted only for the host — **FIXED, checked in two-copy sessions 2026-12-31**
+
+OB-43 lists Beacon, Echo Shard, Key, Old Mask and Pumpkin as "stat only". They are read by the machine that makes the shrines,
+pots, elites and drops, which is the host, and it asks its own player only.
+
+| Item | What was wrong | Now |
+|---|---|---|
+| Beacon, Pumpkin, Wrench | `ItemInventory.GetItem` and `ChargeShrine.FindChargeTime` see the local player's items | the best teammate's item (`TeamItems`) |
+| Old Mask, power-up drop chance, chest stats | `PlayerStatsNew.GetStat` on the host | highest in the team (`PlayerStatsSyncService.TeamBest`) |
+| Echo Shard | the host drops the XP of every kill, by its own items | the killer's items during `PickupManager.OnEnemyDied` |
+| Key | every machine rolled for itself, so one player paid and the other did not | one roll from the session's seed, the stage and the chest's id |
+| Za Warudo, Speed Boi | the owner's time stopped or slowed, the host's enemies went on | `TimeSlowed` tells everybody |
+
+Seen with the item only on the guest: stage 2 had 23 charge shrines, 102 pots and elites x1.6 (stage 1: 15, 62, x1). Both copies
+paid the same for every shared chest. Enemies on the host stood still for 15 s and moved at about a third of their speed for 10 s.
+The host drops the chests of a guest's Hoarder passive and the guest's own are held back; that already worked.
+**Not exercised:** three or more players with the same item, and a guest on an older version.

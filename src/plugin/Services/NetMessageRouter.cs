@@ -231,6 +231,9 @@ namespace TeamBonk.Services
                 case ItemGiven itemGiven:
                     ItemGifts.Receive(itemGiven);
                     break;
+                case TimeSlowed timeSlowed:
+                    Patches.TeamItems.OnTimeSlowed(timeSlowed);
+                    break;
                 case PlayerBusy playerBusy:
                     TeamBreak.OnBusy(playerBusy);
                     break;
@@ -436,6 +439,10 @@ namespace TeamBonk.Services
                     break;
                 case PlayerAimed playerAimed:
                     AimLock.OnAimed(playerAimed);
+                    break;
+                case TimeSlowed timeSlowed:
+                    Patches.TeamItems.OnTimeSlowed(timeSlowed);
+                    Transport.SendToAllClientsExcept(timeSlowed.OwnerId, timeSlowed);
                     break;
                 case GraveDug graveDug:
                     Scripts.Interactables.InteractableReviver.OnDug(graveDug.OwnerId);

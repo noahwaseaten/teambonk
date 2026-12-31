@@ -26,6 +26,9 @@ namespace TeamBonk.Common
         public static List<int> Queue(int seed, IEnumerable<int> options) =>
             options.Distinct().OrderBy(option => (uint)Mix(seed, option)).ThenBy(option => option).ToList();
 
+        /// <summary>Between 0 and 1, the same for everyone.</summary>
+        public static double Fraction(int seed, int what) => (uint)Mix(seed, what) / (double)uint.MaxValue;
+
         /// <summary>Not HashCode.Combine: that one differs from process to process.</summary>
         public static int Mix(int a, int b)
         {

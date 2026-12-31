@@ -94,6 +94,10 @@ namespace TeamBonk.Patches
             {
                 __result += "\nAlso heals teammates in its ring";
             }
+            else if (TeamItems.Note(__instance.eItem) is { } note)
+            {
+                __result += "\n" + note;
+            }
         }
     }
 }

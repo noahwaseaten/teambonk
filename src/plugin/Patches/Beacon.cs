@@ -20,23 +20,7 @@ namespace TeamBonk.Patches
         private static readonly ISynchronizationService synchronizationService = Plugin.Services.GetService<ISynchronizationService>();
         private static readonly IPlayerManagerService playerManagerService = Plugin.Services.GetService<IPlayerManagerService>();
 
-        /// <summary>The teammate whose Beacons count, the same on every machine. Null if they are this player's own, or nobody has one.</summary>
-        private static (uint Id, ItemInventory Items)? TeammateWithBeacons()
-        {
-            var own = GameManager.Instance?.player?.inventory?.itemInventory;
-            if (own == null || !synchronizationService.HasNetplaySessionStarted())
-            {
-                return null;
-            }
-
-            var best = playerManagerService.GetAllPlayers().ToList()
-                .Select(p => (Id: p.ConnectionId, Items: playerManagerService.IsLocalConnectionId(p.ConnectionId)
-                    ? own
-                    : playerManagerService.FindPlayerInventory(p.ConnectionId)?.itemInventory))
-                .Where(p => p.Items != null && p.Items.GetAmount(EItem.Beacon) > 0)
-                .OrderByDescending(p => p.Items.GetAmount(EItem.Beacon)).ThenBy(p => p.Id).FirstOrDefault();
-            return best.Items == null || playerManagerService.IsLocalConnectionId(best.Id) ? null : best;
-        }
+        private static (uint Id, ItemInventory Items)? TeammateWithBeacons() => TeamItems.BestTeammate(EItem.Beacon);
 
         /// <summary>A teammate got or lost one. The rings only listen to this player's own items.</summary>
         internal static void Refresh()

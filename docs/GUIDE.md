@@ -64,6 +64,19 @@ If you're down, you pick while the others pick, and nobody has to wait for you. 
 (on a controller with the interact button).
 Whatever is left when you get up stops the game for everyone until you've picked it.
 
+### Items that work for the team
+
+Your items are your own, but some of them change something that everyone shares:
+
+- **Beacon, Pumpkin, Old Mask:** the extra shrines, pots and elites are there no matter who has the item. A charged Beacon shrine heals everyone
+- **Wrench:** charge shrines fill faster for all of you. The better rewards are only for the owner
+- **Key:** a chest is free for everyone or for nobody
+- **Campfire:** heals whoever stands in its ring
+- **Za Warudo, Speed Boi:** time stops or slows down for all of you
+- **Echo Shard:** the extra XP comes from the owner's kills, and with Shared XP everyone gets it
+
+If several of you have the same one, whoever has the most counts. They don't add up.
+
 ### Never pause
 
 With **Never pause** on in the lobby's options, picking a reward doesn't stop the game for anyone.
