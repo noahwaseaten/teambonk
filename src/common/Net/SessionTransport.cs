@@ -108,6 +108,12 @@ namespace TeamBonk.Common.Net
         /// <summary>Once a hello went through the relay a late direct link must not introduce the same player twice.</summary>
         private bool helloOnRelay;
         private ulong resumeToken;
+
+        /// <summary>Guest: proves to this host, and only to this one, whose place in the run this is. Worth saving for the case of a crash.</summary>
+        public ulong Place => resumeToken;
+
+        /// <summary>Guest, before joining: the <see cref="Place"/> of the run to go back to, or 0.</summary>
+        public ulong ReturnTo { get; set; }
         private Task<IPAddress?>? lookup;
         private bool lookupIsServer;
 
@@ -751,6 +757,7 @@ namespace TeamBonk.Common.Net
             AskForNewCode();
 
             Drop(remote, reason);
+            gone.Remove(remote); // their place is not kept
         }
 
         private void AskForNewCode()
@@ -1379,7 +1386,7 @@ namespace TeamBonk.Common.Net
                 w.Put(ModList.Fingerprint(Mods, content: true));
                 w.Put(ModList.Fingerprint(Mods, content: false));
                 w.Put(AcceptsOtherMods);
-                w.Put(true); // can come back to a run that goes on; TeamBonk 3.0 and before end here
+                w.Put(ReturnTo); // TeamBonk 3.0 and before end here
             });
         }
 
@@ -1423,11 +1430,13 @@ namespace TeamBonk.Common.Net
             var sameContent = reader.GetULong() == ModList.Fingerprint(Mods, content: true);
             var sameMods = reader.GetULong() == ModList.Fingerprint(Mods, content: false);
             var accepts = reader.GetBool();
-            var canReturn = reader.AvailableBytes > 0 && reader.GetBool();
+            var canReturn = reader.AvailableBytes >= sizeof(ulong);
+            var place = canReturn ? reader.GetULong() : 0;
 
-            // Their game crashed in the middle of the run. The address does not count: a whole household can share it.
+            // Their game crashed in the middle of the run. Only the secret from their welcome or their Steam account proves it:
+            // every host they ever joined knows their device, and a whole household can share an address.
             var wasHere = Locked && canReturn
-                ? gone.Concat(remotes.Values.Where(r => r.Link == null)).FirstOrDefault(r => WhoIs(link, device).Any(w => !IPAddress.TryParse(w, out _) && r.KnownAs.Contains(w)))
+                ? gone.Concat(remotes.Values.Where(r => r.Link == null)).FirstOrDefault(r => (place != 0 && r.Token == place) || (link.Friend != 0 && r.Account == link.Friend))
                 : null;
 
             if (wasHere == null && !MayKnock(link, key))
@@ -1473,7 +1482,7 @@ namespace TeamBonk.Common.Net
                 Id = wasHere?.Id ?? nextId++,
                 Account = link.Friend,
                 Name = UniqueName(name),
-                Token = BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)) | 1,
+                Token = wasHere?.Token ?? BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)) | 1, // the same again: their game may crash before it has saved another
                 Link = link,
             };
             remote.KnownAs.UnionWith(WhoIs(link, device));

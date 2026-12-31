@@ -18,6 +18,9 @@ namespace TeamBonk.Common.Models
         public string Invite { get; set; } = "";
         public string HostName { get; set; } = "";
 
+        /// <summary>The secret that gets this place in the run back.</summary>
+        public ulong Place { get; set; }
+
         /// <summary>Weapons, tomes and items in the order they came.</summary>
         public List<IGameNetworkMessage> Build { get; set; } = new();
         public List<StatModifierModel> Permanent { get; set; } = new();

@@ -537,7 +537,7 @@ namespace TeamBonk.Helpers
         {
             if (!IsReturning && transport.Value.IsHost() == false)
             {
-                OwnRunFile.Tick(players.Value.GetSeed(), LastInvite, players.Value.GetHost()?.Name ?? "");
+                OwnRunFile.Tick(players.Value.GetSeed(), LastInvite, players.Value.GetHost()?.Name ?? "", Plugin.Services.GetRequiredService<NetTransportService>().Session.Place);
             }
         }
 

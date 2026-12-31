@@ -101,6 +101,8 @@ namespace TeamBonk.Services
         {
             Cancel();
             transport.Session.AcceptsOtherMods = acceptsOtherMods;
+            var saved = role == Role.Client ? Helpers.OwnRunFile.Read() : null;
+            transport.Session.ReturnTo = saved?.Invite == Helpers.RunReturn.LastInvite ? saved.Place : 0; // no other host gets to see it
             Plugin.Instance.Mode = new NetworkMode { Mode = NetworkModeType.Friendlies, Role = role };
             Set(NetplayConnectState.Connecting, message);
         }

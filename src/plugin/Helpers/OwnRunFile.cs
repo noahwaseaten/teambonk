@@ -84,7 +84,7 @@ namespace TeamBonk.Helpers
         }
 
         /// <summary>Every frame of a run, on a guest.</summary>
-        internal static void Tick(int seed, string invite, string hostName)
+        internal static void Tick(int seed, string invite, string hostName, ulong place)
         {
             if (Time.unscaledTime < nextSave)
             {
@@ -96,7 +96,7 @@ namespace TeamBonk.Helpers
             {
                 var inventory = GameManager.Instance.player.inventory;
                 var run = Of(inventory);
-                (run.Seed, run.At, run.Invite, run.HostName) = (seed, DateTime.UtcNow, invite, hostName);
+                (run.Seed, run.At, run.Invite, run.HostName, run.Place) = (seed, DateTime.UtcNow, invite, hostName, place);
                 var bytes = MemoryPackSerializer.Serialize(run);
 #if DEBUG
                 var now = $"{Describe(inventory)}; {run.Build.Count} saved, level {run.Level}, to choose {string.Join(",", run.Pending)}";

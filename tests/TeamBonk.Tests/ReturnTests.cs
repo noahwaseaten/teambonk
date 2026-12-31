@@ -18,10 +18,13 @@ public class ReturnTests
 
     private static Peer Guest(Peer host, ulong device, string name, params object[] others) => Guest(host, host.Net.Port, device, name, others);
 
-    private static Peer Guest(Peer host, int port, ulong device, string name, params object[] others)
+    private static Peer Guest(Peer host, int port, ulong device, string name, params object[] others) => Back(host, port, 0, device, name, others);
+
+    private static Peer Back(Peer host, int port, ulong place, ulong device, string name, params object[] others)
     {
         var guest = new Peer();
         guest.Net.DeviceId = device;
+        guest.Net.ReturnTo = place;
         guest.Net.Join(name, "127.0.0.1", port);
         Wait.For("an answer", () => guest.Net.State is SessionState.Connected or SessionState.Failed, 4_000, others.Append(host).Append(guest).ToArray());
         return guest;
@@ -36,14 +39,22 @@ public class ReturnTests
         using var a = Guest(host, 11, "A");
         using var b = Guest(host, 22, "B", a);
         var place = a.Net.LocalId;
+        var secret = a.Net.Place;
         host.Net.Locked = true;
 
         a.Net.Stop();
         Wait.For("A to be gone", () => host.Left.Count == 1, 2_000, host, b);
 
-        using var again = Guest(host, 11, "A", b);
+        // Any host A ever played with knows the device. It proves nothing.
+        using var thief = Guest(host, 11, "A", b);
+        Assert.Contains("already started", thief.Net.Error);
+        using var guess = Back(host, host.Net.Port, secret + 2, 11, "A", b);
+        Assert.Contains("already started", guess.Net.Error);
+
+        using var again = Back(host, host.Net.Port, secret, 11, "A", b);
         Assert.Equal(SessionState.Connected, again.Net.State);
         Assert.Equal(place, again.Net.LocalId);
+        Assert.Equal(secret, again.Net.Place);
         Assert.Equal(new[] { place }, back);
         Assert.Equal(2, host.Joined.Count); // not a newcomer
 
@@ -64,7 +75,7 @@ public class ReturnTests
         // No goodbye: the host still holds the place.
         bad.Cut = true;
         Wait.For("the host to miss A", () => host.Suspensions.Contains(true), 5_000, host);
-        using var again = Guest(host, 11, "A");
+        using var again = Back(host, host.Net.Port, a.Net.Place, 11, "A");
         Assert.Equal(place, again.Net.LocalId);
         Assert.Single(host.Left);
         Assert.Single(host.Net.PeerIds);
@@ -77,9 +88,10 @@ public class ReturnTests
     {
         using var host = Host();
         using var a = Guest(host, 11, "A");
+        var secret = a.Net.Place;
         host.Net.Locked = true;
         host.Net.Kick(a.Net.LocalId, "The host removed you from this lobby.");
-        using var again = Guest(host, 11, "A");
+        using var again = Back(host, host.Net.Port, secret, 11, "A");
         Assert.Contains("removed you", again.Net.Error);
     }
 
@@ -88,12 +100,13 @@ public class ReturnTests
     {
         using var host = Host();
         using var a = Guest(host, 11, "A");
+        var secret = a.Net.Place;
         host.Net.Locked = true;
         a.Net.Stop();
         Wait.For("A to be gone", () => host.Left.Count == 1, 2_000, host);
         host.Net.Locked = false;
         host.Net.Locked = true;
-        using var again = Guest(host, 11, "A");
+        using var again = Back(host, host.Net.Port, secret, 11, "A");
         Assert.Contains("already started", again.Net.Error);
     }
 
