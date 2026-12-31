@@ -25,8 +25,11 @@ namespace TeamBonk.Common
         /// <summary>A shrine takes 5 seconds; twice as fast is a grave in 3.</summary>
         public const float MaxSpeed = 2f;
 
-        /// <summary>In the final swarm each further revive of the same player takes one time longer.</summary>
-        public static int SwarmEffort(int timesBack) => 1 + Math.Clamp(timesBack, 0, 9);
+        /// <summary>In the final swarm each further revive of the same player takes a third longer.</summary>
+        public static float SwarmEffort(int timesBack) => 1f + (Math.Clamp(timesBack, 0, 9) / 3f);
+
+        /// <summary>In the final swarm there is no freeze to run away in, so the first time gets the usual 5 seconds. Then 4, then 3.</summary>
+        public static float SwarmProtectionSeconds(int timesBack) => Math.Clamp(6f - timesBack, 3f, 5f);
 
         private float saved;
         private float sinceDig = DigSecondsLimit;

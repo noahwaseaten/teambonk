@@ -15,17 +15,18 @@ namespace TeamBonk.Common
         }
 
         /// <summary>
-        /// How much harder enemies hit in the final swarm. The first minute is the game's own; after that it goes up slowly by itself and
-        /// quickly with every revive, so a team that gets each other up in turns cannot do it forever, and one that stays up barely notices.
+        /// How much harder enemies hit in the final swarm, on top of what the game does. The first minute is the game's own; after that it goes
+        /// up with the time and with every revive, so a team that gets each other up in turns cannot do it forever. Fitted to a swarm of four
+        /// that lasted 6 minutes with 32 downs, which is about 3 minutes with this. A pair hardly notices.
         /// </summary>
-        /// <param name="revives">Of the whole team in this swarm.</param>
-        public static float SwarmDamage(float seconds, int revives)
+        /// <param name="revives">Of the whole team in this swarm. A bigger team needs more of them, so each counts for less there.</param>
+        public static float SwarmDamage(float seconds, int revives, int players)
         {
             var minutes = float.IsFinite(seconds) ? Math.Max(0f, seconds - 60f) / 60f : 0f;
-            return Math.Min(6f, 1f + (0.2f * minutes) + (0.15f * Math.Max(0, revives)));
+            return Math.Min(6f, 1f + (0.1f * minutes) + (0.12f * Math.Max(0, revives) / Math.Max(1, players)));
         }
 
         /// <summary>Half of what the damage goes up by: they should not pile up.</summary>
-        public static float SwarmHealth(float seconds, int revives) => 1f + ((SwarmDamage(seconds, revives) - 1f) / 2f);
+        public static float SwarmHealth(float seconds, int revives, int players) => 1f + ((SwarmDamage(seconds, revives, players) - 1f) / 2f);
     }
 }

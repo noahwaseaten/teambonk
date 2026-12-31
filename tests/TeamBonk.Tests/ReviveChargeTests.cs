@@ -89,9 +89,10 @@ public class ReviveChargeTests
     [Fact]
     public void In_the_final_swarm_each_revive_of_a_player_takes_longer()
     {
-        Assert.Equal(1, ReviveCharge.SwarmEffort(0));
-        Assert.Equal(4, ReviveCharge.SwarmEffort(3));
-        Assert.Equal(10, ReviveCharge.SwarmEffort(500));
+        Assert.Equal(1f, ReviveCharge.SwarmEffort(0));
+        Assert.Equal(2f, ReviveCharge.SwarmEffort(3), 3);
+        Assert.Equal(4f, ReviveCharge.SwarmEffort(500), 3);
+        Assert.Equal([5f, 4f, 3f, 3f], new[] { 1, 2, 3, 40 }.Select(ReviveCharge.SwarmProtectionSeconds));
 
         var charge = new ReviveCharge { Effort = 4f };
         charge.Kill(boss: true);

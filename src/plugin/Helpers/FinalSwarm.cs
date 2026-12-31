@@ -22,28 +22,55 @@ namespace TeamBonk.Helpers
         internal static bool IsOn => GameManager.Instance != null && GameManager.Instance.IsFinalSwarm();
 
         /// <summary>How many times longer than usual this player's grave takes.</summary>
-        internal static int EffortFor(uint player) => IsOn ? ReviveCharge.SwarmEffort(back.GetValueOrDefault(player)) : 1;
+        internal static float EffortFor(uint player) => IsOn ? ReviveCharge.SwarmEffort(back.GetValueOrDefault(player)) : 1f;
 
         internal static void OnBack(uint player)
         {
             if (IsOn)
             {
                 back[player] = back.GetValueOrDefault(player) + 1;
-                Plugin.Log.LogInfo($"[swarm] {player} is back for the {back[player]}. time; the next one takes x{EffortFor(player)}. Enemies: damage x{Damage:F2}, health x{Health:F2}.");
+                nextLook = 0f;
+                Plugin.Log.LogInfo($"[swarm] {player} is back for the {back[player]}. time; the next one takes x{EffortFor(player):F1}. Enemies: damage x{Damage:F2}, health x{Health:F2}.");
+                if (Players.IsLocalConnectionId(player))
+                {
+                    Protection.Restart(ReviveCharge.SwarmProtectionSeconds(back[player]));
+                }
             }
         }
 
         /// <summary>The game's own minutes; none with Original game on, where only the revives count.</summary>
         private static float Seconds => Plugin.Services.GetRequiredService<ILobbySettingsService>().OriginalGame ? 0f : MyTime.finalSwarmTimer;
 
-        private static bool IsForTeam => IsOn && !Plugin.Services.GetRequiredService<IPlayerManagerService>().IsAlone;
+        private static IPlayerManagerService Players => Plugin.Services.GetRequiredService<IPlayerManagerService>();
 
-        internal static float Damage => IsForTeam ? TeamScaling.SwarmDamage(Seconds, back.Values.Sum()) : 1f;
+        private static bool IsForTeam => IsOn && !Players.IsAlone;
 
-        internal static float Health => IsForTeam ? TeamScaling.SwarmHealth(Seconds, back.Values.Sum()) : 1f;
+        internal static float Damage => Current().Damage;
+
+        internal static float Health => Current().Health;
+
+        private static (float Damage, float Health) current;
+        private static float nextLook;
+
+        /// <summary>Asked for every enemy, and there are hundreds.</summary>
+        private static (float Damage, float Health) Current()
+        {
+            if (Time.unscaledTime >= nextLook)
+            {
+                nextLook = Time.unscaledTime + 0.5f;
+                var (seconds, revives, players) = (Seconds, back.Values.Sum(), Players.GetAllPlayers().Count());
+                current = IsForTeam ? (TeamScaling.SwarmDamage(seconds, revives, players), TeamScaling.SwarmHealth(seconds, revives, players)) : (1f, 1f);
+            }
+
+            return current;
+        }
 
         internal static float Limit(float protectedSeconds) => IsOn ? Mathf.Min(protectedSeconds, MostProtectedSeconds) : protectedSeconds;
 
-        internal static void Reset() => back.Clear();
+        internal static void Reset()
+        {
+            back.Clear();
+            nextLook = 0f;
+        }
     }
 }

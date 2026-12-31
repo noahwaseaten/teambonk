@@ -5,7 +5,7 @@
 Everyone in the lobby should update.
 
 - New: `/afk`. Press <kbd>/</kbd> in a run, type afk and press Enter, and the team stops waiting for you. Your picks are kept until you're back, and any key brings you back
-- The final swarm can't be survived forever any more by getting each other up in turns. Enemies hit harder over time and with every revive, each revive of the same player takes longer, enemies no longer freeze when someone gets up, and nobody is protected for more than 3 seconds
+- The final swarm can't be survived forever any more by getting each other up in turns. Enemies hit harder over time and with every revive, and each revive of the same player takes longer and protects them for less time: 5 seconds, then 4, then 3. Enemies no longer freeze when someone gets up
 - In the final swarm the game stops less often for level-ups
 - A lot of enemies at once put less load on the connection
 - Somebody who leaves in the middle of a choice no longer keeps the others waiting

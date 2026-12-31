@@ -127,10 +127,11 @@ The second one is 9 seconds, and after that there are none left. Revive Speed do
 
 The final swarm is there to end the run, so getting up gets harder in it:
 
-- Enemies don't freeze when somebody gets up, and nothing protects you for more than 3 seconds
-- Every time the same player gets up, the next time takes longer: twice as long, then three times and so on. A boss killed in the ring
-  fills only part of it. Digging in a last stand is as fast as ever
-- Every revive makes enemies hit 15% harder. After the first minute they also get 20% stronger per minute. New enemies get half of that as extra health
+- Enemies don't freeze when somebody gets up. You're protected for 5 seconds the first time, 4 the second and 3 after that
+- Every time the same player gets up, the next time takes a third longer, up to 4 times as long. A boss killed in the ring fills only
+  part of it then. Digging in a last stand is as fast as ever
+- After the first minute enemies hit 10% harder per minute, and another 12% harder once everybody has been brought back once. New enemies
+  get half of that as extra health
 - Level-ups stop the game every 30 seconds at most
 
 ## Team Bonk

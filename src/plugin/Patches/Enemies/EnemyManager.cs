@@ -176,6 +176,11 @@ namespace TeamBonk.Patches.Enemies
                 return;
             }
 
+            if (!lobbySettingsService.NoEnemyCap && Helpers.FinalSwarm.IsOn)
+            {
+                return; // 400, and 300 after two minutes: more of them cost frames and make nothing harder that the damage does not
+            }
+
             __result = lobbySettingsService.NoEnemyCap ? NO_ENEMY_CAP_LIMIT : 1000;
 
             //Plugin.Log.LogInfo($"GetNumMaxEnemies: {__instance.numEnemies} / {__result} ");

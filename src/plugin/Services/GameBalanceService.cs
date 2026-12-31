@@ -88,7 +88,7 @@ namespace TeamBonk.Services
         {
             if (GameManager.Instance.IsFinalSwarm())
             {
-                return 400; // Keep the original cap during Final Swarm
+                return 400; // the game itself goes down to 300 after two minutes
             }
 
             return GetDifficultyLevelByPlayers() switch

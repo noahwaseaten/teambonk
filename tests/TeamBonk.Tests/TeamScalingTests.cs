@@ -4,16 +4,17 @@ using Xunit;
 public class TeamScalingTests
 {
     [Theory]
-    [InlineData(30f, 0, 1f)]
-    [InlineData(60f, 2, 1.3f)]
-    [InlineData(360f, 0, 2f)]
-    [InlineData(360f, 10, 3.5f)]
-    [InlineData(9000f, 50, 6f)]
-    [InlineData(float.NaN, 0, 1f)]
-    public void The_final_swarm_gets_harder_with_time_and_with_every_revive(float seconds, int revives, float damage)
+    [InlineData(30f, 0, 4, 1f)]
+    [InlineData(60f, 4, 4, 1.12f)]
+    [InlineData(60f, 2, 2, 1.12f)]
+    [InlineData(360f, 0, 4, 1.5f)]
+    [InlineData(360f, 10, 4, 1.8f)]
+    [InlineData(9000f, 50, 4, 6f)]
+    [InlineData(float.NaN, 0, 0, 1f)]
+    public void The_final_swarm_gets_harder_with_time_and_with_every_revive(float seconds, int revives, int players, float damage)
     {
-        Assert.Equal(damage, TeamScaling.SwarmDamage(seconds, revives), 2);
-        Assert.Equal(1f + ((damage - 1f) / 2f), TeamScaling.SwarmHealth(seconds, revives), 2);
+        Assert.Equal(damage, TeamScaling.SwarmDamage(seconds, revives, players), 2);
+        Assert.Equal(1f + ((damage - 1f) / 2f), TeamScaling.SwarmHealth(seconds, revives, players), 2);
     }
 
     [Theory]

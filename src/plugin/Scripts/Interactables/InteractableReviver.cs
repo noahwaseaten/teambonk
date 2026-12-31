@@ -523,8 +523,8 @@ namespace TeamBonk.Scripts.Interactables
             get
             {
                 var speed = Helpers > 0 ? CountHelpers().Speed : LastStandLeft > 0f ? 1f : ReviveSpeed.Of(ownerId);
-                var effort = LastStandLeft > 0f ? 1 : FinalSwarm.EffortFor(ownerId);
-                return (Helpers > 1 ? $"  x{Helpers}" : "") + (speed > 1f ? $"  +{(speed - 1f) * 100f:F0}% speed" : "") + (effort > 1 ? $"  {effort}x slower" : "");
+                var effort = LastStandLeft > 0f ? 1f : FinalSwarm.EffortFor(ownerId);
+                return (Helpers > 1 ? $"  x{Helpers}" : "") + (speed > 1f ? $"  +{(speed - 1f) * 100f:F0}% speed" : "") + (effort > 1f ? $"  {effort:0.#}x slower" : "");
             }
         }
 
