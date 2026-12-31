@@ -1,4 +1,5 @@
 using Assets.Scripts.UI.InGame.Rewards;
+using TeamBonk.Common;
 using TeamBonk.Configuration;
 using UnityEngine;
 
@@ -7,21 +8,17 @@ namespace TeamBonk.Helpers
     /// <summary>
     /// A teammate can open a reward window in the middle of your jump, and jump is also confirm. So a new window takes no choice for a
     /// moment, and not before the player has once stopped pressing jump and confirm: whoever is still bunny hopping has not read it yet.
-    /// A click is different: nothing in a fight needs one, so a click made after the window came is a choice and opens it at once.
+    /// A click is different: nothing in a fight needs one, so a click made after the window came is a choice and opens it at once. Only
+    /// whoever is digging clicks all the time: their clicks count as jump does. The rules are in <see cref="ChoiceGuard"/>.
     /// Once open for choices it stays open. Unscaled time: the game is paused.
     /// </summary>
     internal static class EncounterInputGrace
     {
-        /// <summary>Without a press for this long, the player has noticed.</summary>
-        private const float QuietSeconds = 0.35f;
-
-        /// <summary>A stuck button must not lock the player out. Shorter than the shortest time limit on a choice.</summary>
-        private const float CapSeconds = 5f;
-
         private const float SameWindowSeconds = 1.5f;
-
-        /// <summary>Whoever is down switches between teammates with the mouse, and can be in the middle of that.</summary>
         private const float ClickSeconds = 0.25f;
+
+        /// <summary>Their finger is still going this long after the last dig, also when a teammate got them out.</summary>
+        private const float DigSeconds = 1.5f;
 
         private const string LetGo = "let go";
 
@@ -29,6 +26,8 @@ namespace TeamBonk.Helpers
         private static float lastPressAt = -999f;
         private static float minimum;
         private static float clicksFrom;
+        private static float lastDigAt = -999f;
+        private static bool wasDigging;
         private static bool wasQuiet;
         private static bool locked;
         private static bool saidLetGo;
@@ -44,6 +43,9 @@ namespace TeamBonk.Helpers
         /// </summary>
         internal static void MarkRuntimeReady() => runtimeReady = true;
 
+        /// <summary>Every frame in which the player digs.</summary>
+        internal static void OnDig() => lastDigAt = Time.unscaledTime;
+
         /// <param name="share">Of the configured time: less where the player already has their mind on choosing.</param>
         /// <param name="isNewWindow">False from hooks that can fire again and again for the same window.</param>
         /// <param name="isOwnClick">The player's own click led here, as with the item out of a chest: the next one counts right away.</param>
@@ -55,8 +57,10 @@ namespace TeamBonk.Helpers
             }
 
             armedAt = Time.unscaledTime;
-            minimum = Mathf.Min(ModConfig.ChoiceGuardSeconds.Value, CapSeconds) * share;
+            minimum = Mathf.Min(ModConfig.ChoiceGuardSeconds.Value, ChoiceGuard.CapSeconds) * share;
             clicksFrom = armedAt + (isOwnClick ? 0f : ClickSeconds);
+            wasDigging = armedAt - lastDigAt < DigSeconds;
+            lastPressAt = wasDigging ? armedAt : lastPressAt;
             wasQuiet = false;
             locked = true;
             Apply();
@@ -74,7 +78,7 @@ namespace TeamBonk.Helpers
             }
 
             var now = Time.unscaledTime;
-            if (IsPressing())
+            if (IsPressing() || (locked && wasDigging && Input.GetMouseButton(0)))
             {
                 lastPressAt = now;
             }
@@ -85,24 +89,24 @@ namespace TeamBonk.Helpers
             }
 
             var elapsed = now - armedAt;
-            wasQuiet |= now - lastPressAt >= QuietSeconds;
+            wasQuiet |= now - lastPressAt >= ChoiceGuard.QuietSeconds;
 
             // On the way down: the button itself reacts to letting go, a moment later.
             var clicked = now >= clicksFrom && Input.GetMouseButtonDown(0);
-            if (clicked || elapsed >= CapSeconds || (elapsed >= minimum && wasQuiet))
+            if (ChoiceGuard.Opens(elapsed, minimum, now - lastPressAt, wasQuiet, clicked, wasDigging))
             {
                 Unlock();
                 return;
             }
 
-            if (elapsed >= minimum + QuietSeconds && !saidLetGo)
+            if (elapsed >= minimum + (wasDigging ? ChoiceGuard.DigQuietSeconds : ChoiceGuard.QuietSeconds) && !saidLetGo)
             {
                 saidLetGo = true;
                 Banner.Show(LetGo, new Banner.Message
                 {
                     Title = "Ready to choose?",
-                    Key = Scripts.Modal.MenuKit.ButtonName(MyInputManager.Jump, "Jump"),
-                    Detail = "Let go of it, or just click",
+                    Key = wasDigging ? null : Scripts.Modal.MenuKit.ButtonName(MyInputManager.Jump, "Jump"),
+                    Detail = wasDigging ? "Stop clicking for a moment" : "Let go of it, or just click",
                 });
             }
 

@@ -453,6 +453,11 @@ namespace TeamBonk.Scripts.Interactables
             var isHeld = isFree && IsDigHeld;
             var isPressed = isHeld && !wasHeld;
             wasHeld = isHeld;
+            if (isHeld)
+            {
+                EncounterInputGrace.OnDig();
+            }
+
             if (!isHeld || Time.time < dugAt + (isPressed ? TapSeconds : HoldSeconds))
             {
                 return;

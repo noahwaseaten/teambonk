@@ -104,6 +104,7 @@ namespace TeamBonk.Services
         private int chestPriceFrame = -1;
         private int chestPriceOwn;
         private int chestPrice;
+        private int shownPrice;
 
         private readonly INetTransport transport;
         private readonly IPlayerManagerService playerManagerService;
@@ -147,6 +148,7 @@ namespace TeamBonk.Services
                 ReadingOwn = false;
             }
 
+            RefreshShownPrice();
             if (changed == null)
             {
                 return;
@@ -169,6 +171,19 @@ namespace TeamBonk.Services
             {
                 transport.SendToHost(message, NetDelivery.ReliableOrdered);
             }
+        }
+
+        /// <summary>The game writes the price at the top only when a chest is bought. It also changes when a stat does, or when the
+        /// player with the lowest one leaves.</summary>
+        private void RefreshShownPrice()
+        {
+            if (Assets.Scripts.Actors.Player.MyPlayer.Instance == null || shownPrice == MoneyUtility.GetChestPrice())
+            {
+                return;
+            }
+
+            shownPrice = MoneyUtility.GetChestPrice();
+            MoneyUtility.A_ChestPriceIncreased?.Invoke();
         }
 
         internal static int OwnRank()
@@ -291,7 +306,7 @@ namespace TeamBonk.Services
             {
                 chestPriceFrame = -1;
                 Plugin.Log.LogInfo($"[chest-price] {message.OwnerId} alone would pay {price}, this player {lastSent.GetValueOrDefault(ChestPriceKey)}.");
-                MoneyUtility.A_ChestPriceIncreased?.Invoke(); // the price under the gold is written only then
+                RefreshShownPrice();
             }
 
             // Constant attacks that cache stats (Chunkers, Aegis) refresh only in OnStatUpdate, never called on a remote avatar.
@@ -445,6 +460,7 @@ namespace TeamBonk.Services
             remoteStats.Clear();
             teamDifficultyFrame = -1;
             chestPriceFrame = -1;
+            shownPrice = 0;
             lastLoggedTeamDifficulty = float.NaN;
             lastLoggedCount = 0;
         }

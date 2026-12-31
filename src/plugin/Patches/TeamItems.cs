@@ -89,7 +89,10 @@ namespace TeamBonk.Patches
 #if DEBUG
             Plugin.Log.LogInfo($"[team-items] {eItem}: own {__instance.GetAmount(eItem)}, best teammate {best?.Id} with {best?.Items.GetAmount(eItem)}.");
 #endif
-            if (best != null)
+
+            // Not if it was asked for already: while the ring of a Beacon asks, a teammate's items stand in for this player's, and this call
+            // led back here without end. The game of a guest crashed when a shrine was done and the host had the most Beacons.
+            if (best != null && best.Value.Items.Pointer != __instance.Pointer)
             {
                 __result = best.Value.Items.GetItem(eItem);
             }

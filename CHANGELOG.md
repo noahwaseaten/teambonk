@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.9.1
+
+Everyone in the lobby should update.
+
+- Fixed a guest's game crashing when a charge shrine finished and the host had a Beacon
+- Fixed picking something by accident when a level-up or a chest opens while you're clicking to dig yourself out
+- The chest price at the top right now always matches the price on the chests
+
 ## 2.9.0
 
 Everyone in the lobby should update.
