@@ -14,6 +14,20 @@ namespace TeamBonk.Common
 
         public void Reset() => counts.Clear();
 
+        public int Count(int kind) => counts.GetValueOrDefault(kind);
+
+        /// <summary>For a player who is behind the team, after coming back into the run for example. Never backwards.</summary>
+        public bool CatchUp(int kind, int count)
+        {
+            var isBehind = count > Count(kind);
+            if (isBehind)
+            {
+                counts[kind] = count;
+            }
+
+            return isBehind;
+        }
+
         /// <summary>The seed of the next reward of this kind: everybody's third chest has the same one.</summary>
         public int Next(int session, int kind)
         {

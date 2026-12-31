@@ -2,6 +2,7 @@ using Assets.Scripts.Managers;
 using Assets.Scripts.Utility;
 using TeamBonk.Configuration;
 using System;
+using Microsoft.Extensions.DependencyInjection;
 using UnityEngine;
 
 namespace TeamBonk.Services
@@ -22,6 +23,8 @@ namespace TeamBonk.Services
         private static int count;
         private static int next;
         private static int pausedFrames;
+        private static int downFrames, downHitches;
+        private static float downSeconds;
 
         /// <summary>Of the whole time, not only of the samples that still fit.</summary>
         private static int frames;
@@ -64,6 +67,12 @@ namespace TeamBonk.Services
             {
                 pausedFrames++;
                 pausedSeconds += took;
+            }
+            else if (Patches.PlayerHealthPatches.IsLocalPlayerDown)
+            {
+                downFrames++;
+                downSeconds += took;
+                downHitches += took > HITCH_FRAME_SECONDS ? 1 : 0;
             }
 
             return now - lastReportTime >= (often ? REPORT_INTERVAL_SECONDS : 60f) && count > 0;
@@ -108,9 +117,9 @@ namespace TeamBonk.Services
             Plugin.Log.LogInfo(
                 $"[perf] {DateTime.Now:HH:mm:ss} {averageFps:F0} FPS avg, 1% low {low1:F0}, 0.1% low {low01:F0}, worst {worstMs:F0} ms " +
                 $"over {count} frames / {elapsed:F1}s; {slow} frame(s) >33 ms, {hitches} >100 ms; " +
-                $"gen2 GC +{gen2 - lastGen2}; {trackedEnemies} enemies, {projectiles} projectiles, {players} player(s), " +
+                $"gen2 GC +{gen2 - lastGen2}; {trackedEnemies} enemies, {projectiles} projectiles, {Orbs()} orbs, {players} player(s), " +
                 $"{(isHost ? "host" : "client")}, paused {100f * pausedFrames / frames:F0}%, longest of all {longest * 1000f:F0} ms, " +
-                $"{(frames - pausedFrames) / Math.Max(seconds - pausedSeconds, 0.001f):F0} FPS playing and {pausedFrames / Math.Max(pausedSeconds, 0.001f):F0} paused, stage {MapController.index + 1}, " +
+                $"{(frames - pausedFrames) / Math.Max(seconds - pausedSeconds, 0.001f):F0} FPS playing and {pausedFrames / Math.Max(pausedSeconds, 0.001f):F0} paused, {downFrames / Math.Max(downSeconds, 0.001f):F0} down for {downSeconds:F0} s with {downHitches} >100 ms, stage {MapController.index + 1}, " +
                 // Above ~2 at 30 FPS: slow frames are being paid for with extra physics steps, which makes them slower still.
                 $"{(Time.fixedTime - lastFixedTime) / Time.fixedDeltaTime / frames:F1} physics steps per frame (step {Time.fixedDeltaTime * 1000f:F0} ms, limit {Time.maximumDeltaTime * 1000f:F0} ms).");
 
@@ -124,6 +133,8 @@ namespace TeamBonk.Services
             return sorted[Math.Clamp(index, 0, count - 1)];
         }
 
+        private static int Orbs() => Plugin.Services.GetRequiredService<IPickupManagerService>().TrackedPickupCount;
+
         private static void Prime(float now)
         {
             primed = true;
@@ -135,6 +146,8 @@ namespace TeamBonk.Services
             longest = 0f;
             seconds = 0f;
             pausedSeconds = 0f;
+            downFrames = downHitches = 0;
+            downSeconds = 0f;
             lastFixedTime = Time.fixedTime;
             lastGen2 = GC.CollectionCount(2);
         }

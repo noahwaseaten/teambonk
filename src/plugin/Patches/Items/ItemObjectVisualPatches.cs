@@ -25,11 +25,11 @@ namespace TeamBonk.Patches.Items
 
         [HarmonyPrefix]
         [HarmonyPatch(nameof(Firefield.CheckDamage))]
-        private static bool CheckDamage_Prefix(Firefield __instance) => !ItemVisualSync.IsReplayedObject(__instance.gameObject);
+        private static bool CheckDamage_Prefix(Firefield __instance) => !ItemVisualSync.IsReplayed(__instance);
 
         [HarmonyPrefix]
         [HarmonyPatch(nameof(Firefield.TryPopDamage))]
-        private static bool TryPopDamage_Prefix(Firefield __instance) => !ItemVisualSync.IsReplayedObject(__instance.gameObject);
+        private static bool TryPopDamage_Prefix(Firefield __instance) => !ItemVisualSync.IsReplayed(__instance);
     }
 
     /// <summary>

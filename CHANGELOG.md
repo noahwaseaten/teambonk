@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.1.1
+
+- Long runs no longer get slower and slower. XP orbs left on the ground now stack into bigger ones, like in singleplayer
+- With Shared XP off, guests now get as much XP from an orb as the host
+- Fixed a magnet sometimes pulling in the wrong orbs
+- Fixed chests giving one player a different rarity than the others for the rest of the run, after two players opened the same chest in the same moment
+- After Back to the Run, your chests and charge shrines have the same rarity as your team's again
+- With a controller, Back to the Run is selected first when there's a run to go back to
+
 ## 3.1.0
 
 Everyone in the lobby should update.

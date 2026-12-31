@@ -14,7 +14,6 @@ namespace TeamBonk.Common.Messages.GameNetworkMessages
 
         public int TrackedEnemies { get; set; }
 
-        /// <summary>OB-5: merges alias two ids to one object.</summary>
         public int TrackedPickups { get; set; }
 
         /// <summary>A mismatch here is OB-21's phase slip.</summary>

@@ -54,6 +54,19 @@ namespace TeamBonk.Patches
         /// <summary>With the host's settings, so once per run on every peer.</summary>
         internal static void Reset() => rolls.Reset();
 
+        /// <summary>What the team counts together on every stage. Whoever is one behind has their legendary at another chest than the others.</summary>
+        internal static readonly int[] TeamKinds = [ChestKind, (int)EEncounter.RandomStats];
+
+        internal static int Count(int kind) => rolls.Count(kind);
+
+        internal static void CatchUp(int kind, int count)
+        {
+            if (rolls.CatchUp(kind, count))
+            {
+                Plugin.Log.LogInfo($"[chest] The team is at {(kind == ChestKind ? "chest" : "shrine")} {count}, this player was behind.");
+            }
+        }
+
         private static bool Begin(int kind)
         {
             var isShrine = kind == (int)EEncounter.RandomStats && IsSharing;

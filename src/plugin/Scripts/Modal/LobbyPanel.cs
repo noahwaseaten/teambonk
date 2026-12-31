@@ -634,7 +634,7 @@ namespace TeamBonk.Scripts.Modal
         {
             var focus = view switch
             {
-                View.Home => hostButton,
+                View.Home => OwnRunFile.Exists ? backToRunButton : hostButton,
                 View.Entry => MyInputManager.IsUsingController() ? addButton : confirmButton,
                 View.Lobby => lobby.IsLocalPlayerHost && !lobby.AreGuestsReady ? characterButton : lobby.IsLocalPlayerHost ? mapButton : RunReturn.HasToWait ? characterButton : readyButton,
                 _ => buttons.FirstOrDefault(b => b.gameObject.activeInHierarchy),

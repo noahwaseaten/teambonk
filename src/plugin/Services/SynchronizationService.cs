@@ -779,8 +779,15 @@ namespace TeamBonk.Services
                 }
             }
 
-            PickupManager.Instance.xpList.maxObjects = 10000; //Increase max Xp pickup since on netplay, there are more enemies
-            PickupManager.Instance.goldList.maxObjects = 10000; //Increase max Gold pickup since on netplay, there are more enemies
+#if DEBUG
+            logger.LogInfo($"[orbs] A new pickup manager: layer {PickupManager.Instance.whatIsPickups.value}, at most {PickupManager.Instance.xpList.maxObjects}.");
+#endif
+            PickupManager.Instance.xpList.maxObjects = 1_000_000;
+            PickupManager.Instance.goldList.maxObjects = 1_000_000; // see StackOrbs
+            if (IsServerMode() == false)
+            {
+                PickupManager.Instance.whatIsPickups = 0; // finds no neighbour to add to: the host says which orbs become one
+            }
 
             foreach (var netPlayer in playerManagerService.GetAllPlayersExceptLocal())
             {
@@ -866,6 +873,9 @@ namespace TeamBonk.Services
             switch (gameEvent)
             {
                 case GameEvent.Loading:
+#if DEBUG
+                    logger.LogInfo($"[orbs] The game's limits: {PickupManager.maxXpObjects} XP, {PickupManager.maxGoldObjects} gold.");
+#endif
                     PickupManager.maxXpObjects = 10000;
                     PickupManager.maxGoldObjects = 10000;
                     PickupManager.maxPowerupsOnMap = 1000;
@@ -1029,6 +1039,7 @@ namespace TeamBonk.Services
 
             while (toSpawns.TryTake(out _)) { }
             usedTooEarly.Clear();
+            usedUp.Clear();
             spawnAttempts.Clear();
             requestedShrineCompletions.Clear();
             Patches.Enemies.EnemyPatch.EnemiesDistanceThrottler.ClearAll();
@@ -2509,14 +2520,30 @@ namespace TeamBonk.Services
                 return;
             }
 
-            if (ePickup == EPickup.Xp && !IsSharedExperienceEnabled())
+            if (ePickup == EPickup.Xp && !IsSharedExperienceEnabled() && !isStackingOrbs)
             {
-                pickup.value = gameBalanceService.GetPickupXpValue();
+                var more = gameBalanceService.GetPickupXpValue() - 1;
+                pickup.AddValue(more);
+                value += more;
+            }
+
+            // SpawnPickup (VA 0x1804DED60) adds to an orb that lies close by and returns that one. For the others it is a new orb in place
+            // of the old one: that way every orb has one id, and nobody has to find the same neighbour.
+            var data = DynamicData.For(pickup);
+            var (before, owner) = (data.Get<uint?>("pickupId"), data.Get<uint?>("ownerId"));
+            var isMerged = ePickup is EPickup.Xp or EPickup.Gold && before.HasValue && pickupManagerService.GetSpawnedPickupById(before.Value)?.NativePointer() == pickup.NativePointer();
+            data.Data.Clear();
+            if (isMerged)
+            {
+                udpClientService.SendToAllClients(new PickupApplied { PickupId = before.Value, OwnerId = playerManagerService.GetLocalPlayer().ConnectionId }, NetDelivery.ReliableOrdered);
+                pickupManagerService.DropId(before.Value);
+                pos = pickup.transform.position;
+                value = pickup.value;
             }
 
             var netplayId = pickupManagerService.AddSpawnedPickup(pickup);
 
-            DynamicData.For(pickup).Set("pickupId", netplayId);
+            data.Set("pickupId", netplayId);
 
             IGameNetworkMessage message = new SpawnedPickup
             {
@@ -2527,6 +2554,69 @@ namespace TeamBonk.Services
             };
 
             udpClientService.SendToAllClients(message, NetDelivery.ReliableOrdered);
+            if (isMerged && owner.HasValue)
+            {
+                HandleWantToStartFollowingPickup(owner.Value, netplayId); // it was already on its way to somebody
+            }
+        }
+
+        private const int MostOrbs = 300, OrbsAtOnce = 30, OrbsPerStack = 10;
+        private bool isStackingOrbs;
+        private float stackOrbsAt;
+#if DEBUG
+        private int stacked;
+#endif
+
+        /// <summary>
+        /// The game turns old orbs into fewer, bigger ones once there are 300, or a long swarm leaves thousands, and each costs time in every
+        /// frame. On its own each machine would pick others, so the host does it for all: the oldest orbs that nobody is after are gone as if
+        /// picked up, and one with all they were worth is dropped where the oldest lay.
+        /// </summary>
+        private void StackOrbs(EPickup kind)
+        {
+            if (pickupManagerService.TrackedPickupCount < MostOrbs + OrbsAtOnce) // the game's own list keeps some that are gone
+            {
+                return;
+            }
+
+            var oldest = pickupManagerService.GetOldest(kind, OrbsAtOnce).Select(o => (o.Id, o.Pickup, At: o.Pickup.transform.position)).ToList();
+            isStackingOrbs = true;
+            try
+            {
+                while (oldest.Count >= OrbsPerStack)
+                {
+                    var place = oldest[0].At;
+                    var stack = oldest.OrderBy(o => (o.At - place).sqrMagnitude).Take(OrbsPerStack).ToList();
+                    var worth = 0;
+                    foreach (var orb in stack)
+                    {
+                        oldest.Remove(orb);
+                        worth += orb.Pickup.value;
+                        udpClientService.SendToAllClients(new PickupApplied { PickupId = orb.Id, OwnerId = playerManagerService.GetLocalPlayer().ConnectionId }, NetDelivery.ReliableOrdered);
+                        Forget(orb.Id, orb.Pickup);
+                    }
+
+                    PickupManager.Instance.SpawnPickup(kind, place, worth, false);
+                }
+            }
+            finally
+            {
+                isStackingOrbs = false;
+            }
+
+#if DEBUG
+            if (++stacked % 20 == 0)
+            {
+                logger.LogInfo($"[orbs] {kind}: stacked {stacked} times, {pickupManagerService.TrackedPickupCount} left, the game lists {PickupManager.Instance.xpList.pickupsList.Count} XP and {PickupManager.Instance.goldList.pickupsList.Count} gold.");
+            }
+#endif
+        }
+
+        private void Forget(uint id, Pickup pickup)
+        {
+            DynamicData.For(pickup).Data.Clear();
+            PickupManager.Instance.DespawnPickup(pickup);
+            pickupManagerService.RemoveSpawnedPickupById(id);
         }
 
         private void OnReceivedSpawnedPickup(SpawnedPickup pickup)
@@ -2547,11 +2637,6 @@ namespace TeamBonk.Services
             {
                 return;
             }
-
-            //if (spawnedPickup.ePickup == EPickup.Xp && !IsSharedExperienceEnabled())
-            //{
-            //    spawnedPickup.value = gameBalanceService.GetPickupXpValue();
-            //}
 
 
             var dynP = DynamicData.For(spawnedPickup);
@@ -2762,10 +2847,7 @@ namespace TeamBonk.Services
                 }
             }
 
-            DynamicData.For(pickup).Data.Clear();
-
-            PickupManager.Instance.DespawnPickup(pickup);
-            pickupManagerService.RemoveSpawnedPickupById(applied.PickupId);
+            Forget(applied.PickupId, pickup);
         }
 
         private void OnReceivedPickupFollowingPlayer(PickupFollowingPlayer player)
@@ -2844,6 +2926,13 @@ namespace TeamBonk.Services
             if (pickup == null)
             {
                 PickupLifetimeDiagnostics.RecordMiss("HandleWantToStartFollowingPickup", pickupId);
+
+                // 3.1.0 and older make one orb out of two on their own, and may have picked others. Theirs would lie there for good.
+                if (pickupId != 0 && playerManagerService.IsRemoteConnectionId(ownerId))
+                {
+                    udpClientService.SendToAllClients(new PickupFollowingPlayer { PickupId = pickupId, PlayerId = ownerId }, NetDelivery.ReliableOrdered);
+                }
+
                 return;
             }
 
@@ -3188,6 +3277,11 @@ namespace TeamBonk.Services
                 }
             }
 
+            if (netplayId.HasValue)
+            {
+                usedUp.Add(netplayId.Value);
+            }
+
             IGameNetworkMessage message = new InteractableUsed
             {
                 NetplayId = netplayId.HasValue ? netplayId.Value : 0,
@@ -3382,6 +3476,16 @@ namespace TeamBonk.Services
 
         private readonly List<InteractableUsed> usedTooEarly = [];
 
+        /// <summary>
+        /// Chests, Moais, balance shrines and pots, which are gone after one use. When two players use one in the same moment, the word of
+        /// both can come here in one frame, before the game has taken it away, and this player got it twice.
+        /// </summary>
+        private readonly HashSet<uint> usedUp = [];
+
+        private static bool IsUsedUp(GameObject what) =>
+            what.GetComponent<InteractableChest>() != null || what.GetComponent<InteractablePot>() != null
+            || what.GetComponentInChildren<InteractableShrineMoai>() != null || what.GetComponentInChildren<InteractableShrineBalance>() != null;
+
         private void OnReceivedInteractableUsed(InteractableUsed used)
         {
             // SE-11 / OB-12: drop our own echo (the relay's exclude filter can be empty); it would replay the interaction.
@@ -3479,6 +3583,12 @@ namespace TeamBonk.Services
                 logger.LogWarning(
                     $"[interactable] {used.OwnerId}'s interaction with {spawnedObjectManagerService.NameOf(used.NetplayId)} {used.NetplayId} ({used.Action}) "
                     + $"has no match here ({spawnedObjectManagerService.GetAllSpawnedObjects().Count()} registered); skipped.");
+                return;
+            }
+
+            if (used.Action == InteractableAction.Interact && IsUsedUp(interactableObj) && !usedUp.Add(used.NetplayId))
+            {
+                logger.LogInfo($"[interactable] {used.OwnerId} used {interactableObj.name} {used.NetplayId} in the same moment as somebody else.");
                 return;
             }
 
@@ -5994,6 +6104,12 @@ namespace TeamBonk.Services
             }
 
             AddSharedGold();
+            if (Time.unscaledTime >= stackOrbsAt && IsServerMode() == true && PickupManager.Instance != null)
+            {
+                stackOrbsAt = Time.unscaledTime + 0.2f;
+                StackOrbs(EPickup.Xp);
+                StackOrbs(EPickup.Gold);
+            }
         }
 
         /// <summary>Shared XP that has not been added yet; more than a moment only without a player (stage load).</summary>

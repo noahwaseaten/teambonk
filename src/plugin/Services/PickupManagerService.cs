@@ -16,7 +16,12 @@ namespace TeamBonk.Services
         public IEnumerable<(uint, Pickup)> GetAllPickupXp();
         public uint AddSpawnedPickup(Pickup pickup);
 
-        /// <summary>OB-5 merges can alias two ids to one object. Both stay: on a guest they may be two orbs.</summary>
+        /// <summary>That nobody is after.</summary>
+        List<(uint Id, Pickup Pickup)> GetOldest(EPickup kind, int count);
+
+        /// <summary>The orb stays, under a new id.</summary>
+        void DropId(uint id);
+
         int TrackedPickupCount { get; }
         public void SetSpawnedPickup(uint pickupId, Pickup pickup);
         public KeyValuePair<uint, Pickup> GetPickupByReference(Pickup pickup);
@@ -100,6 +105,8 @@ namespace TeamBonk.Services
             }
         }
 
+        public void DropId(uint id) => spawnedPickups.TryRemove(id, out _);
+
         public IEnumerable<(uint, Pickup)> GetAllPickupXp()
         {
             return spawnedPickups
@@ -107,6 +114,12 @@ namespace TeamBonk.Services
                 .Where(p => p.Value.ePickup == EPickup.Xp)
                 .Select(p => (p.Key, p.Value));
         }
+
+        public List<(uint Id, Pickup Pickup)> GetOldest(EPickup kind, int count) => spawnedPickups
+            .OrderBy(p => p.Key)
+            .Where(p => p.Value != null && p.Value.ePickup == kind && p.Value.target == null
+                && !DynamicData.For(p.Value).Get<uint?>("ownerId").HasValue)
+            .Take(count).Select(p => (p.Key, p.Value)).ToList();
 
         /// <summary>
         /// dump.cs: <c>Pickup.target</c> at 0x38, <c>pickedUp</c> at 0x30; nulling <c>target</c> releases it.

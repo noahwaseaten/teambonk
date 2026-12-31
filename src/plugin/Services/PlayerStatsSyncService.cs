@@ -77,6 +77,8 @@ namespace TeamBonk.Services
             BonkKey,
             OverhealKey,
             DamageTakenKey,
+            RollsKey,
+            RollsKey + 1,
         ];
 
         /// <summary>
@@ -109,6 +111,11 @@ namespace TeamBonk.Services
 
         /// <summary>In this run, for the end screen.</summary>
         internal const int DamageTakenKey = 1007;
+
+        /// <summary>How many chests and charge shrines this player has rolled, one key for each of <see cref="Patches.SameStartPatches.TeamKinds"/>.</summary>
+        internal const int RollsKey = 1008;
+        private const float BehindSeconds = 5f;
+        private float behindSince;
 
         /// <summary>It changes with every hit, and every change is sent.</summary>
         private const float DamageTakenSeconds = 5f;
@@ -165,6 +172,7 @@ namespace TeamBonk.Services
             }
 
             RefreshShownPrice();
+            CatchUpWithTeam();
             if (changed == null)
             {
                 return;
@@ -200,6 +208,37 @@ namespace TeamBonk.Services
 
             shownPrice = MoneyUtility.GetChestPrice();
             MoneyUtility.A_ChestPriceIncreased?.Invoke();
+        }
+
+        /// <summary>Not while there is something to choose here: those chests come first, and may make up for it.</summary>
+        private void CatchUpWithTeam()
+        {
+            var (now, isBehind) = (UnityEngine.Time.unscaledTime, false);
+            for (var i = 0; i < Patches.SameStartPatches.TeamKinds.Length; i++)
+            {
+                var kind = Patches.SameStartPatches.TeamKinds[i];
+                var most = 0f;
+                foreach (var player in playerManagerService.GetAllPlayersExceptLocal())
+                {
+                    most = Math.Max(most, Math.Min(GetRemoteStat(player.ConnectionId, RollsKey + i) ?? 0f, 10_000f));
+                }
+
+                if (!(most > Patches.SameStartPatches.Count(kind)))
+                {
+                    continue;
+                }
+
+                isBehind = true;
+                if (now > behindSince + BehindSeconds && UiManager.Instance?.encounterWindows != null && Patches.EncounterWindowPatches.Pending().Count == 0)
+                {
+                    Patches.SameStartPatches.CatchUp(kind, (int)most);
+                }
+            }
+
+            if (!isBehind)
+            {
+                behindSince = now;
+            }
         }
 
         internal static int OwnRank()
@@ -292,6 +331,10 @@ namespace TeamBonk.Services
 
                     damageTakenAt = UnityEngine.Time.unscaledTime;
                     value = (float)Helpers.TeamStats.DamageTaken;
+                }
+                else if (stat is RollsKey or RollsKey + 1)
+                {
+                    value = Patches.SameStartPatches.Count(Patches.SameStartPatches.TeamKinds[stat - RollsKey]);
                 }
                 else
                 {

@@ -186,6 +186,9 @@ namespace TeamBonk.Helpers
 
         internal static bool IsReplayedObject(GameObject obj) => obj != null && replayedObjects.Contains(obj.GetInstanceID());
 
+        /// <summary>For what asks in every physics step: finding the object costs more than the question.</summary>
+        internal static bool IsReplayed(Component part) => replayedObjects.Count > 0 && IsReplayedObject(part.gameObject);
+
         internal static void CaptureHitSpark(Vector3 hitPos, Vector3 moveDir, bool hitEnemy, string source, bool useSfx)
         {
             var entry = NewEntry(ItemVisualKind.HitSpark, (byte)((hitEnemy ? 1 : 0) | (useSfx ? 2 : 0)), hitPos, Quaternion.identity);

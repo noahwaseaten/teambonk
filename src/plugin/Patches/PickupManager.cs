@@ -52,10 +52,6 @@ namespace TeamBonk.Patches
 
             var isServer = synchronizationService.IsServerMode() ?? false;
 
-            // OB-5: SpawnPickup (VA 0x1804DED60) merges into an overlapping pickup and returns it, which then has two ids. The old one has
-            // to stay known: on a guest it can be an orb of its own that somebody walks up to.
-            DynamicData.For(__result).Data.Clear();
-
             if (isServer)
             {
                 synchronizationService.OnPickupSpawned(__result, ePickup, pos, value);
@@ -100,18 +96,11 @@ namespace TeamBonk.Patches
                 return false;
             }
 
-            // Merged orbs have two ids here. Everyone hears of both, but it flies to one player only.
-            var sentTo = new System.Collections.Generic.Dictionary<System.IntPtr, uint>();
             foreach ((var pickupId, var pickup) in pickupManagerService.GetAllPickupXp())
             {
-                if (!sentTo.TryGetValue(pickup.NativePointer(), out var id))
-                {
-                    (id, var body) = targets[Random.Range(0, targets.Count)];
-                    sentTo[pickup.NativePointer()] = id;
-                    DynamicData.For(pickup).Set("ownerId", id);
-                    pickup.StartFollowingPlayer(body);
-                }
-
+                var (id, body) = targets[Random.Range(0, targets.Count)];
+                DynamicData.For(pickup).Set("ownerId", id);
+                pickup.StartFollowingPlayer(body);
                 synchronizationService.SendPickupFollowingPlayer(id, pickupId);
             }
 

@@ -497,7 +497,7 @@ namespace TeamBonk.Scripts.Modal
             Func<bool?> extra = () => ModConfig.OriginalGame.Value ? false : null; // the host's own choice comes back with the switch
             return
             [
-                new("Original game", "No Team Bonk, digging, last stands, team quests or shared unlocks, and none of these:", Item(EItem.Bonker),
+                new("Original game", "No Team Bonk, digging, last stands, team quests or shared unlocks. Also off:", Item(EItem.Bonker),
                     ModConfig.OriginalGame, () => host.OriginalGame),
                 new("Shared XP", "Everyone gets the same XP and gold and levels up together.", Tome(ETome.Xp),
                     ModConfig.EnabledSharedExperience, () => Plugin.Instance.Mode.EnabledSharedExperience ?? true),

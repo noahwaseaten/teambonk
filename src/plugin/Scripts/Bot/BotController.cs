@@ -84,6 +84,9 @@ namespace TeamBonk.Scripts.Bot
             spawnedObjectManagerService = Plugin.Services.GetRequiredService<ISpawnedObjectManagerService>();
         }
 
+        /// <summary>TB_GUESTFPS, the same for a guest.</summary>
+        private static readonly int guestFramesPerSecond = int.TryParse(System.Environment.GetEnvironmentVariable("TB_GUESTFPS"), out var guests) ? guests : 30;
+
         /// <summary>TB_FPS=-1 measures how fast it can go.</summary>
         private static readonly int framesPerSecond = int.TryParse(System.Environment.GetEnvironmentVariable("TB_FPS"), out var asked) ? asked : 30;
 
@@ -131,7 +134,7 @@ namespace TeamBonk.Scripts.Bot
             // TB_SOUND: to record. Windows plays this program so quietly that nobody hears it, and the recording makes it loud again.
             AudioListener.volume = IsAutoHost ? ListenerForRecording() : 0f;
             QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = IsAutoHost ? framesPerSecond : 30;
+            Application.targetFrameRate = IsAutoHost ? framesPerSecond : guestFramesPerSecond;
             try
             {
                 TickLab();

@@ -23,6 +23,18 @@ public class SharedRollTests
     }
 
     [Fact]
+    public void Somebody_who_missed_a_few_is_with_the_team_again_from_the_next_one_on()
+    {
+        var (team, back) = (new SharedRoll(), new SharedRoll());
+        for (var i = 0; i < 5; i++) team.Next(99, kind: 0);
+
+        Assert.True(back.CatchUp(0, team.Count(0)));
+        Assert.False(team.CatchUp(0, 3));
+        Assert.Equal(team.Next(99, kind: 0), back.Next(99, kind: 0));
+        Assert.Equal(0, back.Count(1));
+    }
+
+    [Fact]
     public void An_option_only_one_player_has_does_not_change_the_order_of_the_rest()
     {
         for (var seed = 0; seed < 200; seed++)
