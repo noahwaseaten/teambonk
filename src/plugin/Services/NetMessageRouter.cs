@@ -270,6 +270,9 @@ namespace TeamBonk.Services
                 case RunResumed runResumed:
                     RunReturn.OnReceived(runResumed);
                     break;
+                case RuleSuggested ruleSuggested:
+                    Suggestions.OnAnswered(ruleSuggested);
+                    break;
                 case PlayAgainVotes playAgainVotes:
                     Rematch.OnReceived(playAgainVotes);
                     break;
@@ -306,6 +309,9 @@ namespace TeamBonk.Services
         {
             switch (message)
             {
+                case RuleSuggested ruleSuggested:
+                    Suggestions.OnAsked(ruleSuggested);
+                    break;
                 case PlayAgain playAgain:
                     Rematch.OnReceived(playAgain);
                     break;

@@ -1,4 +1,4 @@
-# Puts every GitHub release on Thunderstore as well, and mod managers update from there.
+# Puts every GitHub release on Thunderstore as well, and mod managers update from there. Pre-releases stay on GitHub.
 # Needs the variable THUNDERSTORE_TEAM (name of the team) and the secret THUNDERSTORE_TOKEN (token of a service account of that team).
 name: Thunderstore
 
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   upload:
-    if: vars.THUNDERSTORE_TEAM != ''
+    if: vars.THUNDERSTORE_TEAM != '' && !github.event.release.prerelease
     runs-on: ubuntu-latest
     env:
       TAG: ${{ inputs.tag || github.event.release.tag_name }}

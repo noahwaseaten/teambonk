@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.2.0
+
+- You can suggest options to the host. Press Suggest next to an option in the lobby, and the host gets a card with your name and two buttons: turn it on, or not now
+- The Team Bonk fills up faster and does more: all XP on the map flies to you, and for 8 seconds every enemy takes 50% more damage
+- You hear and see when the Team Bonk is ready, and when a teammate starts it. There's one more second to join
+- Winning a challenge like Hyper counts for everyone in the team
+- At the start of every map the mod checks that your challenge's changes are on, like twice the enemies in Hyper
+- Fixed bosses that teleported to a far corner of the map when they lost you
+- Fixed a freeze after a charge shrine, where you waited for a teammate and had nothing to pick yourself
+- When the game stops because a teammate was in the shop during a level-up, it now tells you
+- Fixed the end screen after a challenge: its buttons ran out of the window
+- The Team Bonk has its name and picture in the damage list
+- Fixed the cut-off text under a player's name in the lobby
+- Windows in the lobby open out of the button you pressed, and buttons react as soon as you press them
+- The descriptions in the options and the numbers on the end screen are easier to read
+
 ## 3.1.2
 
 Everyone in the lobby needs 3.1.2. Older versions can't join.

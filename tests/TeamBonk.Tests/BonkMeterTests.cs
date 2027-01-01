@@ -31,12 +31,12 @@ namespace TeamBonk.Tests
         [InlineData(2, 5.2f)] // kills per second in runs that were really played
         [InlineData(3, 6.4f)]
         [InlineData(4, 9.2f)]
-        public void ARealRunFillsItInAboutTwoMinutes(int players, float killsPerSecond) => Assert.InRange(Fill(players, killsPerSecond), 105f, 150f);
+        public void ARealRunFillsItInAboutAMinuteAndAHalf(int players, float killsPerSecond) => Assert.InRange(Fill(players, killsPerSecond), 84f, 120f);
 
         [Theory]
         [InlineData(2)]
         [InlineData(6)]
-        public void ACrowdDoesNotFillItFasterThanTheLimit(int players) => Assert.InRange(Fill(players, 500f), 99f, 102f);
+        public void ACrowdDoesNotFillItFasterThanTheLimit(int players) => Assert.InRange(Fill(players, 500f), 79f, 82f);
 
         [Fact]
         public void OneNukeDoesNotFillIt()

@@ -52,6 +52,9 @@ namespace TeamBonk.Helpers
             internal Place At { get; init; } = Place.Top;
             internal bool OnlyWhilePaused { get; init; }
 
+            /// <summary>More than 1 for what must not be missed in a fight.</summary>
+            internal float Size { get; init; } = 1f;
+
             internal bool LooksLike(Message other) => other != null && Title == other.Title && Detail == other.Detail && Key == other.Key && At == other.At
                 && Colour == other.Colour && Picture == other.Picture && TimeLeft > NoBar == other.TimeLeft > NoBar
                 && Players.SequenceEqual(other.Players) && Dimmed.SequenceEqual(other.Dimmed);
@@ -158,12 +161,12 @@ namespace TeamBonk.Helpers
         }
 
         /// <summary>The one way in which somebody is told that the game waits for others.</summary>
-        internal static Message Choosing(uint[] players, float waited, bool onlyWhilePaused = false) => new()
+        internal static Message Choosing(uint[] players, float waited, bool onlyWhilePaused = false, string missed = null) => new()
         {
             Title = $"{Names(players)} {(players.Length > 1 ? "are" : "is")} choosing",
             Colour = MenuKit.Yellow,
-            Key = MenuKit.ButtonName(MyInputManager.MapOverlay, "Map"),
-            Detail = "Open the map, or look around",
+            Key = missed == null ? MenuKit.ButtonName(MyInputManager.MapOverlay, "Map") : null, // why comes before what to do meanwhile
+            Detail = missed ?? "Open the map, or look around",
             Players = players,
             TimeLeft = 1f - (waited / Plugin.Services.GetRequiredService<ILobbySettingsService>().ChoiceSeconds),
             At = Place.Low,
@@ -220,7 +223,7 @@ namespace TeamBonk.Helpers
         private static void Animate()
         {
             var t = Mathf.Clamp01((Time.unscaledTime - openedAt) / InSeconds) - 1f;
-            panel.transform.localScale = Vector3.one * (1f + (0.25f * ((2.7f * t * t * t) + (1.7f * t * t))));
+            panel.transform.localScale = Vector3.one * message.Size * (1f + (0.25f * ((2.7f * t * t * t) + (1.7f * t * t))));
             group.alpha = closingAt >= 0f ? 1f - Mathf.Clamp01((Time.unscaledTime - closingAt) / OutSeconds) : 1f + t;
         }
 

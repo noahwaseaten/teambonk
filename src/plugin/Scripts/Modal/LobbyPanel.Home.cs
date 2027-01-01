@@ -148,6 +148,7 @@ namespace TeamBonk.Scripts.Modal
 
         private void RefreshHome()
         {
+            Suggestions.Reset();
             transport.Session.SearchLan();
             openLobbies = SteamFriends.Instance.Lobbies()
                 .Select(l => new OpenLobby(l.Name, true, l.Players, l.MaxPlayers, l.Joinable, l.SameVersion, l.Friend, () => session.JoinFriend(l.Friend)))

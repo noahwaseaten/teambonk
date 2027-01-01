@@ -162,6 +162,7 @@ namespace TeamBonk.Patches.Enemies
             var isServer = synchronizationService.IsServerMode() ?? false;
             if (isServer)
             {
+                damageContainer.damage *= Helpers.BigBonk.DamageFactor;
                 return true;
             }
 
@@ -176,6 +177,15 @@ namespace TeamBonk.Patches.Enemies
         [HarmonyPostfix]
         [HarmonyPatch(nameof(Enemy.Damage))]
         public static void Damage_Postfix(Enemy __instance, DamageContainer damageContainer, bool __state)
+        {
+            Report(__instance, damageContainer, __state);
+            if (!__state && Helpers.BigBonk.DamageFactor is > 1f and var factor && synchronizationService.HasNetplaySessionStarted() && synchronizationService.IsServerMode() == true)
+            {
+                damageContainer.damage /= factor; // one container can go to several enemies
+            }
+        }
+
+        private static void Report(Enemy __instance, DamageContainer damageContainer, bool __state)
         {
             if (!synchronizationService.HasNetplaySessionStarted())
             {
@@ -229,9 +239,23 @@ namespace TeamBonk.Patches.Enemies
                 return false;
             }
 
-            SpawnPositionsPatches.Around = DynamicData.For(__instance).Get<uint?>("targetId");
+            var target = DynamicData.For(__instance).Get<uint?>("targetId");
+            if (target != null && Services.BossDiagnostics.IsBoss(__instance) && enemyManagerService.PlaceBossInSight(target.Value) is { } place)
+            {
+                // The game's own search takes any high place, up to the other end of the map.
+                Plugin.Log.LogInfo($"[boss] {__instance.enemyData?.enemyName} lost {target} and teleports from {At(__instance.transform.position)} to {At(place)}.");
+                startCoroutine.Invoke(__instance, [__instance.StartTeleporting(place, false)]);
+                return false;
+            }
+
+            SpawnPositionsPatches.Around = target;
             return true;
         }
+
+        /// <summary>The Unity libraries this is built against only know the one for managed coroutines.</summary>
+        private static readonly System.Reflection.MethodInfo startCoroutine = typeof(MonoBehaviour).GetMethod(nameof(MonoBehaviour.StartCoroutine), [typeof(Il2CppSystem.Collections.IEnumerator)]);
+
+        private static string At(Vector3 at) => System.FormattableString.Invariant($"({at.x:F0}, {at.y:F0}, {at.z:F0})");
 
         [HarmonyFinalizer]
         [HarmonyPatch(nameof(Enemy.TeleportToPlayer))]
@@ -239,26 +263,14 @@ namespace TeamBonk.Patches.Enemies
 
         [HarmonyPrefix]
         [HarmonyPatch(nameof(Enemy.StartTeleporting))]
-        public static bool StartTeleporting_Prefix(Enemy __instance, ref Vector3 toPosition)
+        public static bool StartTeleporting_Prefix()
         {
             if (!synchronizationService.HasNetplaySessionStarted())
             {
                 return true;
             }
 
-            var isServer = synchronizationService.IsServerMode() ?? false;
-            if (!isServer)
-            {
-                return false;
-            }
-
-            if (SpawnPositionsPatches.Around is { } target && Services.BossDiagnostics.IsBoss(__instance))
-            {
-                toPosition = enemyManagerService.PlaceBossInSight(target, toPosition);
-                Plugin.Log.LogInfo($"[boss] {__instance.enemyData?.enemyName} lost {target} and teleports from {__instance.transform.position} to {toPosition}.");
-            }
-
-            return true;
+            return synchronizationService.IsServerMode() ?? false;
         }
 
         /// <summary>Heal is host-only.</summary>

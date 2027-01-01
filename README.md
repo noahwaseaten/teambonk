@@ -93,7 +93,7 @@ The [guide](docs/GUIDE.md) explains votes, reviving, breaks, reconnecting and al
 - A Beacon heals the whole team, and so does a campfire
 - Key, Wrench, Pumpkin, Old Mask, Za Warudo and Speed Boi work for all of you, whoever has them
 - What one of you has unlocked can show up for everyone during the run
-- The Team Bonk. Your kills fill one circle together, and when it's full one of you starts it. The others have 4 seconds to join, then a
+- The Team Bonk. Your kills fill one circle together, and when it's full one of you starts it. The others have 5 seconds to join, then a
   hammer comes down on each of you. It hits harder with every player who joins, gets you back up if you're down, and gives you full health and Rage
 - The parts of the map that a teammate uncovers
 

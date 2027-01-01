@@ -44,7 +44,7 @@ namespace TeamBonk.Services
         public Vector3 RecentreBossSpawnOnRandomPlayer(Vector3 pos);
 
         /// <summary>Host only. In front of the player it is after and on their level of the map; without such a place, the given one.</summary>
-        public Vector3 PlaceBossInSight(uint playerId, Vector3 fallback);
+        public Vector3? PlaceBossInSight(uint playerId);
     }
     internal class EnemyManagerService : IEnemyManagerService
     {
@@ -595,19 +595,26 @@ namespace TeamBonk.Services
 
         private const float TeleportDistance = 30f;
 
-        public Vector3 PlaceBossInSight(uint playerId, Vector3 fallback)
+        public Vector3? PlaceBossInSight(uint playerId)
         {
             var isLocal = playerManagerService.IsLocalConnectionId(playerId);
             var body = isLocal ? GameManager.Instance.player.transform : playerManagerService.GetNetPlayerByNetplayId(playerId)?.Model?.transform;
             if (body == null)
             {
-                return fallback;
+                return null;
             }
 
+            // Whoever is in the air has no ground on their level.
+            var around = Physics.Raycast(body.position + Vector3.up, Vector3.down, out var ground, 500f, GameManager.Instance.whatIsGround) ? ground.point : body.position;
             var facing = isLocal ? GameManager.Instance.playerCamera.transform.forward : body.forward;
             facing.y = 0f;
-            var place = TryPlaceAround(body.position, TeleportDistance, Tunables.BOSS_RING_BAND, facing);
-            return IsInvalid(place) ? fallback : place;
+            var place = TryPlaceAround(around, TeleportDistance, Tunables.BOSS_RING_BAND, facing);
+            if (IsInvalid(place))
+            {
+                place = TryPlaceAround(around, TeleportDistance, WIDE_BOSS_RING_BAND, facing);
+            }
+
+            return IsInvalid(place) ? null : place;
         }
 
         /// <summary>OB-11: rejects anchors that cannot be on the map (e.g. a falling, unspawned avatar).</summary>

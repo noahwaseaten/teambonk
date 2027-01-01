@@ -34,8 +34,18 @@ namespace TeamBonk.Helpers
         /// <summary>At no key, or gone /afk: nobody waits for them and nobody asks them.</summary>
         internal static bool IsAway(uint player) => Of(player) == Busy.Away;
 
+        /// <summary>When somebody was last in a shop. Who chooses right after it was in there when everybody else did.</summary>
+        private static readonly Dictionary<uint, float> shoppedAt = [];
+
+        private static bool CameFromShop(uint player) => shoppedAt.TryGetValue(player, out var at) && busySince.GetValueOrDefault(player) < at + 2f;
+
         internal static void OnBusy(PlayerBusy message)
         {
+            if (Of(message.OwnerId) == Busy.Shop)
+            {
+                shoppedAt[message.OwnerId] = Time.unscaledTime;
+            }
+
             busy[message.OwnerId] = message.With;
             busySince[message.OwnerId] = Time.unscaledTime;
         }
@@ -140,7 +150,7 @@ namespace TeamBonk.Helpers
                     reason = choosing.Count;
                     since = Time.unscaledTime;
                     Plugin.Log.LogInfo($"[break] {System.DateTime.Now:HH:mm:ss} " + (reason == 0 ? "The whole team is in the menu or away: the game stands still."
-                        : $"{string.Join(", ", choosing)} chooses what came while they were down: the game stands still."));
+                        : $"{string.Join(", ", choosing)} chooses what they missed in a shop or while down: the game stands still."));
                 }
             }
             else if (IsOn)
@@ -157,7 +167,7 @@ namespace TeamBonk.Helpers
             }
 
             var others = choosing.Where(id => id != me.ConnectionId).ToArray();
-            Say(others.Length > 0 && now != Busy.Choosing ? inWindow ? null : Banner.Choosing(others, Time.unscaledTime - since)
+            Say(others.Length > 0 && now != Busy.Choosing ? inWindow ? null : Banner.Choosing(others, Time.unscaledTime - since, missed: others.All(CameFromShop) ? "They were in the shop while you chose" : null)
                 : now != Busy.Menu || encounters.IsWaiting ? null
                 : ui.pause.current != ui.pause.main ? null // it would lie across the settings and the map
                 : new Banner.Message
@@ -202,6 +212,7 @@ namespace TeamBonk.Helpers
             Patches.LookAround.Reset();
             Afk.Reset();
             busy.Clear();
+            shoppedAt.Clear();
             mine = Busy.No;
             IsOn = false;
             reason = -1;

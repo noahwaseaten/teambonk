@@ -732,6 +732,12 @@ namespace TeamBonk.Patches
         private const float AnswerSeconds = 1.5f;
 
         /// <summary>
+        /// A shrine gives its reward a moment after it is full, and that moment passes in game time. Word that a teammate is choosing can
+        /// be here first. Stopping at once would also stop this player's own reward: they would stand there with nothing to choose.
+        /// </summary>
+        private const float HeadStartSeconds = 0.5f;
+
+        /// <summary>
         /// Nobody waits for a player who is in a shop or catching up, nor for one whose game knows of nothing to choose: the team
         /// chooses, and this player's share waits for them. And the game stands still exactly as long as somebody is choosing, here as
         /// on their machine: the host's enemies would go on hunting a guest who cannot move.
@@ -786,7 +792,12 @@ namespace TeamBonk.Patches
             }
 
             // Closing the pause menu, or the end of a team break, also ends the pause of a round.
-            if (encounterService.IsWaiting || isAwaited || (windows.encounterInProgress && encounterService.IsSharedRound))
+            var isOnItsWay =
+#if DEBUG
+                System.Environment.GetEnvironmentVariable("TB_NOGUARD") != "1" &&
+#endif
+                isAwaited && !encounterService.IsWaiting && chosenFor < HeadStartSeconds && !windows.encounterInProgress && waiting == 0 && !isLost && !Afk.IsOn;
+            if (encounterService.IsWaiting || (isAwaited && !isOnItsWay) || (windows.encounterInProgress && encounterService.IsSharedRound))
             {
                 isHeld = true;
                 if (!MyTime.paused)
@@ -794,7 +805,7 @@ namespace TeamBonk.Patches
                     MyTime.Pause();
                 }
             }
-            else if (isHeld)
+            else if (isHeld && !isOnItsWay)
             {
                 isHeld = false;
                 if (MyTime.paused && !TeamBreak.IsOn && !windows.encounterInProgress && !UiManager.Instance.pause.IsPaused())

@@ -114,6 +114,7 @@ namespace TeamBonk.Scripts.Bot
         public void Update()
         {
             QuestCounts.Tick();
+            ChallengeScene.Tick();
             TickSwarmLog();
             TickLeave();
             if (!ModConfig.BotMode.Value)
@@ -1128,7 +1129,7 @@ namespace TeamBonk.Scripts.Bot
 
             nextLobbyActionTime = Time.unscaledTime + 1f;
 
-            if (TickLobbyExits() || (IsAutoHost && TickHostLobby()))
+            if (TickLobbyExits() || TickSuggest() || (IsAutoHost && TickHostLobby()))
             {
                 return;
             }

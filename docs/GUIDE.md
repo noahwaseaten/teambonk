@@ -136,12 +136,13 @@ The final swarm is there to end the run, so getting up gets harder in it:
 
 ## Team Bonk
 
-The circle in the bottom right corner fills up with everyone's kills. Elites and bosses count for five. It takes about two minutes, and
-never less than 100 seconds.
+The circle in the bottom right corner fills up with everyone's kills. Elites and bosses count for five. It takes about a minute and a
+half, and never less than 80 seconds.
 
-When it's full, press <kbd>F</kbd>, or hold the interact button on a controller with nothing in reach. The others have 4 seconds to press
+When it's full, press <kbd>F</kbd>, or hold the interact button on a controller with nothing in reach. The others have 5 seconds to press
 it too, also while they're down. Then a hammer comes down on everyone who joined, or on their grave, and hits all enemies around it.
 If you were down, you're back up. Everyone who joined gets full health and Rage, and enemies that survive are frozen for 3 seconds.
+All XP on the map flies to the team, and for 8 seconds every enemy takes 50% more damage from everyone.
 
 | Joined | Radius | Normal enemies | Elites | Bosses |
 | --- | --- | --- | --- | --- |
@@ -227,7 +228,12 @@ their own switches and work with it too.
 ## Settings
 
 The lobby has an **Options** window. The rules of the run are up to the host, "Fade teammates' attacks", "Save progress" and "Team quests" are
-everyone's own. Fading is also at the top of the game's own settings and can be switched during a run. The rest is in `BepInEx\config\TeamBonk.cfg`, which is made the first time you start the game.
+everyone's own. Fading is also at the top of the game's own settings and can be switched during a run.
+
+If you're a guest and want one of the host's options changed, press **Suggest** next to it. The host sees who asked and turns it on or off with one press,
+or says not now. Press the button again to take it back.
+
+The rest is in `BepInEx\config\TeamBonk.cfg`, which is made the first time you start the game.
 
 | Setting | Default | What it does |
 | --- | --- | --- |

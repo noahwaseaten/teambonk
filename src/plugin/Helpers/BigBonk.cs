@@ -25,9 +25,9 @@ using UnityEngine.UI;
 namespace TeamBonk.Helpers
 {
     /// <summary>
-    /// The Team Bonk: everybody's kills fill one circle. When it is full one of the team starts it, the others have four seconds to join,
+    /// The Team Bonk: everybody's kills fill one circle. When it is full one of the team starts it, the others have five seconds to join,
     /// also those who are down, and then a hammer comes down on each of them. Who joined while down is back up, and everybody who joined
-    /// is healed and gets a Rage. The game goes on meanwhile. The host counts and hits; every machine shows it. The numbers are in <see cref="BonkMeter"/>.
+    /// is healed and gets a Rage. All XP flies to the team, and for a few seconds every enemy takes more damage from everyone. The game goes on meanwhile. The host counts and hits; every machine shows it. The numbers are in <see cref="BonkMeter"/>.
     /// </summary>
     internal static class BigBonk
     {
@@ -35,6 +35,7 @@ namespace TeamBonk.Helpers
         internal const string Source = "Team Bonk";
 
         private const string BannerId = "bonk";
+        private const string WeakBannerId = "bonk-weak";
         private const float CircleSize = 92f;
         private const float HoldSeconds = 0.5f;
         private const float WindUpSeconds = 0.45f;
@@ -55,7 +56,8 @@ namespace TeamBonk.Helpers
 
         private static readonly BonkMeter meter = new();
         private static BonkState call;
-        private static bool isHitting, wasReady, hasExplained;
+        private static bool isHitting, wasReady, isToldLater;
+        private static float weakFor;
         private static float heldFor = -1f;
 
         private static RectTransform circle;
@@ -77,6 +79,9 @@ namespace TeamBonk.Helpers
 
         private static float Charge => IsHost ? meter.Charge
             : players.GetAllPlayersExceptLocal().Select(p => stats.GetRemoteStat(p.ConnectionId, PlayerStatsSyncService.BonkKey) ?? 0f).DefaultIfEmpty(0f).Max();
+
+        /// <summary>Host only: what every hit on an enemy is multiplied with.</summary>
+        internal static float DamageFactor => weakFor > 0f && !isHitting ? BonkMeter.WeakFactor : 1f;
 
         internal static Texture Icon => DataManager.Instance.GetItem(EItem.Bonker).GetIcon();
 
@@ -116,11 +121,22 @@ namespace TeamBonk.Helpers
                 }
             }
 
-            var isReady = Charge >= 1f && call == null && !isHitting;
-            if (isReady && !wasReady)
+            if (weakFor > 0f && !MyTime.paused)
             {
-                MenuKit.PlaySelectSfx();
-                Explain();
+                weakFor -= Time.deltaTime;
+                ShowWeak();
+            }
+
+            var isReady = Charge >= 1f && call == null && !isHitting;
+            isToldLater = isReady && (isToldLater || !wasReady);
+            if (isToldLater && Banner.Shown == null) // whatever else is being said comes first, but this is never left out
+            {
+                isToldLater = false;
+                MenuKit.PlayNoticeSfx();
+                Banner.ShowNews(new Banner.Message
+                {
+                    Title = "Team Bonk is ready", Colour = MenuKit.Yellow, Picture = Icon, Key = KeyName, Detail = "Save it for a boss, or for when somebody is down", Size = 1.2f,
+                }, 4f);
             }
 
             wasReady = isReady;
@@ -177,6 +193,11 @@ namespace TeamBonk.Helpers
             call ??= new BonkState { SecondsLeft = BonkMeter.CallSeconds };
             call.Joined = [.. call.Joined, press.OwnerId];
             transport.SendToAllClients(call, NetDelivery.ReliableOrdered);
+            if (call.Joined.Length == 1 && press.OwnerId != Me)
+            {
+                MenuKit.PlayNoticeSfx();
+            }
+
             Plugin.Log.LogInfo($"[bonk] {press.OwnerId} {(call.Joined.Length == 1 ? "starts it" : "joins")}.");
         }
 
@@ -215,6 +236,11 @@ namespace TeamBonk.Helpers
 
             if (state.Places is not { Length: > 0 } || state.Places.Length != state.Joined.Length)
             {
+                if (call == null && !state.Joined.Contains(Me))
+                {
+                    MenuKit.PlayNoticeSfx(); // a teammate started it
+                }
+
                 call = state;
                 return;
             }
@@ -241,6 +267,7 @@ namespace TeamBonk.Helpers
                 }
 
                 var radius = BonkMeter.Radius(places.Length);
+                weakFor = BonkMeter.WeakSeconds;
                 foreach (var at in places)
                 {
                     Bang(at);
@@ -250,6 +277,7 @@ namespace TeamBonk.Helpers
                 if (IsHost && session.HasNetplaySessionStarted())
                 {
                     CoroutineRunner.Instance.Run(Hit(state.Joined, places, radius));
+                    PickupManager.Instance.PickupAllXp();
                     foreach (var id in state.Joined)
                     {
                         InteractableReviver.BringBack(id);
@@ -411,16 +439,19 @@ namespace TeamBonk.Helpers
 
         private static string KeyName => MyInputManager.IsUsingController() ? $"Hold {MenuKit.ButtonName(MyInputManager.Interact, "A")}" : ModConfig.TeamBonkKey.Value.ToString();
 
-        /// <summary>Once per run. After that the circle says enough.</summary>
-        private static void Explain()
+        private static void ShowWeak()
         {
-            if (!hasExplained)
+            if (weakFor <= 0f)
             {
-                hasExplained = true;
-                Banner.ShowNews(new Banner.Message
+                Banner.Clear(WeakBannerId);
+            }
+            else if (!isHitting && call == null && (Banner.Shown is null or WeakBannerId))
+            {
+                Banner.Show(WeakBannerId, new Banner.Message
                 {
-                    Title = "Team Bonk is ready", Colour = MenuKit.Yellow, Picture = Icon, Key = KeyName, Detail = "Start it, then the others can join",
-                }, 5f);
+                    Title = $"Enemies take {(BonkMeter.WeakFactor - 1f) * 100f:F0}% more damage", Colour = MenuKit.Yellow, Picture = Icon,
+                    TimeLeft = weakFor / BonkMeter.WeakSeconds, At = Banner.Place.Low,
+                });
             }
         }
 
@@ -438,6 +469,7 @@ namespace TeamBonk.Helpers
                 Dimmed = everyone.Where(id => !call.Joined.Contains(id)).ToArray(),
                 TimeLeft = call.SecondsLeft / BonkMeter.CallSeconds,
                 At = Banner.Place.Low,
+                Size = hasJoined ? 1f : 1.35f,
             });
         }
 
@@ -454,7 +486,7 @@ namespace TeamBonk.Helpers
             var share = call != null ? 1f : isHitting ? 0f : Charge;
             ring.fillAmount = Mathf.MoveTowards(ring.fillAmount, share, Time.unscaledDeltaTime * (share < ring.fillAmount ? 4f : 0.5f));
             ring.color = isReady || call != null ? MenuKit.Yellow : Color.white;
-            circle.localScale = Vector3.one * (isReady ? 1.08f + (0.06f * Mathf.Sin(Time.unscaledTime * 5f)) : 1f);
+            circle.localScale = Vector3.one * (isReady ? 1.2f + (0.08f * Mathf.Sin(Time.unscaledTime * 5f)) : 1f);
             cap.gameObject.SetActive(isReady);
             if (isReady && key.text != KeyName)
             {
@@ -509,7 +541,9 @@ namespace TeamBonk.Helpers
         internal static void StopCall()
         {
             call = null;
+            weakFor = 0f;
             Banner.Clear(BannerId);
+            Banner.Clear(WeakBannerId);
         }
 
         /// <summary>The next run.</summary>
@@ -518,7 +552,7 @@ namespace TeamBonk.Helpers
             Hide();
             meter.Empty();
             Landed = 0;
-            HadEveryone = isHitting = wasReady = hasExplained = false;
+            HadEveryone = isHitting = wasReady = isToldLater = false;
         }
 
 #if DEBUG

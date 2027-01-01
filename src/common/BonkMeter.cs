@@ -4,12 +4,17 @@ namespace TeamBonk.Common
 {
     /// <summary>
     /// How the Team Bonk fills up and how hard it hits. Only the host counts. Real runs make 2 to 3 kills a second for each player, and
-    /// twice that late in the run: about two minutes for one at first, and never less than 100 seconds.
+    /// twice that late in the run: about a minute and a half for one at first, and never less than 80 seconds.
     /// </summary>
     public sealed class BonkMeter
     {
-        public const float CallSeconds = 4f;
-        private const float KillsPerPlayer = 300f;
+        public const float CallSeconds = 5f;
+
+        /// <summary>After it, every enemy takes this much more from everyone. What makes it worth keeping for a boss.</summary>
+        public const float WeakSeconds = 8f;
+        public const float WeakFactor = 1.5f;
+
+        private const float KillsPerPlayer = 240f;
         private const float MostPerPlayerAndSecond = 3f;
 
         private float waiting;

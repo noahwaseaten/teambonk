@@ -542,6 +542,7 @@ namespace TeamBonk.Scripts.Modal
             }
 
             MoveTeam();
+            Animate();
         }
 
         private void GoBack()
@@ -619,11 +620,15 @@ namespace TeamBonk.Scripts.Modal
 
         private void SetView(View next)
         {
+            var pressed = ButtonManager.selectedButton2;
+            Vector3? source = pressed != null && pressed.gameObject.activeInHierarchy && pressed.transform.IsChildOf(root.transform) ? pressed.transform.position : null;
             view = next;
             foreach (var (kind, screen) in screens)
             {
                 Active(screen, kind == view);
             }
+
+            BeginOpening(screens[view], source);
 
             RefreshView();
             Focus();

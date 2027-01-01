@@ -98,6 +98,7 @@ namespace TeamBonk.Scripts.Modal
                 try
                 {
                     Tick();
+                    Rematch.HideRestart(); // the game can show it later than our button
                 }
                 catch (Exception ex)
                 {
@@ -187,12 +188,12 @@ namespace TeamBonk.Scripts.Modal
             const float cell = Width / perRow;
             for (var i = 0; i < cells.Length; i++)
             {
-                var (cellX, cellY) = (i % perRow * cell, y + (i / perRow * 54f));
+                var (cellX, cellY) = (i % perRow * cell, y + (i / perRow * 58f));
                 Text(root, cells[i].Value, cellX, cellY, cell - 8f, 30f, 27f, MenuKit.Yellow, TextAlignmentOptions.Left);
-                Text(root, cells[i].Name, cellX, cellY + 27f, cell - 8f, 22f, 18f, Color.white, TextAlignmentOptions.Left);
+                Text(root, cells[i].Name, cellX, cellY + 28f, cell - 8f, 26f, 22f, Color.white, TextAlignmentOptions.Left);
             }
 
-            y += 118f;
+            y += 126f;
             y = Damage(root, y, stats, build?.Damage, dark);
             Things(root, y, build?.Things ?? []);
         }

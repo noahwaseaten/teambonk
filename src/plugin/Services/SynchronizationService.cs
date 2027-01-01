@@ -795,6 +795,7 @@ namespace TeamBonk.Services
             }
 
             gameBalanceService.Initialize();
+            ChallengeStats.Check();
 
             Plugin.Instance.PreventDeath();
         }
@@ -4977,11 +4978,7 @@ namespace TeamBonk.Services
                 Detail = isDown ? "Stand in the ring at their grave" : "",
                 Players = [playerId],
             }, isDown ? 4f : 2.5f);
-            var sounds = Plugin.Instance.GetAchievementPopup()?.sfx?.sounds;
-            if (sounds != null && sounds.Length > 0)
-            {
-                AudioManager.Instance.PlaySfx(sounds[0]);
-            }
+            Scripts.Modal.MenuKit.PlayNoticeSfx();
         }
 
         private void SpawnReviver(Vector3 position, uint ownerConnectionId, uint reviverId = 0)

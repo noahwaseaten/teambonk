@@ -80,6 +80,25 @@ namespace TeamBonk.Patches
             return false;
         }
 
+#if DEBUG
+        /// <summary>TB_LATEREWARD=0.15: a guest's reward comes that much later than usual, as it can over the internet.</summary>
+        private static readonly float lateReward = float.TryParse(System.Environment.GetEnvironmentVariable("TB_LATEREWARD"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var late) ? late : 0f;
+        private static readonly System.Collections.Generic.HashSet<int> isLate = [];
+
+        [HarmonyPrefix]
+        [HarmonyPatch(nameof(ChargeShrine.Reward))]
+        public static bool Reward_Prefix(ChargeShrine __instance)
+        {
+            if (lateReward <= 0f || synchronizationService.IsServerMode() != false || !isLate.Add(__instance.GetInstanceID()))
+            {
+                return true;
+            }
+
+            __instance.Invoke(nameof(ChargeShrine.Reward), lateReward);
+            return false;
+        }
+#endif
+
         [HarmonyPostfix]
         [HarmonyPatch(nameof(ChargeShrine.Complete))]
         public static void Complete_Postfix(ChargeShrine __instance)

@@ -222,6 +222,7 @@ namespace TeamBonk.Scripts.Bot
                         mapSelection.runConfig.mapTierIndex = ModConfig.TestMapTier.Value - 1;
                     }
 
+                    ChallengeScene.Choose(mapSelection.runConfig);
                     confirm.button.onClick.Invoke();
                     Plugin.Log.LogInfo("[bot] confirmed the map.");
                 }
@@ -322,6 +323,8 @@ namespace TeamBonk.Scripts.Bot
 
         private void TickHostRun(MyPlayer me)
         {
+            TickShrines();
+            TickTeleports();
             // As late in a run: levels in quick succession.
             if (extraXp > 0 && Time.time >= nextExtraXp && Time.time - stageStartTime > 15f)
             {

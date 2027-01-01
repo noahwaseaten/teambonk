@@ -15,7 +15,7 @@ namespace TeamBonk.Scripts.Modal
     internal sealed class MenuKit(MainMenu menu)
     {
         internal static readonly Color Yellow = new Color32(0xF0, 0xFF, 0x00, 0xFF); // the titles in the game's own cards
-        internal static readonly Color Soft = new(1f, 1f, 1f, 0.6f);
+        internal static readonly Color Soft = new(1f, 1f, 1f, 0.75f);
         internal static readonly Color Green = new(0.35f, 0.95f, 0.4f);
         internal static readonly Color Red = new(1f, 0.35f, 0.3f);
         internal static readonly Color Orange = new(1f, 0.7f, 0.3f);
@@ -401,6 +401,16 @@ namespace TeamBonk.Scripts.Modal
                 wrapper.t_text.horizontalAlignment = HorizontalAlignmentOptions.Center;
                 wrapper.t_text.rectTransform.sizeDelta += new Vector2(missing, 0f);
                 wrapper.Refresh();
+            }
+        }
+
+        /// <summary>The game's sound for a finished quest: for what the player should look up for.</summary>
+        internal static void PlayNoticeSfx()
+        {
+            var sounds = Plugin.Instance.GetAchievementPopup()?.sfx?.sounds;
+            if (sounds != null && sounds.Length > 0)
+            {
+                AudioManager.Instance.PlaySfx(sounds[0]);
             }
         }
 

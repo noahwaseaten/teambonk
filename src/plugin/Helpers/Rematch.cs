@@ -31,6 +31,7 @@ namespace TeamBonk.Helpers
         private static RunConfig last;
         private static float until, nextReady;
         private static CustomButton button;
+        private static GameObject restart;
         private static float labelHeight;
 
         /// <summary>Everybody wants to, and the lobby is only on the way.</summary>
@@ -70,6 +71,14 @@ namespace TeamBonk.Helpers
             const float gap = 30f;
             var (confirmWidth, width) = (left.rect.width, right.rect.width);
             var middle = left.anchoredPosition;
+            var screen = UnityEngine.Object.FindObjectOfType<DeathScreen>(true);
+            restart = screen == null ? null : screen.restartBtn;
+            if (restart != null && restart.activeSelf && restart.transform.parent == left.parent)
+            {
+                middle = (middle + restart.GetComponent<RectTransform>().anchoredPosition) / 2f;
+            }
+
+            HideRestart();
             left.anchoredPosition = middle - new Vector2((width + gap) / 2f, 0f);
             right.anchoredPosition = middle + new Vector2((confirmWidth + gap) / 2f, 0f);
 
@@ -150,6 +159,15 @@ namespace TeamBonk.Helpers
                 Plugin.Log.LogInfo("[rematch] Everybody wants the same map again.");
                 until = Time.unscaledTime + PatienceSeconds;
                 Plugin.GoToMainMenu();
+            }
+        }
+
+        /// <summary>The game's Restart does nothing with a team, and as a third button it makes the window wider than its frame.</summary>
+        internal static void HideRestart()
+        {
+            if (restart != null && restart.activeSelf)
+            {
+                restart.SetActive(false);
             }
         }
 

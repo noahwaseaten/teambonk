@@ -44,7 +44,7 @@ namespace TeamBonk.Scripts.Modal
 
         private readonly List<NameCard> cards = [];
         private readonly List<(Rule Rule, RectTransform Box, TextMeshProUGUI Label)> chips = [];
-        private readonly List<(Rule Rule, CustomButton Button, TextMeshProUGUI State)> toggles = [];
+        private readonly List<(Rule Rule, CustomButton Button, CustomButton Suggest, TextMeshProUGUI Title, TextMeshProUGUI State, TextMeshProUGUI Help)> toggles = [];
         private List<Rule> rules;
         private LobbyStage stage;
         private int toldMembers;
@@ -55,7 +55,7 @@ namespace TeamBonk.Scripts.Modal
         [HideFromIl2Cpp]
         private IEnumerable<string> BuildLobby()
         {
-            rules = Rules();
+            rules = Rules(lobby);
             var screen = Screen(View.Lobby);
             for (var i = 0; i < transport.Session.MaxPlayers; i++)
             {
@@ -72,6 +72,7 @@ namespace TeamBonk.Scripts.Modal
                 chips.Add((rule, box, kit.Label(box, rule.Title, 58f, 0f, 300f, ChipHeight, 23f, Color.white, TextAlignmentOptions.Left)));
             }
 
+            BuildSuggestion(screen);
             yield return "lobby";
 
             // Where the main menu has its side screens and Exit: the game's own screens, and the way out below them.
@@ -236,6 +237,7 @@ namespace TeamBonk.Scripts.Modal
                 }
             }
 
+            RefreshSuggestions(on.Count > 0 ? SuggestionTop : -114f);
             Show(mapButton, isHost);
             Enable(mapButton, lobby.AreGuestsReady);
             Show(readyButton, !isHost && !RunReturn.HasToWait);
@@ -268,10 +270,10 @@ namespace TeamBonk.Scripts.Modal
             ShowRank(card, member.IsLocal ? PlayerStatsSyncService.OwnRank() : (int)(stats.GetRemoteStat(member.ConnectionId, PlayerStatsSyncService.RankKey) ?? 0f));
 
             var suspended = transport.IsSuspended(member.ConnectionId);
-            var (status, color) = suspended ? ("Reconnecting...", MenuKit.Orange)
-                : member.IsHost ? (member.IsReady ? "Choosing the map" : "Host", MenuKit.Yellow)
+            var (status, color) = suspended ? ("Reconnecting", MenuKit.Orange)
+                : member.IsHost ? (member.IsReady ? "Choosing map" : "Host", MenuKit.Yellow)
                 : member.IsReady ? ("Ready", MenuKit.Green)
-                : member.IsStillInRun ? ("On the end screen", MenuKit.Soft)
+                : member.IsStillInRun ? ("End screen", MenuKit.Soft)
                 : ("Not ready", MenuKit.Soft);
 
             // The connection is only worth a word when it is a slow one.
@@ -289,9 +291,13 @@ namespace TeamBonk.Scripts.Modal
 #if DEBUG
             viaSteam |= TestScreens && card.Id % 2 == 0;
 #endif
-            // The same room on both sides, so that the word stays in the middle.
+            // The same room on both sides, so that the word stays in the middle. What is longer than a word or two needs all of it.
             ShowSteam(card.Steam, viaSteam, card.Status, 12f, CardWidth - 12f);
-            card.Status.rectTransform.sizeDelta -= new Vector2(card.Status.rectTransform.anchoredPosition.x - 12f, 0f);
+            if (card.Status.text.Length <= 12)
+            {
+                card.Status.rectTransform.sizeDelta -= new Vector2(card.Status.rectTransform.anchoredPosition.x - 12f, 0f);
+            }
+
             Active(card.Picture.gameObject, shown);
             var left = shown ? 50f : 12f;
             card.Name.rectTransform.anchoredPosition = new Vector2(left, -9f);
@@ -488,21 +494,22 @@ namespace TeamBonk.Scripts.Modal
 
         // ---------------------------------------------------------------- options
 
+        /// <summary>Guests name an option by its place in this list: a new one goes to the end, or <c>Protocol.Version</c> goes up.</summary>
         [HideFromIl2Cpp]
-        private static List<Rule> Rules()
+        private static List<Rule> Rules(ILobbyViewService lobby)
         {
             var host = Plugin.Services.GetRequiredService<ILobbySettingsService>();
             static Func<Texture> Tome(ETome tome) => () => DataManager.Instance.tomeData.ContainsKey(tome) ? DataManager.Instance.GetTome(tome).icon : null; // some are not in the game yet
             static Func<Texture> Item(EItem item) => () => DataManager.Instance.itemData.ContainsKey(item) ? DataManager.Instance.GetItem(item).icon : null;
-            Func<bool?> extra = () => ModConfig.OriginalGame.Value ? false : null; // the host's own choice comes back with the switch
+            Func<bool?> extra = () => (lobby.IsLocalPlayerHost ? ModConfig.OriginalGame.Value : host.OriginalGame) ? false : null; // the host's own choice comes back with the switch
             return
             [
-                new("Original game", "No Team Bonk, digging, last stands, team quests or shared unlocks. Also off:", Item(EItem.Bonker),
+                new("Original game", "No Team Bonk, digging, last stands, team quests or shared unlocks. Also turns off the three below.", Item(EItem.Bonker),
                     ModConfig.OriginalGame, () => host.OriginalGame),
                 new("Shared XP", "Everyone gets the same XP and gold and levels up together.", Tome(ETome.Xp),
                     ModConfig.EnabledSharedExperience, () => Plugin.Instance.Mode.EnabledSharedExperience ?? true),
                 new("Never pause", "The game goes on, and your rewards wait until you open them.", Item(EItem.TurboSocks),
-                    ModConfig.NeverPause, () => host.NeverPause, () => ModConfig.EnabledSharedExperience.Value ? null : true),
+                    ModConfig.NeverPause, () => host.NeverPause, () => (lobby.IsLocalPlayerHost ? ModConfig.EnabledSharedExperience.Value : Plugin.Instance.Mode.EnabledSharedExperience ?? true) ? null : true),
                 new("Instant chests", "Chest items go straight into your build, without a window.", Item(EItem.Key),
                     ModConfig.SkipChestAnimation, () => host.SkipChests),
                 new("Endless", "Every stage is harder than the last, until the whole team is down.", Item(EItem.TimeBracelet),
@@ -527,12 +534,14 @@ namespace TeamBonk.Scripts.Modal
             picture.enabled = picture.texture != null;
         }
 
-        /// <summary>The same window for all: a guest sees what the host has chosen, and changes only their own part.</summary>
+        private TextMeshProUGUI everyoneHeading;
+
+        /// <summary>The same window for all: a guest sees what the host has chosen and can suggest a change, and sets only their own part.</summary>
         [HideFromIl2Cpp]
         private IEnumerable<string> BuildOptions()
         {
             var body = kit.Window(Dimmed(View.Options), "Options", 0f, 0f, 1300f, 812f, () => Open(View.Lobby), out _);
-            kit.Label(body, "For everyone, chosen by the host", 35f, 18f, 1200f, 36f, 28f, MenuKit.Yellow);
+            everyoneHeading = kit.Label(body, "", 35f, 18f, 1200f, 36f, 28f, MenuKit.Yellow);
             kit.Label(body, "Only for you", 35f, 506f, 1200f, 36f, 28f, MenuKit.Yellow);
             AddOption(body, rules[0], 30f, 232f, isWide: true); // over those it turns off
             for (var i = 1; i < rules.Count; i++)
@@ -549,25 +558,31 @@ namespace TeamBonk.Scripts.Modal
             var (width, top) = isWide ? (1239f, 13f) : (405f, 8f);
             var card = kit.Card(body, rule.Title, x, y, width, isWide ? 84f : 158f);
             Icon(card, rule, 16f, top, 58f);
-            ShrinkToFit(kit.Label(card, rule.Title, 88f, top, 188f, 58f, 25f, Color.white, TextAlignmentOptions.Left), 20f);
-            if (isWide)
-            {
-                kit.Label(card, rule.Help, 290f, top, 800f, 58f, 21f, MenuKit.Soft, TextAlignmentOptions.Left);
-            }
-            else
-            {
-                kit.Label(card, rule.Help, 18f, 84f, 370f, 66f, 21f, MenuKit.Soft);
-            }
-
-            var state = kit.Label(card, "", width - 115f, top, 98f, 58f, 26f, Color.white, TextAlignmentOptions.Center);
+            var title = kit.Label(card, rule.Title, 88f, top, 188f, 58f, 25f, Color.white, TextAlignmentOptions.Left);
+            ShrinkToFit(title, 18f);
+            var help = isWide ? kit.Label(card, rule.Help, 290f, top, 790f, 58f, 21f, MenuKit.Soft, TextAlignmentOptions.Left)
+                : kit.Label(card, rule.Help, 18f, 84f, 370f, 66f, 21f, MenuKit.Soft);
+            help.richText = false; // names of players can be in it
+            var state = kit.Label(card, "", 88f, top + 30f, 170f, 26f, 21f, Color.white, TextAlignmentOptions.Left); // under the title
             var button = Add(kit.Button(card, $"{rule.Title}Toggle", "ON", width - 67f, top - 2f, () =>
             {
-                rule.Setting.Value = !rule.Setting.Value;
-                ModConfig.Save(); // on every press, or quitting before a run would revert it
-                TellRules();
+                Set(rule, !rule.Setting.Value);
                 Refresh();
             }, fontSize: 24f, width: 100f));
-            toggles.Add((rule, button, state));
+            var suggest = rule.OfHost == null ? null : Add(kit.Button(card, $"{rule.Title}Suggest", "Suggest", width - 80f, top - 2f, () =>
+            {
+                Suggestions.Toggle(lobby.GetMembers().First(m => m.IsLocal).ConnectionId, rules.IndexOf(rule), !IsOn(rule));
+                Refresh();
+            }, fontSize: 22f, width: 128f));
+            toggles.Add((rule, button, suggest, title, state, help));
+        }
+
+        [HideFromIl2Cpp]
+        private void Set(Rule rule, bool on)
+        {
+            rule.Setting.Value = on;
+            ModConfig.Save(); // on every press, or quitting before a run would revert it
+            TellRules();
         }
 
         /// <summary>Host: so that everyone sees in their lobby what kind of run it will be. It is sent again when the run starts.</summary>
@@ -581,15 +596,31 @@ namespace TeamBonk.Scripts.Modal
 
         private void RefreshOptions()
         {
-            foreach (var (rule, button, state) in toggles)
+            Text(everyoneHeading, lobby.IsLocalPlayerHost ? "For everyone" : "For everyone. The host decides, and you can suggest a change");
+            foreach (var (rule, button, suggest, title, state, help) in toggles)
             {
                 var (on, mine) = (IsOn(rule), rule.OfHost == null || lobby.IsLocalPlayerHost);
+                var index = rules.IndexOf(rule);
+                var isAsked = rule.OfHost != null && Suggestions.IsAsked(index);
+                var isDeclined = !mine && Suggestions.IsDeclined(index);
                 Show(button, mine);
                 Enable(button, rule.Fixed?.Invoke() == null);
                 MenuKit.SetLabel(button, on ? "ON" : "OFF");
                 kit.SetBlue(button, on);
-                Text(state, mine ? "" : on ? "ON" : "OFF");
-                state.color = on ? MenuKit.Green : MenuKit.Soft;
+                title.rectTransform.sizeDelta = new Vector2(mine ? 188f : 156f, mine ? 58f : 32f);
+                Text(state, mine ? "" : isDeclined ? "Not now" : on ? "On" : "Off");
+                state.color = isDeclined ? MenuKit.Orange : on ? MenuKit.Green : MenuKit.Soft;
+                if (suggest == null)
+                {
+                    continue;
+                }
+
+                Show(suggest, !mine);
+                Enable(suggest, rule.Fixed?.Invoke() == null && !isDeclined);
+                MenuKit.SetLabel(suggest, isAsked ? "Asked" : "Suggest");
+                kit.SetBlue(suggest, isAsked);
+                Text(help, mine && isAsked ? SuggestionText(index) : rule.Help); // the host sees here too who asked
+                help.color = mine && isAsked ? MenuKit.Yellow : MenuKit.Soft;
             }
         }
     }

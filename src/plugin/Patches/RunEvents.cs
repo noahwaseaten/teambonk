@@ -29,6 +29,8 @@ namespace TeamBonk.Patches
             BossesDefeated,
             GhostBoss,
             Crypt,
+            ChallengeWon,
+            StageBossInTime,
         }
 
         /// <summary>The guest's own game may still notice by itself.</summary>
@@ -55,6 +57,26 @@ namespace TeamBonk.Patches
         [HarmonyPostfix, HarmonyPatch(typeof(AchievementTracker), nameof(AchievementTracker.OnCryptSpeedrun))]
         public static void Crypt_Postfix(float cryptTime) => OnHeard(Kind.Crypt, cryptTime);
 
+        /// <summary>The challenge picked with the map. The boss's event that most of them wait for is raised on the host's machine only.</summary>
+        [HarmonyPostfix, HarmonyPatch(typeof(ChallengesTracker), nameof(ChallengesTracker.CompleteChallenge))]
+        public static void ChallengeWon_Postfix() => OnHeard(Kind.ChallengeWon);
+
+        /// <summary>Stops the clock of a speedrun. A guest's would run out and count the run as lost.</summary>
+        [HarmonyPostfix, HarmonyPatch(typeof(ChallengeModifierSpeedrun), nameof(ChallengeModifierSpeedrun.OnStageBossDied))]
+        public static void StageBossInTime_Postfix(bool __0) => OnHeard(Kind.StageBossInTime, __0 ? 1f : 0f);
+
+        internal static IEnumerable<ChallengeModifierSpeedrun> Speedruns()
+        {
+            var modifiers = ChallengesTracker.challengeModifiers;
+            for (var i = 0; modifiers != null && i < modifiers.Length; i++)
+            {
+                if (modifiers[i] != null && modifiers[i].internalName == ChallengesTracker.MODIFIER_SPEEDRUN)
+                {
+                    yield return new ChallengeModifierSpeedrun(modifiers[i].NativePointer());
+                }
+            }
+        }
+
         internal static void Reset() => heard.Clear();
 
         private static void OnHeard(Kind what, float value = 0f)
@@ -72,7 +94,18 @@ namespace TeamBonk.Patches
             }
         }
 
-        internal static void OnReceived(RunEvent message) => CoroutineRunner.Instance.Run(CatchUp(message));
+        internal static void OnReceived(RunEvent message)
+        {
+            if ((Kind)message.What == Kind.BossDefeatedInTime)
+            {
+                foreach (var speedrun in Speedruns())
+                {
+                    speedrun.isFinalBossKilled = true; // its clock doesn't wait for the others here
+                }
+            }
+
+            CoroutineRunner.Instance.Run(CatchUp(message));
+        }
 
         private static IEnumerator CatchUp(RunEvent message)
         {
@@ -104,6 +137,16 @@ namespace TeamBonk.Patches
                     break;
                 case Kind.Crypt:
                     InteractableCryptLeave.A_FirstDungeonCompleted?.Invoke(message.Value);
+                    break;
+                case Kind.ChallengeWon:
+                    ChallengesTracker.CompleteChallenge();
+                    break;
+                case Kind.StageBossInTime:
+                    foreach (var speedrun in Speedruns())
+                    {
+                        speedrun.OnStageBossDied(message.Value > 0f);
+                    }
+
                     break;
             }
         }
