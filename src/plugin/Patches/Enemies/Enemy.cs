@@ -240,9 +240,14 @@ namespace TeamBonk.Patches.Enemies
             }
 
             var target = DynamicData.For(__instance).Get<uint?>("targetId");
-            if (target != null && Services.BossDiagnostics.IsBoss(__instance) && enemyManagerService.PlaceBossInSight(target.Value) is { } place)
+            if (target != null && Services.BossDiagnostics.IsBoss(__instance))
             {
-                // The game's own search takes any high place, up to the other end of the map.
+                // The game's own search takes any high place, up to the other end of the map. Without a place nearby it keeps walking.
+                if (enemyManagerService.PlaceBossInSight(target.Value) is not { } place)
+                {
+                    return false;
+                }
+
                 Plugin.Log.LogInfo($"[boss] {__instance.enemyData?.enemyName} lost {target} and teleports from {At(__instance.transform.position)} to {At(place)}.");
                 startCoroutine.Invoke(__instance, [__instance.StartTeleporting(place, false)]);
                 return false;

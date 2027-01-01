@@ -25,6 +25,9 @@ namespace TeamBonk.Helpers
             /// <summary>Over the row of items.</summary>
             Low,
 
+            /// <summary>Over the player's head, for what cannot wait.</summary>
+            Middle,
+
             /// <summary>Under the buttons of the pause menu.</summary>
             Bottom,
         }
@@ -54,6 +57,7 @@ namespace TeamBonk.Helpers
 
             /// <summary>More than 1 for what must not be missed in a fight.</summary>
             internal float Size { get; init; } = 1f;
+            internal bool Pulses { get; init; }
 
             internal bool LooksLike(Message other) => other != null && Title == other.Title && Detail == other.Detail && Key == other.Key && At == other.At
                 && Colour == other.Colour && Picture == other.Picture && TimeLeft > NoBar == other.TimeLeft > NoBar
@@ -95,6 +99,11 @@ namespace TeamBonk.Helpers
         /// <param name="id">Whoever shows it; the same one can change it without a new entrance, and take it away.</param>
         internal static void Show(string id, Message next, float seconds = float.MaxValue)
         {
+            if (BigBonk.IsCalling && id != BigBonk.BannerId)
+            {
+                return; // two that are shown every frame would start each other's entrance over and over, and neither could be read
+            }
+
             closesAt = seconds == float.MaxValue ? seconds : Time.unscaledTime + seconds;
             if (Shown != id || !next.LooksLike(message))
             {
@@ -223,7 +232,7 @@ namespace TeamBonk.Helpers
         private static void Animate()
         {
             var t = Mathf.Clamp01((Time.unscaledTime - openedAt) / InSeconds) - 1f;
-            panel.transform.localScale = Vector3.one * message.Size * (1f + (0.25f * ((2.7f * t * t * t) + (1.7f * t * t))));
+            panel.transform.localScale = Vector3.one * message.Size * (message.Pulses ? 1f + (0.03f * Mathf.Sin(Time.unscaledTime * 9f)) : 1f) * (1f + (0.25f * ((2.7f * t * t * t) + (1.7f * t * t))));
             group.alpha = closingAt >= 0f ? 1f - Mathf.Clamp01((Time.unscaledTime - closingAt) / OutSeconds) : 1f + t;
         }
 
@@ -337,12 +346,12 @@ namespace TeamBonk.Helpers
 
         private static void Settle(RectTransform rect, Place at, float width, float height)
         {
-            var isTop = at == Place.Top;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, isTop ? 1f : 0f);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, at switch { Place.Top => 1f, Place.Middle => 0.5f, _ => 0f });
             rect.sizeDelta = new Vector2(width, height);
             rect.anchoredPosition = new Vector2(0f, at switch
             {
                 Place.Top => -Mathf.Max(112f, BossBars.Below(rect.parent.GetComponent<RectTransform>()) + 8f),
+                Place.Middle => 230f,
                 Place.Bottom => 18f,
                 _ => Patches.PlayerHealthPatches.IsLocalPlayerDown ? 320f : 135f, // down, the bar to dig with is there
             });

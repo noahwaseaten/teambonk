@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.2.2
+
+- When a teammate starts a Team Bonk, a big notice with their name appears in the middle of the screen
+- Fixed that notice not showing while another one was on the screen
+- The notice that the Team Bonk is ready comes once per run
+- Bosses and minibosses no longer teleport to the far edge of the map when there is no free place near you
+
 ## 3.2.1
 
 - Fixed challenges that had their changes twice in 3.2.0, so Hyper had far too many enemies

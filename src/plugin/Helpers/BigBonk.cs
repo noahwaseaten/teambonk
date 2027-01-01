@@ -34,7 +34,7 @@ namespace TeamBonk.Helpers
         /// <summary>In the damage list of the end screen.</summary>
         internal const string Source = "Team Bonk";
 
-        private const string BannerId = "bonk";
+        internal const string BannerId = "bonk";
         private const string WeakBannerId = "bonk-weak";
         private const float CircleSize = 92f;
         private const float HoldSeconds = 0.5f;
@@ -56,7 +56,7 @@ namespace TeamBonk.Helpers
 
         private static readonly BonkMeter meter = new();
         private static BonkState call;
-        private static bool isHitting, wasReady, isToldLater;
+        private static bool isHitting, wasReady, isToldLater, hasTold, hasReminded;
         private static float weakFor;
         private static float heldFor = -1f;
 
@@ -82,6 +82,9 @@ namespace TeamBonk.Helpers
 
         /// <summary>Host only: what every hit on an enemy is multiplied with.</summary>
         internal static float DamageFactor => weakFor > 0f && !isHitting ? BonkMeter.WeakFactor : 1f;
+
+        /// <summary>A teammate started it, and it takes only seconds: nothing else is said meanwhile.</summary>
+        internal static bool IsCalling => call != null && !MyTime.paused;
 
         internal static Texture Icon => DataManager.Instance.GetItem(EItem.Bonker).GetIcon();
 
@@ -128,14 +131,14 @@ namespace TeamBonk.Helpers
             }
 
             var isReady = Charge >= 1f && call == null && !isHitting;
-            isToldLater = isReady && (isToldLater || !wasReady);
-            if (isToldLater && Banner.Shown == null) // whatever else is being said comes first, but this is never left out
+            isToldLater = isReady && !hasTold && (isToldLater || !wasReady);
+            if (isToldLater && Banner.Shown == null) // whatever else is being said comes first. Once per run, then the circle says enough
             {
-                isToldLater = false;
-                MenuKit.PlayNoticeSfx();
+                hasTold = true;
+                MenuKit.PlaySelectSfx();
                 Banner.ShowNews(new Banner.Message
                 {
-                    Title = "Team Bonk is ready", Colour = MenuKit.Yellow, Picture = Icon, Key = KeyName, Detail = "Save it for a boss, or for when somebody is down", Size = 1.2f,
+                    Title = "Team Bonk is ready", Colour = MenuKit.Yellow, Picture = Icon, Key = KeyName, Detail = "Save it for a boss, or for when somebody is down",
                 }, 4f);
             }
 
@@ -459,17 +462,24 @@ namespace TeamBonk.Helpers
         {
             var everyone = Here().OrderBy(id => id).ToArray();
             var hasJoined = call.Joined.Contains(Me);
+            if (!hasJoined && !hasReminded && call.SecondsLeft < BonkMeter.CallSeconds / 2f)
+            {
+                hasReminded = true;
+                MenuKit.PlayNoticeSfx();
+            }
+
             Banner.Show(BannerId, new Banner.Message
             {
-                Title = "Team Bonk!",
+                Title = hasJoined ? "Team Bonk!" : $"{Banner.Names(call.Joined[..1])} started a Team Bonk!",
                 Colour = MenuKit.Yellow,
                 Key = hasJoined ? null : KeyName,
                 Detail = hasJoined ? $"{call.Joined.Length} of {everyone.Length} joined" : "Join in",
                 Players = everyone,
                 Dimmed = everyone.Where(id => !call.Joined.Contains(id)).ToArray(),
                 TimeLeft = call.SecondsLeft / BonkMeter.CallSeconds,
-                At = Banner.Place.Low,
-                Size = hasJoined ? 1f : 1.35f,
+                At = hasJoined || !TeamVote.IsPlaying() ? Banner.Place.Low : Banner.Place.Middle, // not over what somebody is choosing from
+                Size = hasJoined ? 1f : 1.5f,
+                Pulses = !hasJoined,
             });
         }
 
@@ -541,6 +551,7 @@ namespace TeamBonk.Helpers
         internal static void StopCall()
         {
             call = null;
+            hasReminded = false;
             weakFor = 0f;
             Banner.Clear(BannerId);
             Banner.Clear(WeakBannerId);
@@ -552,7 +563,7 @@ namespace TeamBonk.Helpers
             Hide();
             meter.Empty();
             Landed = 0;
-            HadEveryone = isHitting = wasReady = isToldLater = false;
+            HadEveryone = isHitting = wasReady = isToldLater = hasTold = false;
         }
 
 #if DEBUG
