@@ -4,6 +4,7 @@ using Assets.Scripts.Managers;
 using Assets.Scripts.Saves___Serialization.Progression.Achievements;
 using Assets.Scripts.Saves___Serialization.Progression.Challenges;
 using Assets.Scripts.Saves___Serialization.Progression.Stats;
+using Assets.Scripts.Saves___Serialization.Progression.Unlocks;
 using HarmonyLib;
 using Microsoft.Extensions.DependencyInjection;
 using TeamBonk.Common.Messages.GameNetworkMessages;
@@ -56,6 +57,17 @@ namespace TeamBonk.Patches
 
         [HarmonyPostfix, HarmonyPatch(typeof(AchievementTracker), nameof(AchievementTracker.OnCryptSpeedrun))]
         public static void Crypt_Postfix(float cryptTime) => OnHeard(Kind.Crypt, cryptTime);
+
+        /// <summary>A challenge is a quest to the game, and "complete N challenges" seems to count only the first win of each.</summary>
+        [HarmonyPrefix, HarmonyPatch(typeof(ChallengesTracker), nameof(ChallengesTracker.CompleteChallenge))]
+        public static void ChallengeWon_Prefix()
+        {
+            var challenge = ChallengesTracker.GetCurrentChallenge();
+            if (challenge != null)
+            {
+                Plugin.Log.LogInfo($"[challenge] {challenge.internalName} won. Beaten before: {MyAchievements.IsUnlocked(challenge)}. Challenges completed until now: {MyStats.GetStat(nameof(EMyStat.challengesCompleted)):F0}.");
+            }
+        }
 
         /// <summary>The challenge picked with the map. The boss's event that most of them wait for is raised on the host's machine only.</summary>
         [HarmonyPostfix, HarmonyPatch(typeof(ChallengesTracker), nameof(ChallengesTracker.CompleteChallenge))]
