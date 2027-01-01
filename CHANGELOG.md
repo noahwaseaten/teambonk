@@ -2,6 +2,7 @@
 
 ## 3.2.1
 
+- Fixed challenges that had their changes twice in 3.2.0, so Hyper had far too many enemies
 - Fixed a teammate in the lobby who stood inside a black figure after the host had looked at a locked character
 
 ## 3.2.0
