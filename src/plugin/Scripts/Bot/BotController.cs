@@ -162,6 +162,10 @@ namespace TeamBonk.Scripts.Bot
             UpdateSessionState();
             TickRunEnd();
             TickPickShots();
+            if (TickEndPick())
+            {
+                return;
+            }
 
             switch (State)
             {
@@ -262,7 +266,8 @@ namespace TeamBonk.Scripts.Bot
                 BotRewards.TickMapTour();
             }
 
-            if (!synchronizationService.HasRunEnded() || Time.unscaledTime < nextEndPress || crowdSceneRuns)
+            if (!synchronizationService.HasRunEnded() || Time.unscaledTime < nextEndPress || crowdSceneRuns
+                || (endPick != null && Modal.TeamDetails.TestRows > 0 && mouseStep <= 2 * Modal.TeamDetails.TestRows && FindObjectOfType<DeathStatsUi>() != null))
             {
                 return;
             }

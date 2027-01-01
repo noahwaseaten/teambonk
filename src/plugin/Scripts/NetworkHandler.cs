@@ -161,6 +161,7 @@ namespace TeamBonk.Scripts
                 }
 
                 Helpers.TeamStats.Tick();
+                Helpers.Watchdog.Tick(inRun);
                 if (inRun)
                 {
                     Helpers.Ping.Tick();

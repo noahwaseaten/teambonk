@@ -42,6 +42,36 @@ namespace TeamBonk.Helpers
 
         internal static void Forget(uint player) => busy.Remove(player);
 
+        /// <summary>For how long a teammate has been choosing something that stops everyone. Negative while nobody is.</summary>
+        internal static float RoundSeconds
+        {
+            get
+            {
+                var longest = -1f;
+                foreach (var (player, with) in busy)
+                {
+                    if (with == Busy.Round && !Plugin.Services.GetRequiredService<IPlayerManagerService>().IsLocalConnectionId(player)
+                        && !Plugin.Services.GetRequiredService<INetTransport>().IsSuspended(player) && !IsStuck(player))
+                    {
+                        longest = Mathf.Max(longest, Time.unscaledTime - busySince.GetValueOrDefault(player));
+                    }
+                }
+
+                return longest;
+            }
+        }
+
+        /// <summary>It ends for all at once, and word of the next one comes after it.</summary>
+        internal static void RoundOver()
+        {
+            foreach (var player in busy.Where(b => b.Value == Busy.Round).Select(b => b.Key).ToList())
+            {
+                busy[player] = Busy.No;
+            }
+
+            mine = mine == Busy.Round ? Busy.No : mine;
+        }
+
         private static readonly Dictionary<uint, float> busySince = [];
 
         /// <summary>Their own game gives up well before that. This is for one that no longer says anything.</summary>
@@ -74,10 +104,12 @@ namespace TeamBonk.Helpers
             }
 
             var inWindow = ui.encounterWindows.encounterInProgress;
+            var encounters = Plugin.Services.GetRequiredService<IEncounterService>();
             var now = Afk.IsOn ? Busy.Away
                 : Patches.EncounterWindowPatches.IsCatchingUp ? Busy.Choosing
                 : ui.pause.IsPaused() && ui.pause.current != ui.pause.map ? Busy.Menu // two looks at the map are no break
-                : inWindow && Plugin.Services.GetRequiredService<IEncounterService>().IsPersonal ? Patches.EncounterWindowPatches.IsPicking ? Busy.Picking : Busy.Shop
+                : inWindow && encounters.IsPersonal ? Patches.EncounterWindowPatches.IsPicking ? Busy.Picking : Busy.Shop
+                : inWindow && encounters.IsSharedRound && !encounters.IsWaiting ? Busy.Round
                 : Patches.EncounterWindowPatches.IsAway ? Busy.Away
                 : Busy.No;
             if (now != mine)
@@ -118,7 +150,7 @@ namespace TeamBonk.Helpers
                 Plugin.Log.LogInfo($"[break] Over after {Time.unscaledTime - since:F0} s.");
                 Patches.PauseUiPatches.WaitingOver();
                 // A reward that everyone chooses ends its own pause; the fight goes on around a shop.
-                if (!inWindow || Plugin.Services.GetRequiredService<IEncounterService>().IsPersonal)
+                if (!inWindow || encounters.IsPersonal)
                 {
                     MyTime.Unpause();
                 }
@@ -126,7 +158,7 @@ namespace TeamBonk.Helpers
 
             var others = choosing.Where(id => id != me.ConnectionId).ToArray();
             Say(others.Length > 0 && now != Busy.Choosing ? inWindow ? null : Banner.Choosing(others, Time.unscaledTime - since)
-                : now != Busy.Menu || Plugin.Services.GetRequiredService<IEncounterService>().IsWaiting ? null
+                : now != Busy.Menu || encounters.IsWaiting ? null
                 : ui.pause.current != ui.pause.main ? null // it would lie across the settings and the map
                 : new Banner.Message
                 {

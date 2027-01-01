@@ -31,7 +31,7 @@ namespace TeamBonk.Patches
         [HarmonyPatch(nameof(PlayerMovement.MovementTick))]
         public static bool MovementTick_Prefix()
         {
-            if (!synchronizationService.HasNetplaySessionStarted())
+            if (!synchronizationService.HasNetplaySessionStarted() && !synchronizationService.HasRunEnded())
             {
                 return true;
             }

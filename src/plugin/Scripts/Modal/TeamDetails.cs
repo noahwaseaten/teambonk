@@ -15,7 +15,7 @@ namespace TeamBonk.Scripts.Modal
 {
     /// <summary>
     /// Everything about one player, over the summary in the middle of the end screen: for the row the mouse is on, or the one picked
-    /// with Q and E or the stick. The confirm button below stays free.
+    /// with a click, Q and E or the stick. The confirm button below stays free.
     /// </summary>
     internal static class TeamDetails
     {
@@ -30,7 +30,7 @@ namespace TeamBonk.Scripts.Modal
         private const int ItemsPerRow = 14;
 
         private static readonly Color Back = new Color32(0x28, 0x30, 0x29, 0xFF); // measured: on the screen it is the colour of the window behind it
-        private static readonly List<(ToolTipObject Row, TeamStats.Line Line)> rows = [];
+        private static readonly List<(RectTransform Row, TeamStats.Line Line)> rows = [];
 
         private static RectTransform window;
         private static GameObject panel;
@@ -54,11 +54,41 @@ namespace TeamBonk.Scripts.Modal
 
         internal static void Add(RectTransform row, TeamStats.Line line)
         {
-            row.GetComponent<RawImage>().raycastTarget = true;
-            var pointer = row.gameObject.AddComponent<ToolTipObject>(); // knows about the mouse, and its own small text never comes
-            pointer.text = "";
-            pointer.hoverTimeForShow = float.MaxValue;
-            rows.Add((pointer, line));
+            rows.Add((row, line));
+            Mark(row, line.Stats.PlayerId == shown);
+        }
+
+#if DEBUG
+        internal static Vector2? TestMouse;
+
+        internal static Vector2 TestCentre(int row) => RectTransformUtility.WorldToScreenPoint(null, rows[row].Row.TransformPoint(rows[row].Row.rect.center));
+
+        internal static int TestRows => rows.Count;
+#endif
+
+        private static Vector2 Mouse =>
+#if DEBUG
+            TestMouse ??
+#endif
+            (Vector2)Input.mousePosition;
+
+        /// <summary>Looked up, not waited for: in real games the event system never told these rows that the mouse is on them.</summary>
+        private static bool IsUnderMouse(RectTransform row)
+        {
+            var canvas = row.GetComponentInParent<Canvas>();
+            var camera = canvas == null || canvas.rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.rootCanvas.worldCamera;
+            return row.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(row, Mouse, camera)
+                && RectTransformUtility.RectangleContainsScreenPoint(row.parent.parent.GetComponent<RectTransform>(), Mouse, camera); // scrolled away
+        }
+
+        /// <summary>The row whose player is shown, in the colour of a value in the summary.</summary>
+        private static void Mark(RectTransform row, bool isShown)
+        {
+            var frame = row == null ? null : row.Find("Frame");
+            if (frame != null)
+            {
+                frame.GetComponent<Image>().color = isShown ? MenuKit.Yellow : TeamSummary.FrameColour;
+            }
         }
 
         private static IEnumerator Watch(int of)
@@ -93,7 +123,13 @@ namespace TeamBonk.Scripts.Modal
             }
 
             heldDirection = direction;
-            var line = rows.FirstOrDefault(r => r.Row != null && r.Row.hovering).Line ?? rows.FirstOrDefault(r => r.Line.Stats.PlayerId == picked).Line;
+            var under = rows.FirstOrDefault(r => r.Row != null && IsUnderMouse(r.Row)).Line;
+            if (under != null && Input.GetMouseButtonDown(0))
+            {
+                picked = picked == under.Stats.PlayerId ? null : under.Stats.PlayerId;
+            }
+
+            var line = under ?? rows.FirstOrDefault(r => r.Line.Stats.PlayerId == picked).Line;
             if (line?.Stats.PlayerId == shown)
             {
                 return;
@@ -104,6 +140,11 @@ namespace TeamBonk.Scripts.Modal
             {
                 shown = line.Stats.PlayerId;
                 Show(line);
+            }
+
+            foreach (var (row, player) in rows)
+            {
+                Mark(row, player == line);
             }
         }
 

@@ -591,6 +591,10 @@ namespace TeamBonk.Scripts.Interactables
             return LastStandLeft > 0f && byOwner.Values.Any(g => g != null);
         }
 
+#if DEBUG
+        internal static void TestNoLastStand() => lastStands = ReviveCharge.LastStands;
+#endif
+
         /// <summary>Host, while somebody is alive. Not at once: an old message can make a fallen player look alive for a moment.</summary>
         internal static void EndLastStand()
         {

@@ -144,7 +144,7 @@ namespace TeamBonk.Helpers
             rewardCount = count;
             var canChoose = count > 0 && !isLastStand;
             var (icon, text) = canChoose ? ChoicePrompt.Describe(queue) : (null, "");
-            rewards.Set(canChoose ? MenuKit.ButtonName(ChoicePrompt.ActionFor(isDown: true), "Interact") : null, Color.white, icon, text, MenuKit.Yellow);
+            rewards.Set(canChoose && Plugin.Services.GetRequiredService<ILobbySettingsService>().NeverPause ? MenuKit.ButtonName(ChoicePrompt.ActionFor(isDown: true), "Interact") : null, Color.white, icon, text, MenuKit.Yellow);
             Card.PlaceInRow(teammate, rewards);
 
             bar.SetOthers(players.GetAllPlayersExceptLocal()

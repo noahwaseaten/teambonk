@@ -59,7 +59,7 @@ namespace TeamBonk.Patches
         }
 
         /// <summary>
-        /// The team no longer stops for what this player still has to choose: they were /afk or took too long, or it is the final swarm.
+        /// The team no longer stops for what this player still has to choose: they were /afk or took too long.
         /// They open it themselves, like whoever is down.
         /// </summary>
         private static bool isOnOwnTime;
@@ -157,6 +157,8 @@ namespace TeamBonk.Patches
         {
             PauseUiPatches.WaitingOver();
             ShowParticles();
+            TeamBreak.RoundOver();
+            isHeld = false;
             roundStartedAt = -1f;
             owed = UiManager.Instance.encounterWindows.rewardQueue.Count;
             Breathe();
@@ -188,10 +190,15 @@ namespace TeamBonk.Patches
             && (queue.Peek() == EEncounter.Levelup || (hasJustArrived && queue.Peek() is not (EEncounter.ShadyGuy or EEncounter.Microwave)));
 
         /// <summary>
-        /// Rewards that stop nobody are opened when their player wants them: all of them if the lobby never pauses, <see cref="isOnOwnTime"/>, and those of whoever is
-        /// down, with a grave to dig out of. Nothing can hurt them, so they choose while the team chooses, and nobody waits for them.
+        /// Rewards that stop nobody are opened when their player wants them: if the lobby never pauses, and <see cref="isOnOwnTime"/>.
         /// </summary>
-        private static bool IsOnDemand(bool isDown) => (isDown || isOnOwnTime || lobbySettingsService.NeverPause) && !playerManagerService.IsAlone;
+        private static bool IsOnDemand => (isOnOwnTime || lobbySettingsService.NeverPause) && !playerManagerService.IsAlone;
+
+        /// <summary>
+        /// Whoever is down chooses like everyone else, while the game stands still for all of them. What they missed waits for the next
+        /// time, or until they are up: in a window of their own they would choose while their teammate is being chased.
+        /// </summary>
+        private static bool MayChooseDown => !IsOver() && (owed == 0 || lobbySettingsService.NeverPause || playerManagerService.IsAlone);
 
         /// <summary>Asked for: the next one opens, and with <see cref="takesAll"/> the ones behind it too.</summary>
         private static bool isWanted, takesAll;
@@ -220,15 +227,15 @@ namespace TeamBonk.Patches
             var player = GameManager.Instance.player;
             var isDown = player.IsDead();
             if (windows.rewardQueue.Count == 0 || RunReturn.IsReturning || Afk.IsOn || (TeamBreak.IsOn && !IsCatchingUp)
-                || (isDown ? IsOver() : !player.playerInput.CanInput() || IsBreathing()))
+                || (isDown ? !MayChooseDown : !player.playerInput.CanInput()) || IsBreathing())
             {
                 return false;
             }
 
-            return !IsOnDemand(isDown) || isWanted || windows.rewardQueue.Peek() is EEncounter.ShadyGuy or EEncounter.Microwave;
+            return !IsOnDemand || isWanted || windows.rewardQueue.Peek() is EEncounter.ShadyGuy or EEncounter.Microwave;
         }
 
-        /// <summary>Down, and with better things to do than to choose.</summary>
+        /// <summary>A last stand, or the end: no time to choose.</summary>
         private static bool IsOver() => Scripts.Interactables.InteractableReviver.LastStandLeft > 0f || GameManager.Instance.isGameOver;
 
         /// <summary>On a new stage everyone first sees where they are. Then all choose at once what they brought along.</summary>
@@ -241,7 +248,7 @@ namespace TeamBonk.Patches
         {
             breatheUntil = 0f;
             roundStartedAt = -1f;
-            IsAway = isWanted = takesAll = isShielded = isOnOwnTime = false;
+            IsAway = isWanted = takesAll = isShielded = isOnOwnTime = isHeld = false;
             shield = ShieldSeconds;
             shieldAt = Time.time;
             owed = 0;
@@ -250,6 +257,45 @@ namespace TeamBonk.Patches
             isOnTheWay = hasJustArrived = false;
             announcement = null;
             hiddenParticles.Clear();
+        }
+
+        /// <summary>
+        /// The run is lost. Everything here stops with it, so a window that is still open would stay, and whatever is picked in it would
+        /// hold up the end screen. Once the state says that the run has ended, no window opens any more.
+        /// </summary>
+        internal static void RunOver()
+        {
+#if DEBUG
+            if (System.Environment.GetEnvironmentVariable("TB_NOGUARD") == "1")
+            {
+                return;
+            }
+#endif
+            try
+            {
+                var windows = UiManager.Instance == null ? null : UiManager.Instance.encounterWindows;
+                if (windows != null)
+                {
+                    Plugin.Log.LogInfo($"[rewards] The run is over: window open {windows.encounterInProgress}, {windows.rewardQueue.Count} waiting, game paused {MyTime.paused}.");
+                    PauseUiPatches.Leave();
+                    windows.rewardQueue = new Il2CppSystem.Collections.Generic.Queue<EEncounter>();
+                    if (windows.encounterInProgress)
+                    {
+                        CloseWindow(windows);
+                    }
+                }
+
+                ShowParticles();
+            }
+            catch (System.Exception ex)
+            {
+                Plugin.Log.LogWarning($"[rewards] a window stayed open at the end of the run: {ex}"); // the end screen has to come anyway
+            }
+
+            encounterService.ClearClosedEncounters();
+            EncounterInputGrace.Reset();
+            Reset();
+            Banner.Clear();
         }
 
         private static bool IsChest(EEncounter encounter) =>
@@ -321,7 +367,7 @@ namespace TeamBonk.Patches
             owed = 0;
             IsCatchingUp = false;
             announcement = null;
-            isWanted = takesAll = isShielded = false;
+            isWanted = takesAll = isShielded = isHeld = false;
             if (carried.Count > 0)
             {
                 Plugin.Log.LogInfo($"[rewards] {carried.Count} taken along to the next stage.");
@@ -380,7 +426,7 @@ namespace TeamBonk.Patches
         {
             if (!synchronizationService.HasNetplaySessionStarted())
             {
-                return !synchronizationService.IsLoadingNextLevel();
+                return !synchronizationService.IsLoadingNextLevel() && !synchronizationService.HasRunEnded();
             }
 
             if (!MayOpen(__instance))
@@ -390,7 +436,7 @@ namespace TeamBonk.Patches
 
             open = __instance.rewardQueue.Peek();
             isShop = open is EEncounter.ShadyGuy or EEncounter.Microwave;
-            encounterService.IsPersonal = owed > 0 || isShop || lobbySettingsService.NeverPause || GameManager.Instance.player.IsDead();
+            encounterService.IsPersonal = owed > 0 || isShop || lobbySettingsService.NeverPause;
             owed = isShop ? owed : Mathf.Max(0, owed - 1);
 
             ClosePauseMenu();
@@ -446,7 +492,7 @@ namespace TeamBonk.Patches
 
             if (!synchronizationService.HasNetplaySessionStarted())
             {
-                return true;
+                return !synchronizationService.HasRunEnded();
             }
 
             if (rewardWindowType != EEncounter.Levelup && !isForMe)
@@ -456,7 +502,7 @@ namespace TeamBonk.Patches
 
             // Their own chest or shrine answers at once. What a teammate opened comes in the middle of something.
             var isDown = GameManager.Instance.player.IsDead();
-            var isMine = rewardWindowType != EEncounter.Levelup && !isDown && IsOnDemand(isDown) && Plugin.CAN_SEND_MESSAGES;
+            var isMine = rewardWindowType != EEncounter.Levelup && !isDown && IsOnDemand && Plugin.CAN_SEND_MESSAGES;
             isWanted |= isMine && !isForMe;
             if ((isForMe || isMine) && __instance.rewardQueue.Count > 0 && !__instance.encounterInProgress)
             {
@@ -633,9 +679,7 @@ namespace TeamBonk.Patches
                 LeavePersonalWindow();
             }
 
-            // Down, they choose together with the team: nobody can dig while the game stands still.
-            if (ChoicePrompt.Tick(IsOnDemand(isDead) ? __instance.rewardQueue : null, isDead)
-                || (isDead && encounterService.IsWaiting && __instance.rewardQueue.Count > 0))
+            if (ChoicePrompt.Tick(IsOnDemand && (!isDead || MayChooseDown) ? __instance.rewardQueue : null, isDead))
             {
                 isWanted = takesAll = true;
             }
@@ -681,12 +725,16 @@ namespace TeamBonk.Patches
             }
         }
 
+        /// <summary>The game stands still because of a round.</summary>
+        private static bool isHeld;
+
         /// <summary>Long enough for a reward that is still on its way.</summary>
         private const float AnswerSeconds = 1.5f;
 
         /// <summary>
-        /// Nobody waits for a player who is down, in a shop or catching up, nor for one whose game knows of nothing to choose: the team
-        /// chooses, and this player's share waits for them. And the game stands still exactly as long as somebody is choosing.
+        /// Nobody waits for a player who is in a shop or catching up, nor for one whose game knows of nothing to choose: the team
+        /// chooses, and this player's share waits for them. And the game stands still exactly as long as somebody is choosing, here as
+        /// on their machine: the host's enemies would go on hunting a guest who cannot move.
         /// </summary>
         private static void KeepUpWithTeam(EncounterWindows windows, bool isDead)
         {
@@ -699,12 +747,21 @@ namespace TeamBonk.Patches
                 return;
             }
 
-            if (FinalSwarm.IsOn && !isDead && !Afk.IsOn && !windows.encounterInProgress && waiting > owed && !IsTeamBreathing())
+            // The breathers are not equally long everywhere, so the first window of a round counts for all.
+            var chosenFor = encounterService.IsWaiting ? -1f : Mathf.Max(encounterService.AwaitedSeconds, TeamBreak.RoundSeconds);
+            var isAwaited = chosenFor >= 0f;
+            if (isAwaited)
+            {
+                breatheUntil = 0f;
+            }
+
+            var isLost = isDead && IsOver(); // a last stand
+            if ((FinalSwarm.IsOn || isDead) && !isLost && !Afk.IsOn && !windows.encounterInProgress && (waiting > owed || isAwaited) && !IsTeamBreathing())
             {
                 owed = 0; // the team stops anyway, so this player chooses the old ones along with the new one
             }
 
-            isOnOwnTime = Afk.IsOn || (owed > 0 && FinalSwarm.IsOn)
+            isOnOwnTime = Afk.IsOn
                 || (isOnOwnTime && (owed > 0 || (windows.encounterInProgress && encounterService.IsPersonal)));
 
             if (encounterService.IsWaiting)
@@ -713,13 +770,7 @@ namespace TeamBonk.Patches
             }
             else
             {
-                var isAwaited = encounterService.AwaitedSeconds >= 0f;
-                if (isAwaited)
-                {
-                    breatheUntil = 0f; // the others have started already
-                }
-
-                var isBusy = isDead || Afk.IsOn || owed > 0 || (windows.encounterInProgress && encounterService.IsPersonal);
+                var isBusy = isLost || Afk.IsOn || owed > 0 || (windows.encounterInProgress && encounterService.IsPersonal);
                 if (isBusy)
                 {
                     if ((isAwaited || waiting > owed || roundStartedAt >= 0f) && !IsTeamBreathing())
@@ -727,7 +778,7 @@ namespace TeamBonk.Patches
                         LeaveForLater();
                     }
                 }
-                else if (encounterService.AwaitedSeconds > AnswerSeconds && !windows.encounterInProgress && waiting == 0 && carried.Count == 0)
+                else if (chosenFor > AnswerSeconds && !windows.encounterInProgress && waiting == 0 && carried.Count == 0)
                 {
                     Plugin.Log.LogWarning("[rewards] The team waits for a choice that never came here; answered without one.");
                     LeaveForLater();
@@ -735,9 +786,21 @@ namespace TeamBonk.Patches
             }
 
             // Closing the pause menu, or the end of a team break, also ends the pause of a round.
-            if (!MyTime.paused && (encounterService.IsWaiting || (windows.encounterInProgress && encounterService.IsSharedRound)))
+            if (encounterService.IsWaiting || isAwaited || (windows.encounterInProgress && encounterService.IsSharedRound))
             {
-                MyTime.Pause();
+                isHeld = true;
+                if (!MyTime.paused)
+                {
+                    MyTime.Pause();
+                }
+            }
+            else if (isHeld)
+            {
+                isHeld = false;
+                if (MyTime.paused && !TeamBreak.IsOn && !windows.encounterInProgress && !UiManager.Instance.pause.IsPaused())
+                {
+                    MyTime.Unpause(); // whoever was choosing has left, and there is no round to end
+                }
             }
         }
 

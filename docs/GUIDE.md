@@ -61,9 +61,8 @@ doesn't pick something at random. `ChoiceGuardSeconds` in the config file change
 Late in a run levels come very fast. There are always some seconds of fighting between two level-up stops, 5 at first and up to 20
 later, and whatever comes in meanwhile is chosen in one go.
 
-If you're down, you pick while the others pick, and nobody has to wait for you. You can also open a reward later with jump
-(on a controller with the interact button).
-Whatever is left when you get up stops the game for everyone until you've picked it.
+If you're down, you pick together with the others, and the game waits for you like for anyone else. With Never pause on you open a
+reward with jump instead (on a controller with the interact button).
 
 ### Items that work for the team
 
@@ -202,7 +201,7 @@ claim it once it's on again. Your progress is in `BepInEx\config\TeamBonk.quests
 
 ## Past runs
 
-The end screen shows everyone's damage and kills. Point at a player, or press <kbd>Q</kbd> and <kbd>E</kbd> (left stick on a controller), to see all their numbers, the damage of each weapon, and their weapons, tomes and items.
+The end screen shows everyone's damage and kills. Point at a player to see all their numbers, the damage of each weapon, and their weapons, tomes and items. A click keeps that player open. <kbd>Q</kbd> and <kbd>E</kbd> (left stick on a controller) switch between players.
 
 **Past Runs** on the Multiplayer screen shows your last 10 runs in the same way. Runs from before 3.0 only have the numbers. They are in `BepInEx\config\TeamBonk.runs.json` on
 your PC. Delete the file to clear the list.

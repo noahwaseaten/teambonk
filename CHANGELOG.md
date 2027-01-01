@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.1.2
+
+Everyone in the lobby needs 3.1.2. Older versions can't join.
+
+- Fixed the end of a run when somebody was still choosing. The game stops, the window closes and the end screen comes
+- While somebody picks a level-up, chest or shrine reward, the game now stops for the whole team, also when the one picking is down
+- If you're down, you pick together with the others
+- The end screen shows a player's numbers and build when you point at them, and a click keeps them open
+- If the game ever gets stuck on pause or goes on after the run is over, it fixes itself after 3 seconds
+
 ## 3.1.1
 
 - Long runs no longer get slower and slower. XP orbs left on the ground now stack into bigger ones, like in singleplayer

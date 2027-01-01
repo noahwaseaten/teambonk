@@ -103,30 +103,14 @@ namespace TeamBonk.Scripts.Bot
             yield return Wait(4f);
             OwnShot.Take("end");
             yield return Wait(0.4f); // it is taken at the end of the frame
-            var row = screen.transform.root.gameObject.RuntimeGetComponentsInChildren<ToolTipObject>(true).FirstOrDefault(t => t.name == "Player");
-            Plugin.Log.LogInfo($"[crowd] tooltip on a row: {row != null}, the game's window for it: {ToolTip.Instance != null}");
-            if (row != null)
-            {
-                for (var i = 0; i < 15; i++) // the rows are built anew with every new number of the others
-                {
-                    row = screen.transform.root.gameObject.RuntimeGetComponentsInChildren<ToolTipObject>(false).FirstOrDefault(t => t.name == "Player");
-                    row.hovering = true;
-                    yield return Wait(0.1f);
-                }
-
-                OwnShot.Take("end-hover");
-                yield return Wait(0.4f); // it is taken at the end of the frame
-                yield return Wait(1f);
-                if (row != null)
-                {
-                    row.hovering = false;
-                }
-
-                yield return Wait(0.5f);
-                OwnShot.Take("end-hover-gone");
-                yield return Wait(0.4f); // it is taken at the end of the frame
-            }
-
+            Modal.TeamDetails.TestMouse = Modal.TeamDetails.TestCentre(0);
+            yield return Wait(1.5f);
+            OwnShot.Take("end-hover");
+            yield return Wait(0.4f); // it is taken at the end of the frame
+            Modal.TeamDetails.TestMouse = null;
+            yield return Wait(0.5f);
+            OwnShot.Take("end-hover-gone");
+            yield return Wait(0.4f); // it is taken at the end of the frame
             Plugin.Log.LogInfo("[crowd] done");
             crowdSceneRuns = false;
         }

@@ -996,6 +996,11 @@ namespace TeamBonk.Services
                     currentState = State.GameOver;
                     OwnRunFile.Delete();
                     RunReturn.OnRunOver();
+                    TeamVote.Stop();
+                    BigBonk.StopCall();
+                    TeamBreak.Reset();
+                    EncounterWindowPatches.RunOver();
+                    Patches.PlayerHealthPatches.StayDead();
                     Plugin.Instance.RestoreDeath(true);
                     break;
                 default:

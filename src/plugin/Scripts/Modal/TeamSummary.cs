@@ -34,6 +34,7 @@ namespace TeamBonk.Scripts.Modal
         internal static void UseFont(TMP_FontAsset ofMenu) => font = ofMenu;
 
         private static Image frame;
+        internal static Color FrameColour => frame == null ? Color.white : frame.color;
         private static RectTransform portrait;
         private static string pictureName = "";
 

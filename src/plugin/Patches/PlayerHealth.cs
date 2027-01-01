@@ -66,6 +66,16 @@ namespace TeamBonk.Patches
         /// <summary>From the local player's death until they are revived.</summary>
         internal static bool IsLocalPlayerDown;
 
+        /// <summary>The run is lost, so nobody is alive in it any more, whatever was still on its way: they would go on fighting until the end screen.</summary>
+        internal static void StayDead()
+        {
+            IsLocalPlayerDown = true;
+            if (GameManager.Instance?.player?.inventory?.playerHealth is { } health)
+            {
+                health.hp = 0;
+            }
+        }
+
         /// <summary>A team level-up also reaches the dead. Any health would make the game take them for alive, with no way back.</summary>
         [HarmonyPostfix]
         [HarmonyPatch(nameof(PlayerHealth.OnLevelUp))]
