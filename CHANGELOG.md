@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.2.1
+
+- Fixed a teammate in the lobby who stood inside a black figure after the host had looked at a locked character
+
 ## 3.2.0
 
 - You can suggest options to the host. Press Suggest next to an option in the lobby, and the host gets a card with your name and two buttons: turn it on, or not now

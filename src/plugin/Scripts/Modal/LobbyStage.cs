@@ -158,11 +158,15 @@ namespace TeamBonk.Scripts.Modal
             Object.DestroyImmediate(copied);
 
             // The body that our own character is wearing right now came along in the copy. So did the one before it, if it was changed in
-            // this frame: the game removes that only at the end of the frame, and with the same character both have the same name.
-            var body = display.playerRenderer.rendererObject;
-            while (body != null && renderer.transform.Find(body.name) is var worn && worn != null)
+            // this frame: the game removes that only at the end of the frame. Back from a look at a locked character, it was that one's black
+            // figure, and the teammate stood inside it.
+            for (var i = renderer.transform.childCount - 1; i >= 0; i--)
             {
-                Object.DestroyImmediate(worn.gameObject);
+                var part = renderer.transform.GetChild(i);
+                if (part.name.EndsWith("(Clone)")) // bodies are made from prefabs, the shadow belongs to the figure
+                {
+                    Object.DestroyImmediate(part.gameObject);
+                }
             }
 
             copy.transform.SetParent(display.transform.parent, true);
