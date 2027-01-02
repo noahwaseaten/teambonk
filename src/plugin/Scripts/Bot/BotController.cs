@@ -117,6 +117,7 @@ namespace TeamBonk.Scripts.Bot
             ChallengeScene.Tick();
             TickSwarmLog();
             TickLeave();
+            ReportPickups();
             if (!ModConfig.BotMode.Value)
             {
                 return;

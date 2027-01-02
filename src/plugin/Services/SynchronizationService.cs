@@ -2702,6 +2702,12 @@ namespace TeamBonk.Services
                 logger.LogInfo($"[pickup] {kind} {pickupId} was taken, and the game made another pickup out of it at once.");
             }
 
+#if DEBUG
+            if (kind is not (EPickup.Xp or EPickup.Gold))
+            {
+                logger.LogInfo($"[pickup-test] took {pickupId} {kind}.");
+            }
+#endif
             if (Patches.PickupPatches.IsForTeam(kind))
             {
                 ShowPowerup(kind, null);
@@ -2799,6 +2805,12 @@ namespace TeamBonk.Services
                 return;
             }
 
+#if DEBUG
+            if (pickup.ePickup is not (EPickup.Xp or EPickup.Gold))
+            {
+                logger.LogInfo($"[pickup-test] told {applied.PickupId} {pickup.ePickup} by {applied.OwnerId}.");
+            }
+#endif
             if (Patches.PickupPatches.IsForTeam(pickup.ePickup))
             {
                 var me = GameManager.Instance?.player;

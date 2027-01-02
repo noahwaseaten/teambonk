@@ -325,6 +325,7 @@ namespace TeamBonk.Scripts.Bot
         {
             TickShrines();
             TickTeleports();
+            TickPickups(me);
             // As late in a run: levels in quick succession.
             if (extraXp > 0 && Time.time >= nextExtraXp && Time.time - stageStartTime > 15f)
             {

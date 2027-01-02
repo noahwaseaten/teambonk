@@ -23,6 +23,9 @@ namespace TeamBonk.Services
         void DropId(uint id);
 
         int TrackedPickupCount { get; }
+#if DEBUG
+        List<(uint Id, Pickup Pickup)> GetAll();
+#endif
         public void SetSpawnedPickup(uint pickupId, Pickup pickup);
         public KeyValuePair<uint, Pickup> GetPickupByReference(Pickup pickup);
         public Pickup GetSpawnedPickupById(uint id);
@@ -35,6 +38,9 @@ namespace TeamBonk.Services
         private readonly ConcurrentDictionary<uint, Pickup> spawnedPickups = [];
 
         public int TrackedPickupCount => spawnedPickups.Count;
+#if DEBUG
+        public List<(uint Id, Pickup Pickup)> GetAll() => spawnedPickups.Select(p => (p.Key, p.Value)).ToList();
+#endif
         // FIX P0-3: int for Interlocked; 0 is reserved as the failure sentinel.
         private int currentPickupId = 0;
 
