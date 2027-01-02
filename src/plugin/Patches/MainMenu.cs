@@ -58,23 +58,29 @@ namespace TeamBonk.Patches
             Plugin.Instance.SetMainMenu(__instance);
             SteamFriends.Instance.ChooseMode();
             SteamInvites.Follow();
+            UpdateCheck.OnMainMenu();
             CoroutineRunner.Instance.Run(MarkUpdate(go.transform));
         }
 
-        /// <summary>The game's own "!" on our button, as soon as the answer is there that a newer version is out.</summary>
+        /// <summary>The game's own "!" on our button while a newer version is out. Goes again when betas are switched off.</summary>
         private static System.Collections.IEnumerator MarkUpdate(UnityEngine.Transform button)
         {
-            while (button != null && UpdateCheck.State == UpdateCheck.Step.None)
+            UnityEngine.GameObject mark = null;
+            while (button != null)
             {
-                yield return new UnityEngine.WaitForSeconds(1f);
-            }
+                var isOut = UpdateCheck.State != UpdateCheck.Step.None;
+                if (isOut && mark == null && UnityEngine.Object.FindObjectOfType<MenuAlerts>(true) is { } alerts)
+                {
+                    mark = UnityEngine.Object.Instantiate(alerts.alertUnlocks, button, false);
+                    mark.name = "Alert";
+                }
 
-            var alerts = UnityEngine.Object.FindObjectOfType<MenuAlerts>(true);
-            if (button != null && alerts != null)
-            {
-                var mark = UnityEngine.Object.Instantiate(alerts.alertUnlocks, button, false);
-                mark.name = "Alert";
-                mark.SetActive(true);
+                if (mark != null && mark.activeSelf != isOut)
+                {
+                    mark.SetActive(isOut);
+                }
+
+                yield return new UnityEngine.WaitForSeconds(1f);
             }
         }
 

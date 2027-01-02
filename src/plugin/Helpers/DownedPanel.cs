@@ -143,8 +143,9 @@ namespace TeamBonk.Helpers
 
             rewardCount = count;
             var canChoose = count > 0 && !isLastStand;
-            var (icon, text) = canChoose ? ChoicePrompt.Describe(queue) : (null, "");
-            rewards.Set(canChoose && Plugin.Services.GetRequiredService<ILobbySettingsService>().NeverPause ? MenuKit.ButtonName(ChoicePrompt.ActionFor(isDown: true), "Interact") : null, Color.white, icon, text, MenuKit.Yellow);
+            var canPick = canChoose && Plugin.Services.GetRequiredService<ILobbySettingsService>().NeverPause;
+            var (icon, text) = canChoose ? ChoicePrompt.Describe(queue, canPick) : (null, "");
+            rewards.Set(canPick ? MenuKit.ButtonName(ChoicePrompt.ActionFor(isDown: true), "Interact") : null, Color.white, icon, text, MenuKit.Yellow);
             Card.PlaceInRow(teammate, rewards);
 
             bar.SetOthers(players.GetAllPlayersExceptLocal()

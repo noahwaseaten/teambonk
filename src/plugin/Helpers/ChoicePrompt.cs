@@ -14,7 +14,8 @@ namespace TeamBonk.Helpers
     /// </summary>
     internal static class ChoicePrompt
     {
-        private const float Top = 204f;
+        private const float Top = 220f;
+        private const float Size = 1.35f;
         private const float PopSeconds = 0.4f;
         private const float BlinkSeconds = 4f;
 
@@ -61,18 +62,36 @@ namespace TeamBonk.Helpers
         private static readonly float TestSeconds = float.TryParse(System.Environment.GetEnvironmentVariable("TB_PICKAFTER"), out var seconds) ? seconds : 3f;
 #endif
 
-        /// <summary>"Level up!", or "Chest +2".</summary>
-        internal static (Texture Icon, string Text) Describe(Il2CppSystem.Collections.Generic.Queue<EEncounter> queue)
+        private static string NameOf(EEncounter reward) => reward switch
+        {
+            EEncounter.Levelup => "level-up",
+            EEncounter.ChestNormal or EEncounter.ChestFree or EEncounter.ChestEvil or EEncounter.ChestFreeCrypt or EEncounter.ChestGhost => "chest",
+            _ => "shrine reward",
+        };
+
+        /// <summary>"Level up! Pick an upgrade", or "3 level-ups to pick".</summary>
+        /// <param name="canPick">False where they have to wait for the team.</param>
+        internal static (Texture Icon, string Text) Describe(Il2CppSystem.Collections.Generic.Queue<EEncounter> queue, bool canPick)
         {
             var data = DataManager.Instance;
-            var (icon, text) = queue.Peek() switch
+            var kind = NameOf(queue.Peek());
+            var (icon, one, ask) = kind switch
             {
-                EEncounter.Levelup => (data.tomeData.ContainsKey(ETome.Xp) ? data.GetTome(ETome.Xp).icon : null, "Level up!"),
-                EEncounter.ChestNormal or EEncounter.ChestFree or EEncounter.ChestEvil or EEncounter.ChestFreeCrypt or EEncounter.ChestGhost
-                    => (data.itemData.ContainsKey(EItem.Key) ? data.GetItem(EItem.Key).icon : null, "Chest"),
-                _ => (data.itemData.ContainsKey(EItem.HolyBook) ? data.GetItem(EItem.HolyBook).icon : null, "Shrine"),
+                "level-up" => (data.tomeData.ContainsKey(ETome.Xp) ? data.GetTome(ETome.Xp).icon : null, "Level up!", "Level up! Pick an upgrade"),
+                "chest" => (data.itemData.ContainsKey(EItem.Key) ? data.GetItem(EItem.Key).icon : null, "Chest", "Open your chest"),
+                _ => (data.itemData.ContainsKey(EItem.HolyBook) ? data.GetItem(EItem.HolyBook).icon : null, "Shrine", "Pick your shrine reward"),
             };
-            return (icon, queue.Count > 1 ? $"{text} +{queue.Count - 1}" : text);
+            if (queue.Count == 1)
+            {
+                return (icon, canPick ? ask : one);
+            }
+
+            foreach (var other in queue.ToArray())
+            {
+                kind = NameOf(other) == kind ? kind : "reward";
+            }
+
+            return (icon, $"{queue.Count} {kind}s{(!canPick ? "" : kind == "chest" ? " to open" : " to pick")}");
         }
 
         private static void Draw(Il2CppSystem.Collections.Generic.Queue<EEncounter> queue, int waiting, bool isShown, string key)
@@ -99,6 +118,7 @@ namespace TeamBonk.Helpers
                 }
 
                 area = DownedPanel.Area(UiManager.Instance.encounterWindows.transform, 0f, Top);
+                area.localScale = Vector3.one * Size;
                 card = new DownedPanel.Card(area, 0f);
                 isSame = false;
             }
@@ -116,7 +136,7 @@ namespace TeamBonk.Helpers
 
             if (!isSame)
             {
-                var (icon, text) = Describe(queue);
+                var (icon, text) = Describe(queue, canPick: true);
                 card.Set(key, Color.white, icon, text, MenuKit.Yellow);
             }
 

@@ -121,6 +121,14 @@ namespace TeamBonk.Scripts.Modal
             updateButton = Add(kit.Button(note, "UpdateButton", "Update", 380f, 15f, UpdateCheck.Press, fontSize: 24f, width: 150f));
         }
 
+        private static void ShowUpdate(GameObject card, TextMeshProUGUI label, CustomButton button)
+        {
+            Active(card, UpdateCheck.State != UpdateCheck.Step.None);
+            var (text, press) = UpdateCheck.Note();
+            Text(label, text);
+            MenuKit.SetLabel(button, press);
+        }
+
         private RectTransform homeButtons;
         private CustomButton backToRunButton;
         private bool wantsBack;
@@ -174,10 +182,7 @@ namespace TeamBonk.Scripts.Modal
             MenuKit.SetLabel(serverButton, ServerSetting().Length == 0 ? "Server: Off" : "Server: On");
             Show(runsButton, PastRuns.All.Count > 0);
             Active(nobodyCard, openLobbies.Count == 0);
-            Active(updateCard, UpdateCheck.State != UpdateCheck.Step.None);
-            var (update, press) = UpdateCheck.Note();
-            Text(updateLabel, update);
-            MenuKit.SetLabel(updateButton, press);
+            ShowUpdate(updateCard, updateLabel, updateButton);
 
             var canGoBack = OwnRunFile.Exists;
             Show(backToRunButton, canGoBack);

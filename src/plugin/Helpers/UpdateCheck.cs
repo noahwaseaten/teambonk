@@ -10,7 +10,7 @@ using UnityEngine;
 namespace TeamBonk.Helpers
 {
     /// <summary>
-    /// Asks GitHub once per start for the number of the newest release, and installs that release when the player presses the button.
+    /// Asks GitHub at the start and after every run for the number of the newest release, and installs that release when the player presses the button.
     /// An installation of a mod manager asks Thunderstore instead, and the manager does the updating. Packages there may not be able to
     /// update themselves, so the build for Thunderstore (-p:Thunderstore=true) has no code for it.
     /// Everyone in a team needs the same version, so it is worth knowing before friends meet in a lobby. Nothing about the player is sent.
@@ -65,6 +65,19 @@ namespace TeamBonk.Helpers
             }
         }
 
+        private const float LeastSecondsBetween = 60f;
+        private static float askedAt = float.NegativeInfinity;
+
+        /// <summary>The main menu is there: the game has started, or a run is over. What is known stays until the new answer.</summary>
+        internal static void OnMainMenu()
+        {
+            if (ModConfig.CheckForUpdates.Value && Time.unscaledTime >= askedAt + LeastSecondsBetween)
+            {
+                askedAt = Time.unscaledTime;
+                _ = Task.Run(Ask);
+            }
+        }
+
         internal static void Start()
         {
 #if !THUNDERSTORE
@@ -77,11 +90,6 @@ namespace TeamBonk.Helpers
                 Plugin.Log.LogInfo($"[update] files of the last version are still there: {ex.Message}");
             }
 #endif
-
-            if (ModConfig.CheckForUpdates.Value)
-            {
-                _ = Task.Run(Ask);
-            }
         }
 
         /// <summary>The one button of the note: install, and once that is done, close the game.</summary>

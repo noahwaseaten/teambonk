@@ -259,7 +259,7 @@ At the top of the game's own settings is a TeamBonk part. You can change these d
 - **Vote with:** the mouse, or two keys
 - **Team Bonk key** and **Ping key:** press the row, then the key you want. <kbd>Esc</kbd> leaves it as it was
 - **Steam only**
-- **Beta versions:** the update button also offers versions that are still being tried out. Thunderstore copies don't have this, because the mod manager updates those
+- **Beta versions:** the update button also offers versions that are still being tried out. Thunderstore copies don't have this, because the mod manager updates those. Switching it looks for a new version right away
 - **Report a problem:** copies your log and opens the page to paste it into. Names, IP addresses, codes and Steam accounts are taken out. It's also saved as `BepInEx\TeamBonk-report.txt`, and nothing is sent until you do it yourself
 
 If you're a guest and want one of the host's options changed, press **Suggest** next to it. The host sees who asked and turns it on or off with one press,

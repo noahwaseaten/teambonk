@@ -33,7 +33,7 @@ You need Megabonk on Steam and Windows, and everyone needs the same TeamBonk ver
 3. Extract the whole zip into that folder, so that `winhttp.dll` is next to `Megabonk.exe`.
 4. Start the game. The first start takes a few minutes and needs internet. After that there's a **Multiplayer** button under Play.
 
-When a new version is out, the Multiplayer screen shows it with an **Update** button. Press it and restart the game. Versions before
+When a new version is out, the Multiplayer screen and the lobby show it with an **Update** button. Press it and restart the game. Versions before
 2.0 don't have the button: do the steps above again and overwrite the old files.
 
 ### With a mod manager, or if you already have BepInEx
@@ -206,7 +206,7 @@ Mostly with two players. Four to six players, a real controller, Linux and the S
 The game traffic goes through Steam's network, which encrypts it. Players in your lobby can see which Steam account you play with.
 
 With **Steam only** off, an IP code connects you and your friends directly, and that isn't encrypted. The mod then asks a public STUN server
-(Google or Cloudflare) for your address, and uses [ntfy.sh](https://ntfy.sh) to tell the host that a friend is joining. Once per start it asks GitHub (or Thunderstore, if a mod manager
+(Google or Cloudflare) for your address, and uses [ntfy.sh](https://ntfy.sh) to tell the host that a friend is joining. At the start and after every run it asks GitHub (or Thunderstore, if a mod manager
 installed it) whether there's a new version, and that can be turned off too.
 
 **Something broke.**

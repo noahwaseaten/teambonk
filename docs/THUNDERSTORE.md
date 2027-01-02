@@ -133,7 +133,7 @@ Some connections, mostly mobile internet, don't allow the direct links that TB c
 
 The game goes through Steam's network, which encrypts it. Players in your lobby can see which Steam account you play with. With **Steam
 only** off, an IP code connects you and your friends directly, and that isn't encrypted. The mod then asks a public STUN server (Google or
-Cloudflare) for your address, and uses [ntfy.sh](https://ntfy.sh) to tell the host that a friend is joining. Once per start it asks Thunderstore whether there's a new version, or
+Cloudflare) for your address, and uses [ntfy.sh](https://ntfy.sh) to tell the host that a friend is joining. At the start and after every run it asks Thunderstore whether there's a new version, or
 GitHub if you installed it by hand. You can turn all of this off in the config.
 
 </details>

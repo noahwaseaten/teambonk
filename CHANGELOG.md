@@ -2,6 +2,10 @@
 
 ## 3.3.2
 
+- Never pause: the card for a level-up, chest or shrine is bigger and says what to pick and how many are waiting
+- The game looks for a new version after every run, so you don't have to restart to hear about one
+- The update button is in the lobby too
+- The "!" on Multiplayer goes away when you turn off beta versions and there's nothing new
 - Fixed challenges that nobody could win in Endless. Beating the third stage of the challenge's map counts now
 - A challenge counts for everyone who still needs it, also when the host has already beaten it
 - Never pause: only the mouse or a controller picks a reward, so jumping or walking can't pick one for you

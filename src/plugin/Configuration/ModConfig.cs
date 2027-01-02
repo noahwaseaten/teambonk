@@ -98,7 +98,7 @@ namespace TeamBonk.Configuration
                 "Player",
                 "CheckForUpdates",
                 true,
-                "Ask GitHub once per start whether there is a newer TeamBonk, and say so in the menu. It is only installed when you press the button."
+                "Ask GitHub when the game starts and after every run whether there is a newer TeamBonk, and say so in the menu. It is only installed when you press the button."
             );
             BetaVersions = config.Bind(
                 "Player",

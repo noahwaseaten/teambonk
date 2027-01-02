@@ -52,6 +52,10 @@ namespace TeamBonk.Scripts.Modal
         private CustomButton characterButton, readyButton, mapButton;
         private uint removeArmed;
 
+        private GameObject lobbyUpdateCard;
+        private TextMeshProUGUI lobbyUpdateLabel;
+        private CustomButton lobbyUpdateButton;
+
         [HideFromIl2Cpp]
         private IEnumerable<string> BuildLobby()
         {
@@ -83,6 +87,14 @@ namespace TeamBonk.Scripts.Modal
             var quests = Side(menu, "QuestsButton", "Quests", SideWidth / 2f, 78f, () => Visit(mainMenu.GoToQuests));
             var shop = Side(menu, "ShopButton", "Shop", SideWidth / 2f, 156f, () => Visit(mainMenu.GoToShop));
             Side(menu, "LeaveButton", "Leave", SideWidth / 2f, 256f, LeaveLobby).SetColours(new Color32(0xB4, 0x2F, 0x2B, 0xFF), new Color32(0x90, 0x26, 0x22, 0xFF));
+
+            // After a run the team is back here and not on the first page.
+            var update = MenuKit.Pinned(screen, "Update", 0f, 0f, MenuLeft, 712f, SideWidth, 134f, Color.clear);
+            lobbyUpdateCard = update.gameObject;
+            var note = kit.Card(update, "Card", 0f, 0f, SideWidth, 134f);
+            lobbyUpdateLabel = kit.Label(note, "", 12f, 12f, SideWidth - 24f, 36f, 23f, MenuKit.Yellow, TextAlignmentOptions.Center);
+            ShrinkToFit(lobbyUpdateLabel, 16f);
+            lobbyUpdateButton = Add(kit.Button(note, "LobbyUpdateButton", "Update", SideWidth / 2f, 56f, UpdateCheck.Press, fontSize: 24f, width: SideWidth - 40f));
             yield return "menu";
 
             // What the run needs, and nothing else: who you are, the way in, and its rules.
@@ -165,6 +177,7 @@ namespace TeamBonk.Scripts.Modal
 
         private void RefreshLobby()
         {
+            ShowUpdate(lobbyUpdateCard, lobbyUpdateLabel, lobbyUpdateButton);
             var isHost = lobby.IsLocalPlayerHost;
             var members = lobby.GetMembers();
             var host = members.FirstOrDefault(m => m.IsHost);
