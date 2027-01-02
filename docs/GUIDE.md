@@ -179,6 +179,21 @@ votes or the Team Bonk, and your card says AFK. Your rewards wait for you, and a
 If your connection drops, the game keeps your place for two minutes and reconnects by itself. Nothing can hurt you meanwhile. If
 everyone else has left for good you can finish the run alone, and pausing then really pauses.
 
+## Commands
+
+Press <kbd>/</kbd> during a run to see the commands. Type one and press Enter. The first letters are enough if no other command starts with
+them, and <kbd>Tab</kbd> fills in the rest. <kbd>Esc</kbd> closes the list.
+
+| Command | What it does |
+| --- | --- |
+| `/afk` | The team stops waiting for you |
+| `/stuck` | Puts you back where you stood before. Use it again after 15 seconds to go further back |
+| `/ping` | Your connection to the host, or to everyone if you're the host |
+| `/code` | Copies the code for a teammate who wants to get back into this run |
+| `/fade` | Fades your teammates' attacks, or stops it |
+| `/cards` | Small teammate cards, or big ones |
+| `/report` | Copies your log and opens the page to report a problem |
+
 ## Going back into a run
 
 If your game crashed or you left, open Multiplayer and press **Back to the Run**. You load the stage your team is on and appear next to one of

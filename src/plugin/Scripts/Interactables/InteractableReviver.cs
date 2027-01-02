@@ -225,6 +225,11 @@ namespace TeamBonk.Scripts.Interactables
 
             beams = stone.Where(p => p.name.StartsWith("Beam")).ToArray();
             stone = stone.Except(beams).ToArray();
+            if (Of(ownerId) is { } before && before != this)
+            {
+                GameObject.Destroy(before.gameObject); // it would go on by itself and bring back somebody who is up already
+            }
+
             byOwner[ownerId] = this;
             AddMinimapArrow();
             try

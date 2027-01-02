@@ -425,6 +425,7 @@ namespace TeamBonk.Scripts.Modal
         private void Paste()
         {
             var text = ReadClipboard();
+            text = entry == Entry.Join ? InviteCode.FindIn(text) : text; // people copy the whole message
             if (text.Length == 0)
             {
                 Notice("The clipboard is empty");

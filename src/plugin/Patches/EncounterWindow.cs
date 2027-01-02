@@ -536,7 +536,7 @@ namespace TeamBonk.Patches
             }
 
             windowOpenedAt = Time.unscaledTime;
-            Plugin.Log.LogDebug($"[round] {System.DateTime.Now:HH:mm:ss} opened {open}, {UiManager.Instance.encounterWindows.rewardQueue.Count} more; a level-up would wait {breatheUntil - Time.time:F0} s.");
+            Plugin.Log.LogDebug($"[round] {System.DateTime.Now:HH:mm:ss} opened {open}, {UiManager.Instance.encounterWindows.rewardQueue.Count} more; a level-up would wait {Mathf.Max(0f, breatheUntil - Time.time):F0} s.");
 
             // The last round's wait may have hidden this window (RewardFinished_Prefix). A personal one too: left hidden, it
             // counts as open forever and no reward ever comes again.

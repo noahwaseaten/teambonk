@@ -14,7 +14,9 @@ namespace TeamBonk.Patches
 
         private static readonly IEncounterService encounterService = Plugin.Services.GetService<IEncounterService>();
 
-        private static bool wasOpen;
+        private const float SettleSeconds = 0.3f;
+
+        private static bool wasOpen, wasOnMap;
         private static bool isForWaiting;
         private static float toggledAt = -1f;
         private static bool wantsMap;
@@ -50,7 +52,7 @@ namespace TeamBonk.Patches
             if (canToggle && isPressed && now > toggledAt + 0.15f)
             {
                 toggledAt = now; // the two may come a frame apart
-                wantsMap = !wasOpen;
+                wantsMap = !wasOnMap; // from the menu it leads to the map
             }
             else if (canToggle && wantsMap && wasOpen && (MyInputManager.GetButtonUp(MyInputManager.MapOverlay) || UnityEngine.Input.GetKeyUp(UnityEngine.KeyCode.Tab)))
             {
@@ -58,7 +60,7 @@ namespace TeamBonk.Patches
             }
 
             // The game may do something of its own with the same press, such as going from the map to the menu's first page.
-            if (canToggle && now < toggledAt + 0.3f && (pause.IsPaused() != wantsMap || (wantsMap && pause.current != pause.map)))
+            if (canToggle && now < toggledAt + SettleSeconds && (pause.IsPaused() != wantsMap || (wantsMap && pause.current != pause.map)))
             {
                 if (now > toggledAt)
                 {
@@ -76,8 +78,10 @@ namespace TeamBonk.Patches
             }
 
             // Whatever leads from that map to the menu's first page: whoever only wanted a look at the map is done.
-            isOnlyMap = canToggle && pause.IsPaused() && (isOnlyMap || (wantsMap && now < toggledAt + 0.3f));
-            if (isOnlyMap && pause.current != pause.map)
+            isOnlyMap = canToggle && pause.IsPaused() && (isOnlyMap || (wantsMap && now < toggledAt + SettleSeconds));
+
+            // Not right after the button: the page can take a moment to change, and closing it then made the map flash and disappear.
+            if (isOnlyMap && pause.current != pause.map && !(wantsMap && now < toggledAt + SettleSeconds))
             {
                 Plugin.Log.LogInfo($"[map] Left for {pause.current?.name}: closed.");
                 Close(pause);
@@ -86,13 +90,18 @@ namespace TeamBonk.Patches
 
             isForWaiting |= IsStandingStill && pause.IsPaused() && !wasOpen;
             wasOpen = pause.IsPaused();
+            wasOnMap = wasOpen && pause.current == pause.map;
 
             LookAround.Tick(IsStandingStill && !wasOpen && !hasWindow && !EncounterWindowPatches.IsAway); // the caught cursor would look like a return
         }
 
         internal static void OpenMap(PauseUi pause)
         {
-            pause.Pause();
+            if (!pause.IsPaused())
+            {
+                pause.Pause();
+            }
+
             if (!pause.IsPaused())
             {
                 // The game refuses after some windows. Going to the map all the same gave the focus to a page nobody saw, and the next
@@ -146,7 +155,7 @@ namespace TeamBonk.Patches
         [HarmonyPatch(nameof(PauseUi.OnDisable))]
         public static void OnDisable_Postfix()
         {
-            if (synchronizationService.HasNetplaySessionStarted() && encounterService.IsWaiting)
+            if (synchronizationService.HasNetplaySessionStarted() && IsStandingStill)
             {
                 MyTime.Pause();
             }

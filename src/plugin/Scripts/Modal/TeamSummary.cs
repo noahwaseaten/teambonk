@@ -192,7 +192,7 @@ namespace TeamBonk.Scripts.Modal
             var stats = line.Stats;
             Portrait(row, line, 12f, -11f, PictureWidth);
 
-            Label(row, NameOf(line), left, 6f, barWidth, 30f, 26f, colour, TextAlignmentOptions.Left);
+            Label(row, NameOf(line), left, 6f, barWidth, 30f, 26f, colour, TextAlignmentOptions.Left).richText = false; // players choose their names
 
             MenuKit.Box(row, "Bar", left, 38f, barWidth, 26f, Color.black);
             MenuKit.Box(row, "Damage", left, 38f, (float)(barWidth * length), 26f, colour * new Color(0.55f, 0.55f, 0.55f)); // darker: white numbers stand on it
@@ -217,8 +217,8 @@ namespace TeamBonk.Scripts.Modal
         private static string Short(double value) => value switch
         {
             < 10_000d => $"{value:N0}",
-            < 1_000_000d => $"{value / 1_000d:0.#}k",
-            < 1_000_000_000d => $"{value / 1_000_000d:0.#}M",
+            < 999_950d => $"{value / 1_000d:0.#}k",
+            < 999_950_000d => $"{value / 1_000_000d:0.#}M",
             _ => $"{value / 1_000_000_000d:0.#}B",
         };
 

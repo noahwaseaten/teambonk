@@ -86,7 +86,7 @@ the same network or with an IP code. Those codes contain your IP address, so onl
 | <kbd>Left click</kbd> | Dig, while you're down |
 | <kbd>Q</kbd> <kbd>E</kbd> | Switch between teammates, while you're down |
 | <kbd>Tab</kbd> | Map, also while you wait for somebody's pick |
-| <kbd>/</kbd> | Type `/afk` and press Enter, and the team stops waiting for you |
+| <kbd>/</kbd> | Commands: `/afk`, `/stuck`, `/ping`, `/code`, `/fade`, `/cards`, `/report` |
 
 ## Questions
 

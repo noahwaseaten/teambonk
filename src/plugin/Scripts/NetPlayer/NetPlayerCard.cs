@@ -77,6 +77,7 @@ namespace TeamBonk.Scripts.NetPlayer
         private bool? wasBeating;
         private bool isLow;
         private bool isSlim;
+        private const float LongestName = 230f;
         private float nameWidth;
         private RectTransform back, weapons, tomes;
         private string shownState;
@@ -96,7 +97,9 @@ namespace TeamBonk.Scripts.NetPlayer
             root = MenuKit.Box(parent, $"PlayerCard_{player.ConnectionId}", 0f, 0f, Width, Height, Color.clear);
             nameText = Label(0f, colour, 26f);
             nameText.text = player.Name;
-            nameWidth = nameText.GetPreferredValues(player.Name).x;
+            nameWidth = Mathf.Min(nameText.GetPreferredValues(player.Name).x, LongestName); // what happens to them stands behind it
+            nameText.rectTransform.sizeDelta = new Vector2(nameWidth + 2f, NameHeight - 4f);
+            nameText.overflowMode = TextOverflowModes.Ellipsis;
             stateText = Label(nameWidth + 12f, Color.white, 21f);
 
             back = MenuKit.Box(root, "Portrait", 0f, NameHeight, FaceSize, FaceSize, new Color32(0x1C, 0x1C, 0x1C, 0xFF));

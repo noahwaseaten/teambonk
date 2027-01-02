@@ -181,9 +181,9 @@ The pictures are from test sessions, some of them on older versions, so a few me
 | <kbd>Left click</kbd> | Dig, while you're down |
 | <kbd>Q</kbd> <kbd>E</kbd> | Switch between teammates, while you're down |
 | <kbd>Tab</kbd> | Open the map, also while you wait for someone's choice |
-| <kbd>/</kbd> | Type `/afk` and press Enter, and the team stops waiting for you |
+| <kbd>/</kbd> | Commands: `/afk`, `/stuck`, `/ping`, `/code`, `/fade`, `/cards`, `/report` ([what they do](docs/GUIDE.md#commands)) |
 
-You can change the vote, pointing and Team Bonk keys in `BepInEx\config\TeamBonk.cfg`. On a controller the interact button does all of
+You can change the pointing and Team Bonk keys in the game's Settings, under TeamBonk, and the vote keys in `BepInEx\config\TeamBonk.cfg`. On a controller the interact button does all of
 them: hold for the left choice in a vote, tap for the right one. With nothing in reach a tap points, and holding it is for the Team Bonk.
 
 ## FAQ

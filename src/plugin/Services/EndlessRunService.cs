@@ -23,7 +23,7 @@ namespace TeamBonk.Services
 
         void BeginRun(bool isHost, RunConfig config);
 
-        /// <summary>Gates exits so a missing room cannot strand a client.</summary>
+        /// <summary>Always, in Endless: without the host's word a guest works out the same one. Taking the game's own way instead ended their run.</summary>
         bool NextRoomKnown { get; }
 
         /// <summary>False when this redirected to the other load method.</summary>
@@ -80,7 +80,7 @@ namespace TeamBonk.Services
 
         public int CompletedLoops { get; private set; }
 
-        public bool NextRoomKnown => Active && (isHost || received.ContainsKey(transitions + 1));
+        public bool NextRoomKnown => Active;
 
         public void BeginRun(bool isHost, RunConfig config)
         {

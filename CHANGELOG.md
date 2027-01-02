@@ -1,5 +1,26 @@
 # Changelog
 
+## 3.3.1
+
+- New commands. Press / during a run to see them all, then type one and press Enter:
+  - `/stuck` puts you back where you stood before
+  - `/ping` shows how fast your connection is
+  - `/code` copies the code for a teammate who wants to get back into the run
+  - `/fade` and `/cards` switch faded attacks and small teammate cards
+  - `/report` copies your log when something broke
+- The first letters of a command are enough, and Tab fills in the rest
+- Endless: the portal vote says where you go next: the next stage, a new map or the big boss
+- Never pause: the card with your rewards only shows its button when it opens them, and not next to a chest or a shrine
+- Paste in the lobby finds the code in a whole message
+- Fixed the map closing by itself right after you opened it while waiting for a teammate
+- Fixed a guest in Endless whose run could end at a portal when the connection was bad
+- Fixed a vote that had to be done again when the player who started it went down
+- Fixed teammates sliding across the map after a respawn or a portal
+- Fixed projectiles that could hang in the air
+- Fixed a second grave or a second card for the same player
+- Fixed a returning player waiting for somebody who is AFK
+- Long names no longer push text off the teammate cards or make the notices too wide
+
 ## 3.3.0
 
 - Tornadoes in the desert are in the same place for everyone

@@ -207,6 +207,16 @@ namespace TeamBonk.Helpers
             _ => "Greed shrine",
         };
 
+        /// <summary>"Stage 3", or what is special about it.</summary>
+        private static string NextInEndless()
+        {
+            var endless = Plugin.Services.GetRequiredService<IEndlessRunService>();
+            var next = endless.NextRoom;
+            return EndlessRooms.IsBoss(next) ? "Big boss"
+                : EndlessRooms.Map(next) != EndlessRooms.Map(endless.CurrentRoom) ? $"To the {EndlessRooms.Map(next)}"
+                : EndlessRooms.Name(endless.Transitions + 1);
+        }
+
         /// <summary>What happens either way. Never "yes" and "no": people answered those without reading what for.</summary>
         internal static (string Yes, string No) Choices(byte topic, BaseInteractable thing)
         {
@@ -220,6 +230,7 @@ namespace TeamBonk.Helpers
                 Topic.WayOut => ("Leave", "Stay"),
                 Topic.FinalArena when !IsEndless => ("Final boss", "Stay here"),
                 Topic.Finish when !IsEndless => ("End the run", "Stay here"),
+                Topic.Leave or Topic.FinalArena or Topic.Finish when IsEndless => (NextInEndless(), "Stay here"),
                 _ => ("Next stage", "Stay here"),
             };
         }
@@ -545,22 +556,27 @@ namespace TeamBonk.Helpers
             asked.RemoveAll(thing => thing == null);
             var target = asked.Find(thing => VoteLine.IsSame(state, new VoteState { Topic = state.Topic, X = thing.transform.position.x, Z = thing.transform.position.z }));
             asked.Remove(target);
-            if (state.AskedBy != me || target == null)
+            if (target == null && passed != null)
             {
-                yield break;
+                target = Find(state);
             }
 
-            if (passed == false)
+            // For everyone: whoever asked may be down by now, and a no was not only meant for them.
+            if (target != null && passed == false)
             {
                 askAgainAt[target.GetInstanceID()] = Time.unscaledTime + AskAgainSeconds;
             }
 
-            if (passed != true)
+            if (target != null && passed == true)
+            {
+                agreed.Add(target.GetInstanceID());
+            }
+
+            if (state.AskedBy != me || target == null || passed != true)
             {
                 yield break;
             }
 
-            agreed.Add(target.GetInstanceID());
             yield return null;
             while (MyTime.paused) // someone levelled up at the last moment
             {
@@ -612,6 +628,8 @@ namespace TeamBonk.Helpers
             && !UiManager.Instance.encounterWindows.encounterInProgress && !UiManager.Instance.pause.IsPaused();
 
         /// <summary>And nothing in reach that the interact button would use.</summary>
+        private static DetectInteractables detect;
+
         internal static bool IsButtonFree()
         {
             if (!IsPlaying())
@@ -619,7 +637,11 @@ namespace TeamBonk.Helpers
                 return false;
             }
 
-            var detect = GameManager.Instance.player.GetComponentInChildren<DetectInteractables>();
+            if (detect == null) // new with every stage; asked for every frame
+            {
+                detect = GameManager.Instance.player.GetComponentInChildren<DetectInteractables>();
+            }
+
             return detect == null || detect.currentInteractable == null || !detect.currentInteractable.CanInteract();
         }
 

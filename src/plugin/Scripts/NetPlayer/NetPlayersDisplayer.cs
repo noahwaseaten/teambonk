@@ -111,6 +111,8 @@ namespace TeamBonk.Scripts.NetPlayer
 
         public void AddPlayer(Player player)
         {
+            RemovePlayer(player.ConnectionId); // somebody who came back had two
+
             if (playerCards.Count >= MAX_PLAYERS)
             {
                 Plugin.Log.LogWarning($"Cannot add more players. Maximum of {MAX_PLAYERS} reached.");

@@ -166,7 +166,9 @@ namespace TeamBonk.Helpers
         {
             var all = Plugin.Services.GetRequiredService<IPlayerManagerService>();
             var names = players.Select(id => all.GetPlayer(id)?.Name).Where(n => !string.IsNullOrEmpty(n)).ToList();
-            return names.Count == 0 ? "Your team" : names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
+            return names.Count == 0 ? "Your team" : names.Count == 1 ? names[0]
+                : names.Count > 3 ? $"{names[0]}, {names[1]} and {names.Count - 2} more" // or it is wider than the screen; the faces show who
+                : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
         }
 
         /// <summary>The one way in which somebody is told that the game waits for others.</summary>

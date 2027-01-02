@@ -220,6 +220,12 @@ namespace TeamBonk.Scripts.Snapshot
 
         public void RegisterProjectile(uint id, GameObject projectile, uint ownerId)
         {
+            // Ids are used again. Without this the one from before hangs in the air, and the new one starts out on its path.
+            if (activeProjectiles.TryGetValue(id, out var before) && !before.IsGone() && before.GetInstanceID() != projectile.GetInstanceID())
+            {
+                RemoveProjectileNow(id);
+            }
+
             activeProjectiles[id] = projectile;
             movingParts.Remove(id);
             bases.Remove(id);
@@ -296,6 +302,18 @@ namespace TeamBonk.Scripts.Snapshot
         {
             if (!activeProjectiles.ContainsKey(id))
             {
+                if (endedBeforeSpawn.Count > 200)
+                {
+                    var tooOld = Time.timeAsDouble - OvertakenSeconds;
+                    foreach (var old in new List<uint>(endedBeforeSpawn.Keys))
+                    {
+                        if (endedBeforeSpawn[old] < tooOld)
+                        {
+                            endedBeforeSpawn.Remove(old);
+                        }
+                    }
+                }
+
                 endedBeforeSpawn[id] = Time.timeAsDouble;
                 snapshotsBuffers.Remove(id);
                 projectileOwners.Remove(id);

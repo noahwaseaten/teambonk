@@ -567,6 +567,7 @@ namespace TeamBonk.Scripts.NetPlayer
                 nameplate = new GameObject($"Nameplate_NetPlayer_{connectionId}");
                 nameplateText = nameplate.AddComponent<TextMeshProUGUI>();
 
+                nameplateText.richText = false; // players choose their names
                 nameplateText.text = player.Name;
                 nameplateText.fontSize = 24;
                 nameplateText.alignment = TextAlignmentOptions.Center;

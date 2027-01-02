@@ -1,5 +1,6 @@
 using System.Linq;
 using Microsoft.Extensions.DependencyInjection;
+using TeamBonk.Common;
 using TeamBonk.Scripts.Modal;
 using TeamBonk.Services;
 using TMPro;
@@ -9,15 +10,14 @@ namespace TeamBonk.Helpers
 {
     /// <summary>
     /// "/afk" for somebody who has to leave their keyboard: the team no longer waits for their choices, votes or Team Bonk, and what they
-    /// would have chosen waits for them. Any key brings them back.
+    /// would have chosen waits for them. Any key brings them back. The other commands are typed here too, see <see cref="Commands"/>.
     /// </summary>
     internal static class Afk
     {
-        private const float TypingSeconds = 8f;
+        private const float TypingSeconds = 10f;
         private const float DeafSeconds = 0.5f; // the Enter that sent it
-        private const float Width = 520f, Height = 96f, Bottom = 180f;
-
-        private static readonly string[] commands = ["afk", "афк"];
+        private const float Width = 620f, Height = 96f, Bottom = 180f;
+        private const float RowTop = 56f, RowHeight = 31f, NameWidth = 110f;
 
         /// <summary>Not Input.anyKeyDown: that can be true while none of them is pressed.</summary>
         private static readonly KeyCode[] keys = System.Enum.GetValues<KeyCode>().Distinct().ToArray();
@@ -45,6 +45,8 @@ namespace TeamBonk.Helpers
                 return;
             }
 
+            Commands.Tick();
+
             if (IsOn)
             {
                 if (WindowFocus.IsInFront && Time.unscaledTime > since + DeafSeconds
@@ -61,7 +63,7 @@ namespace TeamBonk.Helpers
             }
 
             Show(IsOn ? "You're AFK" : IsTyping && !isClosing ? $"/{typed}<color=#F0FF00>_</color>" : null,
-                IsOn ? "Press any key to come back" : "Type /afk and press Enter");
+                IsOn ? "Press any key to come back" : "There's no such command", IsOn || !IsTyping ? [] : CommandList.Matching(typed));
         }
 
         private static void Type()
@@ -101,19 +103,30 @@ namespace TeamBonk.Helpers
                 }
             }
 
+            if (Input.GetKeyDown(KeyCode.Tab) && typed.Length > 0 && CommandList.Matching(typed) is { Length: > 0 } matching)
+            {
+                (typed, typingUntil) = (matching[0].Name, Time.unscaledTime + TypingSeconds);
+            }
+
             isClosing |= Input.GetKeyDown(KeyCode.Escape);
         }
 
         private static void Enter()
         {
-            isClosing = true;
-            if (commands.Contains(typed.ToLowerInvariant()))
+            if (typed.ToLowerInvariant() == "help")
             {
-                Leave();
+                typed = ""; // which shows them all
+                return;
+            }
+
+            isClosing = true;
+            if (CommandList.Find(typed) is { } command)
+            {
+                Commands.Run(command);
             }
             else if (typed.Length > 0)
             {
-                Banner.ShowNews(new Banner.Message { Title = $"There is no /{typed}", Colour = MenuKit.Red, Detail = "Only /afk works here", At = Banner.Place.Low }, 2.5f);
+                Banner.ShowNews(new Banner.Message { Title = $"There is no /{typed}", Colour = MenuKit.Red, Detail = "Press / to see them all", At = Banner.Place.Low }, 2.5f);
             }
         }
 
@@ -134,10 +147,11 @@ namespace TeamBonk.Helpers
         {
             IsOn = false;
             typingUntil = 0f;
-            Show(null, null);
+            Commands.Reset();
+            Show(null, null, []);
         }
 
-        private static void Show(string title, string detail)
+        private static void Show(string title, string detail, CommandList.Command[] list)
         {
             if (title == shown && (title == null || panel != null))
             {
@@ -160,11 +174,22 @@ namespace TeamBonk.Helpers
             var rect = panel.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
             rect.anchoredPosition = new Vector2(0f, Bottom);
-            rect.sizeDelta = new Vector2(Width, Height);
-            var frame = VotePanel.AddFrame(panel.transform, "Frame", 0f, 0f, Width, Height);
+            var height = list.Length == 0 ? Height : RowTop + (list.Length * RowHeight) + 16f;
+            rect.sizeDelta = new Vector2(Width, height);
+            var frame = VotePanel.AddFrame(panel.transform, "Frame", 0f, 0f, Width, height);
             var font = TMP_Settings.defaultFontAsset;
             MenuKit.Label(font, frame, title, 20f, 14f, Width - 40f, 38f, 32f, Color.white, TextAlignmentOptions.Center);
-            MenuKit.Label(font, frame, detail, 20f, 52f, Width - 40f, 28f, 22f, Color.white, TextAlignmentOptions.Center);
+            for (var i = 0; i < list.Length; i++)
+            {
+                var y = RowTop + (i * RowHeight);
+                MenuKit.Label(font, frame, $"/{list[i].Name}", 32f, y, NameWidth, 28f, 22f, MenuKit.Yellow, TextAlignmentOptions.Left);
+                MenuKit.Label(font, frame, list[i].Help, 32f + NameWidth, y, Width - 64f - NameWidth, 28f, 22f, Color.white, TextAlignmentOptions.Left);
+            }
+
+            if (list.Length == 0)
+            {
+                MenuKit.Label(font, frame, detail, 20f, 52f, Width - 40f, 28f, 22f, Color.white, TextAlignmentOptions.Center);
+            }
         }
     }
 }

@@ -23,6 +23,13 @@ namespace TeamBonk.Common.Net
         /// <summary>What every Steam account number of a person starts with; the code has only the rest.</summary>
         private const ulong AccountBase = 76561197960265728;
 
+        /// <summary>The code in a copied message, or the text as it is.</summary>
+        public static string FindIn(string text)
+        {
+            var code = System.Text.RegularExpressions.Regex.Match(text, @"\b(?:T[BS]-\w{4}(?:-\w{4}){3}|RE-\w{4}(?:-\w{4}){2})\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return code.Success ? code.Value : text;
+        }
+
         /// <summary>An invite that names the host's Steam account and contains no address.</summary>
         public static string EncodeAccount(ulong account, string key)
         {

@@ -81,6 +81,7 @@ namespace TeamBonk.Patches
         /// <summary>The run ended meanwhile: the menu needs the cursor.</summary>
         internal static void Reset()
         {
+            isBroken = false; // the next run gets another try
             if (isLooking)
             {
                 isLooking = false;

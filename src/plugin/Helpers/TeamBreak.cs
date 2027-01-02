@@ -50,7 +50,15 @@ namespace TeamBonk.Helpers
             busySince[message.OwnerId] = Time.unscaledTime;
         }
 
-        internal static void Forget(uint player) => busy.Remove(player);
+        internal static void Forget(uint player)
+        {
+            busy.Remove(player);
+            busySince.Remove(player);
+            shoppedAt.Remove(player);
+        }
+
+        /// <summary>Somebody came back and knows nothing of what the others are doing: they would wait for a player who is AFK.</summary>
+        internal static void TellAgain() => mine = Busy.No;
 
         /// <summary>For how long a teammate has been choosing something that stops everyone. Negative while nobody is.</summary>
         internal static float RoundSeconds

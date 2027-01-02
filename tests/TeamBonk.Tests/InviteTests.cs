@@ -33,6 +33,20 @@ public class InviteTests
         Assert.False(InviteCode.TryDecode(null, out _, out _, out _));
     }
 
+    [Fact]
+    public void A_code_is_found_in_a_copied_message()
+    {
+        for (var i = 0; i < 50; i++)
+        {
+            var code = InviteCode.Encode(new IPEndPoint(IPAddress.Parse("203.0.113.7"), 27015 + i), reply: i % 2 == 0, i % 2 == 0 ? "" : InviteCode.NewKey());
+            Assert.Equal(code, InviteCode.FindIn(code));
+            Assert.Equal(code, InviteCode.FindIn($"join me: {code}, we are waiting\n"));
+        }
+
+        Assert.Equal("play.example.org:27100", InviteCode.FindIn("play.example.org:27100"));
+        Assert.Equal("K7QX2", InviteCode.FindIn("K7QX2"));
+    }
+
     /// <summary>Lets in only who was written to first, like the router in most homes.</summary>
     private static Func<IPEndPoint, bool, bool> HomeRouter()
     {

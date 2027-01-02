@@ -123,6 +123,8 @@ namespace TeamBonk.Helpers
 
         internal static void OnAimed(PlayerAimed message) => theirs[message.OwnerId] = message.EnemyId;
 
+        internal static void Forget(uint player) => theirs.Remove(player);
+
         internal static void Reset()
         {
             theirs.Clear();

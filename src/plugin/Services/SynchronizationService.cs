@@ -5291,6 +5291,7 @@ namespace TeamBonk.Services
             }
 
             ShowTeammate(player);
+            TeamBreak.TellAgain();
             Plugin.StartNotification(("TeamBonk", "PlayerLinkBack"), ("TeamBonk", "PlayerLinkBack_Description"), [player.Name]);
         }
 
@@ -5311,6 +5312,7 @@ namespace TeamBonk.Services
             // They may have been in the middle of choosing, and nobody else would ever say that this is over.
             encounterService.Forget(disconnected.ConnectionId);
             TeamBreak.Forget(disconnected.ConnectionId);
+            AimLock.Forget(disconnected.ConnectionId);
             ReleaseIfEveryoneChose();
             Rematch.OnLeft(disconnected.ConnectionId);
 

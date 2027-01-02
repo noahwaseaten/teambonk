@@ -83,8 +83,7 @@ namespace TeamBonk.Scripts.Snapshot
         {
             if (!snapshotsBuffers.TryGetValue(snapshot.Id, out var buffer))
             {
-                buffer = new List<TumbleWeedSnapshot>();
-                snapshotsBuffers[snapshot.Id] = buffer;
+                return; // not here yet, or gone: what is kept for it would never be cleared away
             }
 
             // Unreliable stream: drop out-of-order snapshots; the buffer must stay sorted.
@@ -161,11 +160,7 @@ namespace TeamBonk.Scripts.Snapshot
         public void RegisterTumbleWeed(uint id, GameObject tumbleWeed)
         {
             activeTumbleWeeds[id] = tumbleWeed;
-
-            if (!snapshotsBuffers.ContainsKey(id))
-            {
-                snapshotsBuffers[id] = new List<TumbleWeedSnapshot>();
-            }
+            snapshotsBuffers[id] = new List<TumbleWeedSnapshot>(); // ids are used again: not the path of the one before
         }
 
         public void UnregisterTumbleWeed(uint id)

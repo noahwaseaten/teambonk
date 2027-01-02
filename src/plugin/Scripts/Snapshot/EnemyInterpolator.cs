@@ -104,7 +104,9 @@ namespace TeamBonk.Scripts.Snapshot
 
             RawEngine.SetHp(enemyAddress, enemy, newer.Hp);
 
-            if (PlainMaths.SqrDistance(older.Position, newer.Position) > 2f * 2f)
+            // By the time between them: after a lost packet a charging enemy is further away without having jumped.
+            var longest = System.Math.Max(2f, 40f * (float)(newer.Timestamp - older.Timestamp));
+            if (PlainMaths.SqrDistance(older.Position, newer.Position) > longest * longest)
             {
                 RawEngine.Place(BodyAddress, body, newer.Position, newer.Rotation);
                 return;

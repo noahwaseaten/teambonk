@@ -21,6 +21,9 @@ namespace TeamBonk.Helpers
         private static DownedPanel.Card card;
         private static RectTransform area;
         private static int count;
+
+        /// <summary>Null next to a chest or a shrine: there the button is for that.</summary>
+        private static string shownKey;
         private static float poppedAt = -10f;
         private static bool wasFree;
 
@@ -38,10 +41,10 @@ namespace TeamBonk.Helpers
             var ui = UiManager.Instance;
             IsShown = waiting > 0 && !MyTime.paused && !ui.encounterWindows.encounterInProgress && !ui.pause.IsPaused()
                 && (isDown ? InteractableReviver.LastStandLeft <= 0f : GameManager.Instance.player.playerInput.CanInput());
-            Draw(queue, waiting, IsShown && !isDown);
 
             // Both this frame and the last, as in TeamVote: the press that opened a chest was for the chest.
             var isFree = IsShown && !(TeamVote.UsesInteract && TeamVote.IsOpen) && (isDown || TeamVote.IsButtonFree());
+            Draw(queue, waiting, IsShown && !isDown, isFree ? MenuKit.ButtonName(MyInputManager.Interact, "Interact") : null);
             var isPressed = isFree && wasFree && MyInputManager.GetButtonDown(ActionFor(isDown));
 #if DEBUG
             isPressed |= isFree && Configuration.ModConfig.BotMode.Value && Configuration.ModConfig.PlayerName.Value != SlowBot && Time.unscaledTime > poppedAt + (isDown ? 1f : TestSeconds);
@@ -72,11 +75,12 @@ namespace TeamBonk.Helpers
             return (icon, queue.Count > 1 ? $"{text} +{queue.Count - 1}" : text);
         }
 
-        private static void Draw(Il2CppSystem.Collections.Generic.Queue<EEncounter> queue, int waiting, bool isShown)
+        private static void Draw(Il2CppSystem.Collections.Generic.Queue<EEncounter> queue, int waiting, bool isShown, string key)
         {
             var now = Time.unscaledTime;
             var isNew = waiting > count;
-            var isSame = waiting == count;
+            var isSame = waiting == count && key == shownKey;
+            shownKey = key;
             count = waiting;
             if (isNew)
             {
@@ -113,7 +117,7 @@ namespace TeamBonk.Helpers
             if (!isSame)
             {
                 var (icon, text) = Describe(queue);
-                card.Set(MenuKit.ButtonName(MyInputManager.Interact, "Interact"), Color.white, icon, text, MenuKit.Yellow);
+                card.Set(key, Color.white, icon, text, MenuKit.Yellow);
             }
 
             card.Pop(1f - Mathf.Clamp01((now - poppedAt) / PopSeconds));

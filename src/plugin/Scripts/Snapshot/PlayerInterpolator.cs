@@ -93,8 +93,17 @@ namespace TeamBonk.Scripts.Snapshot
             return (float)((renderTime - olderTime) / (newerTime - olderTime));
         }
 
+        private const float LongestStep = 12f;
+
         private void InterpolateSnapshot(PlayerSnapshot older, PlayerSnapshot newer, float t)
         {
+            // A respawn, a crypt or a portal: they did not slide across the map. After lost packets a fast player gets further.
+            var longest = Mathf.Max(LongestStep, 60f * (float)(newer.Timestamp - older.Timestamp));
+            if (Helpers.PlainMaths.SqrDistance(older.Position, newer.Position) > longest * longest)
+            {
+                t = 1f;
+            }
+
             if (modelTransform == null || animator == null)
             {
                 return;
