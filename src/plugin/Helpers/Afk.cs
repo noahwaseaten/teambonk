@@ -137,6 +137,7 @@ namespace TeamBonk.Helpers
             MenuKit.PlaySelectSfx();
             Plugin.Log.LogInfo("[afk] The team goes on without this player.");
             Patches.EncounterWindowPatches.PutAway();
+            Protection.Stop(); // what was left from a window or a revive: being away must not keep anybody alive, least of all in the final swarm
         }
 
 #if DEBUG

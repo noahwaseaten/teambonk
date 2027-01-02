@@ -331,6 +331,21 @@ namespace TeamBonk.Patches.Enemies
             EnemiesDistanceThrottler.Cleanup(__instance);
         }
 
+        /// <summary>
+        /// It still reads where its target is. A guest's enemies may be after somebody who has just left: that failed, and the enemy stayed.
+        /// </summary>
+        [HarmonyPrefix]
+        [HarmonyPatch(nameof(Enemy.ReleaseToPool))]
+        public static void ReleaseToPool_Prefix(Enemy __instance)
+        {
+            if (synchronizationService.HasNetplaySessionStarted() && __instance != null && __instance.target == null
+                && GameManager.Instance != null && GameManager.Instance.player != null)
+            {
+                __instance.target = GameManager.Instance.player.playerMovement.rb;
+                Plugin.Log.LogDebug("[enemies] One was after somebody who has left.");
+            }
+        }
+
         private static int pooledWhileRegistered;
 
         /// <summary>

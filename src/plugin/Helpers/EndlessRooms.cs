@@ -54,6 +54,26 @@ namespace TeamBonk.Helpers
             _ => 0,
         };
 
+        /// <summary>The maps from this one on.</summary>
+        internal static string Way(EMap start)
+        {
+            if (FromStage(start, 0, false) is not { } room)
+            {
+                return "Not on this map";
+            }
+
+            var maps = new System.Collections.Generic.List<EMap>();
+            for (; !maps.Contains(Map(room)) || Map(room) == maps[^1]; room = After(room))
+            {
+                if (!maps.Contains(Map(room)))
+                {
+                    maps.Add(Map(room));
+                }
+            }
+
+            return $"{string.Join(", ", maps)}, then around again";
+        }
+
         internal static string Name(int roomsBefore) => $"Stage {roomsBefore + 1}";
 
         internal static string Goal(EndlessRoom room) => room switch

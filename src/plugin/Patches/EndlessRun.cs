@@ -93,16 +93,55 @@ namespace TeamBonk.Patches
         }
     }
 
+    /// <summary>The box with the map's name in the pause menu and on the end screen.</summary>
+    [HarmonyPatch(typeof(RunConfigUi))]
+    internal static class EndlessRunConfigPatches
+    {
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(RunConfigUi.Start))]
+        public static void Start_Postfix(RunConfigUi __instance)
+        {
+            var endless = Plugin.Services.GetRequiredService<IEndlessRunService>();
+            if (endless.Active && __instance.t_mapTier != null)
+            {
+                __instance.t_mapTier.text = $"Endless, {EndlessRooms.Name(endless.Transitions).ToLowerInvariant()}";
+            }
+        }
+    }
+
+    /// <summary>Where the host picks the map: with Endless on it is only where the run begins.</summary>
+    [HarmonyPatch(typeof(MapStatsWindow))]
+    internal static class EndlessMapChoicePatches
+    {
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(MapStatsWindow.Refresh))]
+        public static void Refresh_Postfix(MapStatsWindow __instance)
+        {
+            var session = Plugin.Services.GetRequiredService<NetTransportService>().Session;
+            var map = __instance.mapSelectionUi == null ? null : __instance.mapSelectionUi.runConfig?.mapData;
+            if (session == null || map == null || __instance.t_mapSpecs == null || !Plugin.Services.GetRequiredService<ILobbySettingsService>().EndlessEnabled)
+            {
+                return;
+            }
+
+            __instance.t_mapSpecs.text = $"<color=#F0FF00>Endless</color>\n{EndlessRooms.Way(map.eMap)}\n\n{__instance.t_mapSpecs.text}";
+        }
+    }
+
     /// <summary>OB-46: every regular room gets a portal after its boss (<c>CanSpawnPortal</c> 0x1804C5540).</summary>
     [HarmonyPatch(typeof(InteractableBossSpawner))]
     internal static class EndlessPortalPatches
     {
         private static readonly IEndlessRunService endlessRunService = Plugin.Services.GetService<IEndlessRunService>();
 
+        /// <summary>The game alone would leave no portal here. Asked right before it says that the boss is dead.</summary>
+        internal static bool IsLastOfTier { get; private set; }
+
         [HarmonyPostfix]
         [HarmonyPatch(nameof(InteractableBossSpawner.CanSpawnPortal))]
         public static void CanSpawnPortal_Postfix(ref bool __result)
         {
+            IsLastOfTier = !__result;
             if (endlessRunService.Active && !MapController.isFinalBossStage)
             {
                 __result = true;

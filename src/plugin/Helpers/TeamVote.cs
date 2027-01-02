@@ -627,9 +627,9 @@ namespace TeamBonk.Helpers
             && game.player.playerInput.CanInput()
             && !UiManager.Instance.encounterWindows.encounterInProgress && !UiManager.Instance.pause.IsPaused();
 
-        /// <summary>And nothing in reach that the interact button would use.</summary>
         private static DetectInteractables detect;
 
+        /// <summary>And nothing in reach that the interact button would use.</summary>
         internal static bool IsButtonFree()
         {
             if (!IsPlaying())

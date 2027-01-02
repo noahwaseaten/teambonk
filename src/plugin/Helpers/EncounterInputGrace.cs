@@ -1,7 +1,10 @@
 using Assets.Scripts.UI.InGame.Rewards;
 using TeamBonk.Common;
 using TeamBonk.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using TeamBonk.Services;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace TeamBonk.Helpers
 {
@@ -69,6 +72,25 @@ namespace TeamBonk.Helpers
         /// <summary>Asked from inside the game's own calls, so it only looks at a field.</summary>
         internal static bool IsBlocking() => locked;
 
+        /// <summary>Never pause: the fight goes on under the window, so the keys that move and jump choose nothing. A controller still does.</summary>
+        internal static bool IsMouseOnly { get; private set; }
+
+        private static void UpdateMouseOnly()
+        {
+            var windows = UiManager.Instance == null ? null : UiManager.Instance.encounterWindows;
+            var isOn = windows != null && windows.encounterInProgress && !MyInputManager.IsUsingController()
+                && Plugin.Services.GetRequiredService<ISynchronizationService>().HasNetplaySessionStarted()
+                && Plugin.Services.GetRequiredService<ILobbySettingsService>().NeverPause
+                && !Plugin.Services.GetRequiredService<IPlayerManagerService>().IsAlone;
+            var events = EventSystem.current;
+            if (events != null && (isOn || IsMouseOnly))
+            {
+                events.sendNavigationEvents = !isOn;
+            }
+
+            IsMouseOnly = isOn;
+        }
+
         /// <summary>Every frame.</summary>
         internal static void Tick()
         {
@@ -77,8 +99,10 @@ namespace TeamBonk.Helpers
                 return;
             }
 
+            UpdateMouseOnly();
+
             var now = Time.unscaledTime;
-            if (IsPressing() || (locked && wasDigging && Input.GetMouseButton(0)))
+            if ((!IsMouseOnly && IsPressing()) || (locked && wasDigging && Input.GetMouseButton(0)))
             {
                 lastPressAt = now;
             }

@@ -39,7 +39,11 @@ namespace TeamBonk.Helpers
         }
 
         /// <summary>The game's own minutes; none when the host does not want it harder, and then only the revives count.</summary>
-        private static float Seconds => Plugin.Services.GetRequiredService<ILobbySettingsService>().HarderSwarm ? MyTime.finalSwarmTimer : 0f;
+        private static float Seconds => Plugin.Services.GetRequiredService<ILobbySettingsService>().HarderSwarm
+            ? MyTime.finalSwarmTimer - (before = Mathf.Min(before, MyTime.finalSwarmTimer)) : 0f;
+
+        /// <summary>On the clock when the stage began: in Endless every stage has a swarm of its own.</summary>
+        private static float before;
 
         private static IPlayerManagerService Players => Plugin.Services.GetRequiredService<IPlayerManagerService>();
 
@@ -70,6 +74,7 @@ namespace TeamBonk.Helpers
         internal static void Reset()
         {
             back.Clear();
+            before = MyTime.finalSwarmTimer;
             nextLook = 0f;
         }
     }

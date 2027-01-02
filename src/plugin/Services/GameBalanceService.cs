@@ -137,7 +137,9 @@ namespace TeamBonk.Services
             // The game gives these far more than any other boss of the stage, and they run: four players took minutes, with 2.3 times that.
             var playerScaling = Patches.Enemies.ObjectBossSpawns.IsCharacterFight ? 1f : TeamScaling.Health(count, perPlayer, together);
 
-            return playerScaling * GetEndlessHealth(isBoss) * FinalSwarm.Health;
+            // In Endless that boss is the only way out of the swarm.
+            var isWayOut = endlessRunService.Active && (enemyFlag & EEnemyFlag.StageBoss) != 0;
+            return playerScaling * GetEndlessHealth(isBoss) * (isWayOut ? 1f : FinalSwarm.Health);
         }
 
         public float GetFreeChestSpawnRateMultiplier()

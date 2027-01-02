@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using Assets.Scripts._Data.Progression.Achievements.Challenges.ChallengeWinConditions;
 using Assets.Scripts.Managers;
 using Assets.Scripts.Saves___Serialization.Progression.Achievements;
 using Assets.Scripts.Saves___Serialization.Progression.Challenges;
@@ -71,7 +72,42 @@ namespace TeamBonk.Patches
 
         /// <summary>The challenge picked with the map. The boss's event that most of them wait for is raised on the host's machine only.</summary>
         [HarmonyPostfix, HarmonyPatch(typeof(ChallengesTracker), nameof(ChallengesTracker.CompleteChallenge))]
-        public static void ChallengeWon_Postfix() => OnHeard(Kind.ChallengeWon);
+        public static void ChallengeWon_Postfix()
+        {
+            OnHeard(Kind.ChallengeWon);
+            var challenge = ChallengesTracker.GetCurrentChallenge();
+            if (challenge != null && session.HasNetplaySessionInitialized() && !MyAchievements.IsUnlocked(challenge))
+            {
+                Plugin.Log.LogInfo($"[challenge] The game did not count {challenge.internalName}; counted now: {MyAchievements.TryUnlock(challenge.internalName)}.");
+            }
+        }
+
+        /// <summary>A host who has beaten it before may get no further than this, and the others still need to hear of it.</summary>
+        [HarmonyPostfix, HarmonyPatch(typeof(ChallengeWinCondition), nameof(ChallengeWinCondition.ChallengeCompleted))]
+        public static void ConditionMet_Postfix()
+        {
+            if (session.IsServerMode() == true && heard.GetValueOrDefault(Kind.ChallengeWon) == 0)
+            {
+                OnHeard(Kind.ChallengeWon);
+            }
+        }
+
+        /// <summary>
+        /// "Beat the tier's boss" is met by a boss that leaves no portal. In Endless every boss leaves one, so nobody could win these there:
+        /// the boss that would have left none counts.
+        /// </summary>
+        [HarmonyPostfix, HarmonyPatch(typeof(ChallengeWinConditionKillTierBoss), nameof(ChallengeWinConditionKillTierBoss.OnStageBossDied))]
+        public static void TierBossDied_Postfix(ChallengeWinConditionKillTierBoss __instance, bool didPortalOpen)
+        {
+            var endless = Plugin.Services.GetRequiredService<IEndlessRunService>();
+            var challenge = ChallengesTracker.GetCurrentChallenge();
+            if (didPortalOpen && endless.Active && EndlessPortalPatches.IsLastOfTier && challenge != null && !__instance.completed
+                && EndlessRooms.Stage(endless.CurrentRoom) == 2 && MapController.currentMap.eMap == challenge.map)
+            {
+                Plugin.Log.LogInfo($"[challenge] {challenge.internalName}: the tier's boss is beaten, in Endless.");
+                __instance.ChallengeCompleted();
+            }
+        }
 
         /// <summary>Stops the clock of a speedrun. A guest's would run out and count the run as lost.</summary>
         [HarmonyPostfix, HarmonyPatch(typeof(ChallengeModifierSpeedrun), nameof(ChallengeModifierSpeedrun.OnStageBossDied))]

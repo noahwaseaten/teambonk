@@ -84,6 +84,7 @@ With **Never pause** on in the lobby's options, picking a reward doesn't stop th
 - Level-ups and your teammates' chests and shrines wait for you. A card over your items shows how many there are
 - Press the interact button (<kbd>E</kbd>) with nothing in reach to open them
 - Chests and shrines you use yourself open right away
+- You pick with the mouse or a controller. Keys choose nothing, so you can't take something by jumping or walking
 - Nothing can hurt you for up to 10 seconds while you pick. That time comes back while you fight, at a third of the speed
 
 Without Shared XP it always works like this.
@@ -174,7 +175,7 @@ One player's pause menu doesn't stop the others. When everyone has it open, the 
 If you let the time for a choice run out you count as away until you touch something, and the team only waits 6 seconds for you.
 
 If you have to leave your keyboard, press <kbd>/</kbd>, type `afk` and press Enter. The team then goes on without waiting for your choices,
-votes or the Team Bonk, and your card says AFK. Your rewards wait for you, and any key brings you back. You can still be hurt meanwhile.
+votes or the Team Bonk, and your card says AFK. Your rewards wait for you, and any key brings you back. Enemies can hurt you right away.
 
 If your connection drops, the game keeps your place for two minutes and reconnects by itself. Nothing can hurt you meanwhile. If
 everyone else has left for good you can finish the run alone, and pausing then really pauses.
@@ -248,7 +249,7 @@ The host can also turn off single parts of the mod there:
 
 - **Team Bonk:** the circle and the hammer
 - **Last stands:** the seconds you get when everybody is down
-- **Harder swarm:** enemies that get stronger the longer the final swarm lasts. Without it they only get stronger with your revives
+- **Harder swarm:** enemies that get stronger the longer the final swarm lasts. Without it they only get stronger with your revives. In Endless every stage starts this again, and the stage's boss doesn't get more health from it
 
 At the top of the game's own settings is a TeamBonk part. You can change these during a run:
 

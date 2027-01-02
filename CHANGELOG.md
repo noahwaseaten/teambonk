@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.3.2
+
+- Fixed challenges that nobody could win in Endless. Beating the third stage of the challenge's map counts now
+- A challenge counts for everyone who still needs it, also when the host has already beaten it
+- Never pause: only the mouse or a controller picks a reward, so jumping or walking can't pick one for you
+- Endless: the pause menu says so, and the map screen shows which maps come next
+- Endless: the final swarm starts fresh on every stage and doesn't give the stage's boss more health
+- Going `/afk` ends any protection you still have, so nobody can use it to survive a final swarm
+- Much less work for guests with swords and other big swings when there are many enemies
+- Fixed enemies that stayed behind after a player left the run
+
 ## 3.3.1
 
 - New commands. Press / during a run to see them all, then type one and press Enter:

@@ -60,11 +60,11 @@ namespace TeamBonk.Patches
     {
         [HarmonyPrefix]
         [HarmonyPatch(typeof(UpgradePicker), nameof(UpgradePicker.KeyboardInput))]
-        public static bool UpgradePicker_Prefix() => !EncounterInputGrace.IsBlocking();
+        public static bool UpgradePicker_Prefix() => !EncounterInputGrace.IsBlocking() && !EncounterInputGrace.IsMouseOnly;
 
         [HarmonyPrefix]
         [HarmonyPatch(typeof(EncounterUi), nameof(EncounterUi.KeyboardInput))]
-        public static bool EncounterUi_Prefix() => !EncounterInputGrace.IsBlocking();
+        public static bool EncounterUi_Prefix() => !EncounterInputGrace.IsBlocking() && !EncounterInputGrace.IsMouseOnly;
     }
 
     [HarmonyPatch(typeof(ChestWindowUi))]
