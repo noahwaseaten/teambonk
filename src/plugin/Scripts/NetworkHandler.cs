@@ -172,6 +172,7 @@ namespace TeamBonk.Scripts
                     Helpers.CampfireHeal.Tick();
                     Helpers.ShieldBubble.Tick();
                     Helpers.BigBonk.Tick();
+                    Helpers.TornadoSync.Tick();
                     Helpers.RunReturn.Tick();
                     projectileManagerService ??= Plugin.Services.GetService<IProjectileManagerService>();
                     farAwayAccumulator += Time.unscaledDeltaTime;
@@ -290,6 +291,7 @@ namespace TeamBonk.Scripts
             Helpers.TeamStats.Reset();
             Helpers.RunReturn.Reset();
             Helpers.BigBonk.Reset();
+            Helpers.TornadoSync.Reset();
             Patches.RunEvents.Reset();
             Helpers.ItemGifts.Reset();
             Helpers.Peaks.Reset();
@@ -317,8 +319,6 @@ namespace TeamBonk.Scripts
             playerStatsSyncService?.Reset();
             desyncDetectorService?.Reset();
             Patches.WeaponInventoryPatches.ResetForeignInventoryReport();
-            Services.UnityExceptionDiagnostics.RemindWhereTracesAre();
-            Services.UnityExceptionDiagnostics.Reset();
 
             // PERF 1A: OnDisable may never fire for the finished session's enemies.
             Enemies.TargetSwitcherManager.Clear();

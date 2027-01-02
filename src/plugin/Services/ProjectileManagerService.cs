@@ -44,6 +44,7 @@ namespace TeamBonk.Services
         /// <summary>By address: with hundreds in the air, looking through all of them for each one that ends adds up.</summary>
         private readonly Dictionary<System.IntPtr, uint> idByAddress = [];
         private readonly List<uint> dead = [];
+        private readonly List<ProjectileBase> ended = [];
         private long streamTick;
         private uint currentProjectileId = 0;
         private uint farAwayTurn;
@@ -164,7 +165,7 @@ namespace TeamBonk.Services
             Census();
 #endif
             var turn = farAwayTurn++ & 7;
-            var ended = new List<ProjectileBase>();
+            ended.Clear();
             foreach (var (id, tracked) in spawned)
             {
                 if ((id & 7) != turn || tracked.Projectile.IsGone())
@@ -183,7 +184,17 @@ namespace TeamBonk.Services
             }
 
             // Arrows go back to their pool without a word: they would hang in the air for everybody else.
-            ended.ForEach(ProjectileBasePatches.Ended);
+            foreach (var projectile in ended)
+            {
+                try
+                {
+                    ProjectileBasePatches.Ended(projectile);
+                }
+                catch (System.Exception ex)
+                {
+                    Plugin.Log.LogWarning($"[projectiles] One did not end well: {ex.Message}"); // the others still have to
+                }
+            }
 
             if (projectileInterpolator != null)
             {

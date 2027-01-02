@@ -214,12 +214,11 @@ sees it in the lobby. With it on:
 
 - Same start, Duo shrines, Endless and Item trading are off. The host's choices come back when it's off again
 - Only a teammate in the ring can get you out of a grave. You can't dig, and kills, Medkits and charge shrines don't speed it up
-- There's no last stand. When everybody is down, the run is over
+- When everybody is down, the run is over
 - Chest items and charge shrines have a different rarity for each of you
 - Stonks, Rage, Shield and Haste only work for whoever picks them up, and a campfire only for its owner
-- There's no Team Bonk
+- There's no Team Bonk, no last stand and no harder swarm
 - Unlocks aren't shared, and team quests don't count
-- In the final swarm enemies only get stronger with your revives, not over time
 - An attack stops at the game's own limit of 80 shots
 
 Enemies still get tougher with more players, and the team still votes on bosses, crypts and leaving. Shared XP, Never pause and Instant chests have
@@ -228,7 +227,24 @@ their own switches and work with it too.
 ## Settings
 
 The lobby has an **Options** window. The rules of the run are up to the host, "Fade teammates' attacks", "Save progress" and "Team quests" are
-everyone's own. Fading is also at the top of the game's own settings and can be switched during a run.
+everyone's own.
+
+The host can also turn off single parts of the mod there:
+
+- **Team Bonk:** the circle and the hammer
+- **Last stands:** the seconds you get when everybody is down
+- **Harder swarm:** enemies that get stronger the longer the final swarm lasts. Without it they only get stronger with your revives
+
+At the top of the game's own settings is a TeamBonk part. You can change these during a run:
+
+- **Fade teammates' attacks**
+- **Small teammate cards:** the cards on the left are always small, as with five players
+- **Aim at one enemy:** right click sends your attacks at the enemy you look at. Off: the game's own aiming
+- **Vote with:** the mouse, or two keys
+- **Team Bonk key** and **Ping key:** press the row, then the key you want. <kbd>Esc</kbd> leaves it as it was
+- **Steam only**
+- **Beta versions:** the update button also offers versions that are still being tried out. Thunderstore copies don't have this, because the mod manager updates those
+- **Report a problem:** copies your log and opens the page to paste it into. Names, IP addresses, codes and Steam accounts are taken out. It's also saved as `BepInEx\TeamBonk-report.txt`, and nothing is sent until you do it yourself
 
 If you're a guest and want one of the host's options changed, press **Suggest** next to it. The host sees who asked and turns it on or off with one press,
 or says not now. Press the button again to take it back.
@@ -245,9 +261,15 @@ The rest is in `BepInEx\config\TeamBonk.cfg`, which is made the first time you s
 | `Gameplay/ItemTrading` | off | Everyone can give a teammate one item per stage |
 | `Lobby/OriginalGame` | off | Megabonk without what TeamBonk adds, see above |
 | `Lobby/InstantChests` | off | Chests give everyone their item without a window or a freeze |
+| `Gameplay/TeamBonk` | on | The circle and the hammer |
+| `Gameplay/LastStands` | on | Twice per run, a few seconds to dig yourselves out when everybody is down |
+| `Gameplay/HarderSwarm` | on | Enemies get stronger the longer the final swarm lasts |
 | `Gameplay/SaveProgress` | on | "Save progress": keep the quests, silver, unlocks and statistics you earn in co-op. Off: your save goes back to how it was before the run |
 | `Gameplay/TeamQuests` | off | 19 extra quests for playing together, only for you |
 | `Keys/TeamBonk` | F | Starts the Team Bonk or joins it |
+| `Player/AimMode` | on | Right click sends your attacks at the enemy you look at |
+| `Player/SmallCards` | off | Small teammate cards, however many you are |
+| `Player/BetaVersions` | off | Also offer versions that are still being tried out |
 | `Network/SteamOnly` | on with Steam | Play through Steam's relays only. The settings below only matter while it's off. Also in the game's Settings |
 | `Network/ServerAddress` | empty | Server for room codes |
 | `Network/InviteServers` | Google, Cloudflare | STUN servers for invite codes. Empty: no invite codes |

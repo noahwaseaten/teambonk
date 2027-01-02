@@ -116,7 +116,8 @@ together to your Quests screen.
 ### Just the original game
 
 If you want plain Megabonk with your friends, the host turns on **Original game** in the lobby's options. Digging, last stands,
-team quests and shared unlocks are off then, and so are Same start, Duo shrines, Endless and Item trading. Everyone gets
+team quests and shared unlocks are off then, and so are Same start, Duo shrines, Endless and Item trading. You can also turn off just
+the Team Bonk, the last stands or the harder final swarm. Everyone gets
 their own luck in chests. If you go down, a teammate standing in the ring gets you out, and if everybody is down the run is over.
 
 ### Votes
@@ -209,8 +210,8 @@ With **Steam only** off, an IP code connects you and your friends directly, and 
 installed it) whether there's a new version, and that can be turned off too.
 
 **Something broke.**
-Open an [issue](https://github.com/noahwaseaten/teambonk/issues) with `BepInEx\LogOutput.log` from both players. Player names
-and your Windows user name can be in it.
+Press **Report a problem** in the game's Settings, under TeamBonk. It copies your log without names, IP addresses and codes, and opens
+the page to paste it into. If you can, get one from the host too. The same text is in `BepInEx\TeamBonk-report.txt`.
 
 ## Building
 

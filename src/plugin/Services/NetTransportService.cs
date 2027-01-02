@@ -355,6 +355,8 @@ namespace TeamBonk.Services
 
         // ---------------------------------------------------------------- receive
 
+        private int unreadable;
+
         private void OnReceived(uint from, ArraySegment<byte> payload)
         {
             IGameNetworkMessage message;
@@ -362,9 +364,14 @@ namespace TeamBonk.Services
             {
                 message = MemoryPackSerializer.Deserialize<IGameNetworkMessage>(payload);
             }
-            catch (MemoryPackSerializationException ex)
+            catch (Exception ex)
             {
-                Plugin.Log.LogWarning($"[net] Unreadable message from {from}: {ex.Message}");
+                // From a newer version, or broken. Some come several times a second.
+                if (unreadable++ % 200 == 0)
+                {
+                    Plugin.Log.LogWarning($"[net] Unreadable message from {from} ({unreadable} so far): {ex.Message}");
+                }
+
                 return;
             }
 

@@ -70,6 +70,7 @@ namespace TeamBonk.Services
 
             // A stale readiness snapshot could suppress a forced full record for a reused id.
             playerRecordTick = 0;
+            nextClockAt = 0f;
             lastSentReadiness.Clear();
         }
 
@@ -161,24 +162,7 @@ namespace TeamBonk.Services
             SendTumbleWeedsUpdate();
         }
 
-        private bool EnsureIsHost()
-        {
-            var isHost = Transport.IsHost();
-
-            if (isHost == null)
-            {
-                Plugin.Log.LogWarning("IsHost not set yet");
-                return false;
-            }
-
-            if (!isHost.Value)
-            {
-                Plugin.Log.LogWarning("Only host can perform this action");
-                return false;
-            }
-
-            return true;
-        }
+        private bool EnsureIsHost() => Transport.IsHost() == true;
 
         /// <summary>Null while there is none.</summary>
         private PlayerUpdate UpdateLocalPlayer()
@@ -186,16 +170,9 @@ namespace TeamBonk.Services
             var player = playerManagerService.GetLocalPlayer();
             var localPlayer = playerManagerService.GetLocalPlayerUpdate();
 
-            if (player == null)
+            if (player == null || localPlayer == null)
             {
-                Plugin.Log.LogWarning("Local player is null");
-                return localPlayer;
-            }
-
-            if (localPlayer == null)
-            {
-                Plugin.Log.LogWarning("Local player update is null");
-                return null;
+                return localPlayer; // for a moment, while a stage loads
             }
 
             player.Position = Quantizer.Quantize(localPlayer.Position.ToUnityVector3());

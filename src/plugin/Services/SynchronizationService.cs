@@ -146,7 +146,7 @@ namespace TeamBonk.Services
         /// <summary>Host: false if the character's enemy is there already. Two players at once are still one fight.</summary>
         public bool TryStartFight(InteractableCharacterFight instance);
         public void OnWantToStartFollowingPickup(Pickup instance);
-        public void SendPickupFollowingPlayer(uint pickupId, uint playerId);
+        public void SendPickupFollowingPlayer(uint ownerId, uint pickupId);
         public void OnItemAdded(EItem item);
         public void OnItemRemoved(EItem item);
         public void OnWeaponToggled(WeaponInventory instance, EWeapon eWeapon, bool enable);
@@ -511,7 +511,7 @@ namespace TeamBonk.Services
                 return;
             }
 
-            if (projectiles == null || !projectiles.Any())
+            if (projectiles == null)
             {
                 return;
             }
@@ -677,7 +677,7 @@ namespace TeamBonk.Services
 
             if (toSpawn.name.EndsWith("4"))
             {
-                var skeletonKingStatue = specificDesertGraves.FirstOrDefault(g => g.name.Contains("SkeletonKingStatue"));
+                var skeletonKingStatue = FindGrave("SkeletonKingStatue");
                 if (skeletonKingStatue != null)
                 {
                     var desertGrave4 = GameObject.Instantiate(toSpawn);
@@ -692,7 +692,7 @@ namespace TeamBonk.Services
 
             if (toSpawn.name.EndsWith("3"))
             {
-                var desertGrave4 = specificDesertGraves.FirstOrDefault(g => g.name.Contains("DesertGrave4"));
+                var desertGrave4 = FindGrave("DesertGrave4");
                 if (desertGrave4 != null)
                 {
                     var desertGrave3 = GameObject.Instantiate(toSpawn);
@@ -706,7 +706,7 @@ namespace TeamBonk.Services
 
             if (toSpawn.name.EndsWith("2"))
             {
-                var desertGrave3 = specificDesertGraves.FirstOrDefault(g => g.name.Contains("DesertGrave3"));
+                var desertGrave3 = FindGrave("DesertGrave3");
                 if (desertGrave3 != null)
                 {
                     var desertGrave2 = GameObject.Instantiate(toSpawn);
@@ -720,7 +720,7 @@ namespace TeamBonk.Services
 
             if (toSpawn.name.EndsWith("1"))
             {
-                var desertGrave2 = specificDesertGraves.FirstOrDefault(g => g.name.Contains("DesertGrave2"));
+                var desertGrave2 = FindGrave("DesertGrave2");
                 if (desertGrave2 != null)
                 {
                     var desertGrave1 = GameObject.Instantiate(toSpawn);
@@ -733,6 +733,9 @@ namespace TeamBonk.Services
 
             return null;
         }
+
+        /// <summary>A used one is gone, and only asking for its name would throw.</summary>
+        private GameObject FindGrave(string name) => specificDesertGraves.Find(g => g != null && g.name.Contains(name));
 
         public void StartGame()
         {
@@ -1261,7 +1264,14 @@ namespace TeamBonk.Services
                     usedTooEarly.Clear();
                     foreach (var used in early)
                     {
-                        OnReceivedInteractableUsed(used);
+                        try
+                        {
+                            OnReceivedInteractableUsed(used);
+                        }
+                        catch (Exception ex)
+                        {
+                            logger.LogWarning($"[interactable] {used.OwnerId}'s early interaction with {used.NetplayId} failed: {ex}"); // the rest of the map still has to come
+                        }
                     }
 
                     var canUpdate = toUpdate.Count > 0;
@@ -1553,33 +1563,22 @@ namespace TeamBonk.Services
 
             if (MapController.currentMap.eMap == Assets.Scripts._Data.MapsAndStages.EMap.Desert) //TODO to test
             {
-                if (enemy.enemyData.enemyName == EEnemy.Ghost)
+                var ghostGrave = enemy.enemyData.enemyName switch
                 {
-                    InteractableDesertGrave grave = specificDesertGraves.FirstOrDefault(go => go.name.Contains("DesertGrave1"))?.GetComponent<InteractableDesertGrave>();
-                    if (grave != null) grave.myEnemy = enemy;
-                }
-
-                if (enemy.enemyData.enemyName == EEnemy.GreaterGhost)
+                    EEnemy.Ghost => FindGrave("DesertGrave1"),
+                    EEnemy.GreaterGhost => FindGrave("DesertGrave2"),
+                    EEnemy.GhostPurple => FindGrave("DesertGrave3"),
+                    EEnemy.GhostRed => FindGrave("DesertGrave4"),
+                    _ => null,
+                };
+                if (ghostGrave != null)
                 {
-                    InteractableDesertGrave grave = specificDesertGraves.FirstOrDefault(go => go.name.Contains("DesertGrave2"))?.GetComponent<InteractableDesertGrave>();
-                    if (grave != null) grave.myEnemy = enemy;
-                }
-
-                if (enemy.enemyData.enemyName == EEnemy.GhostPurple)
-                {
-                    InteractableDesertGrave grave = specificDesertGraves.FirstOrDefault(go => go.name.Contains("DesertGrave3"))?.GetComponent<InteractableDesertGrave>();
-                    if (grave != null) grave.myEnemy = enemy;
-                }
-
-                if (enemy.enemyData.enemyName == EEnemy.GhostRed)
-                {
-                    InteractableDesertGrave grave = specificDesertGraves.FirstOrDefault(go => go.name.Contains("DesertGrave4"))?.GetComponent<InteractableDesertGrave>();
-                    if (grave != null) grave.myEnemy = enemy;
+                    ghostGrave.GetComponent<InteractableDesertGrave>().myEnemy = enemy;
                 }
 
                 if (enemy.enemyData.enemyName == EEnemy.CalciumDad)
                 {
-                    InteractableSkeletonKingStatue skeletonStatue = specificDesertGraves.FirstOrDefault(go => go.name.Contains("SkeletonKingStatue"))?.GetComponent<InteractableSkeletonKingStatue>();
+                    InteractableSkeletonKingStatue skeletonStatue = FindGrave("SkeletonKingStatue")?.GetComponent<InteractableSkeletonKingStatue>();
                     if (skeletonStatue == null)
                     {
                         logger.LogWarning("SkeletonKingStatue not found for CalciumDad enemy.");
@@ -1931,6 +1930,7 @@ namespace TeamBonk.Services
                             swordProjectileInstance.weaponBase = weapon;
                             swordProjectileInstance.weaponAttack = attack;
                             swordProjectileInstance.hitEnemies = new();
+                            swordProjectileInstance.transform.position = Quantizer.Dequantize(projectile.Position);
                             swordProjectileInstance.transform.eulerAngles = Quantizer.Dequantize(projectile.Rotation);
                             DynamicData.For(swordProjectileInstance).Set("netplayId", projectile.Id);
                             DynamicData.For(swordProjectileInstance).Set("ownerId", projectile.OwnerId);
@@ -1941,6 +1941,7 @@ namespace TeamBonk.Services
                             dexecutionerProjectileInstance.attackDir = Quantizer.Dequantize(dexecutionerProjectile.AttackDir);
                             dexecutionerProjectileInstance.executionChance = dexecutionerProjectile.Chance;
                             dexecutionerProjectileInstance.forwardOffset = dexecutionerProjectile.ForwardOffset;
+                            dexecutionerProjectileInstance.upOffset = dexecutionerProjectile.UpOffset;
                             dexecutionerProjectileInstance.projectileDistance = dexecutionerProjectile.ProjectileDistance;
                             dexecutionerProjectileInstance.useAudio = dexecutionerProjectile.UseAudio;
                             dexecutionerProjectileInstance.weaponBase = weapon;
@@ -2065,8 +2066,11 @@ namespace TeamBonk.Services
             muzzle.transform.eulerAngles = angles;
 
             var flash = muzzle.GetComponent<AttackMuzzle>();
-            flash.Set(1, WeaponUtility.GetBurstInterval(weapon));
-            flash.Play();
+            if (flash != null) // a weapon from another mod may have none
+            {
+                flash.Set(1, WeaponUtility.GetBurstInterval(weapon));
+                flash.Play();
+            }
 
             var sound = muzzle.GetComponent<RandomSfx>();
             if (sound != null)
@@ -2620,10 +2624,14 @@ namespace TeamBonk.Services
 
         private void Forget(uint id, Pickup pickup)
         {
-            DynamicData.For(pickup).Data.Clear();
-            if (pickup.gameObject.activeSelf) // the game did it already for one that was given to this player
+            // The game uses its orbs again: this one can be another one by now, and that has to stay.
+            if ((DynamicData.For(pickup).Get<uint?>("pickupId") ?? id) == id)
             {
-                PickupManager.Instance.DespawnPickup(pickup);
+                DynamicData.For(pickup).Data.Clear();
+                if (pickup.gameObject.activeSelf && PickupManager.Instance != null) // the game did it already for one that was given to this player
+                {
+                    PickupManager.Instance.DespawnPickup(pickup);
+                }
             }
 
             pickupManagerService.RemoveSpawnedPickupById(id);
@@ -2823,6 +2831,10 @@ namespace TeamBonk.Services
                         {
                             pickup.ApplyPickup();
                         }
+                        catch (Exception ex)
+                        {
+                            logger.LogWarning($"[powerup] {pickup.ePickup} did not work here: {ex}"); // it has to go all the same
+                        }
                         finally
                         {
                             Patches.PickupPatches.IsGivenByTeam = false;
@@ -2919,14 +2931,18 @@ namespace TeamBonk.Services
         public void OnWantToStartFollowingPickup(Pickup instance)
         {
             var isServer = IsServerMode() ?? false;
-
+            var pickupId = pickupManagerService.GetPickupByReference(instance).Key;
             if (!isServer)
             {
                 DynamicData.For(instance).Set("hasSentAlready", true);
+                if (pickupId == 0)
+                {
+                    return; // the host does not know it
+                }
 
                 IGameNetworkMessage message = new WantToStartFollowingPickup
                 {
-                    PickupId = pickupManagerService.GetPickupByReference(instance).Key,
+                    PickupId = pickupId,
                     OwnerId = playerManagerService.GetLocalPlayer().ConnectionId
                 };
 
@@ -2934,7 +2950,7 @@ namespace TeamBonk.Services
             }
             else
             {
-                HandleWantToStartFollowingPickup(playerManagerService.GetLocalPlayer().ConnectionId, pickupManagerService.GetPickupByReference(instance).Key);
+                HandleWantToStartFollowingPickup(playerManagerService.GetLocalPlayer().ConnectionId, pickupId);
             }
         }
 
@@ -3034,6 +3050,7 @@ namespace TeamBonk.Services
             finally
             {
                 Plugin.CAN_SPAWN_CHESTS = false;
+                chestManagerService.DropNextChestId(); // left over, the next chest would get it, and every one after that a wrong one
             }
         }
 
@@ -3274,6 +3291,10 @@ namespace TeamBonk.Services
             }
 
             QuestBook.OnUsed(instance);
+            if (SharedFinds.Share(instance))
+            {
+                return;
+            }
 
             // What is used here is only a part of the thing that has the id.
             if (!netplayId.HasValue && IsPartOfAnObject(instance))
@@ -3537,21 +3558,29 @@ namespace TeamBonk.Services
             if (used.IsPortal)
             {
                 var bossSpawner = spawnedObjectManagerService.GetSpecific<InteractableBossSpawner>();
-                if (bossSpawner != null)
+                InteractablePortal portal = null;
+                if (bossSpawner != null && bossSpawner.portal != null)
                 {
                     if (!bossSpawner.portal.activeSelf || !bossSpawner.portal.activeInHierarchy)
                     {
                         bossSpawner.portal.SetActive(true); //We might not received boss death yet, so...
                     }
 
-                    var portal = bossSpawner.portal.GetComponent<InteractablePortal>();
-                    if (portal != null)
+                    portal = bossSpawner.portal.GetComponent<InteractablePortal>();
+                }
+
+                if (portal == null)
+                {
+                    portal = UnityEngine.Object.FindObjectOfType<InteractablePortal>(true);
+                    logger.LogWarning($"[portal] {used.OwnerId} left through one that is not in the list here; {(portal == null ? "there is none" : "took the one in the scene")}.");
+                }
+
+                if (portal != null)
+                {
+                    using (Plugin.SuppressOutbound())
                     {
-                        using (Plugin.SuppressOutbound())
-                        {
-                            portal.Interact();
-                            TransitionToState(GameEvent.PortalOpened);
-                        }
+                        portal.Interact();
+                        TransitionToState(GameEvent.PortalOpened);
                     }
                 }
 
@@ -3609,7 +3638,8 @@ namespace TeamBonk.Services
             // Skip, don't join the barrier: a pot or crypt exit opens no window on the sender, which never reports.
             if (interactableObj == null)
             {
-                logger.LogWarning(
+                // Mostly a shady guy who left here already.
+                logger.LogDebug(
                     $"[interactable] {used.OwnerId}'s interaction with {spawnedObjectManagerService.NameOf(used.NetplayId)} {used.NetplayId} ({used.Action}) "
                     + $"has no match here ({spawnedObjectManagerService.GetAllSpawnedObjects().Count()} registered); skipped.");
                 return;
@@ -3634,7 +3664,7 @@ namespace TeamBonk.Services
                         break;
                     case InteractableAction.Used:
                         CountInteractableAsUsed(interactableObj);
-                        logger.LogInfo($"Net player used interactable with ID: {used.NetplayId}");
+                        logger.LogDebug($"Net player used interactable with ID: {used.NetplayId}");
                         break;
                     case InteractableAction.Interact:
                         var shrineBalance = interactableObj.GetComponentInChildren<InteractableShrineBalance>();
@@ -4288,8 +4318,8 @@ namespace TeamBonk.Services
             finally
             {
                 Plugin.CAN_ENEMY_EXPLODE = false;
+                enemyManagerService.RemoveEnemyById(exploder.EnemyId);
             }
-            enemyManagerService.RemoveEnemyById(exploder.EnemyId);
         }
 
         public void OnSpawnedEnemySpecialAttack(Enemy enemy, EnemySpecialAttack attack)
@@ -4807,6 +4837,7 @@ namespace TeamBonk.Services
 
         private void OnReceivedFinalBossOrbsUpdate(IEnumerable<BossOrbModel> bossOrbs)
         {
+            var now = Time.timeAsDouble;
             foreach (var bossOrb in bossOrbs)
             {
                 var obj = finalBossOrbManagerService.GetOrbById(bossOrb.Id);
@@ -4823,7 +4854,7 @@ namespace TeamBonk.Services
 
                 var snapshot = new BossOrbSnapshot
                 {
-                    Timestamp = Time.timeAsDouble,
+                    Timestamp = now,
                     Position = Quantizer.Dequantize(bossOrb.Position),
                 };
 
@@ -4963,7 +4994,10 @@ namespace TeamBonk.Services
 
                 RemoveCharger(died.PlayerId);
                 MoveEnemiesOff(died.PlayerId);
-                SpawnReviver(fellAt, diedPlayer.ConnectionId);
+                if (InteractableReviver.Of(died.PlayerId) == null) // told twice is still one grave
+                {
+                    SpawnReviver(fellAt, diedPlayer.ConnectionId);
+                }
             }
             else
             {
@@ -5146,13 +5180,8 @@ namespace TeamBonk.Services
 
         private void OnReceivedSpawnedReviver(SpawnedReviver reviver)
         {
-            var player = playerManagerService.GetNetPlayerByNetplayId(reviver.OwnerConnectionId);
-            if (player != null)
-            {
-                SpawnReviver(reviver.Position.ToUnityVector3(), reviver.OwnerConnectionId, reviver.ReviverId);
-
-            }
-            else if (reviver.OwnerConnectionId == playerManagerService.GetLocalPlayer().ConnectionId)
+            // Even without a body here, or nobody on this machine could bring them back.
+            if (playerManagerService.GetPlayer(reviver.OwnerConnectionId) != null)
             {
                 SpawnReviver(reviver.Position.ToUnityVector3(), reviver.OwnerConnectionId, reviver.ReviverId);
             }
@@ -5542,19 +5571,19 @@ namespace TeamBonk.Services
                 return;
             }
 
-            if (tumbles == null || !tumbles.Any())
+            if (tumbles == null)
             {
                 return;
             }
 
+            var now = Time.timeAsDouble;
             var tumbleWeedSnapshots = new List<TumbleWeedSnapshot>();
 
             foreach (var model in tumbles)
             {
-
                 var snapshot = new TumbleWeedSnapshot
                 {
-                    Timestamp = Time.timeAsDouble,
+                    Timestamp = now,
                     Position = Quantizer.Dequantize(model.Position),
                     Id = model.NetplayId
                 };
@@ -5840,7 +5869,7 @@ namespace TeamBonk.Services
 
         private void OnReceivedTimerStarted(TimerStarted started)
         {
-            if (started.IsDungeonTimer)
+            if (started.IsDungeonTimer && GameManager.Instance != null)
             {
                 Plugin.Instance.HasDungeonTimerStarted = true;
                 GameManager.Instance.StartDungeonTimer();

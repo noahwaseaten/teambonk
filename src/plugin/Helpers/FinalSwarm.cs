@@ -38,8 +38,8 @@ namespace TeamBonk.Helpers
             }
         }
 
-        /// <summary>The game's own minutes; none with Original game on, where only the revives count.</summary>
-        private static float Seconds => Plugin.Services.GetRequiredService<ILobbySettingsService>().OriginalGame ? 0f : MyTime.finalSwarmTimer;
+        /// <summary>The game's own minutes; none when the host does not want it harder, and then only the revives count.</summary>
+        private static float Seconds => Plugin.Services.GetRequiredService<ILobbySettingsService>().HarderSwarm ? MyTime.finalSwarmTimer : 0f;
 
         private static IPlayerManagerService Players => Plugin.Services.GetRequiredService<IPlayerManagerService>();
 

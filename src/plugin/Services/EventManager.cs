@@ -17,6 +17,7 @@ namespace TeamBonk.Services
         private static event Action<ChargeShrineCompleted> ChargeShrineCompletedEvents;
         private static event Action<ShrineChargersChanged> ShrineChargersChangedEvents;
         private static event Action<LobbySettings> LobbySettingsEvents;
+        private static event Action<TeamExtras> TeamExtrasEvents;
         private static event Action<EndlessNextRoom> EndlessNextRoomEvents;
         private static event Action<PlayerUpdate> PlayerUpdatesEvents;
         private static event Action<SelectedCharacter> SelectedCharacterEvents;
@@ -188,6 +189,11 @@ namespace TeamBonk.Services
                 LobbySettingsEvents?.Invoke(message);
             });
         }
+
+        /// <summary>Through the same queue as the settings, which put them back to their defaults.</summary>
+        public static void OnTeamExtras(TeamExtras message) => MainThreadDispatcher.Enqueue(() => TeamExtrasEvents?.Invoke(message));
+
+        public static void SubscribeTeamExtrasEvents(Action<TeamExtras> action) => TeamExtrasEvents += action;
 
         public static void SubscribeLobbySettingsEvents(Action<LobbySettings> action)
         {

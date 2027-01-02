@@ -148,8 +148,7 @@ namespace TeamBonk.Services
             var player = GameManager.Instance == null ? null : GameManager.Instance.player;
             if (player == null || player.inventory == null || player.inventory.tomeInventory == null || instance == null)
             {
-                logger.LogWarning("Local player or inventory is null when checking remote TomeInventory.");
-                return false;
+                return false; // while a stage loads
             }
             // By native pointer: one native object may have several managed wrappers.
             return instance.Pointer != player.inventory.tomeInventory.Pointer;
@@ -243,6 +242,7 @@ namespace TeamBonk.Services
                 Name = isSelf ? SteamFriends.Instance.OwnName : name
             };
 
+            Helpers.Report.Knows(player.Name);
             if (!isSelf && looks.Remove(connectionId, out var before) && before.Name == player.Name)
             {
                 (player.Character, player.Skin, player.IsStillInRun) = (before.Character, before.Skin, !isHost);
@@ -318,20 +318,8 @@ namespace TeamBonk.Services
             CleanQueue(getNetplayerPositionQueue, connectionId);
             CleanPositionRequests(connectionId);
 
-            if (GameManager.Instance?.player == null)
-            {
-                return;
-            }
-
-            var netPlayer = GetNetPlayerByNetplayId(connectionId);
-
-            if (netPlayer == null)
-            {
-                logger.LogWarning($"No NetPlayer found for ConnectionId: {connectionId} during disconnect.");
-                return;
-            }
-
-            if (spawnedPlayers.TryRemove(connectionId, out var toDelete))
+            // Also without a run, and when the body is gone already: what stays in the list is asked for ever after.
+            if (spawnedPlayers.TryRemove(connectionId, out var toDelete) && toDelete != null)
             {
                 GameObject.Destroy(toDelete.gameObject);
             }
@@ -395,13 +383,11 @@ namespace TeamBonk.Services
 
         public void UpdatePlayer(Player player)
         {
-            if (!players.Remove(player.ConnectionId, out _))
+            // In one step: taken out and put back, the network's thread saw a team without this player for a moment.
+            if (!players.TryGetValue(player.ConnectionId, out var before) || !players.TryUpdate(player.ConnectionId, player, before))
             {
                 logger.LogWarning("Attempted to update a player that does not exist.");
-                return;
             }
-
-            players.TryAdd(player.ConnectionId, player);
         }
 
         public Player GetHost()
@@ -580,18 +566,18 @@ namespace TeamBonk.Services
 
         public PlayerUpdate? GetLocalPlayerUpdate()
         {
-            var player = GameManager.Instance.player;
-            var camera = GameManager.Instance.playerCamera;
-            if (player == null || camera == null || player.inventory == null)
+            var game = GameManager.Instance;
+            var player = game == null ? null : game.player;
+            var camera = game == null ? null : game.playerCamera;
+            if (player == null || camera == null || player.inventory == null || player.inventory.playerHealth == null)
             {
                 return null;
             }
 
-            var position = new Vector3(
-                player.transform.position.x,
-                player.transform.position.y - Plugin.PLAYER_FEET_OFFSET_Y,
-                player.transform.position.z
-            );
+            var health = player.inventory.playerHealth;
+            var view = camera.transform;
+            var position = player.transform.position;
+            position.y -= Plugin.PLAYER_FEET_OFFSET_Y;
 
             if (player.character == ECharacter.TonyMcZoom)
             {
@@ -603,7 +589,8 @@ namespace TeamBonk.Services
             }
 
             var animatorState = player.GetAnimatorState();
-            var axisInput = new UnityEngine.Vector2(MyInputManager.GetPlayer().GetAxis("Move Horizontal"), MyInputManager.GetPlayer().GetAxis("Move Vertical"));
+            var controls = MyInputManager.GetPlayer();
+            var axisInput = new UnityEngine.Vector2(controls.GetAxis("Move Horizontal"), controls.GetAxis("Move Vertical"));
 
             return new PlayerUpdate
             {
@@ -611,15 +598,15 @@ namespace TeamBonk.Services
                 MovementState = new()
                 {
                     AxisInput = Quantizer.Quantize(axisInput),
-                    CameraForward = Quantizer.Quantize(camera.transform.forward),
-                    CameraRight = Quantizer.Quantize(camera.transform.right)
+                    CameraForward = Quantizer.Quantize(view.forward),
+                    CameraRight = Quantizer.Quantize(view.right)
                 },
                 AnimatorState = animatorState,
                 ConnectionId = localConnectionId,
-                Hp = (uint)Math.Max(0, player.inventory.playerHealth.hp),
-                MaxHp = (uint)Math.Max(0, player.inventory.playerHealth.maxHp),
-                Shield = (uint)Math.Max(0, player.inventory.playerHealth.shield),
-                MaxShield = (uint)Math.Max(0, player.inventory.playerHealth.maxShield),
+                Hp = (uint)Math.Max(0, health.hp),
+                MaxHp = (uint)Math.Max(0, health.maxHp),
+                Shield = (uint)Math.Max(0, health.shield),
+                MaxShield = (uint)Math.Max(0, health.maxShield),
                 Inventory = LocalInventory(player.inventory),
                 Name = GetLocalPlayer()?.Name ?? ""
             };
@@ -902,7 +889,10 @@ namespace TeamBonk.Services
                 }
             }
 
-            Plugin.Instance.NetPlayersDisplayer.RemovePlayer(connectionId);
+            if (Plugin.Instance.NetPlayersDisplayer != null)
+            {
+                Plugin.Instance.NetPlayersDisplayer.RemovePlayer(connectionId);
+            }
         }
 
         public void RememberLooks(bool isSameLobby)
@@ -980,8 +970,18 @@ namespace TeamBonk.Services
         public bool IsANetPlayerAbility(PassiveAbilityBullseye instance)
         {
             // By native pointer: one native object may have several managed wrappers.
-            return instance != null && GetAllSpawnedNetPlayers().Any(netPlayer =>
-                netPlayer != null && netPlayer.Inventory?.passiveAbility is { } ability && ability.Pointer == instance.Pointer);
+            if (instance != null)
+            {
+                foreach (var (_, netPlayer) in spawnedPlayers)
+                {
+                    if (netPlayer != null && netPlayer.Inventory?.passiveAbility is { } ability && ability.Pointer == instance.Pointer)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         /// <summary>OB-2: every ghost instance hears the static interaction event. Called from a Harmony prefix.</summary>
@@ -992,7 +992,7 @@ namespace TeamBonk.Services
                 return false;
             }
 
-            foreach (var netPlayer in GetAllSpawnedNetPlayers())
+            foreach (var (_, netPlayer) in spawnedPlayers)
             {
                 if (netPlayer == null)
                 {

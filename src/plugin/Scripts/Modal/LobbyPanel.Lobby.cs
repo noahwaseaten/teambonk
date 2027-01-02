@@ -504,7 +504,7 @@ namespace TeamBonk.Scripts.Modal
             Func<bool?> extra = () => (lobby.IsLocalPlayerHost ? ModConfig.OriginalGame.Value : host.OriginalGame) ? false : null; // the host's own choice comes back with the switch
             return
             [
-                new("Original game", "No Team Bonk, digging, last stands, team quests or shared unlocks. Also turns off the three below.", Item(EItem.Bonker),
+                new("Original game", "No digging, team quests or shared unlocks, and none of the six below.", Item(EItem.OldMask),
                     ModConfig.OriginalGame, () => host.OriginalGame),
                 new("Shared XP", "Everyone gets the same XP and gold and levels up together.", Tome(ETome.Xp),
                     ModConfig.EnabledSharedExperience, () => Plugin.Instance.Mode.EnabledSharedExperience ?? true),
@@ -521,6 +521,12 @@ namespace TeamBonk.Scripts.Modal
                 new("Save progress", "Keep the quests and silver that you earn in team runs.", Tome(ETome.Silver), ModConfig.SaveProgress),
                 new("Fade teammates", "Your teammates' attacks are fainter, so you can tell yours apart.", Item(EItem.Ghost), ModConfig.FadeTeammateAttacks),
                 new("Team quests", "Extra quests for playing together, in the Quests screen. They pay silver.", Item(EItem.GoldenRing), ModConfig.TeamQuests),
+                new("Team Bonk", "Kills fill a circle. When it is full, bring the hammer down together.", Item(EItem.Bonker),
+                    ModConfig.TeamBonk, () => host.TeamBonk, extra),
+                new("Last stands", "When everyone is down, you have a few seconds to dig yourselves out.", Item(EItem.Medkit),
+                    ModConfig.LastStands, () => host.LastStands, extra),
+                new("Harder swarm", "In the final swarm, enemies get stronger every minute.", Item(EItem.SoulHarvester),
+                    ModConfig.HarderSwarm, () => host.HarderSwarm, extra),
             ];
         }
 
@@ -540,14 +546,14 @@ namespace TeamBonk.Scripts.Modal
         [HideFromIl2Cpp]
         private IEnumerable<string> BuildOptions()
         {
-            var body = kit.Window(Dimmed(View.Options), "Options", 0f, 0f, 1300f, 812f, () => Open(View.Lobby), out _);
+            var body = kit.Window(Dimmed(View.Options), "Options", 0f, 0f, 1300f, 982f, () => Open(View.Lobby), out _);
             everyoneHeading = kit.Label(body, "", 35f, 18f, 1200f, 36f, 28f, MenuKit.Yellow);
-            kit.Label(body, "Only for you", 35f, 506f, 1200f, 36f, 28f, MenuKit.Yellow);
+            kit.Label(body, "Only for you", 35f, 676f, 1200f, 36f, 28f, MenuKit.Yellow);
             AddOption(body, rules[0], 30f, 232f, isWide: true); // over those it turns off
             for (var i = 1; i < rules.Count; i++)
             {
-                var row = (i - 1) / 3;
-                AddOption(body, rules[i], 30f + ((i - 1) % 3 * 417f), row == 0 ? 62f : row == 1 ? 328f : 550f);
+                // The last three are newer than the personal ones, and stand above them.
+                AddOption(body, rules[i], 30f + ((i - 1) % 3 * 417f), ((i - 1) / 3) switch { 0 => 62f, 1 => 328f, 2 => 720f, _ => 498f });
                 yield return "options";
             }
         }

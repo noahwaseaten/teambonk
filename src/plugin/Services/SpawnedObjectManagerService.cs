@@ -79,16 +79,12 @@ namespace TeamBonk.Services
         /// <summary>Client side.</summary>
         public void SetSpawnedObject(uint id, GameObject spawned)
         {
-            if (!spawnedObjects.TryAdd(id, spawned))
-            {
-                Plugin.Log.LogWarning($"Attempted to add an object that already exists. ObjectId: {id}");
-            }
-
+            spawnedObjects[id] = spawned; // the newest: one from before under this id is no longer the host's
             names[id] = spawned.name;
 
             //Check for InteractableCharacterFight to save material
             var interactableFight = spawned.GetComponentInChildren<InteractableCharacterFight>();
-            if (interactableFight != null)
+            if (interactableFight != null && interactableFight.enemyData != null)
             {
                 var material = interactableFight.enemyMat2;
                 var enemyType = interactableFight.enemyData.enemyName;
@@ -137,10 +133,15 @@ namespace TeamBonk.Services
 
         public T GetSpecific<T>() where T : MonoBehaviour
         {
-            return spawnedObjects.Values
-                    .Where(o => o != null)
-                    .Select(o => o.GetComponent<T>())
-                    .FirstOrDefault(c => c != null);
+            foreach (var (_, obj) in spawnedObjects)
+            {
+                if (!obj.IsGone() && obj.GetComponent<T>() is var found && found != null)
+                {
+                    return found;
+                }
+            }
+
+            return null;
         }
 
         public void ResetForNextLevel()
@@ -154,6 +155,7 @@ namespace TeamBonk.Services
             spawnedObjects.Clear();
             names.Clear();
             tumbleWeeds.Clear();
+            shadyGuyRarityRequest.Clear(); // the next stage's shady guys would be of the wrong rarity
 
             // OB-35: the interpolator outlives the scene; ids restart, so stale entries would alias.
             if (tumbleWeedInterpolator != null)

@@ -570,7 +570,7 @@ namespace TeamBonk.Scripts.Interactables
         /// </summary>
         internal static bool IsLastStand()
         {
-            if (IsOriginal)
+            if (!Plugin.Services.GetRequiredService<ILobbySettingsService>().LastStands)
             {
                 return false;
             }

@@ -273,6 +273,15 @@ namespace TeamBonk.Services
                 case RuleSuggested ruleSuggested:
                     Suggestions.OnAnswered(ruleSuggested);
                     break;
+                case TornadoesMoved tornadoesMoved:
+                    TeamBonk.Scripts.MainThreadDispatcher.Enqueue(() => TornadoSync.OnMoved(tornadoesMoved));
+                    break;
+                case FoundForTeam found:
+                    TeamBonk.Scripts.MainThreadDispatcher.Enqueue(() => SharedFinds.OnFound(found));
+                    break;
+                case TeamExtras teamExtras:
+                    EventManager.OnTeamExtras(teamExtras);
+                    break;
                 case PlayAgainVotes playAgainVotes:
                     Rematch.OnReceived(playAgainVotes);
                     break;
@@ -311,6 +320,10 @@ namespace TeamBonk.Services
             {
                 case RuleSuggested ruleSuggested:
                     Suggestions.OnAsked(ruleSuggested);
+                    break;
+                case FoundForTeam found:
+                    TeamBonk.Scripts.MainThreadDispatcher.Enqueue(() => SharedFinds.OnFound(found));
+                    Transport.SendToAllClientsExcept(found.OwnerId, found);
                     break;
                 case PlayAgain playAgain:
                     Rematch.OnReceived(playAgain);
@@ -626,7 +639,7 @@ namespace TeamBonk.Services
         /// <summary>Not <c>UpdatePlayer</c>: that would overwrite IsReady/Name/Inventory at 60 Hz (lobby-ready defect C).</summary>
         private void OnPlayersStateUpdate(PlayersStateUpdate update)
         {
-            foreach (var state in update.States)
+            foreach (var state in update.States ?? [])
             {
                 var player = playerManagerService.GetPlayer(state.ConnectionId);
                 if (player == null)
@@ -659,7 +672,7 @@ namespace TeamBonk.Services
 
         private void OnLobbyUpdate(LobbyUpdates lobbyUpdate)
         {
-            foreach (var player in lobbyUpdate.Players)
+            foreach (var player in lobbyUpdate.Players ?? [])
             {
                 var existingPlayer = playerManagerService.GetPlayer(player.ConnectionId);
                 if (existingPlayer == null)

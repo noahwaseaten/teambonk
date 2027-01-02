@@ -23,7 +23,7 @@ namespace TeamBonk.Scripts.NetPlayer
         private const float LEFT_MARGIN = 10f;
         private const float START_Y_OFFSET = 60f; // from the middle of the screen, below the quests
         private const float AVAILABLE_HEIGHT = 500f;
-        private const int SLIM_FROM = 4; // teammates, so five players
+        private static int SlimFrom => Configuration.ModConfig.SmallCards.Value ? 1 : 4; // teammates, so five players
         private const float SLIM_SCALE = 0.8f;
         private const float HELP_SCALE = 1f;
         private const float GROW_SPEED = 1.5f;
@@ -50,7 +50,7 @@ namespace TeamBonk.Scripts.NetPlayer
                 }
             }
 
-            if (!hide && playerCards.Count >= SLIM_FROM)
+            if (!hide && playerCards.Count >= SlimFrom)
             {
                 GrowForHelp();
             }
@@ -245,12 +245,12 @@ namespace TeamBonk.Scripts.NetPlayer
             return totalOffset;
         }
 
-        private void RescaleAndRepositionAllCards()
+        internal void RescaleAndRepositionAllCards()
         {
             if (playerCards.Count == 0) return;
 
             float cardHeight = CalculateCardHeight(playerCards.Count);
-            var isSlim = playerCards.Count >= SLIM_FROM;
+            var isSlim = playerCards.Count >= SlimFrom;
             foreach (var card in playerCards)
             {
                 card.SetSlim(isSlim);

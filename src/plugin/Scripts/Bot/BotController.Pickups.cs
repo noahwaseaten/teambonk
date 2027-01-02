@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MonoMod.Utils;
 using System.Collections.Generic;
 using System.Linq;
+using TeamBonk.Helpers;
 using TeamBonk.Services;
 using UnityEngine;
 
@@ -42,6 +43,50 @@ namespace TeamBonk.Scripts.Bot
 
             pickupsDropped++;
         }
+
+        /// <summary>TB_TORNADO=1: the host makes tornadoes, and takes everything that lies around for a quest.</summary>
+        private static readonly bool tornadoTour = System.Environment.GetEnvironmentVariable("TB_TORNADO") == "1";
+        private int tornadoStep;
+
+        private void TickTornadoes()
+        {
+            if (!tornadoTour || stageStartTime <= 0f || GameManager.Instance?.player == null)
+            {
+                return;
+            }
+
+            TornadoSync.Report();
+            var since = Time.time - stageStartTime;
+            if (tornadoStep == 0 && since > 8f)
+            {
+                tornadoStep = 1;
+                Plugin.Log.LogInfo($"[find-test] here: cages {Count<InteractableCage>()}, cage keys {Count<InteractableCageKey>()}, bananas {Count<InteractableBananarang>()}, unlocks {Count<InteractableUnlock>()}, plates {Count<DungeonPressurePlate>()}.");
+                if (IsAutoHost)
+                {
+                    EffectManager.Instance.SpawnTornadoes(4);
+                }
+            }
+            else if (tornadoStep == 1 && since > 16f)
+            {
+                tornadoStep = 2;
+                if (IsAutoHost)
+                {
+                    foreach (var thing in Helpers.Il2CppFindHelper.FindAll<BaseInteractable>().Where(t => t.GetComponent<InteractableCageKey>() != null || t.GetComponent<InteractableBananarang>() != null).ToList())
+                    {
+                        Plugin.Log.LogInfo($"[find-test] taking {thing.name}.");
+                        SharedFinds.Share(thing);
+                        thing.Interact();
+                    }
+                }
+            }
+            else if (tornadoStep == 2 && since > 20f)
+            {
+                tornadoStep = 3;
+                Plugin.Log.LogInfo($"[find-test] left: cages {Count<InteractableCage>()}, cage keys {Count<InteractableCageKey>()}, bananas {Count<InteractableBananarang>()}.");
+            }
+        }
+
+        private static int Count<T>() where T : Component => Helpers.Il2CppFindHelper.FindAll<T>().Count(t => t != null);
 
         /// <summary>Both copies: what is on its way to a teammate, or arrived there and was never confirmed.</summary>
         private void ReportPickups()

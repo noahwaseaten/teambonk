@@ -19,7 +19,8 @@ namespace TeamBonk.Scripts.Snapshot
         private readonly Dictionary<uint, double> pendingRemoval = new Dictionary<uint, double>();
 
         /// <summary>Their end overtook their beginning, which happens when a packet is lost. They used to hang in the air for the rest of the stage.</summary>
-        private readonly HashSet<uint> endedBeforeSpawn = new HashSet<uint>();
+        private readonly Dictionary<uint, double> endedBeforeSpawn = new Dictionary<uint, double>();
+        private const double OvertakenSeconds = 2; // ids are used again, and the next one has done nothing wrong
 
         private readonly List<uint> expiredScratch = new List<uint>();
 
@@ -33,11 +34,8 @@ namespace TeamBonk.Scripts.Snapshot
         {
             double renderTime = Time.timeAsDouble - interpolationDelayMs;
 
-            foreach (var projectileId in activeProjectiles.Keys)
+            foreach (var (projectileId, buffer) in snapshotsBuffers)
             {
-                if (!snapshotsBuffers.TryGetValue(projectileId, out var buffer))
-                    continue;
-
                 if (!HasEnoughSnapshots(buffer))
                     continue;
 
@@ -81,8 +79,10 @@ namespace TeamBonk.Scripts.Snapshot
                 return;
             }
 
-            var rocket = projectile.GetComponent<ProjectileRocket>()?.rocket;
-            var pool = Assets.Scripts.Objects.Pooling.PoolManager.Instance?.explosionPool;
+            var fired = projectile.GetComponent<ProjectileRocket>();
+            var rocket = fired == null ? null : fired.rocket;
+            var pools = Assets.Scripts.Objects.Pooling.PoolManager.Instance;
+            var pool = pools == null ? null : pools.explosionPool;
             if (rocket == null || pool == null || !rocket.gameObject.activeSelf)
             {
                 return;
@@ -227,7 +227,7 @@ namespace TeamBonk.Scripts.Snapshot
 
             // Ids are recycled; cancel a pending removal of the old one.
             pendingRemoval.Remove(id);
-            if (endedBeforeSpawn.Remove(id))
+            if (endedBeforeSpawn.Remove(id, out var endedAt) && Time.timeAsDouble - endedAt < OvertakenSeconds)
             {
                 pendingRemoval[id] = Time.timeAsDouble + interpolationDelayMs;
             }
@@ -296,7 +296,7 @@ namespace TeamBonk.Scripts.Snapshot
         {
             if (!activeProjectiles.ContainsKey(id))
             {
-                endedBeforeSpawn.Add(id);
+                endedBeforeSpawn[id] = Time.timeAsDouble;
                 snapshotsBuffers.Remove(id);
                 projectileOwners.Remove(id);
                 pendingRemoval.Remove(id);

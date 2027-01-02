@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using HarmonyLib;
 using TeamBonk.Configuration;
 using TeamBonk.Helpers;
@@ -13,9 +14,10 @@ namespace TeamBonk.Patches
     [HarmonyPatch(typeof(Settings))]
     internal static class SettingsScreenPatches
     {
-        private const string FadeRow = "TeamBonkFade", VoteRow = "TeamBonkVote", SteamRow = "TeamBonkSteam", HeaderName = "TeamBonkHeader";
+        private const string FadeRow = "TeamBonkFade", VoteRow = "TeamBonkVote", SteamRow = "TeamBonkSteam", BetaRow = "TeamBonkBeta", ReportRow = "TeamBonkReport", HeaderName = "TeamBonkHeader",
+            AimRow = "TeamBonkAim", CardsRow = "TeamBonkCards", BonkKeyRow = "TeamBonkBonkKey", PingKeyRow = "TeamBonkPingKey";
 
-        private static TextMeshProUGUI fade, vote, steam;
+        private static TextMeshProUGUI fade, vote, steam, beta, report, aim, cards, bonkKey, pingKey;
 
         [HarmonyPostfix]
         [HarmonyPatch(nameof(Settings.Start))] // not Rebuild: its code is shared with two other classes (SharedCodeCheck)
@@ -47,7 +49,69 @@ namespace TeamBonk.Patches
             fade.text = ModConfig.FadeTeammateAttacks.Value ? "On" : "Off";
             vote.text = ModConfig.VoteWithMouse.Value ? "Mouse" : $"{ModConfig.VoteYesKey.Value} / {ModConfig.VoteNoKey.Value}";
             steam.text = ModConfig.SteamOnly.Value ? "On" : "Off";
+            if (beta != null)
+            {
+                beta.text = ModConfig.BetaVersions.Value ? "On" : "Off";
+            }
+
+            aim.text = ModConfig.AimMode.Value ? "On" : "Off";
+            cards.text = ModConfig.SmallCards.Value ? "On" : "Off";
+            bonkKey.text = KeyName(ModConfig.TeamBonkKey.Value);
+            pingKey.text = KeyName(ModConfig.PingKey.Value);
+            report.text = "Copy Log";
         }
+
+        private static string KeyName(KeyCode key) => key switch
+        {
+            KeyCode.Mouse2 => "Middle Mouse",
+            > KeyCode.Mouse2 and <= KeyCode.Mouse6 => $"Mouse {key - KeyCode.Mouse0 + 1}",
+            >= KeyCode.Alpha0 and <= KeyCode.Alpha9 => $"{key - KeyCode.Alpha0}",
+            _ => key.ToString(),
+        };
+
+        private static TextMeshProUGUI asking;
+        private static float askedAt;
+
+        /// <summary>The next key that is pressed. Left and right click pick, vote and aim, and Escape leaves it as it was.</summary>
+        private static void AskForKey(BepInEx.Configuration.ConfigEntry<KeyCode> setting, TextMeshProUGUI value)
+        {
+            // The key that was just chosen can press the row again, if it is the one for that in a menu.
+            if (asking != null || Time.unscaledTime < askedAt + 0.3f)
+            {
+                return;
+            }
+
+            CoroutineRunner.Instance.Run(Asking(setting, value));
+        }
+
+        private static System.Collections.IEnumerator Asking(BepInEx.Configuration.ConfigEntry<KeyCode> setting, TextMeshProUGUI value)
+        {
+            asking = value;
+            value.text = "Press a Key";
+            yield return null; // the press that started it
+            while (value != null && value.gameObject.activeInHierarchy && !Input.GetKeyDown(KeyCode.Escape))
+            {
+                var pressed = Keys.FirstOrDefault(Input.GetKeyDown);
+                if (pressed != KeyCode.None)
+                {
+                    setting.Value = pressed;
+                    ModConfig.Save();
+                    break;
+                }
+
+                yield return null;
+            }
+
+            asking = null;
+            askedAt = Time.unscaledTime;
+            if (value != null)
+            {
+                value.text = KeyName(setting.Value);
+            }
+        }
+
+        private static readonly KeyCode[] Keys = Enum.GetValues<KeyCode>()
+            .Where(k => k is not (KeyCode.None or KeyCode.Escape or KeyCode.Mouse0 or KeyCode.Mouse1) && k < KeyCode.JoystickButton0).Distinct().ToArray();
 
         private static void AddRows(Settings settings)
         {
@@ -61,26 +125,66 @@ namespace TeamBonk.Patches
             UnityEngine.Object.DestroyImmediate(header.GetComponent<SettingsHeaderMonoObject>());
             header.name = HeaderName;
             header.GetComponentInChildren<TextMeshProUGUI>(true).text = "TeamBonk";
-            var fadeRow = MakeRow(settings, holder.transform, FadeRow, "Fade teammates' attacks", ModConfig.FadeTeammateAttacks, TeammateLook.Switched, out fade);
-            var voteRow = MakeRow(settings, holder.transform, VoteRow, "Vote with", ModConfig.VoteWithMouse, null, out vote);
-            // A session that is already open goes on as it was made.
-            var steamRow = MakeRow(settings, holder.transform, SteamRow, "Steam only", ModConfig.SteamOnly, () => ModConfig.SteamOnlyChosen.Value = true, out steam);
-            header.transform.SetParent(content, false);
-            fadeRow.transform.SetParent(content, false);
-            voteRow.transform.SetParent(content, false);
-            steamRow.transform.SetParent(content, false);
-            UnityEngine.Object.Destroy(holder);
+            var rows = new System.Collections.Generic.List<GameObject>
+            {
+                header,
+                Switch(settings, holder.transform, FadeRow, "Fade teammates' attacks", ModConfig.FadeTeammateAttacks, TeammateLook.Switched, out fade),
+                Switch(settings, holder.transform, CardsRow, "Small teammate cards", ModConfig.SmallCards, () =>
+                {
+                    if (Plugin.Instance.NetPlayersDisplayer != null)
+                    {
+                        Plugin.Instance.NetPlayersDisplayer.RescaleAndRepositionAllCards();
+                    }
+                }, out cards),
+                Switch(settings, holder.transform, AimRow, "Aim at one enemy", ModConfig.AimMode, null, out aim),
+                Switch(settings, holder.transform, VoteRow, "Vote with", ModConfig.VoteWithMouse, null, out vote),
+                MakeRow(settings, holder.transform, BonkKeyRow, "Team Bonk key", () => AskForKey(ModConfig.TeamBonkKey, bonkKey), out bonkKey),
+                MakeRow(settings, holder.transform, PingKeyRow, "Ping key", () => AskForKey(ModConfig.PingKey, pingKey), out pingKey),
+                // A session that is already open goes on as it was made.
+                Switch(settings, holder.transform, SteamRow, "Steam only", ModConfig.SteamOnly, () => ModConfig.SteamOnlyChosen.Value = true, out steam),
+            };
+            beta = null;
+            if (UpdateCheck.HasBetas)
+            {
+                rows.Add(Switch(settings, holder.transform, BetaRow, "Beta versions", ModConfig.BetaVersions, UpdateCheck.AskAgain, out beta));
+            }
+
+            rows.Add(MakeRow(settings, holder.transform, ReportRow, "Report a problem", CopyReport, out report));
 
             // First, so that nobody has to scroll for it.
-            header.transform.SetSiblingIndex(0);
-            fadeRow.transform.SetSiblingIndex(1);
-            voteRow.transform.SetSiblingIndex(2);
-            steamRow.transform.SetSiblingIndex(3);
+            for (var i = 0; i < rows.Count; i++)
+            {
+                rows[i].transform.SetParent(content, false);
+                rows[i].transform.SetSiblingIndex(i);
+            }
+
+            UnityEngine.Object.Destroy(holder);
             settings.gameContentNav?.Refresh();
         }
 
-        private static GameObject MakeRow(Settings settings, Transform holder, string name, string title, BepInEx.Configuration.ConfigEntry<bool> setting,
-            Action onSwitched, out TextMeshProUGUI value)
+        private static void CopyReport()
+        {
+            try
+            {
+                report.text = Report.Copy() ? "Copied" : "Saved";
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning($"[report] not made: {ex}");
+                report.text = "Didn't work";
+            }
+        }
+
+        private static GameObject Switch(Settings settings, Transform holder, string name, string title, BepInEx.Configuration.ConfigEntry<bool> setting,
+            Action onSwitched, out TextMeshProUGUI value) => MakeRow(settings, holder, name, title, () =>
+        {
+            setting.Value = !setting.Value;
+            onSwitched?.Invoke();
+            ModConfig.Save();
+            ShowValues();
+        }, out value);
+
+        private static GameObject MakeRow(Settings settings, Transform holder, string name, string title, Action onPress, out TextMeshProUGUI value)
         {
             var row = UnityEngine.Object.Instantiate(settings.enumPrefab, holder, false);
             row.name = name;
@@ -102,14 +206,7 @@ namespace TeamBonk.Patches
                 graphic.raycastTarget = false;
             }
 
-            ours.SetOnClickAction(() =>
-            {
-                setting.Value = !setting.Value;
-                onSwitched?.Invoke();
-                ModConfig.Save();
-                ShowValues();
-            });
-
+            ours.SetOnClickAction(onPress);
             return row;
         }
     }

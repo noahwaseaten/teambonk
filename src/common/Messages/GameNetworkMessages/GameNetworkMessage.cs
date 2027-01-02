@@ -117,6 +117,9 @@ namespace TeamBonk.Common.Messages
     [MemoryPackUnion(115, typeof(PlayAgain))]
     [MemoryPackUnion(116, typeof(PlayAgainVotes))]
     [MemoryPackUnion(117, typeof(RuleSuggested))]
+    [MemoryPackUnion(118, typeof(TornadoesMoved))]
+    [MemoryPackUnion(119, typeof(FoundForTeam))]
+    [MemoryPackUnion(120, typeof(TeamExtras))]
     public partial interface IGameNetworkMessage
     {
 

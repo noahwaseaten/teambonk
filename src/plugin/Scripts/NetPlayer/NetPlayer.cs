@@ -310,11 +310,7 @@ namespace TeamBonk.Scripts.NetPlayer
             }
 
             graveMarker?.Remove();
-
-            if (interpolator != null)
-            {
-                GameObject.Destroy(interpolator);
-            }
+            hasInitializedConstantAttacks = false; // the interpolator stays: it goes on with the next look
 
             if (constantAttacks != null)
             {
@@ -527,7 +523,7 @@ namespace TeamBonk.Scripts.NetPlayer
             try
             {
                 var minimapCamera = GameManager.Instance.player.minimapCamera.GetComponent<MinimapCamera>();
-                if (minimapCamera?.playerIcon == null)
+                if (minimapCamera == null || minimapCamera.playerIcon == null)
                 {
                     Plugin.Log.LogWarning("Cannot create minimap icon: playerIcon is null");
                     return;
@@ -569,8 +565,6 @@ namespace TeamBonk.Scripts.NetPlayer
                 }
 
                 nameplate = new GameObject($"Nameplate_NetPlayer_{connectionId}");
-                UnityEngine.GameObject.DontDestroyOnLoad(nameplate);
-
                 nameplateText = nameplate.AddComponent<TextMeshProUGUI>();
 
                 nameplateText.text = player.Name;
@@ -605,7 +599,11 @@ namespace TeamBonk.Scripts.NetPlayer
 
         private void UpdateNameplateRotation()
         {
-            if (nameplate == null || nameplateText == null || GameManager.Instance?.playerCamera == null || Model == null) return;
+            if (nameplate == null || nameplateText == null || Model == null || UiManager.Instance == null
+                || GameManager.Instance == null || GameManager.Instance.playerCamera == null || GameManager.Instance.player == null)
+            {
+                return;
+            }
 
             // Hidden outside play, or it draws over end and loading screens; and over a window it would cover what there is to choose.
             // And two who are down cannot help each other.
@@ -759,7 +757,8 @@ namespace TeamBonk.Scripts.NetPlayer
 
                 if (!enabled)
                 {
-                    var boss = MusicController.Instance.finalFightController.boss;
+                    var fight = MusicController.Instance == null ? null : MusicController.Instance.finalFightController;
+                    var boss = fight == null ? null : fight.boss;
                     if (boss == null)
                     {
                         return; // only the animation needs it

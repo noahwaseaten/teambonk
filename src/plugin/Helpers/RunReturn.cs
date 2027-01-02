@@ -157,6 +157,7 @@ namespace TeamBonk.Helpers
             }
 
             transport.Value.SendToClient(id, Plugin.Services.GetRequiredService<ILobbySettingsService>().Current);
+            transport.Value.SendToClient(id, Plugin.Services.GetRequiredService<ILobbySettingsService>().Extras);
             TellWhoIsHere(id);
             var config = MapController.runConfig;
             transport.Value.SendToClient(id, new RunResumed

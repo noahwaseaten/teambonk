@@ -534,6 +534,12 @@ namespace TeamBonk.Helpers
                             replayedByPool[kind] = queue;
                         }
 
+                        // Those that are back in the pool are of no use here, and there are thousands in a long run.
+                        while (queue.TryPeek(out var first) && (first == null || !replayedObjects.Contains(first.GetInstanceID())))
+                        {
+                            queue.Dequeue();
+                        }
+
                         queue.Enqueue(obj);
                         obj.transform.SetPositionAndRotation(pos, ToRotation(e));
                         obj.transform.localScale = new Vector3(e.Sx, e.Sy, e.Sz);

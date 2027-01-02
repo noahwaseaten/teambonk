@@ -142,8 +142,8 @@ GitHub if you installed it by hand. You can turn all of this off in the config.
 
 It's mostly tested with two players. Four to six players, controllers, Linux and the Steam Deck haven't been tested.
 
-If something breaks, open an [issue on GitHub](https://github.com/noahwaseaten/teambonk/issues) with `BepInEx\LogOutput.log` from both
-players. The [guide](https://github.com/noahwaseaten/teambonk/blob/main/docs/GUIDE.md)
+If something breaks, press **Report a problem** in the game's Settings, under TeamBonk. It copies your log without names, IP addresses
+and codes, and opens the page to paste it into. The [guide](https://github.com/noahwaseaten/teambonk/blob/main/docs/GUIDE.md)
 has all the settings.
 
 ## Credits

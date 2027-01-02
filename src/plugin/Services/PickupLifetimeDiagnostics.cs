@@ -67,7 +67,7 @@ namespace TeamBonk.Services
             var neverTotal = never.Sum(kv => kv.Value);
             var removedTotal = removed.Sum(kv => kv.Value);
 
-            Plugin.Log.LogWarning(
+            Plugin.Log.Log(neverTotal > 0 ? BepInEx.Logging.LogLevel.Warning : BepInEx.Logging.LogLevel.Debug,
                 $"[pickup] {neverTotal + removedTotal} unresolved pickup instruction(s) in the last " +
                 $"~{REPORT_INTERVAL_SECONDS:F0}s - " +
                 $"NEVER-REGISTERED {neverTotal} [{Describe(never)}], " +

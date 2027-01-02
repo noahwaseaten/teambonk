@@ -341,7 +341,7 @@ namespace TeamBonk.Services
                     value = PlayerStats.GetStat((EStat)stat);
                 }
 
-                if (lastSent.TryGetValue(stat, out var previous) && previous == value)
+                if (lastSent.TryGetValue(stat, out var previous) && previous.Equals(value)) // also when it is not a number
                 {
                     continue;
                 }

@@ -27,9 +27,11 @@ namespace TeamBonk.Helpers
         }
 
         private const string Repository = "https://github.com/noahwaseaten/teambonk/releases/";
-        private const string Question = "https://api.github.com/repos/noahwaseaten/teambonk/releases/latest";
+        private const string Question = "https://api.github.com/repos/noahwaseaten/teambonk/releases";
 
         private static string checksum = "";
+        private static bool isBeta;
+        private static int questions;
 
         /// <summary>"1.17"</summary>
         internal static string Newer { get; private set; } = "";
@@ -48,7 +50,20 @@ namespace TeamBonk.Helpers
         /// <summary>Mod managers name the folder "Team-TeamBonk". Empty for a zip that was unpacked by hand.</summary>
         private static string Team => IsManaged ? Regex.Match(Folder, @"[\\/]([A-Za-z0-9_]+)-TeamBonk(?=[\\/]|$)", RegexOptions.RightToLeft).Groups[1].Value : "";
 
-        private static string Page => Team.Length > 0 ? $"https://thunderstore.io/c/megabonk/p/{Team}/TeamBonk/" : Repository + "latest";
+        private static string Page => Team.Length > 0 ? $"https://thunderstore.io/c/megabonk/p/{Team}/TeamBonk/" : isBeta ? $"{Repository}tag/v{Newer}" : Repository + "latest";
+
+        /// <summary>A mod manager only knows what is on Thunderstore, and there are no betas there.</summary>
+        internal static bool HasBetas => !IsManaged;
+
+        /// <summary>After switching the betas on or off.</summary>
+        internal static void AskAgain()
+        {
+            if (State is Step.None or Step.Available or Step.Failed)
+            {
+                State = Step.None;
+                _ = Task.Run(Ask);
+            }
+        }
 
         internal static void Start()
         {
@@ -94,7 +109,7 @@ namespace TeamBonk.Helpers
             Step.Installing => ($"Installing {Newer}...", "Wait"),
             Step.Installed => ("Restart the game", "Quit"),
             Step.Failed => ("That didn't work", "Open Page"),
-            _ => ($"TeamBonk {Newer} is out", IsManaged || checksum.Length == 0 ? "Open Page" : "Update"),
+            _ => ($"{(isBeta ? "Beta" : "TeamBonk")} {Newer} is out", IsManaged || checksum.Length == 0 ? "Open Page" : "Update"),
         };
 
         private static HttpClient Http(int seconds)
@@ -106,6 +121,7 @@ namespace TeamBonk.Helpers
 
         private static async Task Ask()
         {
+            var question = System.Threading.Interlocked.Increment(ref questions);
             try
             {
                 var own = MyPluginInfo.PLUGIN_VERSION;
@@ -113,10 +129,15 @@ namespace TeamBonk.Helpers
                 own = Environment.GetEnvironmentVariable("TB_OWNVERSION") ?? own;
 #endif
                 using var http = Http(15);
-                var answer = await http.GetStringAsync(Team.Length > 0 ? $"https://thunderstore.io/api/experimental/package/{Team}/TeamBonk/" : Question);
-                Newer = NewerThan(own, answer);
-                checksum = ChecksumOf($"TeamBonk-{Newer}.zip", answer);
-                State = Newer.Length > 0 ? Step.Available : Step.None;
+                var found = Release.Newest(own, await http.GetStringAsync(Team.Length > 0 ? $"https://thunderstore.io/api/experimental/package/{Team}/TeamBonk/"
+                    : ModConfig.BetaVersions.Value && HasBetas ? Question + "?per_page=10" : Question + "/latest"));
+                if (question != questions || State is Step.Installing or Step.Installed)
+                {
+                    return; // asked again since, or the button was faster
+                }
+
+                (Newer, checksum, isBeta) = (found?.Version ?? "", found?.Checksum ?? "", found?.IsBeta ?? false);
+                State = found != null ? Step.Available : Step.None;
             }
             catch (Exception ex)
             {
@@ -145,15 +166,5 @@ namespace TeamBonk.Helpers
 #if DEBUG
         internal static void Pretend(Step step) => (Newer, checksum, State) = ("1.17", "-", step);
 #endif
-
-        internal static string NewerThan(string own, string answer)
-        {
-            var tag = Regex.Match(answer, "\"(?:tag_name|version_number)\"\\s*:\\s*\"v?([0-9.]+)\"").Groups[1].Value;
-            return Version.TryParse(tag, out var newest) && Version.TryParse(own, out var mine) && newest > mine ? tag : "";
-        }
-
-        /// <summary>Each file of a release is described by an object of its own, which holds another one only for who uploaded it.</summary>
-        internal static string ChecksumOf(string file, string answer) =>
-            Regex.Match(answer, "\"name\"\\s*:\\s*\"" + Regex.Escape(file) + "\"(?:(?!\"name\"\\s*:).)*?\"digest\"\\s*:\\s*\"sha256:([0-9a-f]{64})\"", RegexOptions.Singleline).Groups[1].Value;
     }
 }

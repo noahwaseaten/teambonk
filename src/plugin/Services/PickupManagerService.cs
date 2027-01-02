@@ -66,12 +66,9 @@ namespace TeamBonk.Services
         /// <summary>Client side.</summary>
         public void SetSpawnedPickup(uint pickupId, Pickup pickup)
         {
-            if (!spawnedPickups.TryAdd(pickupId, pickup))
-            {
-                Plugin.Log.LogWarning($"Attempted to add an pickup that already exists. PickupId: {pickupId}");
-            }
+            spawnedPickups[pickupId] = pickup; // the host never gives an id twice, so one from before is left over
 
-            // OB-5: even when TryAdd loses; the id is known either way.
+            // OB-5.
             PickupLifetimeDiagnostics.RecordRegistered(pickupId);
         }
 
@@ -113,7 +110,14 @@ namespace TeamBonk.Services
                 return;
             }
 
-            if (pickup.ePickup == EPickup.Xp)
+            if (pickup.IsGone() || PickupManager.Instance == null)
+            {
+                return;
+            }
+
+            // Another orb by now, which still has to be picked up, must stay in the game's list.
+            var now = DynamicData.For(pickup).Get<uint?>("pickupId");
+            if (pickup.ePickup == EPickup.Xp && (now == null || now == id))
             {
                 PickupManager.Instance.xpList.RemovePickup(pickup);
             }
@@ -124,14 +128,13 @@ namespace TeamBonk.Services
         public IEnumerable<(uint, Pickup)> GetAllPickupXp()
         {
             return spawnedPickups
-                .ToList()
-                .Where(p => p.Value.ePickup == EPickup.Xp)
+                .Where(p => !p.Value.IsGone() && p.Value.ePickup == EPickup.Xp)
                 .Select(p => (p.Key, p.Value));
         }
 
         public List<(uint Id, Pickup Pickup)> GetOldest(EPickup kind, int count) => spawnedPickups
             .OrderBy(p => p.Key)
-            .Where(p => p.Value != null && p.Value.ePickup == kind && p.Value.target == null
+            .Where(p => !p.Value.IsGone() && p.Value.ePickup == kind && p.Value.target == null
                 && !DynamicData.For(p.Value).Get<uint?>("ownerId").HasValue)
             .Take(count).Select(p => (p.Key, p.Value)).ToList();
 
@@ -143,7 +146,7 @@ namespace TeamBonk.Services
         {
             var stopped = 0;
 
-            foreach (var kv in spawnedPickups.ToList())
+            foreach (var kv in spawnedPickups)
             {
                 var pickup = kv.Value;
                 if (pickup == null)

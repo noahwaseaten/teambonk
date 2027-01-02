@@ -14,6 +14,7 @@ namespace TeamBonk.Configuration
         public static ConfigEntry<bool> FadeTeammateAttacks { get; private set; }
         public static ConfigEntry<float> TeammateAttackOpacity { get; private set; }
         public static ConfigEntry<bool> CheckForUpdates { get; private set; }
+        public static ConfigEntry<bool> BetaVersions { get; private set; }
         public static ConfigEntry<KeyCode> PingKey { get; private set; }
         public static ConfigEntry<KeyCode> TeamBonkKey { get; private set; }
         public static ConfigEntry<bool> VoteWithMouse { get; private set; }
@@ -36,6 +37,11 @@ namespace TeamBonk.Configuration
 
         public static ConfigEntry<bool> NeverPause { get; private set; }
         public static ConfigEntry<bool> ShrineDuoBoost { get; private set; }
+        public static ConfigEntry<bool> TeamBonk { get; private set; }
+        public static ConfigEntry<bool> LastStands { get; private set; }
+        public static ConfigEntry<bool> HarderSwarm { get; private set; }
+        public static ConfigEntry<bool> AimMode { get; private set; }
+        public static ConfigEntry<bool> SmallCards { get; private set; }
         public static ConfigEntry<bool> OriginalGame { get; private set; }
         public static ConfigEntry<bool> EndlessRun { get; private set; }
         public static ConfigEntry<float> ChoiceGuardSeconds { get; private set; }
@@ -93,6 +99,13 @@ namespace TeamBonk.Configuration
                 "CheckForUpdates",
                 true,
                 "Ask GitHub once per start whether there is a newer TeamBonk, and say so in the menu. It is only installed when you press the button."
+            );
+            BetaVersions = config.Bind(
+                "Player",
+                "BetaVersions",
+                false,
+                "Also offer versions that are still being tried out, for copies that were not installed from Thunderstore. Everyone in a " +
+                "team should have the same version. Also in the game's settings."
             );
             TeammateAttackOpacity = config.Bind(
                 "Player",
@@ -421,6 +434,11 @@ namespace TeamBonk.Configuration
                 "then resumes for everyone at once, unless NeverPause is on. Off gives each player their own XP and never pauses. " +
                 "Builds are always your own. Only the host's setting counts."
             );
+            TeamBonk = config.Bind("Gameplay", "TeamBonk", true, "Kills fill a circle, and when it is full the team can bring the hammer down. Only the host's setting counts.");
+            LastStands = config.Bind("Gameplay", "LastStands", true, "When everyone is down you get a few seconds to dig yourselves out, twice a run. Off: the run is over. Only the host's setting counts.");
+            HarderSwarm = config.Bind("Gameplay", "HarderSwarm", true, "Enemies hit harder and have more health the longer the final swarm lasts. Only the host's setting counts.");
+            AimMode = config.Bind("Player", "AimMode", true, "Right click sends your attacks at the enemy you look at. Off: the game's own aiming. Also in the game's settings.");
+            SmallCards = config.Bind("Player", "SmallCards", false, "Always show your teammates on small cards, as with five players. Also in the game's settings.");
             NeverPause = config.Bind(
                 "Gameplay",
                 "NeverPause",

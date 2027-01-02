@@ -1,4 +1,5 @@
 using BepInEx.Logging;
+using TeamBonk.Common.Messages;
 using TeamBonk.Common.Messages.GameNetworkMessages;
 using TeamBonk.Configuration;
 using TeamBonk.Patches;
@@ -27,6 +28,16 @@ namespace TeamBonk.Services
         bool SameStart { get; }
         bool SkipChests { get; }
         bool ItemTrading { get; }
+
+        /// <summary>The hammer. Off with the original game, like the next two.</summary>
+        bool TeamBonk { get; }
+        bool LastStands { get; }
+
+        /// <summary>Enemies get stronger the longer the final swarm lasts.</summary>
+        bool HarderSwarm { get; }
+
+        /// <summary>Goes out right behind <see cref="Current"/>.</summary>
+        TeamExtras Extras { get; }
 
         /// <summary>Always so when everyone levels up on their own.</summary>
         bool NeverPause { get; }
@@ -59,6 +70,7 @@ namespace TeamBonk.Services
             this.playerManagerService = playerManagerService;
             this.logger = logger;
             EventManager.SubscribeLobbySettingsEvents(OnReceivedLobbySettings);
+            EventManager.SubscribeTeamExtrasEvents(OnReceivedExtras);
         }
 
         public bool NoProjectileCap => current.NoProjectileCap;
@@ -78,6 +90,14 @@ namespace TeamBonk.Services
         public bool SkipChests => current.SkipChestAnimation;
 
         public bool ItemTrading => current.ItemTrading;
+
+        public TeamExtras Extras { get; private set; } = new();
+
+        public bool TeamBonk => Extras.TeamBonk && !OriginalGame;
+
+        public bool LastStands => Extras.LastStands && !OriginalGame;
+
+        public bool HarderSwarm => Extras.HarderSwarm && !OriginalGame;
 
         public bool NeverPause => current.NeverPause || !current.SharedExperience;
 
@@ -134,13 +154,24 @@ namespace TeamBonk.Services
             Plugin.Instance.Mode.EnabledSharedExperience = current.SharedExperience;
             Patches.Enemies.EnemyPoolSize.Apply(current.NoEnemyCap);
 
+            Extras = new TeamExtras { TeamBonk = ModConfig.TeamBonk.Value, LastStands = ModConfig.LastStands.Value, HarderSwarm = ModConfig.HarderSwarm.Value };
             transport.SendToAllClients(current, NetDelivery.ReliableOrdered);
-            logger.LogInfo($"[lobby-settings] Host settings for this session: {Describe(current)}.");
+            transport.SendToAllClients(Extras, NetDelivery.ReliableOrdered);
+            logger.LogInfo($"[lobby-settings] Host settings for this session: {Describe(current)}, {DescribeExtras()}.");
         }
+
+        private void OnReceivedExtras(TeamExtras extras)
+        {
+            Extras = extras ?? new TeamExtras();
+            logger.LogInfo($"[lobby-settings] And from the host: {DescribeExtras()}.");
+        }
+
+        private string DescribeExtras() => $"team bonk {(TeamBonk ? "ON" : "off")}, last stands {(LastStands ? "ON" : "off")}, harder swarm {(HarderSwarm ? "ON" : "off")}";
 
         private void OnReceivedLobbySettings(LobbySettings settings)
         {
             current = settings ?? new LobbySettings();
+            Extras = new TeamExtras();
             SameStartPatches.Reset();
             Plugin.Instance.Mode.EnabledSharedExperience = current.SharedExperience;
             Patches.Enemies.EnemyPoolSize.Apply(current.NoEnemyCap);
@@ -150,6 +181,7 @@ namespace TeamBonk.Services
         public void Reset()
         {
             current = new LobbySettings();
+            Extras = new TeamExtras();
             NoProjectileCapPatches.RestoreAll();
             Patches.Enemies.EnemyPoolSize.Restore();
         }

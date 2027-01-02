@@ -180,7 +180,7 @@ namespace TeamBonk.Patches
             hiddenParticles.Clear();
         }
 
-        private static void Breathe() => breatheUntil = Time.time
+        private static void Breathe() => breatheUntil = GameManager.Instance == null || GameManager.Instance.player == null ? 0f : Time.time
             + (FinalSwarm.IsOn && !playerManagerService.IsAlone ? SwarmBreatherSeconds : Mathf.Min(BreatherSeconds + (BreatherSecondsPerLevel * GameManager.Instance.player.inventory.playerXp.level), LongestBreatherSeconds));
 
         private static bool IsTeamBreathing() => Time.time < breatheUntil && !playerManagerService.IsAlone && !lobbySettingsService.NeverPause;

@@ -51,7 +51,7 @@ namespace TeamBonk.Services
             _queuedTargetIds.Clear();
         }
 
-        /// <summary>Peeks the next orb target; repeatable before GetNextTargetAndOrbId.</summary>
+        /// <summary>A new id for each orb of a volley, all for the same player.</summary>
         public Tuple<uint, uint> PeakNextTarget()
         {
             if (!_queuedTargetIds.TryPeek(out var targetId))

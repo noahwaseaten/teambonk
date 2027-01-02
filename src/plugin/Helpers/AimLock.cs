@@ -55,7 +55,7 @@ namespace TeamBonk.Helpers
         private static bool IsAlone => Plugin.Services.GetRequiredService<ISynchronizationService>().IsServerMode() == null;
 
         /// <summary>Alone there is no host to ask, and the last one's answer does not count.</summary>
-        private static bool IsOriginal => IsAlone ? ModConfig.OriginalGame.Value : Plugin.Services.GetRequiredService<ILobbySettingsService>().OriginalGame;
+        private static bool IsOriginal => !ModConfig.AimMode.Value || IsAlone && ModConfig.OriginalGame.Value || !IsAlone && Plugin.Services.GetRequiredService<ILobbySettingsService>().OriginalGame;
 
         /// <summary>Every frame of a run, also without a team.</summary>
         internal static void Tick()

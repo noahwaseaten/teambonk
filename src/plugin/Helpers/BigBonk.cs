@@ -74,11 +74,30 @@ namespace TeamBonk.Helpers
         internal static float OwnCharge => IsHost ? Mathf.Floor(meter.Charge * 50f) / 50f : 0f;
 
         private static bool IsHost => session.IsServerMode() == true;
-        private static bool IsOn => session.HasNetplaySessionStarted() && !players.IsAlone && !lobbySettings.OriginalGame;
+        private static bool IsOn => session.HasNetplaySessionStarted() && !players.IsAlone && lobbySettings.TeamBonk;
         private static uint Me => players.GetLocalPlayer().ConnectionId;
 
-        private static float Charge => IsHost ? meter.Charge
-            : players.GetAllPlayersExceptLocal().Select(p => stats.GetRemoteStat(p.ConnectionId, PlayerStatsSyncService.BonkKey) ?? 0f).DefaultIfEmpty(0f).Max();
+        private static float heardCharge;
+        private static int heardInFrame = -1;
+
+        private static float Charge
+        {
+            get
+            {
+                if (IsHost)
+                {
+                    return meter.Charge;
+                }
+
+                if (Time.frameCount - heardInFrame is < 0 or > 5) // it comes in steps, and asking goes through the whole team
+                {
+                    heardInFrame = Time.frameCount;
+                    heardCharge = players.GetAllPlayersExceptLocal().Select(p => stats.GetRemoteStat(p.ConnectionId, PlayerStatsSyncService.BonkKey) ?? 0f).DefaultIfEmpty(0f).Max();
+                }
+
+                return heardCharge;
+            }
+        }
 
         /// <summary>Host only: what every hit on an enemy is multiplied with.</summary>
         internal static float DamageFactor => weakFor > 0f && !isHitting ? BonkMeter.WeakFactor : 1f;

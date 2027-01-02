@@ -13,6 +13,9 @@ namespace TeamBonk.Services
         public uint AddChest(Object chestObject);
 
         public void PushNextChestId(uint chestId);
+
+        /// <summary>If the chest it was for did not come.</summary>
+        public void DropNextChestId();
         public uint? SetNextChest(Object chestObject);
         public Object? GetChest(uint chestId);
         public void RemoveChest(uint chestId);
@@ -43,6 +46,8 @@ namespace TeamBonk.Services
         {
             nextIds.Enqueue(chestId);
         }
+
+        public void DropNextChestId() => nextIds.Clear();
 
         public uint? SetNextChest(Object chestObject)
         {
@@ -82,9 +87,10 @@ namespace TeamBonk.Services
 
         public KeyValuePair<uint, Object> GetChestByReference(OpenChest instance)
         {
+            var wanted = instance.gameObject;
             foreach (var kvp in chests)
             {
-                if (kvp.Value == instance.gameObject)
+                if (kvp.Value == wanted)
                 {
                     return kvp;
                 }

@@ -162,24 +162,21 @@ namespace TeamBonk.Services
                 return retargetedEnemies;
             }
 
-            var oldTargetEnemies = spawnedEnemies.Values.Where(enemy =>
+            foreach (var (enemyId, enemy) in spawnedEnemies)
             {
-                var currentTargetid = DynamicData.For(enemy).Get<uint?>("targetId");
-                if (currentTargetid.HasValue && currentTargetid.Value == oldTargetId)
+                if (enemy.IsGone())
                 {
-                    return true;
+                    continue;
                 }
-                return false;
-            });
 
+                var data = DynamicData.For(enemy);
+                if (data.Get<uint?>("targetId") != oldTargetId)
+                {
+                    continue;
+                }
 
-            foreach (var oldEnemy in oldTargetEnemies)
-            {
                 var randomNewTargetId = candidates[Random.Range(0, candidates.Count)];
-
-                DynamicData.For(oldEnemy).Set("targetId", randomNewTargetId);
-                var enemyId = GetEnemyByReference(oldEnemy).Key;
-
+                data.Set("targetId", randomNewTargetId);
                 retargetedEnemies.Add((enemyId, randomNewTargetId));
             }
 
@@ -253,7 +250,22 @@ namespace TeamBonk.Services
                     continue;
                 }
 
-                var current = enemy.ToModel(id, body.Transform, body.Address, body.TransformAddress);
+                EnemyModel current;
+                try
+                {
+                    current = enemy.ToModel(id, body.Transform, body.Address, body.TransformAddress);
+                }
+                catch (System.Exception ex)
+                {
+                    bodies.Remove(id);
+                    if (unreadable.Add(id))
+                    {
+                        logger.LogWarning($"[enemies] {id} cannot be read; the others go on: {ex.Message}");
+                    }
+
+                    continue;
+                }
+
                 if (!isKnown || HasDelta(previous, current))
                 {
                     selected.Add(current);
@@ -280,13 +292,16 @@ namespace TeamBonk.Services
             return selected;
         }
 
+        /// <summary>Said once for each.</summary>
+        private readonly HashSet<uint> unreadable = [];
+
         private readonly List<Vector3> viewers = [];
 
         /// <summary>Where guests are looking at enemies. Whoever is down watches a teammate, which may be anybody.</summary>
         private void FindViewers()
         {
             viewers.Clear();
-            var players = playerManagerService.GetAllPlayers().ToList();
+            var players = playerManagerService.GetAllPlayers();
             var isAnyDown = players.Any(p => p.Hp == 0);
             foreach (var player in players)
             {
@@ -387,12 +402,14 @@ namespace TeamBonk.Services
         /// <summary>Client side.</summary>
         public void SetSpawnedEnemy(uint enemyId, Enemy enemy)
         {
-            if (!spawnedEnemies.TryAdd(enemyId, enemy))
+            if (spawnedEnemies.TryGetValue(enemyId, out var before) && !before.IsGone())
             {
                 Plugin.Log.LogWarning($"Attempted to add an enemy that already exists. EnemyId: {enemyId}");
                 return;
             }
 
+            UnindexId(enemyId);
+            spawnedEnemies[enemyId] = enemy;
             DynamicData.For(enemy).Set("netplayId", enemyId);
             IndexRegistration(enemyId, enemy);
         }
@@ -405,7 +422,16 @@ namespace TeamBonk.Services
                 return new KeyValuePair<uint, Enemy>(netplayId.Value, stored);
             }
 
-            return spawnedEnemies.FirstOrDefault(kv => kv.Value == enemy);
+            uint id;
+            lock (instanceLock)
+            {
+                if (!idByInstance.TryGetValue(enemy.GetInstanceID(), out id))
+                {
+                    return default;
+                }
+            }
+
+            return spawnedEnemies.TryGetValue(id, out stored) ? new KeyValuePair<uint, Enemy>(id, stored) : default;
         }
 
         public void RemoveEnemyById(uint id)
@@ -597,8 +623,15 @@ namespace TeamBonk.Services
 
         public Vector3? PlaceBossInSight(uint playerId)
         {
+            var game = GameManager.Instance;
+            if (game == null || game.player == null || game.playerCamera == null)
+            {
+                return null;
+            }
+
             var isLocal = playerManagerService.IsLocalConnectionId(playerId);
-            var body = isLocal ? GameManager.Instance.player.transform : playerManagerService.GetNetPlayerByNetplayId(playerId)?.Model?.transform;
+            var mate = isLocal ? null : playerManagerService.GetNetPlayerByNetplayId(playerId);
+            var body = isLocal ? game.player.transform : mate == null || mate.Model == null ? null : mate.Model.transform;
             if (body == null)
             {
                 return null;

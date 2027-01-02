@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.3.0
+
+- Tornadoes in the desert are in the same place for everyone
+- The banana, the cage and its key, and everything else you find for a quest or an unlock count for the whole team
+- A pressure plate in the crypt opens the way for everyone
+- The host can turn off the Team Bonk, last stands and the harder final swarm in the lobby's options
+- New in the game's settings: small teammate cards, aiming at one enemy on or off, and your own keys for the Team Bonk and for pings
+- **Beta versions** in the game's settings: the update button also offers versions that are still being tried out. Not for Thunderstore copies
+- **Report a problem** in the game's settings: copies your log without names, IP addresses and codes, and opens the page to paste it into
+- Fixed a teammate who stood still and lost their auras after changing their look during a run
+- Fixed a player who fell without a grave
+- Fixed a guest who stayed behind when a teammate went through the portal
+- Less work for the game with many enemies, projectiles and players
+
 ## 3.2.4
 
 - Fixed power-ups that stayed on the ground after a teammate had taken them, so somebody else could take them again
