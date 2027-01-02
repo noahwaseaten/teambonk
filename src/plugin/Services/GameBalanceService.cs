@@ -80,7 +80,7 @@ namespace TeamBonk.Services
 
         private int GameStage => EndlessRooms.Stage(endlessRunService.CurrentRoom);
 
-        private float GetEndlessHealth(bool boss) => EndlessScaling.Health(EndlessStage, GameStage, boss, EndlessRooms.IsBoss(endlessRunService.CurrentRoom));
+        private float GetEndlessHealth(bool boss, EEnemyFlag flag = EEnemyFlag.StageBoss) => EndlessScaling.Health(EndlessStage, GameStage, boss, EndlessRooms.IsBoss(endlessRunService.CurrentRoom), (flag & EEnemyFlag.SummonerMiniboss) != 0, (flag & EEnemyFlag.StageBoss) != 0);
 
         public float GetEnemyDamageMultiplier() => EndlessScaling.Damage(EndlessStage, GameStage) * FinalSwarm.Damage;
 
@@ -140,7 +140,7 @@ namespace TeamBonk.Services
             // In Endless that boss is the only way out of the swarm.
             var isWayOut = endlessRunService.Active && (enemyFlag & EEnemyFlag.StageBoss) != 0;
             var pace = EndlessStage > EndlessScaling.LastOfFirstMap ? EndlessPace.Health(enemyFlag, EndlessRooms.IsBoss(endlessRunService.CurrentRoom)) : 1f;
-            return playerScaling * GetEndlessHealth(isBoss) * pace * (isWayOut ? 1f : FinalSwarm.Health);
+            return playerScaling * GetEndlessHealth(isBoss, enemyFlag) * pace * (isWayOut ? 1f : FinalSwarm.Health);
         }
 
         public float GetFreeChestSpawnRateMultiplier()

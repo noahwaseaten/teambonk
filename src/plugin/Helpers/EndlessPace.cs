@@ -107,7 +107,7 @@ namespace TeamBonk.Helpers
                 }
             }
 
-            Plugin.Log.LogInfo(FormattableString.Invariant($"[pace] stage {stage}, {(big ? "big boss" : "stage boss")}: {bosses} with {health:F0} health in {took:F0} s; here {(isFighting ? TeamStats.Downs - downsBefore : 0)} down and {(isFighting ? TeamStats.DamageTaken - takenBefore : 0d):F0} damage taken. From now on stage bosses x{stageBoss:F2}, big bosses x{bigBoss:F2}."));
+            Plugin.Log.LogInfo(FormattableString.Invariant($"[pace] stage {stage}, {(big ? "big boss" : "portal boss")}: {bosses} with {health:F0} health in {took:F0} s; here {(isFighting ? TeamStats.Downs - downsBefore : 0)} down and {(isFighting ? TeamStats.DamageTaken - takenBefore : 0d):F0} damage taken. From now on portal bosses x{stageBoss:F2}, big bosses x{bigBoss:F2}."));
         }
 
         private static void Forget()

@@ -3,6 +3,8 @@
 ## 3.3.3
 
 - Endless keeps up with your team. Beat a boss fast and the next ones get more health, have a long fight and they lose some again. This starts on the second map
+- Endless: the boss of a map's first stage gets tougher every time you come around. It used to have the same health each time
+- Endless: minibosses from the second map on have more health. They were weaker there than on your first map
 - A grave's ring stops at the walls in the crypt, so you can see where to stand
 - Fixed crypt keys when two coffins are opened one after the other
 - Fixed a teammate's arrows and other shots that got stuck in walls for guests

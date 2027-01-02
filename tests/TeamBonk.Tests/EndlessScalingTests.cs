@@ -24,33 +24,34 @@ public class EndlessScalingTests
         Assert.Equal(2f, EndlessScaling.Health(12, 0, true, true));
     }
 
-    /// <summary>Damage a second and how it grows per stage; what the big boss has without this grows by 1.19.</summary>
-    private static List<float> BigBossFights(Func<int, double> damage)
+    /// <summary>The same kind of boss every so many stages, and how long a team with this much damage a second needs.</summary>
+    private static List<float> Fights(bool bigBoss, double health, int every, Func<int, double> damage)
     {
         var (fights, more) = (new List<float>(), 1f);
-        for (var stage = 8; stage <= 40; stage += 4)
+        for (var stage = 8; stage <= 40; stage += every)
         {
-            fights.Add((float)(119e6 * Math.Pow(1.19, stage - 12) * more / damage(stage)));
-            more = EndlessScaling.KeepUp(more, fights[^1], true);
+            fights.Add((float)(health * Math.Pow(1.1, stage - 8) * more / damage(stage)));
+            more = EndlessScaling.KeepUp(more, fights[^1], bigBoss);
         }
 
         return fights;
     }
 
     [Fact]
-    public void A_strong_team_keeps_getting_a_fight_that_it_can_win()
+    public void A_strong_team_keeps_getting_fights_that_it_can_win()
     {
-        // Five players, measured at the big bosses of stage 4 and 12.
-        var fights = BigBossFights(stage => 2.7e6 * Math.Pow(1.37, stage - 12));
-        Assert.All(fights.Skip(1), seconds => Assert.InRange(seconds, 45f, 120f));
+        // Every second stage has a portal boss. This team does three times more at each of them than at the last.
+        Assert.All(Fights(false, 30e6, 2, stage => 6e6 * Math.Pow(1.5, stage - 8)).Skip(1), seconds => Assert.InRange(seconds, 8f, 40f));
+        // Big bosses, as measured at stage 8 and 12.
+        Assert.All(Fights(true, 57e6, 4, stage => 1.3e6 * Math.Pow(1.2, stage - 8)), seconds => Assert.InRange(seconds, 40f, 120f));
     }
 
     [Fact]
     public void A_team_that_falls_apart_gets_an_easier_boss_again()
     {
         // From stage 20 on they do a third of the damage.
-        var fights = BigBossFights(stage => 2.7e6 * Math.Pow(1.3, stage - 12) * (stage >= 20 ? 0.33 : 1));
-        Assert.All(fights, seconds => Assert.InRange(seconds, 20f, 300f));
+        var fights = Fights(true, 57e6, 4, stage => 1.3e6 * Math.Pow(1.2, stage - 8) * (stage >= 20 ? 0.33 : 1));
+        Assert.All(fights, seconds => Assert.InRange(seconds, 40f, 360f));
         Assert.True(fights[^1] < 130f);
     }
 
@@ -60,9 +61,21 @@ public class EndlessScalingTests
     [Fact]
     public void One_fight_changes_only_so_much()
     {
-        Assert.Equal(2f, EndlessScaling.KeepUp(1f, 0f, false));
-        Assert.Equal(2f, EndlessScaling.KeepUp(4f, 9999f, false));
+        Assert.Equal(3f, EndlessScaling.KeepUp(1f, 0f, false));
+        Assert.Equal(4f, EndlessScaling.KeepUp(10f, 9999f, false));
         Assert.Equal(1f, EndlessScaling.KeepUp(1f, 40f, false));
-        Assert.Equal(50f, EndlessScaling.KeepUp(40f, 0f, false));
+        Assert.Equal(1e6f, EndlessScaling.KeepUp(9e5f, 0f, false));
+    }
+
+    [Fact]
+    public void No_stage_is_weaker_than_the_one_before()
+    {
+        // What the game gave them by itself, in millions, on a first and a second stage.
+        float Portal(int stage, int kind) => (kind == 0 ? 0.22f : 1.9f) * EndlessScaling.Health(stage, kind, true, false, portalBoss: true);
+        for (var stage = 9; stage < 40; stage += 4)
+        {
+            Assert.True(Portal(stage, 0) < Portal(stage + 1, 1));
+            Assert.True(Portal(stage + 1, 1) < Portal(stage + 4, 0));
+        }
     }
 }
