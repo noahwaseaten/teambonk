@@ -85,6 +85,7 @@ namespace TeamBonk.Patches.Unity
                 }
 
                 var resultAsObj = IL2CPP.PointerToValueGeneric<UnityEngine.Object>(__result.Pointer, false, false);
+                Helpers.ChestGround.Watch(IL2CPP.PointerToValueGeneric<GameObject>(__result.Pointer, false, false), position);
 
                 if (isServer)
                 {

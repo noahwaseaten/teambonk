@@ -3,6 +3,7 @@
 ## 3.2.3
 
 - Fixed a player who reconnected in the lobby and then saw themselves there twice
+- Chests dropped by enemies no longer end up under the ground
 
 ## 3.2.2
 
