@@ -141,6 +141,7 @@ namespace TeamBonk.Scripts
                 if (enemyManagerService != null)
                 {
                     Services.BossDiagnostics.Sample(enemyManagerService.GetAllRegisteredEnemies(), IsHost);
+                    Helpers.EndlessPace.Tick(enemyManagerService.GetAllRegisteredEnemies());
                 }
 
                 if (Services.FrameTimeDiagnostics.Sample(ModConfig.LogFrameTiming.Value))

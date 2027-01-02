@@ -139,7 +139,8 @@ namespace TeamBonk.Services
 
             // In Endless that boss is the only way out of the swarm.
             var isWayOut = endlessRunService.Active && (enemyFlag & EEnemyFlag.StageBoss) != 0;
-            return playerScaling * GetEndlessHealth(isBoss) * (isWayOut ? 1f : FinalSwarm.Health);
+            var pace = EndlessStage > EndlessScaling.LastOfFirstMap ? EndlessPace.Health(enemyFlag, EndlessRooms.IsBoss(endlessRunService.CurrentRoom)) : 1f;
+            return playerScaling * GetEndlessHealth(isBoss) * pace * (isWayOut ? 1f : FinalSwarm.Health);
         }
 
         public float GetFreeChestSpawnRateMultiplier()

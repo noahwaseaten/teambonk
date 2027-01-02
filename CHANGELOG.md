@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.3
+
+- Endless keeps up with your team. Beat a boss fast and the next ones get more health, have a long fight and they lose some again. This starts on the second map
+- A grave's ring stops at the walls in the crypt, so you can see where to stand
+- Fixed crypt keys when two coffins are opened one after the other
+- Fixed a teammate's arrows and other shots that got stuck in walls for guests
+
 ## 3.3.2
 
 - Never pause: the card for a level-up, chest or shrine is bigger and says what to pick and how many are waiting
@@ -13,9 +20,6 @@
 - Endless: the final swarm starts fresh on every stage and doesn't give the stage's boss more health
 - Going `/afk` ends any protection you still have, so nobody can use it to survive a final swarm
 - Much less work for guests with swords and other big swings when there are many enemies
-- A grave's ring stops at the walls in the crypt, so you can see where to stand
-- Fixed crypt keys when two coffins are opened one after the other
-- Fixed a teammate's arrows and other shots that got stuck in walls for guests
 - Fixed enemies that stayed behind after a player left the run
 
 ## 3.3.1

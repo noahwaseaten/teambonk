@@ -171,6 +171,7 @@ namespace TeamBonk.Services
                 logger.LogInfo($"[endless] Boss loop {CompletedLoops} cleared.");
             }
 
+            EndlessPace.OnStageChange();
             transitions = sequence;
             current = room;
             logger.LogInfo($"[endless] Stage change {sequence}: {room}.");
@@ -258,6 +259,7 @@ namespace TeamBonk.Services
         private void Clear()
         {
             Active = false;
+            EndlessPace.Reset();
             transitions = 0;
             CompletedLoops = 0;
             redirecting = false;

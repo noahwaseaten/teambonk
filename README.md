@@ -165,7 +165,7 @@ The end screen shows damage and kills for every player, and boss damage, crits, 
 - The game pauses when all of you have the pause menu open. That menu also shows what everyone is building
 - If someone loses the connection, their place is kept for two minutes and they reconnect by themselves
 - If someone's game crashes, they can go back into the run and keep their build
-- Endless goes through whole maps in the game's order, and each stage is harder than the one before
+- Endless goes through whole maps in the game's order, and each stage is harder than the one before. From the second map on, bosses get more health when your team beats them fast, and less again after a long fight
 - The menus are built from Megabonk's own windows and buttons
 
 The pictures are from test sessions, some of them on older versions, so a few menus look different now.
