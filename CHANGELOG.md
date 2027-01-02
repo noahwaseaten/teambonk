@@ -13,6 +13,7 @@
 - Endless: the final swarm starts fresh on every stage and doesn't give the stage's boss more health
 - Going `/afk` ends any protection you still have, so nobody can use it to survive a final swarm
 - Much less work for guests with swords and other big swings when there are many enemies
+- Fixed a teammate's arrows and other shots that got stuck in walls for guests
 - Fixed enemies that stayed behind after a player left the run
 
 ## 3.3.1

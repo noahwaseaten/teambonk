@@ -56,12 +56,16 @@ namespace TeamBonk.Helpers
 
         public static void EnsureWeaponPoolExists(EWeapon weaponType)
         {
-            if (!PoolManager.Instance.weaponAttackPools.ContainsKey(weaponType))
+            // Each by itself: the game makes the first when a guest's own weapon attacks, and only the host fires, so never the second.
+            // If that came before the first projectile, one that met a wall failed to go back, on every tick.
+            var pools = PoolManager.Instance;
+            if (!pools.weaponAttackPools.ContainsKey(weaponType) || !pools.projectilePools.ContainsKey(weaponType))
             {
                 if (!EnsureObjectPoolConstructor())
                 {
                     Plugin.Log.LogWarning($"Could not create pool for {weaponType}, adding null entry");
                     PoolManager.Instance.weaponAttackPools.TryAdd(weaponType, null);
+                    PoolManager.Instance.projectilePools.TryAdd(weaponType, null);
                     return;
                 }
 
