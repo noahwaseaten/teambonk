@@ -30,13 +30,13 @@ namespace TeamBonk.Patches
         /// <summary>Applies only pickups the local player owns (those for the whole team and shared XP excepted).</summary>
         [HarmonyPrefix]
         [HarmonyPatch(nameof(Pickup.ApplyPickup))]
-        public static bool ApplyPickup_Prefix(Pickup __instance, ref bool? __state)
+        public static bool ApplyPickup_Prefix(Pickup __instance, out (uint Id, EPickup Kind)? __state)
         {
+            __state = null;
             if (!synchronizationService.HasNetplaySessionStarted())
             {
                 return true;
             }
-            __state = true;
 
             if (IsGivenByTeam)
             {
@@ -45,58 +45,26 @@ namespace TeamBonk.Patches
 
             var dynPickup = DynamicData.For(__instance);
             var ownerId = dynPickup.Get<uint?>("ownerId");
-            if (ownerId.HasValue)
+            if (ownerId.HasValue && playerManagerService.IsRemoteConnectionId(ownerId.Value))
             {
-                var isRemote = playerManagerService.IsRemoteConnectionId(ownerId.Value);
-
-                if (isRemote && IsForTeam(__instance.ePickup))
-                {
-                    __state = null; // it stays until its owner says that they have it: that is when everyone gets it, once
-                    return false;
-                }
-
-                if (isRemote)
-                {
-                    __state = false;
-
-
-                    return false;
-                }
+                // It stays until its owner says that they have it. Thrown away here already, the game makes the next pickup out of it,
+                // and then the owner's message took that one.
+                return false;
             }
 
+            // Asked before: what it sets off may drop something, and the game may make that out of this very pickup.
+            __state = (pickupManagerService.GetPickupByReference(__instance).Key, __instance.ePickup);
             return true;
         }
 
-
         [HarmonyPostfix]
         [HarmonyPatch(nameof(Pickup.ApplyPickup))]
-        public static void ApplyPickup_Postfix(Pickup __instance, bool? __state)
+        public static void ApplyPickup_Postfix(Pickup __instance, (uint Id, EPickup Kind)? __state)
         {
-            if (!synchronizationService.HasNetplaySessionStarted())
+            if (__state is { } taken && Plugin.CAN_SEND_MESSAGES)
             {
-                return;
+                synchronizationService.OnPickupApplied(__instance, taken.Id, taken.Kind);
             }
-
-            if (__state.HasValue && !__state.Value)
-            {
-                DynamicData.For(__instance).Data.Clear();
-                PickupManager.Instance.DespawnPickup(__instance);
-                return;
-            }
-
-            var dynPickup = DynamicData.For(__instance);
-            var ownerId = dynPickup.Get<uint?>("ownerId");
-            if (ownerId.HasValue && playerManagerService.IsRemoteConnectionId(ownerId.Value))
-            {
-                return;
-            }
-
-            if (!Plugin.CAN_SEND_MESSAGES)
-            {
-                return;
-            }
-
-            synchronizationService.OnPickupApplied(__instance);
         }
 
         /// <summary>Follows if owned, else asks the host; skipped while a request is pending (e.g. a pot).</summary>

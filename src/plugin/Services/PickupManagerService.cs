@@ -85,11 +85,19 @@ namespace TeamBonk.Services
 
         public Pickup GetSpawnedPickupById(uint id)
         {
-            if (spawnedPickups.TryGetValue(id, out var pickup))
+            if (!spawnedPickups.TryGetValue(id, out var pickup))
             {
-                return pickup;
+                return null;
             }
-            return null;
+
+            // The game uses its pickups again: this may be another one by now, that nobody has taken.
+            if (pickup != null && DynamicData.For(pickup).Get<uint?>("pickupId") != id)
+            {
+                spawnedPickups.TryRemove(id, out _);
+                return null;
+            }
+
+            return pickup;
         }
 
         public void RemoveSpawnedPickupById(uint id)

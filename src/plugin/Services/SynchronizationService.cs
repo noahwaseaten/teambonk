@@ -99,7 +99,7 @@ namespace TeamBonk.Services
         public void OnSpawnedProjectile(Il2CppObjectBase instance, uint? owner = null);
         public void OnProjectileDone(ProjectileBase instance);
         public void OnPickupOrbSpawned(EPickup ePickup, Vector3 pos);
-        public void OnPickupApplied(Pickup instance);
+        public void OnPickupApplied(Pickup instance, uint pickupId, EPickup kind);
         public void OnSpawnedChest(Vector3 position, Quaternion rotation, UnityEngine.Object obj);
         public void OnChestOpened(OpenChest instance);
         public void OnWeaponAdded(WeaponInventory instance, WeaponData weaponData, Il2CppSystem.Collections.Generic.List<StatModifier> upgradeOffer);
@@ -2621,7 +2621,11 @@ namespace TeamBonk.Services
         private void Forget(uint id, Pickup pickup)
         {
             DynamicData.For(pickup).Data.Clear();
-            PickupManager.Instance.DespawnPickup(pickup);
+            if (pickup.gameObject.activeSelf) // the game did it already for one that was given to this player
+            {
+                PickupManager.Instance.DespawnPickup(pickup);
+            }
+
             pickupManagerService.RemoveSpawnedPickupById(id);
         }
 
@@ -2677,10 +2681,9 @@ namespace TeamBonk.Services
             }
         }
 
-        public void OnPickupApplied(Pickup instance)
+        public void OnPickupApplied(Pickup instance, uint pickupId, EPickup kind)
         {
-            (var pickupId, var pickupSpawned) = pickupManagerService.GetPickupByReference(instance);
-            if (pickupSpawned == null)
+            if (pickupId == 0)
             {
                 PickupLifetimeDiagnostics.RecordMiss("OnPickupApplied", pickupId);
                 DynamicData.For(instance).Data.Clear();
@@ -2689,11 +2692,19 @@ namespace TeamBonk.Services
                 return;
             }
 
-            pickupManagerService.RemoveSpawnedPickupById(pickupId);
-            DynamicData.For(instance).Data.Clear();
-            if (Patches.PickupPatches.IsForTeam(instance.ePickup))
+            if (pickupManagerService.GetSpawnedPickupById(pickupId) != null)
             {
-                ShowPowerup(instance.ePickup, null);
+                pickupManagerService.RemoveSpawnedPickupById(pickupId);
+                DynamicData.For(instance).Data.Clear();
+            }
+            else
+            {
+                logger.LogInfo($"[pickup] {kind} {pickupId} was taken, and the game made another pickup out of it at once.");
+            }
+
+            if (Patches.PickupPatches.IsForTeam(kind))
+            {
+                ShowPowerup(kind, null);
             }
 
             IGameNetworkMessage message = new PickupApplied

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.2.4
+
+- Fixed power-ups that stayed on the ground after a teammate had taken them, so somebody else could take them again
+- Fixed power-ups that disappeared for one player before anybody had taken them
+
 ## 3.2.3
 
 - Fixed a player who reconnected in the lobby and then saw themselves there twice
