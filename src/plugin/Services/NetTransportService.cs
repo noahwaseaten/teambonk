@@ -239,6 +239,12 @@ namespace TeamBonk.Services
 
         private void Introduce(uint id)
         {
+            foreach (var stranger in playerManagerService.GetAllPlayers().Where(p => !p.IsHost && !Session.PeerIds.Contains(p.ConnectionId)).ToList())
+            {
+                Plugin.Log.LogWarning($"[lobby] {stranger.ConnectionId} is in the list but not connected; removed.");
+                OnPeerLeft(stranger.ConnectionId, "not connected");
+            }
+
             // Whoever comes back from the end screen after the host was sent the roster too early, and has forgotten it since.
             SendRoster();
             foreach (var other in playerManagerService.GetAllPlayers().Where(p => p.ConnectionId != id && (p.IsHost || selectedCharacter.Contains(p.ConnectionId))))
@@ -259,7 +265,14 @@ namespace TeamBonk.Services
 
             var message = new PlayerDisconnected { ConnectionId = id };
             SendToAllClients(message, NetDelivery.ReliableOrdered);
-            EventManager.OnPlayerDisconnected(message);
+            if (Session.Locked)
+            {
+                EventManager.OnPlayerDisconnected(message); // in turn with what they did last
+            }
+            else
+            {
+                EventManager.OnPeerLeft(message);
+            }
         }
 
         private void OnPeerSuspended(uint id, bool suspended)

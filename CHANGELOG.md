@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.2.3
+
+- Fixed a player who reconnected in the lobby and then saw themselves there twice
+
 ## 3.2.2
 
 - When a teammate starts a Team Bonk, a big notice with their name appears in the middle of the screen

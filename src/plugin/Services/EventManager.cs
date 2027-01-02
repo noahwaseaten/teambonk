@@ -659,6 +659,19 @@ namespace TeamBonk.Services
             PlayerDisconnectedEvents += action;
         }
 
+        /// <summary>Host, in the lobby, on the main thread. Not queued: whoever starts over joins again in the same breath, and was sent a roster with their old self in it.</summary>
+        public static void OnPeerLeft(PlayerDisconnected playerDisconnected)
+        {
+            try
+            {
+                PlayerDisconnectedEvents?.Invoke(playerDisconnected);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning(ex);
+            }
+        }
+
         public static void OnPlayerDisconnected(PlayerDisconnected playerDisconnected)
         {
             MainThreadDispatcher.Enqueue(() =>

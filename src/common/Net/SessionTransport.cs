@@ -1707,7 +1707,7 @@ namespace TeamBonk.Common.Net
                 gone.Add(remote);
             }
 
-            log($"{remote.Name} is gone: {reason}");
+            log($"{remote.Name} ({remote.Id}) is gone: {reason}");
             PeerLeft?.Invoke(remote.Id, reason);
         }
 
