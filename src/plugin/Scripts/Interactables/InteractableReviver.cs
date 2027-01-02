@@ -446,7 +446,7 @@ namespace TeamBonk.Scripts.Interactables
         internal bool IsInRing(Vector3 at)
         {
             var from = at - transform.position;
-            return from.y < RingAbove && from.y > -GraveRing.DeepestDrop && new Vector2(from.x, from.z).magnitude <= ringRadius;
+            return from.y < RingAbove && from.y > -GraveRing.DeepestDrop && (ring != null ? ring.Reaches(at) : new Vector2(from.x, from.z).magnitude <= ringRadius);
         }
 
         /// <summary>The left mouse button, and on a controller the jump button (which is what the test bot has, too).</summary>

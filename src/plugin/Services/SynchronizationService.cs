@@ -1590,13 +1590,12 @@ namespace TeamBonk.Services
 
             if (MapController.currentMap.eMap == Assets.Scripts._Data.MapsAndStages.EMap.Graveyard) //TODO to test
             {
-                if (currentCoffin?.minibossEnemies != null
-                && (enemy.enemyData.enemyName == EEnemy.GhostGrave1
-                || enemy.enemyData.enemyName == EEnemy.GhostGrave2
-                || enemy.enemyData.enemyName == EEnemy.GhostGrave3
-                || enemy.enemyData.enemyName == EEnemy.GhostGrave4))
+                if (BossNews.IsFromCoffin(enemy))
                 {
-                    currentCoffin.minibossEnemies.Add(enemy);
+                    // Two can be opened one right after the other: the one it rose from, not the one that was opened last.
+                    var from = Il2CppFindHelper.FindAll<InteractableCoffin>().Where(c => c.minibossEnemies != null)
+                        .OrderBy(c => Vector3.Distance(c.transform.position, enemy.transform.position)).FirstOrDefault() ?? currentCoffin;
+                    from?.minibossEnemies?.Add(enemy);
                 }
 
                 if (enemy.enemyData.enemyName == EEnemy.GhostKing)
@@ -3306,6 +3305,11 @@ namespace TeamBonk.Services
             var isPortal = instance.GetComponent<InteractablePortal>() != null;
             var isFinalPortal = instance.GetComponentInChildren<InteractablePortalFinal>() != null;
             var isCryptKey = instance.GetComponentInChildren<InteractableCageKey>() != null && instance.name.Contains("CryptKeyPickup");
+            if (isCryptKey)
+            {
+                var coffin = Il2CppFindHelper.FindAll<InteractableCoffin>().FirstOrDefault(c => c.keyPickup != null && instance.transform.IsChildOf(c.keyPickup.transform));
+                netplayId = coffin == null ? null : spawnedObjectManagerService.GetByReferenceOrParent(coffin.gameObject);
+            }
 
             if (!isPortal && !isFinalPortal && !isCryptKey && !isCryptExit)
             {
@@ -3612,10 +3616,13 @@ namespace TeamBonk.Services
 
             if (used.IsCryptKey)
             {
-                var key = currentCoffin == null || currentCoffin.keyPickup == null ? null : currentCoffin.keyPickup.GetComponentInChildren<InteractableCageKey>();
+                // Whoever is on an older version names no coffin.
+                var ofKey = used.NetplayId == 0 ? null : spawnedObjectManagerService.GetSpawnedObject(used.NetplayId);
+                var coffin = ofKey == null ? currentCoffin : ofKey.GetComponentInChildren<InteractableCoffin>() ?? currentCoffin;
+                var key = coffin == null || coffin.keyPickup == null ? null : coffin.keyPickup.GetComponentInChildren<InteractableCageKey>();
                 if (key != null)
                 {
-                    currentCoffin.OnInteracted(key, key.Interact());
+                    coffin.OnInteracted(key, key.Interact());
                 }
                 else
                 {

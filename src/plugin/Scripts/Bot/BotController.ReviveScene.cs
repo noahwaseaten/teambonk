@@ -83,6 +83,8 @@ namespace TeamBonk.Scripts.Bot
             return true;
         }
 
+        private int graveFrames;
+
         private bool TickReviveScene(MyPlayer me)
         {
             if (beaconScene)
@@ -106,6 +108,12 @@ namespace TeamBonk.Scripts.Bot
             BotInput.Jump = false;
             var mine = InteractableReviver.Of(playerManagerService.GetLocalPlayer().ConnectionId);
             var theirs = InteractableReviver.Of(other.ConnectionId);
+            var pictures = System.Environment.GetEnvironmentVariable("TB_PICTURES");
+            if ((mine ?? theirs) != null && ++graveFrames is 60 or 200 or 400 && pictures != null)
+            {
+                CoroutineRunner.Instance.Run(OwnShot.TakeOwn(System.IO.Path.Combine(pictures, $"grave-{(IsAutoHost ? "host" : "guest")}-{graveFrames}.want")));
+            }
+
             if (mine != null)
             {
                 sceneAt = -1f;

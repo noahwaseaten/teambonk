@@ -27,6 +27,8 @@ namespace TeamBonk.Helpers
         private readonly Vector3 centre;
         private readonly Vector3[] rim = new Vector3[Corners];
         private readonly bool[] isOverNothing = new bool[Corners];
+        private readonly float[] reach = new float[Corners];
+        private float domeHeight = DomeHeight;
         private readonly GameObject root = new("TeamBonkGraveRing");
         private readonly System.Collections.Generic.List<Object> made = [];
 
@@ -72,12 +74,33 @@ namespace TeamBonk.Helpers
         {
             var steps = Mathf.CeilToInt(radius / StepOut);
             var heights = new float[Corners];
+            var isInCrypt = GameManager.Instance.isCrypt;
+            var walls = 0;
+            if (isInCrypt && Physics.Raycast(centre + Vector3.up, Vector3.up, out var ceiling, DomeHeight, GameManager.Instance.whatIsGround))
+            {
+                domeHeight = Mathf.Max(2.5f, ceiling.distance + 0.7f);
+            }
+
             for (var i = 0; i < Corners; i++)
             {
                 var way = Quaternion.Euler(0f, i * 360f / Corners, 0f) * Vector3.forward;
                 var height = centre.y;
+                reach[i] = radius;
                 for (var step = 1; step <= steps; step++)
                 {
+                    // In a tunnel it ends at the walls: behind them nobody would see it.
+                    if (isInCrypt)
+                    {
+                        var before = centre + (way * (radius * (step - 1) / steps));
+                        before.y = height + StepUp;
+                        if (Physics.Raycast(before, way, out var wall, radius / steps, GameManager.Instance.whatIsGround) && Mathf.Abs(wall.normal.y) < SteepestGround)
+                        {
+                            reach[i] = Mathf.Max(1f, (radius * (step - 1) / steps) + wall.distance - 0.3f);
+                            walls++;
+                            break;
+                        }
+                    }
+
                     var from = centre + (way * (radius * step / steps));
                     from.y = height + StepUp;
                     if (Physics.Raycast(from, Vector3.down, out var ground, height + StepUp - centre.y + DeepestDrop, GameManager.Instance.whatIsGround))
@@ -92,7 +115,12 @@ namespace TeamBonk.Helpers
                 }
 
                 heights[i] = height;
-                rim[i] = centre + (way * radius);
+                rim[i] = centre + (way * reach[i]);
+            }
+
+            if (isInCrypt)
+            {
+                Plugin.Log.LogInfo($"[revive] a ring in a crypt: {walls} of {Corners} corners end at a wall, {domeHeight:F1} high.");
             }
 
             // Over small bumps, not through them, and round where it goes up and down.
@@ -102,6 +130,14 @@ namespace TeamBonk.Helpers
             {
                 rim[i].y = heights[i];
             }
+        }
+
+        /// <summary>What is shown is what counts: not behind the wall of a tunnel, give or take a step.</summary>
+        internal bool Reaches(Vector3 at)
+        {
+            var from = at - centre;
+            var corner = Mathf.RoundToInt(Mathf.Atan2(from.x, from.z) * Mathf.Rad2Deg * Corners / 360f);
+            return new Vector2(from.x, from.z).magnitude <= reach[(corner + Corners) % Corners] + (GameManager.Instance.isCrypt ? 1f : 0f);
         }
 
         private static float[] Around(float[] all, int reach, System.Func<System.Collections.Generic.IEnumerable<float>, float> pick) =>
@@ -137,7 +173,7 @@ namespace TeamBonk.Helpers
                     var foot = rim[i % Corners] - centre;
                     var flat = new Vector3(foot.x, 0f, foot.z);
                     var at = ((row + 1) * (Corners + 1)) + i;
-                    points[at] = (flat * Mathf.Cos(up)) + (Vector3.up * (Mathf.Lerp(foot.y, DomeHeight, Mathf.Sin(up)) - (row < 0 && !isOverNothing[i % Corners] ? Skirt : 0f)));
+                    points[at] = (flat * Mathf.Cos(up)) + (Vector3.up * (Mathf.Lerp(foot.y, domeHeight, Mathf.Sin(up)) - (row < 0 && !isOverNothing[i % Corners] ? Skirt : 0f)));
                     normals[at] = ((flat.normalized * Mathf.Cos(up)) + (Vector3.up * Mathf.Sin(up))).normalized;
                 }
             }
